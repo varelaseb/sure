@@ -9,9 +9,3 @@ two:
   to_currency: GBP
   rate: 1.0926
   date: <%= 1.day.ago.to_date %>
-
-forecast_cop_to_cad:
-  from_currency: COP
-  to_currency: CAD
-  rate: 0.00033
-  date: <%= Date.current %>

@@ -1,6 +1,8 @@
 require "test_helper"
 
 class CashForecastTest < ActiveSupport::TestCase
+  MARKET_COP_TO_CAD = BigDecimal("0.00033")
+
   # acceptance-twelve-months
   test "forecasts this month and the eleven after it from today's checking and savings" do
     forecast = forecast_for(:forecast)
@@ -40,16 +42,18 @@ class CashForecastTest < ActiveSupport::TestCase
 
   # acceptance-cop, cash-convert
   test "cash in another currency converts at the rate the dashboard's net worth uses" do
+    store_market_cop_to_cad
     family = families(:forecast_cop)
     user = users(:forecast_cop)
     forecast = CashForecast.new(family, user: user)
 
-    expected = 1000 + 4_000_000 * exchange_rates(:forecast_cop_to_cad).rate
+    expected = 1000 + 4_000_000 * sure_cop_to_cad
     assert_equal Money.new(expected, "CAD"), forecast.months.first.cash_at_start
     assert_equal family.balance_sheet(user: user).net_worth, forecast.cash_on_hand.amount
   end
 
   test "a bill in another currency converts at Sure's rate" do
+    store_market_cop_to_cad
     family = families(:forecast_cop)
     family.recurring_transactions.create!(
       name: "Arriendo", account: accounts(:forecast_cop_savings), amount: 1_000_000, currency: "COP",
@@ -59,7 +63,7 @@ class CashForecastTest < ActiveSupport::TestCase
 
     month = CashForecast.new(family, user: users(:forecast_cop)).months[1]
 
-    assert_equal Money.new(1_000_000 * exchange_rates(:forecast_cop_to_cad).rate, "CAD"), month.money_out
+    assert_equal Money.new(1_000_000 * sure_cop_to_cad, "CAD"), month.money_out
   end
 
   # acceptance-short
@@ -193,6 +197,15 @@ class CashForecastTest < ActiveSupport::TestCase
   end
 
   private
+    def store_market_cop_to_cad
+      ExchangeRate.create!(from_currency: "COP", to_currency: "CAD", date: Date.current, rate: MARKET_COP_TO_CAD)
+    end
+
+    # docs/specs/currency-conversion.spec.html#formula-rule: between CAD and COP, market divided by 1.1
+    def sure_cop_to_cad
+      MARKET_COP_TO_CAD / BigDecimal("1.1")
+    end
+
     def forecast_for(name)
       CashForecast.new(families(name), user: users(name))
     end
