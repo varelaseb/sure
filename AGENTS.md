@@ -45,3 +45,8 @@ Adding or modifying `app/controllers/api/v1/` endpoints requires Minitest behavi
 - For securities providers, follow [adding a securities provider](docs/llm-guides/adding-a-securities-provider.md).
 - For AI transports, AI HTTP clients, AI usage rows or tracing, follow the [AI pipeline guide](docs/llm-guides/ai-pipeline.md).
 - For feature rollout, follow [preview-feature gating](docs/llm-guides/gating-a-preview-feature.md); for goals, read the [Goals guide](docs/llm-guides/goals.md).
+
+## Box deploy
+
+- Each merge into `main` deploys itself to Sure on sure-app once its full suite passes on sure-dev, served at <https://sure.50-116-46-9.sslip.io>; how, in [box deploy](docs/hosting/box-deploy.md).
+- See which commit is serving and how each deploy went with `bin/box-deploy status` on sure-dev; the full log is `~/.local/share/sure-deploy/deploy.log` there.

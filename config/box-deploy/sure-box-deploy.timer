@@ -1,0 +1,10 @@
+# Installed on sure-dev to /etc/systemd/system; see docs/hosting/box-deploy.md.
+[Unit]
+Description=Watch main for the box's Sure
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+
+[Install]
+WantedBy=timers.target
