@@ -117,7 +117,7 @@ hu:
         budget_heading: Tokenköltségkeret
         budget_description: Minden LLM-hívásra vonatkozik – csevegési előzmények, automatikus kategorizálás, kereskedő-felismerés és PDF-feldolgozás. Az alapértelmezések konzervatívak a kis kontextusablakú helyi modellekhez. Emeld meg a felhőalapú, nagyobb kontextusablakú modellekhez.
         context_window_label: Kontextusablak (nem kötelező)
-        context_window_help: "Az összes token, amelyet a modell elfogad. Alapértelmezett: 2048 – emeld 8192+-ra felhőalapú OpenAI vagy nagy kontextusú helyi modelleknél."
+        context_window_help: "Az összes token, amelyet a modell elfogad. Ha üres: 2048 egy ezen a szerveren vagy a helyi hálózatán futó végpontnál, 128 000 minden másnál."
         max_response_tokens_label: Maximális válasz-tokenek (nem kötelező)
         max_response_tokens_help: "A modell válaszához fenntartott tokenek. Alapértelmezett: 512. Csökkentsd, ha több helyet szeretnél a hosszabb előzményeknek."
         title: OpenAI

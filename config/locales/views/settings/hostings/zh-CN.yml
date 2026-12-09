@@ -58,7 +58,7 @@ zh-CN:
         budget_heading: Token 预算
         budget_description: 控制每次 AI 请求可使用的 Token 上限。
         context_window_label: 上下文窗口（可选）
-        context_window_help: 留空时使用模型默认上下文窗口。
+        context_window_help: "模型可接受的 Token 总数。留空时：本服务器或其局域网上的端点为 2,048，其他端点为 128,000。"
         max_response_tokens_label: 最大响应 Token（可选）
         max_response_tokens_help: 限制模型单次回答可生成的 Token 数。
         model_function_calling_help: AI 助手通过函数调用（Function Calling）读取您的数据，因此请选择提供商文档中明确支持工具/函数调用的模型。不支持该特性的模型会导致对话失败，并报出难以排查的提供商错误。

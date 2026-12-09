@@ -202,6 +202,18 @@ class ChatsControllerTest < ActionDispatch::IntegrationTest
     assert_equal chat, @user.reload.last_viewed_chat
   end
 
+  test "a summarized chat shows every message and never its summary" do
+    chat = chats(:one)
+    chat.update!(history_summary: "Kept summary of the oldest turns", history_summary_through: 1.minute.ago)
+
+    get chat_url(chat)
+
+    assert_response :success
+    assert_includes response.body, messages(:chat1_user).content
+    assert_includes response.body, messages(:chat1_assistant_response).content
+    assert_not_includes response.body, "Kept summary of the oldest turns"
+  end
+
   test "destroys chat" do
     assert_difference("Chat.count", -1) do
       delete chat_url(chats(:one))

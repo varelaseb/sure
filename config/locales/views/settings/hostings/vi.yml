@@ -116,7 +116,7 @@ vi:
         budget_heading: Ngân sách token
         budget_description: Áp dụng cho mọi lần gọi LLM — lịch sử trò chuyện, phân loại tự động, phát hiện nhà cung cấp và xử lý PDF. Mặc định được đặt thận trọng cho các mô hình cục bộ ngữ cảnh nhỏ. Tăng lên cho các mô hình đám mây với cửa sổ ngữ cảnh lớn hơn.
         context_window_label: Cửa sổ ngữ cảnh (Tùy chọn)
-        context_window_help: "Tổng số token mô hình sẽ chấp nhận. Mặc định: 2048 — tăng lên 8192+ cho OpenAI đám mây hoặc mô hình cục bộ ngữ cảnh lớn."
+        context_window_help: "Tổng số token mô hình sẽ chấp nhận. Khi để trống: 2.048 cho endpoint trên máy chủ này hoặc mạng cục bộ của nó, 128.000 cho mọi endpoint khác."
         max_response_tokens_label: Số token phản hồi tối đa (Tùy chọn)
         max_response_tokens_help: "Token dành cho phản hồi của mô hình. Mặc định: 512. Giảm để dành chỗ cho lịch sử dài hơn."
         title: OpenAI

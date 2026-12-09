@@ -34,12 +34,15 @@ class Setting < RailsSettings::Base
   field :categorization_provider, type: :string, default: nil
 
   # LLM token budget (applies to every outbound LLM call: chat, auto-categorize,
-  # merchant detection, enhance-merchants, PDF processing). Defaults track
-  # Ollama's historical 2048-token baseline so local small-context models work
-  # out of the box. ENV overrides Setting at read time in Provider::Openai.
+  # merchant detection, enhance-merchants, PDF processing). ENV overrides Setting
+  # at read time; an unset window is assumed from where the endpoint runs
+  # (Assistant::TokenBudget.context_window).
   field :llm_context_window, type: :integer, default: integer_from_env("LLM_CONTEXT_WINDOW")
   field :llm_max_response_tokens, type: :integer, default: integer_from_env("LLM_MAX_RESPONSE_TOKENS")
   field :llm_max_items_per_call, type: :integer, default: integer_from_env("LLM_MAX_ITEMS_PER_CALL")
+  # The assistant's thinking effort, a word its model takes (low, medium, high). LLM_REASONING_EFFORT
+  # overrides it (Assistant::TokenBudget.reasoning_effort); unset asks for none.
+  field :llm_reasoning_effort, type: :string, default: nil
 
   # How long the chat UI waits for an assistant response before treating it as
   # undelivered. Self-hosted users running local models on slow hardware need
