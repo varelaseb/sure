@@ -155,14 +155,11 @@ class Provider::Openai < Provider
     self.class.custom_endpoint?(@uri_base)
   end
 
-  # Token-budget knobs. Precedence: ENV > Setting > default. Defaults match
-  # Ollama's historical 2048-token baseline so local small-context models work
-  # out of the box. Users on larger-context cloud models can raise via ENV or
-  # via the Self-Hosting settings page.
+  # Token-budget knobs. Precedence: ENV > Setting > default.
   def context_window
     # Single source of truth shared with prompt assembly, so the assistant's
     # collapse-to-counts decision always agrees with the window used here.
-    Assistant::TokenBudget.context_window
+    Assistant::TokenBudget.context_window(@uri_base)
   end
 
   def max_response_tokens
@@ -216,7 +213,8 @@ class Provider::Openai < Provider
     previous_response_id: nil,
     session_id: nil,
     user_identifier: nil,
-    family: nil
+    family: nil,
+    reasoning_effort: nil
   )
     if supports_responses_endpoint?
       # Native path uses the Responses API which chains history via
@@ -233,7 +231,8 @@ class Provider::Openai < Provider
         previous_response_id: previous_response_id,
         session_id: session_id,
         user_identifier: user_identifier,
-        family: family
+        family: family,
+        reasoning_effort: reasoning_effort
       )
     else
       generic_chat_response(
@@ -247,7 +246,8 @@ class Provider::Openai < Provider
         streamer: streamer,
         session_id: session_id,
         user_identifier: user_identifier,
-        family: family
+        family: family,
+        reasoning_effort: reasoning_effort
       )
     end
   end
@@ -296,7 +296,8 @@ class Provider::Openai < Provider
       previous_response_id: nil,
       session_id: nil,
       user_identifier: nil,
-      family: nil
+      family: nil,
+      reasoning_effort: nil
     )
       with_provider_response do
         session_client = with_session_headers(session_id: session_id)
@@ -337,6 +338,7 @@ class Provider::Openai < Provider
           }
           request_params[:tool_choice] = "none" if tool_choice == :none && chat_config.tools.present?
           request_params[:max_output_tokens] = explicit_max_response_tokens if explicit_max_response_tokens
+          request_params[:reasoning] = { effort: reasoning_effort } if reasoning_effort
 
           raw_response = session_client.responses.create(parameters: request_params)
 
@@ -413,7 +415,8 @@ class Provider::Openai < Provider
       streamer: nil,
       session_id: nil,
       user_identifier: nil,
-      family: nil
+      family: nil,
+      reasoning_effort: nil
     )
       with_provider_response do
         session_client = with_session_headers(session_id: session_id)
@@ -435,6 +438,7 @@ class Provider::Openai < Provider
         params[:tools] = tools if tools.present?
         params[:tool_choice] = "none" if tool_choice == :none && tools.present?
         params[:max_tokens] = explicit_max_response_tokens if explicit_max_response_tokens
+        params[:reasoning_effort] = reasoning_effort if reasoning_effort
 
         start_time = Time.current
 

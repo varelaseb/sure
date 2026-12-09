@@ -40,7 +40,7 @@ class Ai::LegacyEnvConfig
     openai_access_token openai_uri_base openai_model openai_request_timeout anthropic_access_token anthropic_model
     anthropic_base_url llm_provider jev_api_key jev_endpoint jev_model external_assistant_url external_assistant_token
     external_assistant_model external_assistant_agent_id openai_json_mode llm_context_window llm_max_response_tokens
-    llm_max_items_per_call categorization_provider
+    llm_max_items_per_call llm_reasoning_effort categorization_provider
   ].freeze
   CATEGORIZATION_PROVIDERS = %w[llm jev].freeze
 
@@ -135,7 +135,9 @@ class Ai::LegacyEnvConfig
       flag = ENV["OPENAI_SUPPORTS_PDF_PROCESSING"]   # raw: set but empty was an opt-out, and stays one
       vision = (flag.nil? || flag.downcase.in?(%w[true 1 yes])) &&
                (custom || Provider::Openai::VISION_CAPABLE_MODEL_PREFIXES.any? { name.start_with?(_1) })
-      model = provider && llm_model(endpoint, provider, name, context_window: custom ? context_window : explicit_context_window,
+      # A custom server takes Assistant::TokenBudget's window (2,048 assumed on a local server,
+      # 128,000 on any other); native OpenAI only a set one.
+      model = provider && llm_model(endpoint, provider, name, context_window: custom ? Assistant::TokenBudget.context_window(uri_base) : explicit_context_window,
                                     max_output_tokens: positive(env("LLM_MAX_RESPONSE_TOKENS"), Setting.llm_max_response_tokens),
                                     vision:, documents: vision && !custom)
       [ endpoint, model ]
@@ -174,12 +176,7 @@ class Ai::LegacyEnvConfig
       Ai::Config::Model.new(endpoint:, name:, capabilities:, context_window:, max_output_tokens:, batch_size:)
     end
 
-    # The deprecated budgets: on a custom server, Assistant::TokenBudget's window (2048 by default,
-    # a guard for small local models); the response cap only when someone set one; and
-    # LLM_MAX_ITEMS_PER_CALL items per call.
-    def context_window = Assistant::TokenBudget.context_window
-
-    # PDF import never assumed the 2,048-token baseline chat and categorization assume: it sent
+    # PDF import never assumed the 2,048-token baseline chat and categorization assume locally: it sent
     # the pages in one request and the text in 3,000-character chunks. So unless the operator set
     # LLM_CONTEXT_WINDOW, extract_pdf's model has no window, which Ai::PdfReading reads the same
     # way, splitting a batch only when the server says it's too long.
@@ -189,7 +186,7 @@ class Ai::LegacyEnvConfig
 
     # A cloud model's real window is far larger than the 2048 guard, which would split its batches
     # into several calls, so native OpenAI and Anthropic are token-sliced only when one is set.
-    def explicit_context_window = positive(env("LLM_CONTEXT_WINDOW"), Setting.llm_context_window)
+    def explicit_context_window = Assistant::TokenBudget.explicit_context_window
 
     def batch_size = positive(env("LLM_MAX_ITEMS_PER_CALL"), Setting.llm_max_items_per_call) || Ai::Config::Model::DEFAULT_BATCH_SIZE
 
@@ -302,9 +299,11 @@ class Ai::LegacyEnvConfig
       Ai::Transport::Http.same_url?(Ai::Transport::Http.compatible_base(url), Ai::Transport::Http.compatible_base(other))
     end
 
+    # Chat's entries carry the assistant's thinking effort, which Assistant::Responder sends.
     def route_list(feature, models)
       models.map do |model|
-        Ai::Route.new(feature:, model:, prompt: self.class.prompt_for(feature, model.endpoint), json_mode: json_mode_for(feature, model.endpoint))
+        Ai::Route.new(feature:, model:, prompt: self.class.prompt_for(feature, model.endpoint), json_mode: json_mode_for(feature, model.endpoint),
+                      reasoning_effort: (Assistant::TokenBudget.reasoning_effort if feature == :chat && !model.endpoint.agent?))
       end
     end
 

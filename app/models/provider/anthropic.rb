@@ -84,7 +84,8 @@ class Provider::Anthropic < Provider
     previous_response_id: nil,
     session_id: nil,
     user_identifier: nil,
-    family: nil
+    family: nil,
+    reasoning_effort: nil
   )
     with_provider_response do
       chat_config = ChatConfig.new(

@@ -136,7 +136,8 @@ class Assistant::Responder
           previous_response_id: previous_response_id,
           session_id: chat_session_id,
           user_identifier: chat_user_identifier,
-          family: message.chat&.user&.family
+          family: message.chat&.user&.family,
+          reasoning_effort: reasoning_effort
         )
       end
 
@@ -167,6 +168,12 @@ class Assistant::Responder
 
     def chat
       @chat ||= message.chat
+    end
+
+    def reasoning_effort
+      return @reasoning_effort if defined?(@reasoning_effort)
+
+      @reasoning_effort = Assistant::TokenBudget.reasoning_effort
     end
 
     def chat_endpoint
