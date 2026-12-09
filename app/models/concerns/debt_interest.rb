@@ -22,6 +22,10 @@ module DebtInterest
                              allow_nil: true
     validates :interest_day, presence: true, if: :interest_paid
     validate :yearly_rate_present_for_interest, if: :interest_paid
+
+    # A change to how interest is paid, the rate or the day reaches the
+    # Interest bill here; a change to the balance, after the account's sync.
+    after_commit :refresh_interest_bill, on: %i[create update]
   end
 
   class_methods do
@@ -96,6 +100,10 @@ module DebtInterest
 
     this_month = interest_date_in(as_of)
     this_month >= as_of ? this_month : interest_date_in(as_of.next_month)
+  end
+
+  def refresh_interest_bill
+    DebtInterest::Bill.refresh(self)
   end
 
   private
