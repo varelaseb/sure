@@ -1,0 +1,186 @@
+require "test_helper"
+
+# A synthetic collection, as a person or an agent gathers it outside Sure,
+# brought in through an import session: the collection file, then two monthly
+# card extracts that overlap on one transaction (docs/specs/data-ingest.spec.html).
+class ImportSession::CollectionTest < ActiveSupport::TestCase
+  CHUNKS = %w[collection.ndjson card_2026_10.ndjson card_2026_11.ndjson].freeze
+
+  COLLECTED_ACCOUNTS = {
+    "Maple Test Chequing" => [ "CAD", "4350.00" ],
+    "Andes Test Ahorros" => [ "COP", "5200000.00" ],
+    "Harbor Test Checking" => [ "USD", "2750.00" ],
+    "Maple Test Visa" => [ "CAD", "640.00" ],
+    "Harbor Test Car Loan" => [ "USD", "12000.00" ],
+    "Test Revenue Agency Balance Owing" => [ "CAD", "1800.00" ],
+    "Loan to Sam Example" => [ "USD", "1500.00" ]
+  }.freeze
+  NOTHING_IMPORTED = { "accounts" => 0, "entries" => 0, "recurring_transactions" => 0, "transfers" => 0 }.freeze
+
+  setup do
+    @family = families(:empty)
+  end
+
+  test "dry run counts each kind of record and imports none of them" do
+    session = start_session(client_session_id: "collection-dry-run")
+
+    results = session.imports.ordered_by_sequence.map(&:sure_preflight)
+
+    results.each { |result| assert result.valid?, result.error_message }
+    collection, october_card, november_card = results.map { |result| result.stats[:entity_counts] }
+    assert_equal 7, collection[:accounts]
+    assert_equal 11, collection[:valuations]
+    assert_equal 4, collection[:balances]
+    assert_equal 5, collection[:recurring_transactions]
+    assert_equal 9, collection[:transactions]
+    assert_equal 1, collection[:transfers]
+    assert_equal 3, october_card[:transactions]
+    assert_equal 2, november_card[:transactions]
+    assert session.reload.pending?
+    assert_equal NOTHING_IMPORTED, collected_record_counts
+  end
+
+  test "dry run names the invalid record and nothing is imported" do
+    session = @family.import_sessions.create!(client_session_id: "collection-invalid")
+    content = read_chunk("collection.ndjson") + file_fixture("data_ingest/invalid_record.ndjson").read
+    session.attach_chunk!(sequence: 1, content: content, filename: "collection.ndjson", content_type: "application/x-ndjson")
+    invalid_line = content.lines.size
+
+    result = session.imports.first.sure_preflight
+
+    assert_not result.valid?
+    assert_equal [ "Line #{invalid_line} Transaction is missing required field(s): amount." ], result.error_messages
+    assert_equal NOTHING_IMPORTED, collected_record_counts
+  end
+
+  test "publish creates every collected account in its own currency with its collected balance" do
+    session = publish_collection
+
+    assert session.complete?, session.error_details.inspect
+    assert_equal COLLECTED_ACCOUNTS.keys.sort, @family.accounts.pluck(:name).sort
+    assert_collected_balances
+
+    # The family sync the publish queued works balances out from the opening
+    # anchors and the transactions, and lands on the same current balances.
+    @family.accounts.each { |account| materialize_balances(account) }
+    assert_collected_balances
+  end
+
+  test "publishing the same collection again under the same session id imports each transaction once" do
+    first = publish_collection(client_session_id: "collection-2026-11")
+    published_counts = collected_record_counts
+
+    second = publish_collection(client_session_id: "collection-2026-11")
+
+    assert_equal first, second
+    assert second.complete?
+    assert_equal published_counts, collected_record_counts
+    external_ids = @family.entries.where(entryable_type: "Transaction").pluck(:external_id)
+    assert_equal 13, external_ids.size
+    assert_equal external_ids.uniq, external_ids
+    card = @family.accounts.find_by!(name: "Maple Test Visa")
+    assert_equal 1, card.entries.where(external_id: "Transaction:card-tx-3").count
+    assert_equal 640, card.balance
+  end
+
+  test "reverting the import removes every collected account" do
+    session = publish_collection
+
+    session.imports.each(&:revert)
+
+    assert_empty @family.accounts.where(name: COLLECTED_ACCOUNTS.keys)
+    assert_equal 0, @family.entries.count
+  end
+
+  test "statement coverage shows the agreeing month covered and the other mismatched" do
+    publish_collection
+    chequing = @family.accounts.find_by!(name: "Maple Test Chequing")
+    materialize_balances(chequing)
+
+    october = upload_statement(chequing, "maple_chequing_2026_10.pdf")
+    november = upload_statement(chequing, "maple_chequing_2026_11.pdf")
+    assert_equal [ Date.new(2026, 10, 1), Date.new(2026, 10, 31), BigDecimal("2450"), BigDecimal("3150") ],
+                 [ october.period_start_on, october.period_end_on, october.opening_balance, october.closing_balance ]
+    assert_equal [ Date.new(2026, 11, 1), Date.new(2026, 11, 30), BigDecimal("3150"), BigDecimal("4530") ],
+                 [ november.period_start_on, november.period_end_on, november.opening_balance, november.closing_balance ]
+
+    coverage = AccountStatement::Coverage.new(chequing, start_month: Date.new(2026, 10, 1), end_month: Date.new(2026, 11, 1))
+    statuses = coverage.months.to_h { |month| [ month.date, month.status ] }
+
+    assert_equal({ Date.new(2026, 10, 1) => "covered", Date.new(2026, 11, 1) => "mismatched" }, statuses)
+  end
+
+  test "the CAD to COP pair shows as one transfer between those accounts" do
+    publish_collection
+    chequing = @family.accounts.find_by!(name: "Maple Test Chequing")
+    ahorros = @family.accounts.find_by!(name: "Andes Test Ahorros")
+    outflow = chequing.entries.find_by!(external_id: "Transaction:tx-cad-to-cop").entryable
+    inflow = ahorros.entries.find_by!(external_id: "Transaction:tx-cop-from-cad").entryable
+
+    transfer = outflow.transfer
+
+    assert transfer.confirmed?
+    assert_equal transfer, inflow.transfer
+    assert_equal [ chequing, ahorros ], [ transfer.from_account, transfer.to_account ]
+    assert_equal [ "funds_movement", "funds_movement" ], [ outflow.reload.kind, inflow.reload.kind ]
+  end
+
+  private
+    def read_chunk(name)
+      file_fixture("data_ingest/#{name}").read
+    end
+
+    def start_session(client_session_id:)
+      session = ImportSession.create_or_find_for!(
+        family: @family,
+        import_type: "SureImport",
+        client_session_id: client_session_id,
+        expected_chunks: CHUNKS.size
+      )
+      CHUNKS.each.with_index(1) do |name, sequence|
+        session.attach_chunk!(
+          sequence: sequence,
+          client_chunk_id: name,
+          content: read_chunk(name),
+          filename: name,
+          content_type: "application/x-ndjson"
+        )
+      end
+      session
+    end
+
+    def publish_collection(client_session_id: "collection-2026-11")
+      session = start_session(client_session_id: client_session_id)
+      session.publish
+      session.reload
+    end
+
+    # What a manual account's sync does to its balances.
+    def materialize_balances(account)
+      Balance::Materializer.new(account, strategy: :forward).materialize_balances
+    end
+
+    def assert_collected_balances
+      COLLECTED_ACCOUNTS.each do |name, (currency, balance)|
+        account = @family.accounts.find_by!(name: name)
+        assert_equal [ currency, BigDecimal(balance) ], [ account.currency, account.balance ], name
+      end
+    end
+
+    def upload_statement(account, filename)
+      AccountStatement.create_from_upload!(
+        family: @family,
+        account: account,
+        file: Rack::Test::UploadedFile.new(file_fixture("data_ingest/#{filename}"), "application/pdf", true, original_filename: filename)
+      )
+    end
+
+    def collected_record_counts
+      {
+        "accounts" => @family.accounts.count,
+        "entries" => @family.entries.count,
+        "recurring_transactions" => @family.recurring_transactions.count,
+        "transfers" => Transfer.joins(inflow_transaction: { entry: :account }).where(accounts: { family_id: @family.id }).count
+      }
+    end
+end

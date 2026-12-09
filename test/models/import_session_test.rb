@@ -433,6 +433,29 @@ class ImportSessionTest < ActiveSupport::TestCase
     end
   end
 
+  test "a published session answers a re-sent chunk with the stored one and refuses any other" do
+    session = @family.import_sessions.create!(expected_chunks: 2)
+    content = build_ndjson(entity_records)
+    stored = session.attach_chunk!(sequence: 1, client_chunk_id: "entities", content: content, filename: "entities.ndjson", content_type: "application/x-ndjson")
+    session.update!(status: :complete)
+
+    assert_no_difference -> { session.imports.count } do
+      resent = session.attach_chunk!(sequence: 1, client_chunk_id: "entities", content: content, filename: "entities.ndjson", content_type: "application/x-ndjson")
+      assert_equal stored, resent
+    end
+
+    [
+      { sequence: 1, client_chunk_id: "entities", content: build_ndjson(transaction_records) },
+      { sequence: 1, client_chunk_id: "other", content: content },
+      { sequence: 2, client_chunk_id: "transactions", content: build_ndjson(transaction_records) }
+    ].each do |chunk|
+      error = assert_raises(ImportSession::ConflictError) do
+        session.attach_chunk!(**chunk, filename: "chunk.ndjson", content_type: "application/x-ndjson")
+      end
+      assert_equal "cannot add chunks after publishing starts", error.message
+    end
+  end
+
   test "chunk upload repairs incomplete existing chunk before accepting retry" do
     session = @family.import_sessions.create!
     content = build_ndjson(transaction_records)

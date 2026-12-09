@@ -160,7 +160,12 @@ class ImportSession < ApplicationRecord
     chunk_needs_finalization = false
 
     chunk = with_lock do
-      raise ConflictError, "cannot add chunks after publishing starts" unless pending? || failed?
+      unless pending? || failed?
+        stored = stored_chunk_matching(sequence: sequence, client_chunk_id: normalized_client_chunk_id, checksum: checksum)
+        raise ConflictError, "cannot add chunks after publishing starts" unless stored
+
+        next stored
+      end
 
       existing = existing_chunk_for!(
         sequence: sequence,
@@ -313,6 +318,17 @@ class ImportSession < ApplicationRecord
       Rails.logger.error(
         "ImportSession family sync enqueue failed import_session_id=#{id} exception=#{error.class}"
       )
+    end
+
+    # A re-run of a session that is already publishing or published sends its
+    # chunks again. Each one already stored is answered with that chunk, left
+    # untouched, so the re-run goes on to publish, which imports nothing twice.
+    def stored_chunk_matching(sequence:, client_chunk_id:, checksum:)
+      chunk = imports.find_by(sequence: sequence)
+      return unless chunk&.checksum == checksum
+      return if client_chunk_id.present? && chunk.client_chunk_id.present? && chunk.client_chunk_id != client_chunk_id
+
+      chunk
     end
 
     def existing_chunk_for!(sequence:, client_chunk_id:, checksum:)
