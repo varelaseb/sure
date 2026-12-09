@@ -88,7 +88,7 @@ ca:
         access_token_placeholder: Introdueix aquí el teu token d'accés
         budget_description: S'aplica a totes les crides d'LLM — historial de xat, autocategorització, detecció de comerç i processament de PDF. Els valors predeterminats són conservadors per a models locals amb context reduït. Augmenta'ls per a models al núvol amb finestres de context més grans.
         budget_heading: Pressupost de tokens
-        context_window_help: 'Tokens totals que el model acceptarà. Per defecte: 2048 — puja a 8192+ per a OpenAI al núvol o models locals amb context gran.'
+        context_window_help: "Tokens totals que el model acceptarà. Si es deixa buit: 2.048 per a un endpoint en aquest servidor o la seva xarxa local, 128.000 per a qualsevol altre."
         context_window_label: Finestra de context (opcional)
         description: Introdueix el token d'accés i, opcionalment, configura un proveïdor compatible amb OpenAI personalitzat
         env_configured_message: Configurat correctament mitjançant variables d'entorn.

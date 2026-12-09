@@ -196,9 +196,9 @@ nb:
         json_mode_json_object: JSON Object
         json_mode_help: Streng modus fungerer best med resonneringsmodeller (qwen-thinking, deepseek-reasoner). Ingen fungerer best med standardmodeller (llama, mistral, gpt-oss).
         budget_heading: Tokengrenser
-        budget_description: Gjelder OpenAI-kompatible kall (chat, automatisk kategorisering, forhandlergjenkjenning og PDF-behandling). Standardverdiene er forsiktige, tilpasset lokale modeller med lite kontekstvindu. Øk dem for skymodeller med større kontekstvinduer.
+        budget_description: "Gjelder OpenAI-kompatible kall (chat, automatisk kategorisering, forhandlergjenkjenning og PDF-behandling). Kontekstvinduet bestemmer også størrelsen på Anthropic-chathistorikken."
         context_window_label: Kontekstvindu (valgfritt)
-        context_window_help: 'Totalt antall tokens modellen tar imot. Standard: 2048 – øk til 8192+ for OpenAI i skyen eller lokale modeller med stort kontekstvindu.'
+        context_window_help: "Totalt antall tokens modellen tar imot. Når tom: 2 048 for et endepunkt på denne serveren eller dens lokale nett, 128 000 for alle andre."
         max_response_tokens_label: Maks svartokens (valgfritt)
         max_response_tokens_help: 'Tokens som reserveres til modellens svar. Standard: 512. Senk for å gi plass til lengre historikk.'
         timeout_heading: Tidsavbrudd

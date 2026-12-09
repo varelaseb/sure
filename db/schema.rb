@@ -449,6 +449,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_230000) do
   create_table "chats", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.jsonb "error"
+    t.text "history_summary"
+    t.datetime "history_summary_through"
     t.string "instructions"
     t.string "latest_assistant_response_id"
     t.string "title", null: false
