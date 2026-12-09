@@ -84,7 +84,7 @@
 <tr data-anchor="need-reconcile"><td>History reconciles against balances</td><td>Account statements: each statement's opening and closing balance checked against the account's balances, the statement coverage marking each month covered, missing, or mismatched</td><td>None</td></tr>
 <tr data-anchor="need-currency"><td>Native CAD, COP, and USD</td><td>Each account in its own currency, totals in the family currency through exchange rates</td><td>None</td></tr>
 <tr data-anchor="need-categorize"><td>AI categorization</td><td>A family rule whose action is Auto-categorize transactions with AI, applied after each ingest</td><td>None</td></tr>
-<tr data-anchor="need-transfers"><td>Internal transfer detection, across currencies</td><td>Automatic transfer matching after each sync, within an exchange-rate tolerance, with the Transfer? hint for near matches</td><td>None</td></tr>
+<tr data-anchor="need-transfers"><td>Internal transfer detection, across currencies</td><td>A Transfer record in the collection for each pair the collector knows, cross-currency ones always, since automatic matching after each sync pairs imported accounts within one currency only; the Transfer? hint offers near matches</td><td>None</td></tr>
 <tr data-anchor="need-business"><td>Personal or business classification</td><td>A Business tag on business transactions</td><td><a href="#ext-business">Extension: AI tags business spending</a></td></tr>
 <tr data-anchor="need-review"><td>A review queue for material ambiguities, never blocking ingest</td><td>A Needs review tag, and the transactions list filtered by it</td><td><a href="#ext-review">Extension: AI tags material ambiguities</a></td></tr>
 <tr data-anchor="need-mcp"><td>MCP with ChatGPT</td><td>Sure's MCP endpoint and its OAuth sign-in, which ChatGPT connects to as a connector</td><td>None</td></tr>
@@ -99,7 +99,7 @@
 <h2 data-anchor="flow-heading">How a collection comes in</h2>
 </div>
 <ol data-anchor="flow-steps">
-<li data-anchor="flow-convert">Whoever holds the collected records writes them as Sure import NDJSON, one file per source or one for all, each record carrying its source's own id; it runs against production only.</li>
+<li data-anchor="flow-convert">Whoever holds the collected records writes them as Sure import NDJSON, one file per source or one for all, each record carrying its source's own id and each known transfer pair as a Transfer record; it runs against production only.</li>
 <li data-anchor="flow-dry-run">The import session's dry run validates every record and counts what would be created; a run with any invalid record stops there and imports nothing.</li>
 <li data-anchor="flow-publish">Publishing imports the records; running the same session again imports nothing twice, and a published import can be reverted whole.</li>
 <li data-anchor="flow-statements">Each collected statement is uploaded as an account statement, so its month reconciles against the account's balances.</li>
