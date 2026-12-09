@@ -55,6 +55,50 @@ class BalanceSheetTest < ActiveSupport::TestCase
     assert_equal 57000, BalanceSheet.new(@family).net_worth
   end
 
+  # docs/specs/currency-conversion.spec.html#formula-rule
+  test "a COP account counts in a CAD family's net worth at market divided by 1.1" do
+    ExchangeRate.stubs(:provider).returns(nil)
+    @family.update!(currency: "CAD")
+    ExchangeRate.create!(from_currency: "COP", to_currency: "CAD", date: Date.current, rate: BigDecimal("0.00040706"))
+    create_account(balance: 1_000_000, currency: "COP", accountable: Depository.new)
+
+    assert_in_delta 407.06 / 1.1, BalanceSheet.new(@family).net_worth, 0.005
+  end
+
+  test "a CAD account counts in a COP family's net worth at market divided by 1.1" do
+    ExchangeRate.stubs(:provider).returns(nil)
+    @family.update!(currency: "COP")
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: BigDecimal("2456.64"))
+    create_account(balance: 1, currency: "CAD", accountable: Depository.new)
+
+    assert_in_delta 2233.31, BalanceSheet.new(@family).net_worth, 0.005
+  end
+
+  test "a USD account counts in a CAD family's net worth at market" do
+    ExchangeRate.stubs(:provider).returns(nil)
+    @family.update!(currency: "CAD")
+    ExchangeRate.create!(from_currency: "USD", to_currency: "CAD", date: Date.current, rate: BigDecimal("1.37"))
+    create_account(balance: 100, currency: "USD", accountable: Depository.new)
+
+    assert_equal 137, BalanceSheet.new(@family).net_worth
+  end
+
+  test "the net worth chart's point for today equals net worth across CAD and COP" do
+    ExchangeRate.stubs(:provider).returns(nil)
+    @family.update!(currency: "CAD")
+    ExchangeRate.create!(from_currency: "COP", to_currency: "CAD", date: Date.current, rate: BigDecimal("0.00040706"))
+    cad = create_account(balance: 500, currency: "CAD", accountable: Depository.new)
+    cop = create_account(balance: 1_000_000, currency: "COP", accountable: Depository.new)
+    create_balance(account: cad, date: Date.current, balance: 500)
+    create_balance(account: cop, date: Date.current, balance: 1_000_000)
+
+    period = Period.custom(start_date: Date.current - 1.day, end_date: Date.current)
+    today = BalanceSheet.new(@family).net_worth_series(period: period).values.index_by(&:date).fetch(Date.current)
+
+    assert_in_delta 500 + 407.06 / 1.1, BalanceSheet.new(@family).net_worth, 0.005
+    assert_equal BalanceSheet.new(@family).net_worth.round(2), today.value.amount.round(2)
+  end
+
   test "disabled accounts do not affect totals" do
     create_account(balance: 1000, accountable: CreditCard.new)
     create_account(balance: 10000, accountable: Depository.new)

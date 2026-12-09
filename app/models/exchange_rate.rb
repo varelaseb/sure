@@ -5,7 +5,36 @@ class ExchangeRate < ApplicationRecord
   # currency. Those keys follow entries and syncs, not the conversion rule, so
   # a change to the rule bumps this or old figures outlive the deploy.
   # "fx2": a missing rate leaves an amount out rather than counting it at 1.
-  CONVERSION_CACHE_VERSION = "fx2"
+  # "fx3": CAD/COP converts at Sure's rate (.sure_rate).
+  CONVERSION_CACHE_VERSION = "fx3"
+
+  # Between these currencies, in either direction, Sure counts the currency it
+  # converts into as stronger than market by DISADVANTAGE
+  # (docs/specs/currency-conversion.spec.html#formula-rule).
+  DISADVANTAGED_CURRENCIES = %w[CAD COP].freeze
+  DISADVANTAGE = BigDecimal("1.1")
+
+  # The rate a conversion Sure looks up uses: the stored market rate, divided
+  # by DISADVANTAGE between DISADVANTAGED_CURRENCIES. Stored rows stay market,
+  # so every lookup applies this as it reads, never a caller. A rate typed by
+  # the user or given by a provider for one amount is not looked up and never
+  # passes through here.
+  def self.sure_rate(market_rate, from:, to:)
+    return market_rate if market_rate.nil? || !disadvantaged?(from, to)
+
+    market_rate.to_d / DISADVANTAGE
+  end
+
+  # .sure_rate in SQL. Arguments are SQL expressions (column names or named
+  # binds), as for .rate_sql. A NULL market rate stays NULL.
+  def self.sure_rate_sql(market_rate, from:, to:)
+    currencies = DISADVANTAGED_CURRENCIES.map { |currency| connection.quote(currency) }.join(", ")
+    "((#{market_rate}) / CASE WHEN #{from} <> #{to} AND #{from} IN (#{currencies}) AND #{to} IN (#{currencies}) THEN #{DISADVANTAGE.to_s("F")} ELSE 1 END)"
+  end
+
+  def self.disadvantaged?(from, to)
+    from != to && DISADVANTAGED_CURRENCIES.include?(from) && DISADVANTAGED_CURRENCIES.include?(to)
+  end
 
   validates :from_currency, :to_currency, :date, :rate, presence: true
   validates :date, uniqueness: { scope: %i[from_currency to_currency] }

@@ -243,7 +243,7 @@ class Portfolio::RealizedGains
 
       wanted.each_with_object({}) do |(from, date), rates|
         nearest = stored[from]&.find { |rate| rate.date <= date && rate.date >= date - lookback }
-        rates[[ from, date ]] = nearest.rate if nearest
+        rates[[ from, date ]] = ExchangeRate.sure_rate(nearest.rate, from: from, to: currency) if nearest
       end
     end
 
