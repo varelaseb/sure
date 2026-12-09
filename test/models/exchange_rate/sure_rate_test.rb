@@ -1,0 +1,81 @@
+require "test_helper"
+require "ostruct"
+
+# docs/specs/currency-conversion.spec.html#formula-rule
+class ExchangeRate::SureRateTest < ActiveSupport::TestCase
+  include ProviderTestHelper
+
+  CAD_COP = BigDecimal("2456.64")
+  COP_CAD = BigDecimal("0.00040706")
+
+  setup do
+    ExchangeRate.stubs(:provider).returns(nil)
+  end
+
+  test "between CAD and COP, either direction, Sure's rate is market divided by 1.1" do
+    assert_equal CAD_COP / BigDecimal("1.1"), ExchangeRate.sure_rate(CAD_COP, from: "CAD", to: "COP")
+    assert_equal COP_CAD / BigDecimal("1.1"), ExchangeRate.sure_rate(COP_CAD, from: "COP", to: "CAD")
+  end
+
+  test "every other pair converts at market" do
+    assert_equal BigDecimal("1.37"), ExchangeRate.sure_rate(BigDecimal("1.37"), from: "USD", to: "CAD")
+    assert_equal BigDecimal("4100"), ExchangeRate.sure_rate(BigDecimal("4100"), from: "USD", to: "COP")
+    assert_equal 1, ExchangeRate.sure_rate(1, from: "CAD", to: "CAD")
+    assert_nil ExchangeRate.sure_rate(nil, from: "CAD", to: "COP")
+  end
+
+  test "rates_for and find_stored_rate read Sure's rate while the stored row stays market" do
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: CAD_COP)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "COP", date: Date.current, rate: 4100)
+
+    rates = ExchangeRate.rates_for(%w[CAD USD], to: "COP")
+
+    assert_in_delta 2233.3091, rates["CAD"], 0.0001
+    assert_equal 4100, rates["USD"]
+    assert_in_delta 2233.3091, ExchangeRate.find_stored_rate(from: "CAD", to: "COP").rate, 0.0001
+    assert_equal CAD_COP, ExchangeRate.find_by!(from_currency: "CAD", to_currency: "COP").rate
+  end
+
+  test "find_or_fetch_rate stores the provider's market rate and returns Sure's" do
+    provider = mock
+    ExchangeRate.stubs(:provider).returns(provider)
+    provider.expects(:fetch_exchange_rate).with(from: "COP", to: "CAD", date: Date.current).returns(
+      provider_success_response(Provider::ExchangeRateConcept::Rate.new(date: Date.current, from: "COP", to: "CAD", rate: COP_CAD))
+    )
+
+    rate = ExchangeRate.find_or_fetch_rate(from: "COP", to: "CAD")
+
+    assert_in_delta 370.05, (rate.rate * 1_000_000).round(2), 0.001
+    assert_equal COP_CAD, ExchangeRate.find_by!(from_currency: "COP", to_currency: "CAD").rate
+    assert_in_delta 370.05, (ExchangeRate.find_or_fetch_rate(from: "COP", to: "CAD").rate * 1_000_000).round(2), 0.001
+  end
+
+  test "Money#exchange_to converts CAD to COP at Sure's rate but keeps a typed rate" do
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: CAD_COP)
+
+    assert_in_delta 2233.31, Money.new(1, "CAD").exchange_to("COP").amount, 0.005
+    assert_equal 2400, Money.new(1, "CAD").exchange_to("COP", custom_rate: 2400).amount
+  end
+
+  test "the SQL lookups agree with the Ruby ones" do
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: CAD_COP)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "COP", date: Date.current, rate: 4100)
+
+    sql = ->(from) { ExchangeRate.connection.select_value("SELECT #{ExchangeRate.rate_sql(from: "'#{from}'", to: "'COP'", on: "CURRENT_DATE")}").to_d }
+    entry_sql = ->(from) { ExchangeRate.connection.select_value("SELECT #{Portfolio::DailyReturns.entry_rate_lookup("'#{from}'", "CURRENT_DATE", to: "'COP'")}").to_d }
+
+    assert_in_delta ExchangeRate.rates_for([ "CAD" ], to: "COP")["CAD"], sql.call("CAD"), 1e-9
+    assert_in_delta ExchangeRate.rates_for([ "CAD" ], to: "COP")["CAD"], entry_sql.call("CAD"), 1e-9
+    assert_equal 4100, sql.call("USD")
+    assert_equal 4100, entry_sql.call("USD")
+    assert_equal 1, sql.call("COP")
+  end
+
+  test "a disposal's proceeds convert at Sure's rate" do
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: CAD_COP)
+    trade = Trade.new(currency: "CAD")
+    trade.stubs(:entry).returns(OpenStruct.new(date: Date.current))
+
+    assert_in_delta CAD_COP / BigDecimal("1.1"), trade.send(:exchange_rate_on_entry_date, "CAD", "COP"), 1e-9
+  end
+end

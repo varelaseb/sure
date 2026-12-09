@@ -255,6 +255,26 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
     assert_equal "EUR", inflow.entry.currency
   end
 
+  # docs/specs/currency-conversion.spec.html#where-given-rate
+  test "a rate typed for a CAD to COP transfer stays as typed" do
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: @date, rate: 2456.64)
+    cad_account = @family.accounts.create!(name: "CAD Account", balance: 1000, currency: "CAD", accountable: Depository.new)
+    cop_account = @family.accounts.create!(name: "COP Account", balance: 0, currency: "COP", accountable: Depository.new)
+
+    transfer = Transfer::Creator.new(
+      family: @family,
+      source_account_id: cad_account.id,
+      destination_account_id: cop_account.id,
+      date: @date,
+      amount: 100,
+      exchange_rate: 2400
+    ).create
+
+    assert transfer.persisted?
+    assert_equal(-240_000, transfer.inflow_transaction.entry.amount)
+    assert_equal "COP", transfer.inflow_transaction.entry.currency
+  end
+
   test "falls back to fetched exchange rate when custom rate not provided" do
     # Create accounts with different currencies
     usd_account = @family.accounts.create!(name: "USD Account", balance: 1000, currency: "USD", accountable: Depository.new)

@@ -150,7 +150,8 @@ class Holding < ApplicationRecord
     end.uniq.reject { |from, to, _| from == to }
 
     ExchangeRate.where(from_currency: wanted.map(&:first).uniq, to_currency: wanted.map(&:second).uniq, date: wanted.map(&:third).uniq)
-      .pluck(:from_currency, :to_currency, :date, :rate).to_h { |from, to, date, rate| [ [ from, to, date ], rate ] }
+      .pluck(:from_currency, :to_currency, :date, :rate)
+      .to_h { |from, to, date, rate| [ [ from, to, date ], ExchangeRate.sure_rate(rate, from: from, to: to) ] }
   end
   private_class_method :lot_rates
 
@@ -284,9 +285,11 @@ class Holding < ApplicationRecord
                                 THEN (trades.extra->>'exchange_rate')::numeric END
       END
     SQL
-    rate = "CASE WHEN #{holding_currency} = #{account_currency} THEN COALESCE(#{own_rate}, exchange_rates.rate) ELSE exchange_rates.rate END"
+    stored_rate = ExchangeRate.sure_rate_sql("exchange_rates.rate", from: "trades.currency", to: holding_currency)
+    rate = "CASE WHEN #{holding_currency} = #{account_currency} THEN COALESCE(#{own_rate}, #{stored_rate}) ELSE #{stored_rate} END"
     factor = "CASE WHEN trades.currency <> #{holding_currency} THEN CASE WHEN #{rate} > 0 THEN #{rate} END ELSE 1 END"
-    lot_factor = "CASE WHEN #{holding_currency} = #{account_currency} THEN 1 WHEN lot_rates.rate > 0 THEN lot_rates.rate END"
+    lot_rate = ExchangeRate.sure_rate_sql("lot_rates.rate", from: account_currency, to: holding_currency)
+    lot_factor = "CASE WHEN #{holding_currency} = #{account_currency} THEN 1 WHEN lot_rates.rate > 0 THEN #{lot_rate} END"
     unit_cost = <<~SQL.squish
       CASE
         WHEN lots.id IS NOT NULL THEN lots.manual_total_cost / trades.qty * #{lot_factor}
