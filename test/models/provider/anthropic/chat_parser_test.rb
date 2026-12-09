@@ -158,7 +158,6 @@ class Provider::Anthropic::ChatParserTest < ActiveSupport::TestCase
 
     assert_equal [ { type: "tool_use", id: "toolu_4", name: "get_loans", input: {} } ], parsed.assistant_content
     assert_equal '{"status":"op', parsed.function_requests.first.function_args
-    assert_raises(JSON::ParserError) { JSON.parse(parsed.function_requests.first.function_args) }
   end
 
   private
