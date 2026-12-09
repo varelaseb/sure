@@ -21,3 +21,36 @@ inactive_subscription:
   next_expected_date: <%= 2.months.ago.to_date %>
   status: inactive
   occurrence_count: 2
+
+# Cash forecast families' salaries and bills (families.yml), monthly unless a
+# recurrence rule (recurrence_rules.yml) says otherwise.
+<%
+  forecast_series = {
+    forecast_salary: [ :forecast, :forecast_checking, "Salary", -4000, 25 ],
+    forecast_rent: [ :forecast, :forecast_checking, "Rent", 1500, 1 ],
+    forecast_utilities: [ :forecast, :forecast_checking, "Utilities", 200, 15 ],
+    forecast_yearly_salary: [ :forecast_yearly, :forecast_yearly_checking, "Salary", -3000, 10 ],
+    forecast_yearly_tuition: [ :forecast_yearly, :forecast_yearly_checking, "Tuition", 6000, 15 ],
+    forecast_short_salary: [ :forecast_short, :forecast_short_checking, "Salary", -3000, 28 ],
+    forecast_short_rent: [ :forecast_short, :forecast_short_checking, "Rent", 3500, 28 ],
+    forecast_out_of_credit_salary: [ :forecast_out_of_credit, :forecast_out_of_credit_checking, "Salary", -3000, 28 ],
+    forecast_out_of_credit_rent: [ :forecast_out_of_credit, :forecast_out_of_credit_checking, "Rent", 3500, 28 ],
+    forecast_credit_line_salary: [ :forecast_credit_line, :forecast_credit_line_checking, "Salary", -3000, 28 ],
+    forecast_credit_line_rent: [ :forecast_credit_line, :forecast_credit_line_checking, "Rent", 3500, 28 ]
+  }
+%>
+<% forecast_series.each do |label, (family, account, name, amount, day)| %>
+<%= label %>:
+  family: <%= family %>
+  account: <%= account %>
+  name: <%= name %>
+  amount: <%= amount %>
+  currency: USD
+  bill_type: <%= amount.negative? ? "income" : "bill" %>
+  expected_day_of_month: <%= day %>
+  anchor_date: <%= Date.current.beginning_of_month.advance(months: -1).change(day: day) %>
+  last_occurrence_date: <%= Date.current.beginning_of_month.advance(months: -1).change(day: day) %>
+  next_expected_date: <%= Date.current.beginning_of_month.change(day: day) %>
+  status: active
+  manual: true
+<% end %>

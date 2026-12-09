@@ -99,3 +99,154 @@ crypto:
   accountable_type: Crypto
   accountable: one
   status: active
+
+# Cash forecast families' accounts (families.yml), each owned by its family's admin.
+forecast_checking:
+  family: forecast
+  owner: forecast
+  name: Forecast Checking
+  balance: 3000
+  currency: USD
+  accountable_type: Depository
+  accountable: forecast_checking
+  status: active
+
+forecast_savings:
+  family: forecast
+  owner: forecast
+  name: Forecast Savings
+  balance: 2000
+  currency: USD
+  accountable_type: Depository
+  accountable: forecast_savings
+  status: active
+
+forecast_yearly_checking:
+  family: forecast_yearly
+  owner: forecast_yearly
+  name: Yearly Bill Checking
+  balance: 5000
+  currency: USD
+  accountable_type: Depository
+  accountable: forecast_yearly_checking
+  status: active
+
+forecast_not_cash_checking:
+  family: forecast_not_cash
+  owner: forecast_not_cash
+  name: Not Cash Checking
+  balance: 2500
+  currency: USD
+  accountable_type: Depository
+  accountable: forecast_not_cash_checking
+  status: active
+
+forecast_not_cash_card:
+  family: forecast_not_cash
+  owner: forecast_not_cash
+  name: Not Cash Card
+  balance: 800
+  currency: USD
+  accountable_type: CreditCard
+  accountable: forecast_not_cash_card
+  status: active
+
+forecast_not_cash_investment:
+  family: forecast_not_cash
+  owner: forecast_not_cash
+  name: Not Cash Brokerage
+  balance: 10000
+  currency: USD
+  accountable_type: Investment
+  accountable: forecast_not_cash_investment
+  status: active
+
+forecast_cop_checking:
+  family: forecast_cop
+  owner: forecast_cop
+  name: CAD Chequing
+  balance: 1000
+  currency: CAD
+  accountable_type: Depository
+  accountable: forecast_cop_checking
+  status: active
+
+forecast_cop_savings:
+  family: forecast_cop
+  owner: forecast_cop
+  name: COP Ahorros
+  balance: 4000000
+  currency: COP
+  accountable_type: Depository
+  accountable: forecast_cop_savings
+  status: active
+
+forecast_short_checking:
+  family: forecast_short
+  owner: forecast_short
+  name: Short Checking
+  balance: 1000
+  currency: USD
+  accountable_type: Depository
+  accountable: forecast_short_checking
+  status: active
+
+forecast_short_card:
+  family: forecast_short
+  owner: forecast_short
+  name: Short Card
+  balance: 0
+  currency: USD
+  accountable_type: CreditCard
+  accountable: forecast_short_card
+  status: active
+
+forecast_out_of_credit_checking:
+  family: forecast_out_of_credit
+  owner: forecast_out_of_credit
+  name: Out Of Credit Checking
+  balance: 1000
+  currency: USD
+  accountable_type: Depository
+  accountable: forecast_out_of_credit_checking
+  status: active
+
+forecast_out_of_credit_card:
+  family: forecast_out_of_credit
+  owner: forecast_out_of_credit
+  name: Out Of Credit Card
+  balance: 0
+  currency: USD
+  accountable_type: CreditCard
+  accountable: forecast_out_of_credit_card
+  status: active
+
+forecast_credit_line_checking:
+  family: forecast_credit_line
+  owner: forecast_credit_line
+  name: Line Of Credit Checking
+  balance: 1000
+  currency: USD
+  accountable_type: Depository
+  accountable: forecast_credit_line_checking
+  status: active
+
+forecast_credit_line_loan:
+  family: forecast_credit_line
+  owner: forecast_credit_line
+  name: Home Equity Line
+  balance: 20000
+  currency: USD
+  accountable_type: Loan
+  accountable: forecast_credit_line_loan
+  status: active
+
+forecast_no_cash_investment:
+  family: forecast_no_cash
+  owner: forecast_no_cash
+  name: No Cash Brokerage
+  balance: 10000
+  currency: USD
+  accountable_type: Investment
+  accountable: forecast_no_cash_investment
+  status: active
