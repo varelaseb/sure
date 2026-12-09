@@ -4,13 +4,17 @@
 #
 # On sure-dev:
 #   bin/box-deploy watch [<ref> <repo>]   newest origin/main commit (or <ref> fetched from <repo>):
-#                                         suite, then deploy. Each commit's outcome is kept in
-#                                         outcome-<commit>: its suite runs at most once; SUITE FAILED,
-#                                         DEPLOYED and FAILED are final; only a deploy whose ssh to
-#                                         sure-app failed (exit 255), before or during it, is tried
-#                                         again, deploy alone
-#   bin/box-deploy suite <commit> [<repo>]   full suite on a clean checkout of <commit>, on its own
-#                                         test database (sure_deploy_test), apart from a developer's
+#                                         suite, then deploy; a commit whose tree holds a recorded
+#                                         pass (pass-<tree>) deploys with no second run. Each commit's
+#                                         outcome is kept in outcome-<commit>: its suite runs at most
+#                                         once; SUITE FAILED, DEPLOYED and FAILED are final; only a
+#                                         deploy whose ssh to sure-app failed (exit 255), before or
+#                                         during it, is tried again, deploy alone
+#   bin/box-deploy suite [<commit> [<repo>]]   full suite on a clean checkout of <commit> (default:
+#                                         the current checkout's HEAD, fetched from it), on its own
+#                                         test database (sure_deploy_test), apart from a developer's;
+#                                         a pass is recorded for the commit's tree, so a merge with
+#                                         the same files deploys with no second run
 #   bin/box-deploy deploy <commit> [<repo>]  build and switch on sure-app, no suite
 #   bin/box-deploy owner <email>          create the owner account on sure-app
 #   bin/box-deploy status                 commit serving on sure-app, and the log's tail
@@ -44,6 +48,8 @@ lock() { exec 9>"$STATE/deploy.lock"; flock 9; }
 
 resolve() {
   local ref=$1 from=${2:-}
+  # The fetch runs in the tooling clone, so a local path must be absolute.
+  if [ -d "$from" ]; then from=$(cd "$from" && pwd); fi
   if [ -n "$from" ]; then git -C "$REPO" fetch --quiet "$from" "$ref"; ref=FETCH_HEAD; fi
   git -C "$REPO" rev-parse --verify "$ref^{commit}"
 }
@@ -67,7 +73,16 @@ suite() {
     return 1
   fi
   outcome "$sha" suite-passed
+  passed "$sha" "$sha"
   log "$sha suite passed in $((SECONDS - t0))s: $(command grep -m1 'runs,' "$out" || true)"
+}
+
+# A suite pass is kept per tree, the commit's files, in pass-<tree>, naming the commit that ran it;
+# any commit with that tree needs no second run.
+passed() {
+  local file
+  file=$STATE/pass-$(git -C "$REPO" rev-parse "$1^{tree}")
+  if [ $# -gt 1 ]; then echo "$2" > "$file"; else cat "$file" 2>/dev/null || true; fi
 }
 
 # A commit's outcome: suite-failed, suite-passed (deploy pending), unreached (suite passed, deploy
@@ -131,9 +146,17 @@ deploy() {
 }
 
 release() {
-  local sha=$1
+  local sha=$1 ran
   case $(outcome "$sha") in
-    '') suite "$sha" && deploy "$sha" ;;
+    '')
+      ran=$(passed "$sha")
+      if [ -n "$ran" ]; then
+        outcome "$sha" suite-passed
+        log "$sha suite already passed on its files (tree $(git -C "$REPO" rev-parse "$sha^{tree}")) as $ran: deploying with no second run"
+        deploy "$sha"
+      else
+        suite "$sha" && deploy "$sha"
+      fi ;;
     suite-passed|unreached) deploy "$sha" ;;
     *) return 0 ;;
   esac
@@ -305,7 +328,9 @@ app_status() {
 cmd=${1:-}; shift || true
 case $cmd in
   watch) init; lock; watch "$@" ;;
-  suite) init; lock; suite "$(resolve "$@")" ;;
+  suite)
+    [ $# -gt 0 ] || set -- HEAD "$(git rev-parse --show-toplevel)"
+    init; lock; suite "$(resolve "$@")" ;;
   deploy) init; lock; deploy "$(resolve "$@")" ;;
   owner) app "$APP_TOOL app-owner $(printf '%q' "$1")" ;;
   status) status ;;

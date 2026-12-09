@@ -15,8 +15,9 @@ On sure-dev:
 | What | Where |
 | --- | --- |
 | Commit serving, and the log's tail | `bin/box-deploy status` |
-| Deploy log | `~/.local/share/sure-deploy/deploy.log`: per commit tried, `suite passed` or `SUITE FAILED`, then `DEPLOYED` or `FAILED` (or `NOT DEPLOYED YET` while sure-app is unreachable), a failed boot's last log lines below it |
+| Deploy log | `~/.local/share/sure-deploy/deploy.log`: per commit tried, `suite passed` or `SUITE FAILED`, or `suite already passed on its files ... as <commit>` naming the commit whose run passed, then `DEPLOYED` or `FAILED` (or `NOT DEPLOYED YET` while sure-app is unreachable), a failed boot's last log lines below it |
 | A commit's suite output | `~/.local/share/sure-deploy/suite-<commit>.log` |
+| Suite passes, per tree | `~/.local/share/sure-deploy/pass-<tree>`: the commit whose run passed on that tree |
 | Watcher runs | `journalctl -u sure-box-deploy` |
 
 On sure-app, `~/sure/build.log` holds image build and Compose output.
@@ -28,7 +29,8 @@ after each run ends. It runs `bin/box-deploy watch` from the tooling clone
 `~/.local/share/sure-deploy/repo`: it fetches `origin/main` and releases its
 newest commit alone, by that commit's outcome in
 `~/.local/share/sure-deploy/outcome-<commit>`. The suite runs at most once per
-commit. `SUITE FAILED`, `DEPLOYED` and `FAILED` are final: a commit that ends
+commit, and not at all for a commit whose tree, its files as committed, already
+holds a recorded pass. `SUITE FAILED`, `DEPLOYED` and `FAILED` are final: a commit that ends
 in one is never tried again. Only a deploy whose SSH to sure-app fails (exit
 255, before or during the deploy) is tried again, deploy alone, on each run,
 logged once as `NOT DEPLOYED YET`. A local failure on sure-dev, such as
@@ -42,7 +44,11 @@ A release:
    under the box lock, as the [development guide](../llm-guides/development.md)
    says, on its own test database `sure_deploy_test` (parallel workers add
    `_0`, `_1`, ...), so a developer's `bin/rails test` on `sure_test` can run
-   meanwhile. A failure is logged as `SUITE FAILED` and nothing deploys.
+   meanwhile. A failure is logged as `SUITE FAILED` and nothing deploys. A
+   pass is recorded for the commit's tree (`git rev-parse <commit>^{tree}`) in
+   `pass-<tree>`. A commit whose tree already holds a pass skips this step,
+   logged as `suite already passed on its files`, naming the commit whose run
+   passed; any other tree runs the suite.
 2. Ship: the deploy tooling is copied to sure-app (`~/sure/tooling`) over SSH
    as `deploy`, with the key `~/.ssh/sure-app-deploy`.
 3. Build, on sure-app: `sure-box:<commit>` from the commit's tree, sent as the
@@ -61,6 +67,18 @@ A release:
 clone through the same steps; `bin/box-deploy deploy <commit> [<repo>]` skips
 the suite.
 
+## A lane's final candidate
+
+`bin/box-deploy suite` is the one way the full suite runs on sure-dev for a
+commit. Run from a lane's worktree with no arguments, it fetches that
+checkout's `HEAD` into the tooling clone and runs step 1 on it; uncommitted
+changes are not part of it. `bin/box-deploy suite <commit> [<repo>]` names
+the commit, and the clone to fetch it from. Its pass is recorded for the
+candidate's tree, so when the merge into `main` holds the same files, as a
+merge of a branch already up to date with `main` does, the merged commit
+deploys with no second run. If `main` moved on first, the merged tree differs
+and its suite runs before the deploy.
+
 ## State outside the repository
 
 sure-app, under `~deploy/sure` (mode 0700), and nowhere else: `.env` (0600)
@@ -73,7 +91,7 @@ in the Compose project `sure`'s volumes (`sure_postgres-data`,
 Only Caddy publishes ports, 80 and 443.
 
 sure-dev holds the deploy key and `~/.local/share/sure-deploy` (tooling clone,
-log, suite output) and the suite's `sure_deploy_test` databases, no secret of
+log, suite output, per-commit outcomes, per-tree passes) and the suite's `sure_deploy_test` databases, no secret of
 the app.
 
 ## Access
