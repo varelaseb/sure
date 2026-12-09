@@ -13,9 +13,9 @@
 <header data-anchor="header">
 <h1 data-anchor="title">Debts carry their interest at their rate, on their day</h1>
 <nav data-anchor="breadcrumbs">docs / specs / debt-interest.spec.html</nav>
-<p data-anchor="context">Owns the interest a loan or credit card charges: its rate, the day of the month it is charged, and, for a debt whose interest no bank record brings into Sure, the monthly interest charge Sure adds to its balance.</p>
-<p data-anchor="rule">On a debt's interest day, Sure adds one interest charge to the debt: what it owed that morning times the month's rate. The balance, the payoff, and the cash forecast then include it.</p>
-<p data-anchor="non-goals">No other account type carries interest. No interest is charged for a date before the debt's interest settings were saved. Sure never changes an account's type on its own.</p>
+<p data-anchor="context">Owns the interest a loan or credit card charges: its rate, the day of the month it is due, and how it is paid.</p>
+<p data-anchor="rule">Each month, on a debt's interest day, its interest is what it owes times the month's rate. Interest the owner pays each month is a monthly bill the cash forecast counts, and the debt's balance moves only with its principal; interest nobody pays is added to the balance.</p>
+<p data-anchor="non-goals">No other account type carries interest. No interest is due or added for a date before the debt's interest settings were saved. Sure never changes an account's type on its own.</p>
 <p data-anchor="deploy">Deploy: this spec adds no step of its own; it reaches production as every merge does (<a href="./box-deploy.spec.html#acceptance-deploy">box deploy</a>).</p>
 </header>
 
@@ -35,61 +35,74 @@
 </table>
 </div>
 <p data-anchor="rates-fixed">The rate stays as typed until the owner changes it; a change applies from the next interest day.</p>
-<p data-anchor="rates-payoff">A loan's schedule and payoff use the same month's rate as its interest charge.</p>
+<p data-anchor="rates-payoff">A loan's schedule and payoff use the same month's rate as its interest.</p>
 </div>
 
 <div data-anchor="charge">
 <div class="sec-head">
 <span class="sec-num">02</span>
-<h2 data-anchor="charge-heading">The interest charge</h2>
-<p class="sec-note" data-anchor="charge-note">One charge a month, on the debt's interest day.</p>
+<h2 data-anchor="charge-heading">The month's interest</h2>
+<p class="sec-note" data-anchor="charge-note">One amount a month, due on the debt's interest day.</p>
 </div>
-<p data-anchor="charge-formula"><code>interest = what the debt owed at the start of its interest day x the month's rate</code></p>
-<p data-anchor="charge-gloss">Rounded to the currency's smallest unit, in the debt's own currency, and shown as an Interest transaction dated the interest day, so the balance grows by it.</p>
+<p data-anchor="charge-formula"><code>interest = what the debt owes x the month's rate</code></p>
+<p data-anchor="charge-gloss">Rounded to the currency's smallest unit, in the debt's own currency.</p>
 <p data-anchor="charge-day">An interest day past the month's last day falls on the month's last day.</p>
-<p data-anchor="charge-nothing-owed">A debt that owes nothing, or is in credit, on its interest day gets no charge that month.</p>
-<p data-anchor="charge-once">Each debt gets at most one charge for each month. A charge Sure could not add on the day, for example while it was down, is added once it can, still dated the interest day.</p>
-<p data-anchor="charge-who">Sure adds the charge only to a debt whose setting says Sure adds its interest. A debt whose interest comes into Sure from its bank, through a connection or imported statements, keeps that setting off: its rate and day still show its estimated interest, and Sure adds nothing, so the interest is never counted twice.</p>
+<p data-anchor="charge-nothing-owed">A debt that owes nothing, or is in credit, has no interest that month.</p>
+<p data-anchor="paid-how-lead">Each debt says how its interest is paid, one of three ways:</p>
+<div class="table-scroll">
+<table data-anchor="paid-how">
+<thead><tr><th>Interest is</th><th>For a debt</th><th>What Sure does</th><th>Its balance</th></tr></thead>
+<tbody>
+<tr data-anchor="paid-monthly"><td>Paid each month</td><td>whose interest the owner sends every month, such as a bank debt held for someone else</td><td>Keeps a monthly Interest bill for it, due on its interest day, its amount the debt's current balance times the month's rate, paid from cash and never into the debt</td><td>Moves only when principal is paid or borrowed</td></tr>
+<tr data-anchor="paid-added"><td>Added to the balance</td><td>whose interest nobody pays, so it grows the debt</td><td>Adds one Interest transaction to the debt on its interest day, of what the debt owed at the start of that day times the month's rate</td><td>Grows by each month's interest</td></tr>
+<tr data-anchor="paid-bank"><td>In the bank's records</td><td>whose interest comes into Sure from its bank, through a connection or imported statements</td><td>Adds nothing, so the interest is never counted twice; its overview shows the estimated interest at its rate</td><td>Moves with the bank's records</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="bill-current">Sure keeps the Interest bill's amount current whenever the debt's balance or rate changes, and ends the bill when the debt's interest is no longer paid each month.</p>
+<p data-anchor="added-once">Each debt whose interest is added to the balance gets at most one Interest transaction for each month. One Sure could not add on the day, for example while it was down, is added once it can, still dated the interest day.</p>
 </div>
 
 <div data-anchor="forecast">
 <div class="sec-head">
 <span class="sec-num">03</span>
 <h2 data-anchor="forecast-heading">In the cash forecast</h2>
-<p class="sec-note" data-anchor="forecast-note">The interest is paid from cash each month.</p>
+<p class="sec-note" data-anchor="forecast-note">Interest paid each month is money out.</p>
 </div>
-<p data-anchor="forecast-bill">Each debt Sure adds interest to has a monthly bill named for its interest, due on its interest day, paid into that debt, its amount the interest the debt's current balance would be charged at its rate.</p>
-<p data-anchor="forecast-reading">The <a href="./cash-forecast.spec.html">cash forecast</a> counts that bill as money out as it counts every loan payment, so this spec changes nothing in the forecast.</p>
-<p data-anchor="forecast-bill-life">Sure keeps the bill's amount current after each charge, and ends the bill when the setting is turned off.</p>
+<p data-anchor="forecast-reading">The <a href="./cash-forecast.spec.html">cash forecast</a> counts each Interest bill as money out as it counts every bill, so this spec changes nothing in the forecast. Interest added to a balance, or in the bank's records, moves no cash, so the forecast counts only what the owner pays toward that debt.</p>
 </div>
 
 <section data-spec-section="user-stories" data-anchor="user-stories">
 <h2>User stories</h2>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-charged">As the family's owner paying a bank debt that is not in my name, I see its interest added on the bank's interest day at its rate, so its balance is what the bank would say.</p>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-stated">As the family's owner with COP bank debts, I type each rate the way the bank states it, effective a year, and Sure charges the monthly amount that rate gives.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-budget">As the family's owner who sends the interest on a bank debt held for someone else every month, I see that interest as a monthly bill on the bank's interest day at its rate, so I budget for it, and the debt's balance stays what is still owed.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-charged">As the family's owner with a debt whose interest nobody pays, I see its interest added on its interest day, so its balance shows what it has grown to.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-stated">As the family's owner with COP bank debts, I type each rate the way the bank states it, effective a year, and Sure works out the monthly amount that rate gives.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-own-cards">As the family's owner whose own cards' interest comes in with their statements, I see each card's rate and interest day and its estimated interest, and Sure adds none of its own.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-forecast">As the family's owner, my cash forecast counts the interest I pay each month.</p>
 </section>
 
 <section data-spec-section="acceptance" data-acceptance-scope="debt-interest" data-anchor="acceptance">
 <h2>Acceptance criteria</h2>
-<p data-acceptance-criterion data-anchor="acceptance-set-up" data-story="story-charged story-stated"><span data-acceptance-scenario>Given a family owner with a COP loan with no interest settings (a fixture must be added to provide it), When the owner edits the loan, then types a yearly rate, then picks effective a year (EA), then picks an interest day, then turns on Sure adds the interest, then saves,</span> <span data-acceptance-observable>Then the loan's page shows its rate as that rate EA, its next interest day, and the interest that day would add.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-charge-apr" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a CAD credit card at 24% a year (APR), with an interest day, Sure adds the interest turned on, and a balance owed that the interest day has passed since its settings were saved (a fixture must be added to provide it), When the owner opens the card's transactions,</span> <span data-acceptance-observable>Then one Interest transaction dated the interest day shows, of 2% of what the card owed that day, and the card's balance includes it.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-charge-ea" data-story="story-charged story-stated"><span data-acceptance-scenario>Given a family owner with a COP loan at a rate effective a year (EA), with an interest day, Sure adds the interest turned on, and a balance owed that the interest day has passed since its settings were saved (a fixture must be added to provide it), When the owner opens the loan's transactions,</span> <span data-acceptance-observable>Then one Interest transaction dated the interest day shows, of what the loan owed that day times the month's rate that EA rate gives.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-short-month" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a CAD credit card whose interest day is the 31st, with Sure adds the interest turned on and a balance owed, the 30th of a 30-day month having passed since its settings were saved (a fixture must be added to provide it), When the owner opens the card's transactions,</span> <span data-acceptance-observable>Then that month's Interest transaction is dated the 30th.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-nothing-owed" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a CAD credit card with a rate, an interest day, Sure adds the interest turned on, and nothing owed on an interest day that has passed since its settings were saved (a fixture must be added to provide it), When the owner opens the card's transactions,</span> <span data-acceptance-observable>Then no Interest transaction shows for that month and the balance is zero.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-late-once" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a COP loan with a rate, an interest day, Sure adds the interest turned on, and a balance owed, whose interest day passed while Sure could not add charges (needs an induced failure: the interest job does not run on the interest day), When the owner opens the loan's transactions after Sure runs again,</span> <span data-acceptance-observable>Then exactly one Interest transaction shows for that month, dated the interest day.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-bank-brings" data-story="story-own-cards"><span data-acceptance-scenario>Given a family owner with a COP credit card with a fixed yearly rate, an interest day, Sure adds the interest turned off, and a balance owed (a fixture must be added to provide it), When the owner opens the card's overview,</span> <span data-acceptance-observable>Then the overview shows the card's estimated monthly interest at its rate, and the card's transactions hold no Interest transaction from Sure.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-forecast" data-story="story-forecast"><span data-acceptance-scenario>Given a family owner with a checking account and a COP loan with a rate, an interest day, Sure adds the interest turned on, and a balance owed (a fixture must be added to provide it), When the owner opens Cash forecast,</span> <span data-acceptance-observable>Then each month's money out includes the loan's monthly interest.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-set-up" data-story="story-budget story-stated"><span data-acceptance-scenario>Given a family owner with a COP loan with a balance owed and no interest settings (a fixture must be added to provide it), When the owner edits the loan, then types a yearly rate, then picks effective a year (EA), then picks an interest day, then picks paid each month, then saves,</span> <span data-acceptance-observable>Then the loan's page shows its rate as that rate EA, its next interest day, and the interest due that day.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-bill" data-story="story-budget story-stated"><span data-acceptance-scenario>Given a family owner with a COP loan at a rate effective a year (EA), with an interest day, interest paid each month, and a balance owed (a fixture must be added to provide it), When the owner opens recurring bills,</span> <span data-acceptance-observable>Then the loan's monthly Interest bill shows, due on its interest day, of the loan's balance times the month's rate that EA rate gives.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-bill-balance" data-story="story-budget"><span data-acceptance-scenario>Given a family owner with a CAD credit card at 24% a year (APR), with an interest day, interest paid each month, and a balance owed, the interest day having passed since its settings were saved (a fixture must be added to provide it), When the owner opens the card's transactions,</span> <span data-acceptance-observable>Then the card's balance is the same as when its settings were saved, and no Interest transaction from Sure shows.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-bill-follows" data-story="story-budget"><span data-acceptance-scenario>Given a family owner with a CAD credit card at 24% a year (APR), with an interest day, interest paid each month, and a balance owed (a fixture must be added to provide it), When the owner records a payment of part of the principal from checking to the card, then opens recurring bills,</span> <span data-acceptance-observable>Then the card's Interest bill is 2% of the card's new balance.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-added" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a CAD loan at 24% a year (APR), with an interest day, interest added to the balance, and a balance owed that the interest day has passed since its settings were saved (a fixture must be added to provide it), When the owner opens the loan's transactions,</span> <span data-acceptance-observable>Then one Interest transaction dated the interest day shows, of 2% of what the loan owed that day, and the loan's balance includes it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-added-ea" data-story="story-charged story-stated"><span data-acceptance-scenario>Given a family owner with a COP loan at a rate effective a year (EA), with an interest day, interest added to the balance, and a balance owed that the interest day has passed since its settings were saved (a fixture must be added to provide it), When the owner opens the loan's transactions,</span> <span data-acceptance-observable>Then one Interest transaction dated the interest day shows, of what the loan owed that day times the month's rate that EA rate gives.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-short-month" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a CAD loan whose interest day is the 31st, with interest added to the balance and a balance owed, the 30th of a 30-day month having passed since its settings were saved (a fixture must be added to provide it), When the owner opens the loan's transactions,</span> <span data-acceptance-observable>Then that month's Interest transaction is dated the 30th.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-nothing-owed" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a CAD loan with a rate, an interest day, interest added to the balance, and nothing owed on an interest day that has passed since its settings were saved (a fixture must be added to provide it), When the owner opens the loan's transactions,</span> <span data-acceptance-observable>Then no Interest transaction shows for that month and the balance is zero.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-late-once" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a COP loan with a rate, an interest day, interest added to the balance, and a balance owed, whose interest day passed while Sure could not add interest (needs an induced failure: the interest job does not run on the interest day), When the owner opens the loan's transactions after Sure runs again,</span> <span data-acceptance-observable>Then exactly one Interest transaction shows for that month, dated the interest day.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-bank-brings" data-story="story-own-cards"><span data-acceptance-scenario>Given a family owner with a COP credit card with a rate, an interest day, interest in the bank's records, and a balance owed (a fixture must be added to provide it), When the owner opens the card's overview,</span> <span data-acceptance-observable>Then the overview shows the card's estimated monthly interest at its rate, and the card's transactions hold no Interest transaction from Sure.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-forecast" data-story="story-forecast story-budget"><span data-acceptance-scenario>Given a family owner with a checking account and a COP loan with a rate, an interest day, interest paid each month, and a balance owed (a fixture must be added to provide it), When the owner opens Cash forecast,</span> <span data-acceptance-observable>Then each month's money out includes the loan's Interest bill.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-debt-interest">
-  <span data-boundary-responsibility>Debt interest owns a loan's or card's rate and how it is stated, its interest day, and whether Sure adds its interest; the monthly interest charge; and the interest bill.</span>
-  <span data-boundary-seam>The caller-facing seam is the Interest settings of a loan's and a card's edit form, the Interest transactions on the debt, and the interest bill among the family's recurring bills.</span>
-  <span data-boundary-dependency>Direction is self-contained: debt interest writes to the debt's transactions and recurring bills, and none of them depends on it.</span>
-  <span data-boundary-scope>Observable scope: loans and credit cards with interest settings, their balances, payoffs, and overviews, and the cash forecast through the interest bill; no other account.</span>
+  <span data-boundary-responsibility>Debt interest owns a loan's or card's rate and how it is stated, its interest day, and how its interest is paid; the monthly Interest bill; and the Interest transaction added to a balance.</span>
+  <span data-boundary-seam>The caller-facing seam is the Interest settings of a loan's and a card's edit form, the Interest bill among the family's recurring bills, and the Interest transactions on the debt.</span>
+  <span data-boundary-dependency>Direction is self-contained: debt interest writes to recurring bills and the debt's transactions, and none of them depends on it.</span>
+  <span data-boundary-scope>Observable scope: loans and credit cards with interest settings, their overviews, balances, and payoffs, recurring bills, and the cash forecast through the Interest bill; no other account.</span>
 </p>
 </section>
 
