@@ -1,0 +1,29 @@
+---
+en:
+  debt_interest:
+    rules:
+      fixed: Fixed yearly rate
+      colombia_usury: Colombia's usury rate
+    fields:
+      title: Interest
+      rate: Rate
+      no_rate: None
+      usury_rate: "%{month}: %{rate} EA. Sure updates it each month."
+      usury_rate_pending: Sure reads it once the month's rate is published.
+      interest_day: Interest day
+      added_by_sure: Sure adds the interest
+      added_by_sure_hint: Turn off when your bank's connection or statements bring the interest in.
+    summary:
+      title: Interest
+      rate: Rate
+      fixed_rate: "%{rate} a year"
+      usury_rate: "Colombia's usury rate, %{month}: %{rate} EA"
+      next_interest_day: Next interest day
+      added_by_sure: Sure adds
+      estimated: Estimated interest
+      edit: Edit
+    edit:
+      title: Interest, %{account}
+      save: Save
+    update:
+      success: Interest settings saved

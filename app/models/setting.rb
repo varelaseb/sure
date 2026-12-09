@@ -74,6 +74,10 @@ class Setting < RailsSettings::Base
   # that completed a backfill under an older, narrower version.
   field :encryption_backfill_completed_version, type: :integer, default: 0
 
+  # Colombia's certified usury rate by month, "YYYY-MM" => effective yearly
+  # percent (ColombiaUsuryRate).
+  field :colombia_usury_rates, type: :hash, default: {}
+
   BRAND_FETCH_LOGO_SIZE_STANDARD = 40
   BRAND_FETCH_LOGO_SIZE_HIGH_RES = 120
   # Matches both legacy single-segment URLs (`/apple.com/icon/...`) and

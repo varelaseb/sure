@@ -1,5 +1,8 @@
 class Loan < ApplicationRecord
   include Accountable
+  include DebtInterest
+
+  fixed_yearly_rate_from :interest_rate
 
   SUBTYPES = {
     "mortgage" => { short: "Mortgage", long: "Mortgage" },
