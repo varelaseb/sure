@@ -5,16 +5,18 @@ class Provider::Anthropic::ChatConfig
     functions: [],
     function_results: [],
     tool_choice: nil,
-    conversation_history: [],
-    default_max_tokens: 4096
+    messages: [],
+    default_max_tokens: 4096,
+    reasoning_effort: nil
   )
     @prompt = prompt
     @instructions = instructions
     @functions = functions
     @function_results = function_results
     @tool_choice = tool_choice
-    @conversation_history = conversation_history
+    @messages = messages
     @default_max_tokens = default_max_tokens
+    @reasoning_effort = reasoning_effort
   end
 
   def build_request(model:)
@@ -23,6 +25,17 @@ class Provider::Anthropic::ChatConfig
       max_tokens: @default_max_tokens,
       messages: build_messages
     }
+
+    # Effort in the form the model takes: Claude 4.6 and later think at it with adaptive thinking on
+    # (Sonnet 4.6, the default, thinks not at all without it); Opus 4.5 takes effort alone; any other
+    # model takes no effort and is asked for none. Unset sends neither.
+    case @reasoning_effort && effort_form(model)
+    when :adaptive
+      params[:thinking] = { type: "adaptive" }
+      params[:output_config] = { effort: @reasoning_effort }
+    when :effort_only
+      params[:output_config] = { effort: @reasoning_effort }
+    end
 
     system_blocks = build_system_blocks
     params[:system_] = system_blocks if system_blocks.present?
@@ -40,10 +53,26 @@ class Provider::Anthropic::ChatConfig
   end
 
   private
+    # Family then version, as in claude-opus-4-5 or a platform id such as us.anthropic.claude-opus-4-5-20251101-v1:0;
+    # a minor is one or two digits, so a date suffix (claude-opus-4-20250514) reads as 4.0.
+    MODEL_VERSION = /claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d{1,2}))?(?!\d)/
+
+    def effort_form(model)
+      match = MODEL_VERSION.match(model.to_s)
+      return unless match
+
+      version = [ match[2].to_i, match[3].to_i ]
+      if (version <=> [ 4, 6 ]) >= 0
+        :adaptive
+      elsif match[1] == "opus" && version == [ 4, 5 ]
+        :effort_only
+      end
+    end
+
     def build_messages
       Provider::Anthropic::MessageFormatter.new(
         prompt: @prompt,
-        conversation_history: @conversation_history,
+        messages: @messages,
         function_results: @function_results
       ).build
     end

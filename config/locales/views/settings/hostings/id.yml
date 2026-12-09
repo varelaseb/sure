@@ -210,9 +210,9 @@ id:
         json_mode_json_object: Objek JSON
         json_mode_help: "Mode Ketat paling cocok untuk model thinking (qwen-thinking, deepseek-reasoner). Mode Tidak ada paling cocok untuk model standar (llama, mistral, gpt-oss)."
         budget_heading: Anggaran Token
-        budget_description: Berlaku untuk panggilan yang kompatibel dengan OpenAI (obrolan, kategorisasi otomatis, deteksi merchant, dan pemrosesan PDF). Nilai bawaan dibuat konservatif untuk model lokal berjendela konteks kecil. Naikkan untuk model cloud dengan jendela konteks lebih besar.
+        budget_description: "Berlaku untuk panggilan yang kompatibel dengan OpenAI (obrolan, kategorisasi otomatis, deteksi merchant, dan pemrosesan PDF). Jendela konteks juga menentukan ukuran riwayat obrolan Anthropic."
         context_window_label: Jendela Konteks (Opsional)
-        context_window_help: "Total token yang akan diterima model. Bawaan: 2048 — naikkan ke 8192+ untuk OpenAI cloud atau model lokal berjendela konteks besar."
+        context_window_help: "Total token yang akan diterima model. Jika kosong: 2.048 untuk endpoint di server ini atau jaringan lokalnya, 128.000 untuk yang lain."
         max_response_tokens_label: Token Respons Maks. (Opsional)
         max_response_tokens_help: "Token yang dicadangkan untuk balasan model. Bawaan: 512. Turunkan untuk memberi lebih banyak ruang bagi riwayat yang lebih panjang."
         timeout_heading: Batas Waktu

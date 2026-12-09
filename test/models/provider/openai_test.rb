@@ -562,7 +562,17 @@ class Provider::OpenaiTest < ActiveSupport::TestCase
     assert_equal "gpt-4.1", Provider::Openai::DEFAULT_MODEL
   end
 
-  test "budget readers default to conservative values" do
+  test "an unset window is 128,000 on OpenAI or a public host and 2,048 on a local server" do
+    with_env_overrides("LLM_CONTEXT_WINDOW" => nil) do
+      Setting.stubs(:llm_context_window).returns(nil)
+
+      assert_equal 128_000, Provider::Openai.new("test-token").context_window
+      assert_equal 128_000, Provider::Openai.new("t", uri_base: "https://proxy.example.com/v1", model: "m").context_window
+      assert_equal 2048, Provider::Openai.new("t", uri_base: "http://192.168.1.20:11434/v1", model: "m").context_window
+    end
+  end
+
+  test "budget readers default to conservative values on a local server" do
     with_env_overrides(
       "LLM_CONTEXT_WINDOW" => nil,
       "LLM_MAX_RESPONSE_TOKENS" => nil,
@@ -570,7 +580,7 @@ class Provider::OpenaiTest < ActiveSupport::TestCase
       "LLM_MAX_HISTORY_TOKENS" => nil,
       "LLM_MAX_ITEMS_PER_CALL" => nil
     ) do
-      subject = Provider::Openai.new("test-token")
+      subject = Provider::Openai.new("test-token", uri_base: "http://localhost:11434/v1", model: "llama3")
       assert_equal 2048, subject.context_window
       assert_equal 512, subject.max_response_tokens
       assert_equal 256, subject.system_prompt_reserve
@@ -673,7 +683,7 @@ class Provider::OpenaiTest < ActiveSupport::TestCase
     ) do
       Setting.llm_context_window = 0
       subject = Provider::Openai.new("test-token")
-      assert_equal 2048, subject.context_window
+      assert_equal 128_000, subject.context_window
     end
   ensure
     Setting.llm_context_window = nil
@@ -847,6 +857,33 @@ class Provider::OpenaiTest < ActiveSupport::TestCase
     assert_not tool_messages.first.key?(:name), "tool messages must not carry the deprecated `name` field"
   end
 
+  test "the native path asks for the effort in the Responses form" do
+    with_env_overrides("OPENAI_SUPPORTS_RESPONSES_ENDPOINT" => nil) do
+      fake_responses = mock
+      @openai.stubs(:client).returns(stub(responses: fake_responses))
+      fake_responses.expects(:create).with { |parameters:| parameters[:reasoning] == { effort: "medium" } && !parameters.key?(:reasoning_effort) }
+                    .returns("id" => "resp_1", "model" => "gpt-5", "output" => [])
+
+      assert @openai.chat_response("Hi", model: "gpt-5", reasoning_effort: "medium").success?
+    end
+  end
+
+  test "the Chat Completions path asks for the effort as reasoning_effort, and for none when unset" do
+    provider = Provider::Openai.new("test-token", uri_base: "https://proxy.example.com/v1", model: "claude-opus-5-5")
+    sent = []
+    provider.instance_variable_get(:@client).expects(:chat).twice.with { |parameters:| sent << parameters }.returns(
+      "id" => "chatcmpl-1", "model" => "claude-opus-5-5",
+      "choices" => [ { "message" => { "role" => "assistant", "content" => "ok" } } ]
+    )
+
+    provider.chat_response("Hi", model: "claude-opus-5-5", reasoning_effort: "medium")
+    provider.chat_response("Hi", model: "claude-opus-5-5")
+
+    assert_equal "medium", sent.first[:reasoning_effort]
+    assert_not sent.first.key?(:reasoning)
+    assert_not sent.last.key?(:reasoning_effort)
+  end
+
   test "generic chat builder normalizes blank arguments to an empty JSON object" do
     provider = Provider::Openai.new(
       "test-token",
@@ -915,6 +952,22 @@ class Provider::OpenaiTest < ActiveSupport::TestCase
     assistant_message = messages.find { |m| m[:role] == "assistant" }
     tool_call = assistant_message[:tool_calls].first
     assert_not_includes tool_call.keys, :extra_content
+  end
+
+  test "build_generic_messages sends the given history whole, its summary inside the one system message" do
+    provider = Provider::Openai.new("test-token", uri_base: "https://example.com/v1", model: "test-model")
+    history = [
+      { role: "system", content: "Summary of the earlier part of this chat:\nAna is owed $1,250." },
+      *Array.new(40) { |i| { role: i.even? ? "user" : "assistant", content: "turn #{i} " * 50 } }
+    ]
+
+    with_env_overrides("LLM_CONTEXT_WINDOW" => "2048", "LLM_MAX_HISTORY_TOKENS" => nil) do
+      messages = provider.send(:build_generic_messages, prompt: "ignored", instructions: "system", messages: history)
+
+      assert_equal({ role: "system", content: "system\n\nSummary of the earlier part of this chat:\nAna is owed $1,250." }, messages.first)
+      assert_equal history.drop(1), messages.drop(1)
+      assert_equal 1, messages.count { |m| m[:role] == "system" }
+    end
   end
 
   test "build_generic_messages replays each tool round as its own assistant/tool pair" do
