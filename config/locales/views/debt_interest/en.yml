@@ -25,3 +25,5 @@ en:
         monthly: Interest due
         added: Interest added
         bank: Estimated interest
+    added_interest:
+      name: Interest

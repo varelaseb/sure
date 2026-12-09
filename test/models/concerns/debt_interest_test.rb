@@ -99,6 +99,30 @@ class DebtInterestTest < ActiveSupport::TestCase
     assert_not @loan.interest_settings?
   end
 
+  test "saving how or when interest falls due records when, and clearing it clears that" do
+    saved = Time.zone.local(2026, 10, 3, 9)
+    travel_to(saved) { @loan.update!(interest_rate: 24, interest_day: 10, interest_paid: "added") }
+    assert_equal saved, @loan.interest_settings_saved_at
+
+    travel_to(saved + 1.day) { @loan.update!(interest_rate: 30) }
+    assert_equal saved, @loan.interest_settings_saved_at
+
+    travel_to(saved + 2.days) { @loan.update!(interest_day: 12) }
+    assert_equal saved + 2.days, @loan.interest_settings_saved_at
+
+    @loan.update!(interest_paid: nil)
+    assert_nil @loan.interest_settings_saved_at
+  end
+
+  test "interest days run from the day the settings were saved, on the family's calendar" do
+    @loan.account.family.update!(timezone: "America/Bogota")
+    # 03:00 UTC on the 10th is still the 9th in Bogota.
+    travel_to(Time.utc(2026, 10, 10, 3)) { @loan.update!(interest_rate: 24, interest_day: 9, interest_paid: "added") }
+
+    assert_equal Date.new(2026, 10, 9), @loan.interest_starts_on
+    assert_equal [ Date.new(2026, 10, 9), Date.new(2026, 11, 9) ], @loan.interest_dates_through(Date.new(2026, 11, 30))
+  end
+
   test "an APR loan's schedule rate is unchanged" do
     @loan.assign_attributes(interest_rate: BigDecimal("3.5"), rate_stated_as: "apr")
 

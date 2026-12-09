@@ -22,6 +22,11 @@ module DebtInterest
                              allow_nil: true
     validates :interest_day, presence: true, if: :interest_paid
     validate :yearly_rate_present_for_interest, if: :interest_paid
+
+    before_save :stamp_interest_settings_saved_at,
+                if: -> { will_save_change_to_interest_paid? || will_save_change_to_interest_day? }
+
+    scope :interest_added, -> { where(interest_paid: "added") }
   end
 
   class_methods do
@@ -46,6 +51,31 @@ module DebtInterest
   # rate and an interest day.
   def interest_settings?
     interest_paid.present?
+  end
+
+  def interest_added?
+    interest_paid == "added"
+  end
+
+  # The first date interest can fall on: the day its settings were saved, on
+  # the family's calendar.
+  def interest_starts_on
+    account.family.local_date(interest_settings_saved_at) if interest_settings_saved_at
+  end
+
+  # Each interest day from the one its settings were saved for through `as_of`.
+  def interest_dates_through(as_of)
+    starts_on = interest_starts_on
+    return [] if starts_on.nil? || interest_day.nil?
+
+    month = starts_on.beginning_of_month
+    dates = []
+    while month <= as_of
+      date = interest_date_in(month)
+      dates << date if date >= starts_on && date <= as_of
+      month = month.next_month
+    end
+    dates
   end
 
   def rate_stated_as_ea?
@@ -99,6 +129,11 @@ module DebtInterest
   end
 
   private
+    # A change to how or when interest falls due starts it over from now.
+    def stamp_interest_settings_saved_at
+      self.interest_settings_saved_at = interest_paid ? Time.current : nil
+    end
+
     def yearly_rate_present_for_interest
       errors.add(self.class.yearly_rate_attribute, :blank) if yearly_rate.nil?
     end

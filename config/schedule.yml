@@ -144,3 +144,10 @@ backfill_account_logos:
   active_job: true
   queue: "scheduled"
   description: "Fetches icons for accounts with an institution domain and no logo"
+
+add_debt_interest:
+  cron: "20 * * * *" # hourly, so each family's interest day lands soon after its own midnight
+  class: "AddDebtInterestJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Adds monthly interest to loans and cards whose interest is added to the balance"
