@@ -158,10 +158,10 @@
 <span data-boundary-scope>Observable scope: what the assistant says it remembers, and what later chats answer from it.</span>
 </p>
 <p data-modular-boundary data-anchor="boundary-accounts">
-<span data-boundary-responsibility>Accounts own balance, name, and enabled state; the assistant only asks for those changes.</span>
-<span data-boundary-seam>Its seam is the account's own update, balance, and disable paths, the ones the account's page uses, under the same check of who may manage the account.</span>
-<span data-boundary-dependency>Direction is external-provider: the assistant depends on accounts, and accounts know nothing of the assistant.</span>
-<span data-boundary-scope>Observable scope: the account's balance, name, and enabled state on its pages.</span>
+<span data-boundary-responsibility>Accounts, bills, declared income, budgets, goals, and exchange rates own the plan's data; the assistant only reads it and asks for the changes their pages make.</span>
+<span data-boundary-seam>Its seam is each one's own read and update paths, the ones its page uses, under the same check of who may see or manage it.</span>
+<span data-boundary-dependency>Direction is external-provider: the assistant depends on them, and they know nothing of the assistant.</span>
+<span data-boundary-scope>Observable scope: what their pages show after an assistant change.</span>
 </p>
 </section>
 
