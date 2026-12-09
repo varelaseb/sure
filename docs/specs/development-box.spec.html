@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./.style/spec.css">
+<title>Sure runs on a development box</title>
+<script defer src="./.viz/runtime.js"></script>
+</head>
+<body>
+<article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">Sure runs on a development box</h1>
+<nav data-anchor="breadcrumbs">docs / specs / development-box.spec.html</nav>
+<p data-anchor="context">Owns how a developer, or an agent working for one, brings Sure up on a Linux box and proves it with the full test suite.
+The box runs Sure's own dependencies, Ruby, Node, PostgreSQL, and Redis, as the <a href="../llm-guides/development.md" data-anchor="context-dev-guide">development guide</a> names them; <a href="../../AGENTS.md" data-anchor="context-agents">AGENTS.md</a> is where a reader finds how.</p>
+<p data-anchor="context-no-server">Setting up a box prepares it and never leaves an app server running: starting Sure stays an explicit request, as AGENTS.md already states.</p>
+</header>
+
+<section data-spec-section="user-stories" data-anchor="user-stories">
+<h2>User stories</h2>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-setup">As a developer with a fresh clone of Sure on a Linux box, I follow the setup AGENTS.md points to and end with Ruby, Node, PostgreSQL, Redis, and Sure's development and test databases ready, without guessing a step.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-suite">As a developer on a box set up that way, I run the full test suite the way AGENTS.md says and it passes, so a failure I see later is my change, not the box.</p>
+<p data-user-story data-user-facing="false" data-anchor="story-agent">As an agent working in the repository, AGENTS.md tells me where box setup is described and how to run the full test suite, so I do not rediscover either.</p>
+</section>
+
+<section data-spec-section="acceptance" data-acceptance-scope="development-box" data-anchor="acceptance">
+<h2>Acceptance criteria</h2>
+<p data-acceptance-criterion data-anchor="acceptance-setup" data-story="story-setup"><span data-acceptance-scenario>Given a developer on a Linux box holding a fresh clone of Sure and none of its dependencies or databases, a fixture must be added to provide it, When the developer follows the box setup AGENTS.md points to, step by step,</span> <span data-acceptance-observable>Then setup finishes without an error and Sure's development and test databases exist and are up to date, with no app server left running; no screen shows it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-suite" data-story="story-suite"><span data-acceptance-scenario>Given a developer on a box set up by that setup, a fixture must be added to provide it, When the developer runs the full test suite as AGENTS.md says,</span> <span data-acceptance-observable>Then every test passes, with none failing or erroring; no screen shows it.</span></p>
+<p data-anchor="suite-scope" data-spec-tbd>Does the full test suite on a box include the system tests, which need a browser on the box, or only the Minitest suite AGENTS.md requires before every push?
+  <button type="button" data-spec-choice="Minitest suite only">Minitest suite only (recommended)</button>
+  <button type="button" data-spec-choice="Minitest suite and system tests">Minitest suite and system tests</button>
+</p>
+<p data-acceptance-criterion data-anchor="acceptance-agents-md" data-story="story-agent story-setup story-suite"><span data-acceptance-scenario>Given an agent working in a clone of Sure, When the agent opens AGENTS.md,</span> <span data-acceptance-observable>Then AGENTS.md names where box setup is described and the command that runs the full test suite.</span></p>
+</section>
+
+<section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
+<h2>Modular boundaries</h2>
+<p data-modular-boundary data-anchor="boundary-box-setup">
+  <span data-boundary-responsibility>Box setup owns bringing a Linux box from a fresh clone to a state where Sure's full test suite passes.</span>
+  <span data-boundary-seam>The caller-facing seam is AGENTS.md and the development guide it links, plus the repository's own setup and test commands.</span>
+  <span data-boundary-dependency>Direction is external-provider: setup depends on the box's Ruby, Node, PostgreSQL, and Redis; nothing in Sure depends on box setup.</span>
+  <span data-boundary-scope>Observable scope: the box's installed dependencies, Sure's development and test databases, and the test suite's result; no app server and no production data.</span>
+</p>
+</section>
+
+</article>
+</body>
+</html>
