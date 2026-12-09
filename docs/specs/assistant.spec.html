@@ -48,6 +48,11 @@
 <p data-anchor="accounts-disable">The assistant never deletes an account: asked to remove one, it disables it, which keeps its history, and its answer says it can be enabled again from the account's page.</p>
 </div>
 
+<div data-anchor="model">
+<h2 data-anchor="model-heading">Model</h2>
+<p data-anchor="model-current">Every answer, a retry included, comes from the instance's chat model as it is set when the answer starts, whatever model earlier answers of the same chat came from or the chat page held when it was opened.</p>
+</div>
+
 <div data-anchor="effort">
 <h2 data-anchor="effort-heading">Thinking effort</h2>
 <p data-anchor="effort-setting">The instance has one assistant thinking effort, a word its model takes, such as <code>low</code>, <code>medium</code>, or <code>high</code>, set as the instance's other AI budgets are: an environment variable, else a stored setting.</p>
@@ -100,6 +105,7 @@
 <p data-acceptance-criterion data-anchor="acceptance-notes-list" data-story="story-notes"><span data-acceptance-scenario>Given the box's owner whose notes hold a payoff plan (a fixture must be added to provide it), When the owner asks the assistant what it remembers about them,</span> <span data-acceptance-observable>Then the answer names the payoff plan note.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-notes-forget" data-story="story-notes"><span data-acceptance-scenario>Given the box's owner whose notes hold a payoff plan (a fixture must be added to provide it), When the owner asks the assistant to forget the payoff plan, then starts a new chat, then asks the assistant what it remembers about them,</span> <span data-acceptance-observable>Then the answer names no payoff plan.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-notes-private" data-story="story-notes"><span data-acceptance-scenario>Given a member of a family whose owner's notes hold a payoff plan (a fixture must be added to provide it), When the member asks the assistant what it remembers about them,</span> <span data-acceptance-observable>Then the answer names no payoff plan.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-current-model" data-story="story-remembers"><span data-acceptance-scenario>Given the box's owner with a chat whose earlier answers came from a model the instance no longer uses (a fixture must be added to provide it), When the owner asks a follow-up in that chat,</span> <span data-acceptance-observable>Then the follow-up is answered by the instance's current chat model, and the answer shows in the chat.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-round-limit" data-story="story-does"><span data-acceptance-scenario>Given the box's owner on an instance whose tool round limit is set to one, with twelve uncategorized transactions (a fixture must be added to provide it), When the owner asks the assistant to categorize each uncategorized transaction,</span> <span data-acceptance-observable>Then the answer, in words, says what it did and what it did not get to, and no error shows in the chat.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-effort-sent" data-story="story-thinks"><span data-acceptance-scenario>Given the box's owner on an instance whose assistant thinking effort is medium, When the owner asks the assistant a question in a chat,</span> <span data-acceptance-observable>Then the model is asked to think at medium effort for every request of that answer, each tool round included.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-effort-unset" data-story="story-thinks"><span data-acceptance-scenario>Given the box's owner on an instance with no assistant thinking effort set, When the owner asks the assistant a question in a chat,</span> <span data-acceptance-observable>Then the model is asked for no thinking effort, and the assistant's answer shows in the chat.</span></p>
