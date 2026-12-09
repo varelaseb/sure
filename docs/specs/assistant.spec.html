@@ -125,7 +125,7 @@
 <p data-modular-boundary data-anchor="boundary-accounts">
 <span data-boundary-responsibility>Accounts own balance, name, and enabled state; the assistant only asks for those changes.</span>
 <span data-boundary-seam>Its seam is the account's own update, balance, and disable paths, the ones the account's page uses, under the same check of who may manage the account.</span>
-<span data-boundary-dependency>Direction is assistant to accounts: accounts know nothing of the assistant.</span>
+<span data-boundary-dependency>Direction is external-provider: the assistant depends on accounts, and accounts know nothing of the assistant.</span>
 <span data-boundary-scope>Observable scope: the account's balance, name, and enabled state on its pages.</span>
 </p>
 </section>
