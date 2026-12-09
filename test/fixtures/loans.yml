@@ -6,3 +6,10 @@ one:
 line_of_credit:
   subtype: line_of_credit
   initial_balance: 25000
+
+# Covers every month the forecast_credit_line family runs below zero.
+forecast_credit_line_loan:
+  subtype: line_of_credit
+  interest_rate: 7.2
+  rate_type: variable
+  available_credit: 6000.00

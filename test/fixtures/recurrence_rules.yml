@@ -1,0 +1,8 @@
+# Due once a year, three months from now.
+forecast_yearly_tuition:
+  recurring_transaction: forecast_yearly_tuition
+  frequency: yearly
+  interval: 1
+  month_of_year: <%= Date.current.advance(months: 3).month %>
+  day_of_month: 15
+  position: 0

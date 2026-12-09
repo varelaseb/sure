@@ -135,3 +135,18 @@ ann:
   show_sidebar: true
   show_ai_sidebar: true
 
+# The admin of each cash forecast family (families.yml), named as it is.
+<% %w[forecast forecast_yearly forecast_not_cash forecast_cop forecast_short forecast_out_of_credit forecast_credit_line forecast_no_cash].each do |family| %>
+<%= family %>:
+  family: <%= family %>
+  first_name: Fran
+  last_name: <%= family.camelize %>
+  email: <%= family %>@example.com
+  password_digest: $2a$04$deKu1NIqviMgrl.4NkXcieFkAmLa33RN9Tw/R/Llr22eMd4x/o/RO
+  role: admin
+  onboarded_at: <%= 3.days.ago %>
+  show_sidebar: true
+  show_ai_sidebar: false
+  ui_layout: dashboard
+<% end %>
+

@@ -10,7 +10,7 @@
   <% disclosure.with_summary_content do %>
     <div class="flex items-center justify-between gap-3">
       <h2 class="text-xs font-medium uppercase text-secondary"><%= t("cash_forecasts.months.month_by_month") %></h2>
-      <%= icon "chevron-down", size: "sm", class: "text-secondary group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-150" %>
+      <%= icon "chevron-down", size: "sm", class: "text-secondary [details[open]>summary_&]:rotate-180 motion-safe:transition-transform motion-safe:duration-150" %>
     </div>
   <% end %>
 
