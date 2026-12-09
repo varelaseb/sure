@@ -46,5 +46,5 @@ Adding or modifying `app/controllers/api/v1/` endpoints requires Minitest behavi
 
 ## Box deploy
 
-- Each merge into `main` deploys itself to the Sure on this fork's box, served at <https://sure.170-187-144-179.sslip.io>; how, in [box deploy](docs/hosting/box-deploy.md).
-- See which commit is serving and how each deploy went with `bin/box-deploy status` on the box; the full log is `~/.local/share/sure-box/deploy.log`.
+- Each merge into `main` deploys itself to Sure on sure-app once its full suite passes on sure-dev, served at <https://sure.50-116-46-9.sslip.io>; how, in [box deploy](docs/hosting/box-deploy.md).
+- See which commit is serving and how each deploy went with `bin/box-deploy status` on sure-dev; the full log is `~/.local/share/sure-deploy/deploy.log` there.

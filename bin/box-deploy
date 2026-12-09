@@ -1,30 +1,117 @@
 #!/usr/bin/env bash
-# Deploys merged commits of main to the Sure running on this box.
-# See docs/hosting/box-deploy.md.
+# Deploys each merge into main to the Sure on sure-app, once the full suite
+# passes on sure-dev. See docs/hosting/box-deploy.md.
 #
-#   bin/box-deploy init                 secrets and tooling clone, once
-#   bin/box-deploy watch                deploy origin/main's newest commit if not yet tried
-#   bin/box-deploy deploy <commit> [<repo>]  deploy one commit, fetched from <repo> when given
-#   bin/box-deploy owner <email>        create the owner account, password to a 0600 file
-#   bin/box-deploy status               serving commit and the log's tail
+# On sure-dev:
+#   bin/box-deploy watch [<ref> <repo>]   newest origin/main commit (or <ref> fetched from <repo>):
+#                                         suite, then deploy; origin/main commits are tried once
+#   bin/box-deploy suite <commit> [<repo>]   full suite on a clean checkout of <commit>
+#   bin/box-deploy deploy <commit> [<repo>]  build and switch on sure-app, no suite
+#   bin/box-deploy owner <email>          create the owner account on sure-app
+#   bin/box-deploy status                 commit serving on sure-app, and the log's tail
+# On sure-app, run by the above over SSH: app-init, app-deploy <commit>, app-owner <email>, app-status.
 set -euo pipefail
 
-STATE=${SURE_BOX_HOME:-$HOME/.local/share/sure-box}
+APP_DOMAIN=${SURE_APP_DOMAIN:-sure.50-116-46-9.sslip.io}
+
+# ---------------------------------------------------------------- sure-dev
+
+STATE=${SURE_DEPLOY_HOME:-$HOME/.local/share/sure-deploy}
 REPO=$STATE/repo
-ORIGIN=${SURE_BOX_ORIGIN:-https://github.com/varelaseb/sure.git}
-SITE=${SURE_BOX_SITE:-sure}
-APP_DOMAIN=${SURE_BOX_DOMAIN:-sure.170-187-144-179.sslip.io}
-HEALTH_TIMEOUT=${SURE_BOX_HEALTH_TIMEOUT:-300}
 LOG=$STATE/deploy.log
-SLOTS=$STATE/slots.env
-declare -A PORT=([a]=3301 [b]=3302)
+ORIGIN=${SURE_DEPLOY_ORIGIN:-https://github.com/varelaseb/sure.git}
+APP_SSH=${SURE_APP_SSH:-deploy@50.116.46.9}
+APP_KEY=${SURE_APP_KEY:-$HOME/.ssh/sure-app-deploy}
+APP_TOOL='~/sure/tooling/bin/box-deploy'
 
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$LOG"; }
+app() { ssh -i "$APP_KEY" -o BatchMode=yes "$APP_SSH" "$@"; }
+# Heavy work waits its turn behind the box's other heavy jobs when the box has a lock.
+heavy() { if command -v octo-lite-lock >/dev/null; then octo-lite-lock "$@"; else "$@"; fi; }
+
+init() {
+  install -d -m 700 "$STATE"
+  [ -d "$REPO/.git" ] || git clone --quiet "$ORIGIN" "$REPO"
+  touch "$LOG"
+}
+
+lock() { exec 9>"$STATE/deploy.lock"; flock 9; }
+
+resolve() {
+  local ref=$1 from=${2:-}
+  if [ -n "$from" ]; then git -C "$REPO" fetch --quiet "$from" "$ref"; ref=FETCH_HEAD; fi
+  git -C "$REPO" rev-parse --verify "$ref^{commit}"
+}
+
+suite() {
+  local sha=$1 dir t0=$SECONDS
+  dir=$(mktemp -d "$STATE/suite.XXXXXX")
+  log "$sha suite: running the full suite on sure-dev"
+  git -C "$REPO" worktree add --quiet --detach "$dir" "$sha"
+  echo 'DB_HOST=/var/run/postgresql' > "$dir/.env.test"
+  local out=$STATE/suite-$sha.log ok=0
+  # A provider setting in the caller's env changes what the tests read.
+  (cd "$dir" && bundle install --quiet && env -u ANTHROPIC_BASE_URL RAILS_ENV=test bin/rails db:test:prepare &&
+    heavy env -u ANTHROPIC_BASE_URL bin/rails test) > "$out" 2>&1 || ok=$?
+  git -C "$REPO" worktree remove --force "$dir"
+  if [ "$ok" -ne 0 ]; then
+    log "$sha SUITE FAILED in $((SECONDS - t0))s: not deployed, see $out; $(tail -n 3 "$out" | command grep -m1 'runs,' || echo 'no summary')"
+    return 1
+  fi
+  log "$sha suite passed in $((SECONDS - t0))s: $(command grep -m1 'runs,' "$out" || true)"
+}
+
+ship() {
+  # Tooling comes from this checkout, so it reaches sure-app before main carries it.
+  tar -C "$REPO" -c bin/box-deploy compose.example.yml compose.box.yml config/box-deploy |
+    app 'mkdir -p ~/sure/tooling && chmod 700 ~/sure && tar -x -C ~/sure/tooling'
+  app "$APP_TOOL app-init"
+}
+
+deploy() {
+  local sha=$1 t0=$SECONDS ok=0
+  ship
+  git -C "$REPO" archive "$sha" | app "$APP_TOOL app-deploy $sha" |
+    while IFS= read -r line; do log "$line"; done || ok=$?
+  [ "$ok" -eq 0 ] && log "$sha deploy took $((SECONDS - t0))s from sure-dev (ship, build, switch)"
+  return "$ok"
+}
+
+release() {
+  local sha=$1
+  suite "$sha" && deploy "$sha"
+}
+
+watch() {
+  if [ $# -gt 0 ]; then local sha; sha=$(resolve "$@"); release "$sha"; return; fi
+  git -C "$REPO" fetch --quiet origin main
+  local sha
+  sha=$(git -C "$REPO" rev-parse origin/main)
+  [ "$sha" = "$(cat "$STATE/attempted" 2>/dev/null)" ] && return 0
+  echo "$sha" > "$STATE/attempted"
+  # Deploy tooling follows main once main carries it.
+  if git -C "$REPO" cat-file -e "$sha:compose.box.yml" 2>/dev/null; then
+    git -C "$REPO" checkout --quiet --detach "$sha"
+  fi
+  release "$sha"
+}
+
+status() {
+  app "$APP_TOOL app-status"
+  tail -n 20 "$LOG"
+}
+
+# ---------------------------------------------------------------- sure-app
+
+HOME_APP=$HOME/sure
+TOOLING=$HOME_APP/tooling
+SLOTS=$HOME_APP/slots.env
+declare -A PORT=([a]=3301 [b]=3302)
 
 compose() {
-  SURE_BOX_REPO=$REPO docker compose -p sure --project-directory "$STATE" \
-    --env-file "$STATE/.env" --env-file "$SLOTS" \
-    -f "$REPO/compose.example.yml" -f "$REPO/compose.box.yml" "$@"
+  SURE_BOX_REPO=$TOOLING docker compose -p sure --project-directory "$HOME_APP" \
+    --env-file "$HOME_APP/.env" --env-file "$SLOTS" \
+    -f "$TOOLING/compose.example.yml" -f "$TOOLING/compose.box.yml" "$@"
 }
 
 slot_get() { sed -n "s/^$1=//p" "$SLOTS" 2>/dev/null; }
@@ -35,11 +122,10 @@ slot_set() {
   mv "$tmp" "$SLOTS"
 }
 
-init() {
-  install -d -m 700 "$STATE"
-  [ -d "$REPO/.git" ] || git clone --quiet "$ORIGIN" "$REPO"
-  if [ ! -e "$STATE/.env" ]; then
-    (umask 077 && cat > "$STATE/.env" <<EOF
+app_init() {
+  install -d -m 700 "$HOME_APP" "$HOME_APP/caddy"
+  if [ ! -e "$HOME_APP/.env" ]; then
+    (umask 077 && cat > "$HOME_APP/.env" <<EOF
 SECRET_KEY_BASE=$(openssl rand -hex 64)
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=$(openssl rand -hex 16)
@@ -50,14 +136,21 @@ OPENAI_ACCESS_TOKEN=
 EOF
 )
   fi
-  touch "$SLOTS" "$LOG"
+  cp "$TOOLING/config/box-deploy/Caddyfile" "$HOME_APP/caddy/Caddyfile"
+  touch "$SLOTS" "$HOME_APP/build.log"
 }
 
-# Heavy work waits its turn behind the box's other heavy jobs when the box has a lock.
-heavy() { if command -v octo-lite-lock >/dev/null; then octo-lite-lock "$@"; else "$@"; fi; }
+https_up() {
+  local deadline=$((SECONDS + 90))
+  while [ $SECONDS -lt $deadline ]; do
+    curl -fs -o /dev/null --max-time 5 --resolve "$APP_DOMAIN:443:127.0.0.1" "https://$APP_DOMAIN/up" && return 0
+    sleep 3
+  done
+  return 1
+}
 
 healthy() {
-  local port=$1 deadline=$((SECONDS + HEALTH_TIMEOUT))
+  local port=$1 deadline=$((SECONDS + ${SURE_HEALTH_TIMEOUT:-300}))
   while [ $SECONDS -lt $deadline ]; do
     curl -fs -o /dev/null --max-time 5 "http://127.0.0.1:$port/up" && return 0
     sleep 3
@@ -65,75 +158,68 @@ healthy() {
   return 1
 }
 
-deploy() {
-  local ref=$1 from=${2:-}
-  exec 9>"$STATE/deploy.lock"
+# Points Caddy at a slot; a reload keeps serving open connections, so no downtime.
+point() {
+  echo "reverse_proxy web-$1:3000" > "$HOME_APP/caddy/upstream.caddy"
+  if [ -n "$(compose ps -q caddy 2>/dev/null)" ]; then
+    compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+  else
+    compose up -d caddy
+  fi
+}
+
+app_deploy() {
+  local sha=$1 t0=$SECONDS
+  exec 9>"$HOME_APP/deploy.lock"
   flock 9
-  if [ -n "$from" ]; then git -C "$REPO" fetch --quiet "$from" "$ref"; ref=FETCH_HEAD; fi
-  local sha
-  sha=$(git -C "$REPO" rev-parse --verify "$ref^{commit}")
-  local live
+  local live slot=a
   live=$(slot_get LIVE)
-  local slot=a; [ "$live" = a ] && slot=b
-  local up=${slot^^} port=${PORT[$slot]}
+  [ "$live" = a ] && slot=b
+  local up=${slot^^} port=${PORT[$slot]} serving
+  serving=$(slot_get SURE_COMMIT)
 
-  local t0=$SECONDS
-  log "$sha start: building"
-  echo "== $(date -u +%Y-%m-%dT%H:%M:%SZ) $sha" >> "$STATE/build.log"
-  if ! git -C "$REPO" archive "$sha" | heavy docker build --progress=plain -t "sure-box:$sha" - \
-      >> "$STATE/build.log" 2>&1; then
-    log "$sha FAILED: image build failed, see $STATE/build.log; still serving $(slot_get SURE_COMMIT)"
+  echo "$sha start: building on sure-app"
+  echo "== $(date -u +%Y-%m-%dT%H:%M:%SZ) $sha" >> "$HOME_APP/build.log"
+  if ! docker build --progress=plain -t "sure-box:$sha" - >> "$HOME_APP/build.log" 2>&1; then
+    echo "$sha FAILED: image build failed, see sure-app ~/sure/build.log; still serving ${serving:-nothing}"
     return 1
   fi
 
-  log "$sha built in $((SECONDS - t0))s: starting web-$slot on 127.0.0.1:$port"
+  echo "$sha built in $((SECONDS - t0))s: starting web-$slot"
   slot_set "SURE_COMMIT_$up" "$sha"
-  slot_set "SURE_PORT_$up" "$port"
-  compose up -d --force-recreate "web-$slot" >> "$STATE/build.log" 2>&1
+  compose up -d --force-recreate "web-$slot" >> "$HOME_APP/build.log" 2>&1
   if ! healthy "$port"; then
-    compose logs --no-color --tail 30 "web-$slot" 2>&1 | sed "s/^/  /" >> "$LOG"
-    compose rm -sf "web-$slot" >> "$STATE/build.log" 2>&1
+    compose logs --no-color --tail 30 "web-$slot" 2>&1 | sed "s/^/  /"
+    compose rm -sf "web-$slot" >> "$HOME_APP/build.log" 2>&1
     slot_set "SURE_COMMIT_$up" none
-    log "$sha FAILED: /up did not answer within ${HEALTH_TIMEOUT}s; still serving $(slot_get SURE_COMMIT)"
+    docker image rm "sure-box:$sha" >/dev/null 2>&1 || true
+    echo "$sha FAILED: /up did not answer within ${SURE_HEALTH_TIMEOUT:-300}s; still serving ${serving:-nothing}"
     return 1
   fi
 
-  # The front never repoints a held name, so the switch removes it first: the
-  # address is down for one front reload.
-  if ! proof-site "$SITE=" >> "$STATE/build.log" 2>&1 ||
-     ! proof-site "$SITE=127.0.0.1:$port" >> "$STATE/build.log" 2>&1; then
-    proof-site "$SITE=127.0.0.1:${PORT[$live]:-$port}" >> "$STATE/build.log" 2>&1 || true
-    compose rm -sf "web-$slot" >> "$STATE/build.log" 2>&1
+  local t1=$SECONDS
+  point "$slot" >> "$HOME_APP/build.log" 2>&1
+  if ! https_up; then
+    [ -n "$live" ] && point "$live" >> "$HOME_APP/build.log" 2>&1
+    compose rm -sf "web-$slot" >> "$HOME_APP/build.log" 2>&1
     slot_set "SURE_COMMIT_$up" none
-    log "$sha FAILED: the HTTPS front did not switch to web-$slot, see $STATE/build.log; still serving $(slot_get SURE_COMMIT)"
+    docker image rm "sure-box:$sha" >/dev/null 2>&1 || true
+    echo "$sha FAILED: https://$APP_DOMAIN/up did not answer through Caddy; still serving ${serving:-nothing}"
     return 1
   fi
   slot_set LIVE "$slot"
   slot_set SURE_COMMIT "$sha"
-  compose up -d --no-deps worker >> "$STATE/build.log" 2>&1
-  if [ -n "$live" ]; then compose rm -sf "web-$live" >> "$STATE/build.log" 2>&1; fi
+  compose up -d --no-deps worker >> "$HOME_APP/build.log" 2>&1
+  if [ -n "$live" ]; then compose rm -sf "web-$live" >> "$HOME_APP/build.log" 2>&1; fi
   # Keep the serving image and the one before it; older box images go.
   docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' sure-box | sort -k2 -r |
     awk 'NR>2 {print $1}' | xargs -r docker image rm >/dev/null 2>&1 || true
-  log "$sha DEPLOYED in $((SECONDS - t0))s: serving at https://$APP_DOMAIN from web-$slot"
+  echo "$sha DEPLOYED in $((SECONDS - t0))s (switch $((SECONDS - t1))s): serving at https://$APP_DOMAIN from web-$slot"
 }
 
-watch() {
-  git -C "$REPO" fetch --quiet origin main
-  local sha
-  sha=$(git -C "$REPO" rev-parse origin/main)
-  [ "$sha" = "$(cat "$STATE/attempted" 2>/dev/null)" ] && return 0
-  echo "$sha" > "$STATE/attempted"
-  # Deploy tooling follows main once main carries it.
-  if git -C "$REPO" cat-file -e "$sha:bin/box-deploy" 2>/dev/null; then
-    git -C "$REPO" checkout --quiet --detach "$sha"
-  fi
-  exec "$REPO/bin/box-deploy" deploy "$sha"
-}
-
-owner() {
-  local email=$1 file=$STATE/owner-password
-  [ -e "$file" ] && { echo "owner already created; password in $file" >&2; return 1; }
+app_owner() {
+  local email=$1 file=$HOME_APP/owner-password
+  [ -e "$file" ] && { echo "owner already created; password in $file on sure-app" >&2; return 1; }
   local password
   password="$(openssl rand -base64 18 | tr -d '/+=')7!"
   (umask 077 && printf '%s\n%s\n' "$email" "$password" > "$file")
@@ -142,20 +228,24 @@ owner() {
       abort "an account already exists" if User.exists?
       family = Family.create!(name: "Home")
       family.users.create!(email: ENV["OWNER_EMAIL"], password: ENV["OWNER_PASSWORD"], role: :super_admin)
-      puts "owner created"'
+      puts "owner created"' 2>/dev/null
+  echo "password in $file on sure-app"
 }
 
-status() {
+app_status() {
   echo "serving: $(slot_get SURE_COMMIT) (web-$(slot_get LIVE)) at https://$APP_DOMAIN"
-  tail -n 20 "$LOG"
 }
 
 cmd=${1:-}; shift || true
 case $cmd in
-  init) init ;;
-  watch) init; watch ;;
-  deploy) init; deploy "$@" ;;
-  owner) owner "$@" ;;
+  watch) init; lock; watch "$@" ;;
+  suite) init; lock; suite "$(resolve "$@")" ;;
+  deploy) init; lock; deploy "$(resolve "$@")" ;;
+  owner) app "$APP_TOOL app-owner $(printf '%q' "$1")" ;;
   status) status ;;
-  *) sed -n '2,9p' "$0" >&2; exit 2 ;;
+  app-init) app_init ;;
+  app-deploy) app_deploy "$@" ;;
+  app-owner) app_owner "$@" ;;
+  app-status) app_status ;;
+  *) sed -n '2,13p' "$0" >&2; exit 2 ;;
 esac

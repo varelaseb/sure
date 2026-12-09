@@ -3,8 +3,9 @@
 #
 # Each deploy builds sure-box:<commit> from the repository's Dockerfile and
 # starts it in the idle web slot (web-a or web-b, each on its own loopback
-# port). Only once that slot answers /up does the HTTPS front switch to it, so
-# the slot that last passed keeps serving until then, and on failure.
+# port). Only once that slot answers /up does Caddy, the box's HTTPS front,
+# switch to it, so the slot that last passed keeps serving until then, and on
+# failure. Caddy publishes 80 and 443, the only ports open beyond loopback.
 #
 # The image carries no commit: BUILD_COMMIT_SHA is set here per container, so
 # a new commit reuses the cached gem layers.
@@ -27,7 +28,7 @@ services:
       service: web
     image: sure-box:${SURE_COMMIT_A:-none}
     ports: !override
-      - 127.0.0.1:${SURE_PORT_A:-3301}:3000
+      - 127.0.0.1:3301:3000
     environment:
       <<: *box_env
       BUILD_COMMIT_SHA: ${SURE_COMMIT_A:-}
@@ -38,7 +39,7 @@ services:
       service: web
     image: sure-box:${SURE_COMMIT_B:-none}
     ports: !override
-      - 127.0.0.1:${SURE_PORT_B:-3302}:3000
+      - 127.0.0.1:3302:3000
     environment:
       <<: *box_env
       BUILD_COMMIT_SHA: ${SURE_COMMIT_B:-}
@@ -53,3 +54,24 @@ services:
     image: sure-box:${SURE_COMMIT:-none}
     environment:
       BUILD_COMMIT_SHA: ${SURE_COMMIT:-}
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - 80:80
+      - 443:443
+      - 443:443/udp
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+    volumes:
+      # The Caddyfile, and upstream.caddy naming the live slot (bin/box-deploy writes it)
+      - ./caddy:/etc/caddy:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - sure_net
+
+volumes:
+  caddy-data:
+  caddy-config:
