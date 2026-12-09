@@ -122,6 +122,8 @@ class Assistant::Responder
 
     def get_llm_response(streamer:, function_results: [], previous_response_id: nil, tool_choice: nil)
       Usage.capture("ai_assistant_served_daily")
+      # Built before the gate is held: compaction may make its own request through it.
+      history = openai_messages_payload
       response = Ai::Sequencer.hold_for_chat(chat_endpoint, user: chat&.user, reply:, on_place: ->(waited) { emit(:request, waited) }) do
         llm.chat_response(
           message.content,
@@ -130,7 +132,7 @@ class Assistant::Responder
           functions: function_tool_caller.function_definitions,
           function_results: function_results,
           tool_choice: tool_choice,
-          messages: openai_messages_payload,
+          messages: history,
           conversation_history: chat_message_records,
           streamer: streamer,
           previous_response_id: previous_response_id,
@@ -200,18 +202,35 @@ class Assistant::Responder
       complete_chat_messages.reject { |m| m.id == message.id }
     end
 
-    # Builds the OpenAI-shaped messages payload (role: "user" | "assistant" |
-    # "tool"; tool_call_id pairing) consumed by Provider::Openai's generic
-    # chat path. Anthropic uses chat_message_records instead.
+    # The OpenAI-shaped history (role: "user" | "assistant" | "tool"; tool_call_id pairing)
+    # Provider::Openai's generic chat path sends, fit to its history budget once per turn by
+    # Assistant::HistoryCompactor. The Responses path chains history server-side and Anthropic
+    # reads chat_message_records, so neither is compacted.
     def openai_messages_payload
-      messages = []
-      complete_chat_messages.each do |chat_message|
+      return @openai_messages_payload if defined?(@openai_messages_payload)
+
+      groups = history_groups
+      @openai_messages_payload =
+        if chat && !provider_preserves_response_context? && llm.respond_to?(:max_history_tokens)
+          Assistant::HistoryCompactor.new(
+            chat: chat,
+            groups: groups,
+            max_tokens: llm.max_history_tokens(instructions: instructions),
+            summarize: method(:summarize)
+          ).call
+        else
+          groups.flat_map(&:messages)
+        end
+    end
+
+    def history_groups
+      complete_chat_messages.filter_map do |chat_message|
         if chat_message.tool_calls.any?
-          messages << {
+          messages = [ {
             role: chat_message.role,
             content: chat_message.content || "",
             tool_calls: chat_message.tool_calls.map(&:to_tool_call)
-          }
+          } ]
 
           chat_message.tool_calls.map(&:to_result).each do |fn_result|
             # Handle nil explicitly to avoid serializing to "null"
@@ -231,10 +250,30 @@ class Assistant::Responder
             }
           end
 
+          Assistant::HistoryCompactor::Group.new(at: chat_message.created_at, messages: messages)
         elsif !chat_message.content.blank?
-          messages << { role: chat_message.role, content: chat_message.content || "" }
+          Assistant::HistoryCompactor::Group.new(
+            at: chat_message.created_at,
+            messages: [ { role: chat_message.role, content: chat_message.content || "" } ]
+          )
         end
       end
-      messages
+    end
+
+    # The summary is made by the chat's own provider and model, with no tools.
+    def summarize(prompt, summary_instructions)
+      response = Ai::Sequencer.hold_for_chat(chat_endpoint, user: chat&.user, reply:, on_place: ->(waited) { emit(:request, waited) }) do
+        llm.chat_response(
+          prompt,
+          model: message.ai_model,
+          instructions: summary_instructions,
+          session_id: chat_session_id,
+          user_identifier: chat_user_identifier,
+          family: chat&.user&.family
+        )
+      end
+      raise response.error unless response.success?
+
+      response.data.messages.map(&:output_text).join("\n")
     end
 end

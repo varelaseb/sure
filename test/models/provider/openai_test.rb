@@ -917,6 +917,22 @@ class Provider::OpenaiTest < ActiveSupport::TestCase
     assert_not_includes tool_call.keys, :extra_content
   end
 
+  test "build_generic_messages sends the given history whole, its summary inside the one system message" do
+    provider = Provider::Openai.new("test-token", uri_base: "https://example.com/v1", model: "test-model")
+    history = [
+      { role: "system", content: "Summary of the earlier part of this chat:\nAna is owed $1,250." },
+      *Array.new(40) { |i| { role: i.even? ? "user" : "assistant", content: "turn #{i} " * 50 } }
+    ]
+
+    with_env_overrides("LLM_CONTEXT_WINDOW" => "2048", "LLM_MAX_HISTORY_TOKENS" => nil) do
+      messages = provider.send(:build_generic_messages, prompt: "ignored", instructions: "system", messages: history)
+
+      assert_equal({ role: "system", content: "system\n\nSummary of the earlier part of this chat:\nAna is owed $1,250." }, messages.first)
+      assert_equal history.drop(1), messages.drop(1)
+      assert_equal 1, messages.count { |m| m[:role] == "system" }
+    end
+  end
+
   test "build_generic_messages replays each tool round as its own assistant/tool pair" do
     provider = Provider::Openai.new(
       "test-token",

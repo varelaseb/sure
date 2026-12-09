@@ -490,18 +490,18 @@ class Provider::Openai < Provider
     def build_generic_messages(prompt:, instructions: nil, function_results: [], messages: nil)
       payload = []
 
-      # Add system message if instructions present
-      if instructions.present?
-        payload << { role: "system", content: instructions }
-      end
+      # History arrives already fit to max_history_tokens by the assistant
+      # (Assistant::HistoryCompactor). Its leading system messages, such as the
+      # chat's summary, join the instructions in one system message, since many
+      # local chat templates reject a system message anywhere but first.
+      history = Array(messages)
+      leading_system = history.take_while { |message| message[:role].to_s == "system" }
+      history = history.drop(leading_system.size)
+      system_content = [ instructions.presence, *leading_system.map { |message| message[:content] } ].compact.join("\n\n")
+      payload << { role: "system", content: system_content } if system_content.present?
 
-      # Add conversation history or user prompt. History is trimmed to fit the
-      # configured token budget so small-context local models (Ollama, LM Studio,
-      # LocalAI) don't silently truncate. tool_call/tool_result pairs are
-      # preserved atomically by HistoryTrimmer.
-      if messages.present?
-        trimmed = Assistant::HistoryTrimmer.new(messages, max_tokens: max_history_tokens(instructions: instructions)).call
-        payload.concat(trimmed)
+      if history.any?
+        payload.concat(history)
       elsif prompt.present?
         payload << { role: "user", content: prompt }
       end
