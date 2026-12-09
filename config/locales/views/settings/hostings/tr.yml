@@ -159,13 +159,9 @@ tr:
       openai_settings:
         access_token_label: Erişim Token'ı
         access_token_placeholder: Erişim token'ınızı buraya girin
-        budget_description: OpenAI uyumlu çağrılar için geçerlidir (sohbet, otomatik
-          kategorilendirme, satıcı tespiti ve PDF işleme). Varsayılanlar, küçük bağlamlı
-          yerel modeller için muhafazakârdır. Daha büyük bağlam pencerelerine sahip
-          bulut modelleri için yükseltin.
+        budget_description: "OpenAI uyumlu çağrılar için geçerlidir (sohbet, otomatik kategorilendirme, satıcı tespiti ve PDF işleme). Bağlam penceresi Anthropic sohbet geçmişinin boyutunu da belirler."
         budget_heading: Token Bütçesi
-        context_window_help: 'Modelin kabul edeceği toplam token sayısı. Varsayılan:
-          2048 — bulut OpenAI veya büyük bağlamlı yerel modeller için 8192+''e yükseltin.'
+        context_window_help: "Modelin kabul edeceği toplam token sayısı. Boş bırakılırsa: bu sunucudaki veya yerel ağındaki bir uç nokta için 2.048, diğerleri için 128.000."
         context_window_label: Bağlam Penceresi (İsteğe Bağlı)
         description: Erişim token'ını girin ve isteğe bağlı olarak özel bir OpenAI
           uyumlu sağlayıcı yapılandırın

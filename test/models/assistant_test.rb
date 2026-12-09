@@ -695,6 +695,44 @@ class AssistantTest < ActiveSupport::TestCase
   end
 
 
+  test "a chat past its history budget is summarized once with the same model and no tools" do
+    # The current message must be the newest one.
+    @message.destroy!
+    @chat.messages.create!(type: "AssistantMessage", content: "You owe Ana $1,250 on the car loan.", ai_model: "gpt-4.1", created_at: 3.minutes.ago)
+    12.times { |i| @chat.messages.create!(type: "UserMessage", content: "Filler turn #{i} about groceries and budgets.", ai_model: "gpt-4.1", created_at: (100 - i).seconds.ago) }
+    message = @chat.messages.create!(type: "UserMessage", content: "What was Ana's balance again?", ai_model: "gpt-4.1")
+
+    @provider.stubs(:supports_responses_endpoint?).returns(false)
+    @provider.stubs(:max_history_tokens).returns(250)
+    @assistant.stubs(:get_model_provider).with("gpt-4.1").returns(@provider)
+
+    calls = []
+    answer = provider_response_chunk(id: "1", model: "gpt-4.1", messages: [ provider_message(id: "1", text: "It was $1,250.") ], function_requests: [])
+    @provider.stubs(:chat_response).with do |prompt, **options|
+      calls << [ prompt, options ]
+      options[:streamer]&.call(answer)
+      true
+    end.returns(
+      provider_success_response(Provider::LlmConcept::ChatResponse.new(id: "s", model: "gpt-4.1", messages: [ provider_message(id: "s", text: "Ana is owed $1,250 on the car loan.") ], function_requests: [])),
+      provider_success_response(answer.data)
+    )
+
+    with_env_overrides("LLM_REASONING_EFFORT" => "medium") { @assistant.respond_to(message) }
+
+    summary_prompt, summary_options = calls.first
+    assert_includes summary_prompt, "You owe Ana $1,250 on the car loan."
+    assert_equal "gpt-4.1", summary_options[:model]
+    assert_equal "medium", summary_options[:reasoning_effort], "the summary request asks for the effort too"
+    assert_nil summary_options[:functions]
+    assert_equal "Ana is owed $1,250 on the car loan.", @chat.reload.history_summary
+
+    answer_messages = calls.second.last[:messages]
+    assert_equal Assistant::HistoryCompactor.summary_message("Ana is owed $1,250 on the car loan."), answer_messages.first
+    assert_equal({ role: "user", content: "What was Ana's balance again?" }, answer_messages.last)
+    assert_equal 2, calls.size
+    assert_operator @chat.messages.count, :>=, 15, "no message is removed from the chat"
+  end
+
   # Which built-in provider chat uses (Assistant.builtin_provider), over Provider::Registry's factories.
   test "Assistant.builtin_provider returns openai by default" do
     openai = mock("openai")

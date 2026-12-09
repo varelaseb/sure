@@ -130,6 +130,54 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     assert tool_choices_seen[0..-2].all?(&:nil?)
   end
 
+  test "every request of an answer, each tool round included, asks for the instance's effort, or for none when unset" do
+    function_request = Provider::LlmConcept::ChatFunctionRequest.new(id: "1", call_id: "1", function_name: "echo", function_args: "{}")
+    tool_response = Provider::LlmConcept::ChatResponse.new(id: "1", model: "gpt-4.1", messages: [], function_requests: [ function_request ])
+    text_response = Provider::LlmConcept::ChatResponse.new(
+      id: "2", model: "gpt-4.1", messages: [ Provider::LlmConcept::ChatMessage.new(id: "2", output_text: "Done") ], function_requests: []
+    )
+    Setting.stubs(:llm_reasoning_effort).returns(nil)
+
+    { "medium" => "medium", nil => nil }.each do |set, expected|
+      efforts = []
+      llm = mock
+      llm.stubs(:supports_responses_endpoint?).returns(true)
+      llm.stubs(:chat_response).with { |_prompt, **kwargs| efforts << kwargs.fetch(:reasoning_effort, :missing) }
+         .returns(provider_success_response(tool_response), provider_success_response(text_response))
+      responder = Assistant::Responder.new(
+        message: @message, instructions: "instructions",
+        function_tool_caller: Assistant::FunctionToolCaller.new([ EchoFunction.new(nil) ]), llm:
+      )
+
+      with_env_overrides("LLM_REASONING_EFFORT" => set) { responder.respond }
+
+      assert_operator efforts.size, :>=, 2, "a tool round and the answer"
+      assert_equal [ expected ], efforts.uniq
+    end
+  end
+
+  test "each in-flight tool result carries the turn that asked for it, for a provider that sends it back" do
+    turn = [ { type: "thinking", thinking: "", signature: "sig" }, { type: "tool_use", id: "1", name: "echo", input: {} } ]
+    function_request = Provider::LlmConcept::ChatFunctionRequest.new(id: "1", call_id: "1", function_name: "echo", function_args: "{}")
+    tool_response = Provider::LlmConcept::ChatResponse.new(id: "1", model: "claude-sonnet-4-6", messages: [], function_requests: [ function_request ], assistant_content: turn)
+    text_response = Provider::LlmConcept::ChatResponse.new(
+      id: "2", model: "claude-sonnet-4-6", messages: [ Provider::LlmConcept::ChatMessage.new(id: "2", output_text: "Done") ], function_requests: []
+    )
+    sent = []
+    llm = mock
+    llm.stubs(:supports_responses_endpoint?).returns(false)
+    llm.stubs(:chat_response).with { |_prompt, **kwargs| sent << kwargs[:function_results] }
+       .returns(provider_success_response(tool_response), provider_success_response(text_response))
+    responder = Assistant::Responder.new(
+      message: @message, instructions: "instructions",
+      function_tool_caller: Assistant::FunctionToolCaller.new([ EchoFunction.new(nil) ]), llm:
+    )
+
+    responder.respond
+
+    assert_equal [ [ 1, turn ] ], sent.last.map { |result| [ result[:round], result[:assistant_content] ] }
+  end
+
   test "a model that never stops calling tools hits the cap and raises" do
     function_request = Provider::LlmConcept::ChatFunctionRequest.new(
       id: "1", call_id: "1", function_name: "echo", function_args: "{}"

@@ -79,6 +79,12 @@ class Ai::LegacyEnvConfigTest < ActiveSupport::TestCase
     assert_equal 8192, first_model(build(compatible.merge("LLM_CONTEXT_WINDOW" => "8192")), :extract_pdf).context_window
   end
 
+  test "a compatible server on a public host gets the 128,000-token window when none is set" do
+    config = build("OPENAI_ACCESS_TOKEN" => "sk-test", "OPENAI_URI_BASE" => "https://proxy.example.com/v1", "OPENAI_MODEL" => "claude-opus-5-5")
+
+    assert_equal 128_000, first_model(config, :chat).context_window
+  end
+
   test "in auto, bill setup and PDF import ask a compatible server for json_object, as main did, and the rest keep auto" do
     compatible = { "OPENAI_ACCESS_TOKEN" => "sk-test", "OPENAI_URI_BASE" => "http://llama:8080/v1", "OPENAI_MODEL" => "qwen3-vl" }
     auto = build(compatible)
