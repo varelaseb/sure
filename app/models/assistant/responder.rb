@@ -1,11 +1,17 @@
 class Assistant::Responder
-  ToolCallLimitError = Class.new(StandardError)
   EmptyResponseError = Class.new(StandardError)
-  # Rounds, not calls: parallel calls in one round count once. Eight covers a
-  # taxonomy lookup, a target lookup, an action, one hint-corrected retry, a
-  # verification read and a summary, with margin. Override with
+  # Rounds, not calls: parallel calls in one round count once. A backstop, not
+  # a working limit: a frontier model told a tight budget stops early, and work
+  # such as categorizing a dozen transactions takes many rounds. Override with
   # ASSISTANT_MAX_TOOL_CALL_ITERATIONS (low-resource hosts may want 2).
-  DEFAULT_MAX_TOOL_CALL_ITERATIONS = 8
+  DEFAULT_MAX_TOOL_CALL_ITERATIONS = 40
+
+  def self.max_tool_call_iterations
+    configured = Integer(ENV.fetch("ASSISTANT_MAX_TOOL_CALL_ITERATIONS", DEFAULT_MAX_TOOL_CALL_ITERATIONS).to_s, 10)
+    configured.positive? ? configured : DEFAULT_MAX_TOOL_CALL_ITERATIONS
+  rescue ArgumentError
+    DEFAULT_MAX_TOOL_CALL_ITERATIONS
+  end
 
   # Splits in-flight function results into tool rounds, in order. #respond
   # tags each result with the :round that produced it; providers that rebuild
@@ -17,8 +23,11 @@ class Assistant::Responder
   end
 
   # reply: the id the reply has at its model host's gate (AssistantMessage#gate_id).
-  def initialize(message:, instructions:, function_tool_caller:, llm:, reply: nil)
+  # model: the instance's chat model as set when the answer started (Chat.default_model), used for
+  # every request of the answer whatever model the message was stored with.
+  def initialize(message:, model:, instructions:, function_tool_caller:, llm:, reply: nil)
     @message = message
+    @model = model
     @instructions = instructions
     @function_tool_caller = function_tool_caller
     @llm = llm
@@ -37,13 +46,15 @@ class Assistant::Responder
 
     while response.function_requests.any?
       iteration += 1
+      # The final request already forbade tools; an endpoint that ignores that gets no more rounds.
       if iteration > max_tool_call_iterations
-        raise ToolCallLimitError,
-              "Assistant exceeded the tool-call limit of #{max_tool_call_iterations} for one response"
+        emit(:output_text, I18n.t("assistant.responder.round_limit")) unless any_response_has_text
+        any_response_has_text = true
+        break
       end
 
       function_tool_calls = function_tool_caller.fulfill_requests(response.function_requests)
-      function_results = function_tool_calls.map(&:to_result)
+      function_results = with_rounds_left(function_tool_calls.map(&:to_result), max_tool_call_iterations - iteration)
       # Tag each result with its round (see .group_by_round) and the turn that made it, for a
       # provider that sends that turn back as it came.
       round_tag = { round: iteration }
@@ -55,12 +66,10 @@ class Assistant::Responder
         function_tool_calls: function_tool_calls
       })
 
-      # On the final permitted round the follow-up request forbids further
-      # tool calls via tool_choice, so the model must answer in text with
-      # whatever it has gathered instead of the turn dying in
-      # ToolCallLimitError. The real tool definitions stay in the request —
-      # Anthropic rejects messages containing tool blocks when no tools are
-      # defined, so dropping the tool list is not an option.
+      # After the final permitted round the follow-up request forbids further
+      # tool calls via tool_choice, so the model answers in words with what it
+      # has. The real tool definitions stay in the request: Anthropic rejects
+      # messages containing tool blocks when no tools are defined.
       final_round = iteration == max_tool_call_iterations
 
       response, response_has_text = request_response(
@@ -77,7 +86,22 @@ class Assistant::Responder
   end
 
   private
-    attr_reader :message, :instructions, :function_tool_caller, :llm, :reply
+    attr_reader :message, :model, :instructions, :function_tool_caller, :llm, :reply
+
+    ROUNDS_LEFT_NOTE = "No tool rounds left: answer now in words with what you have, and say what you did not get to."
+
+    # Tells the model its rounds left after each round, on the round's last result: a tool result is
+    # the one place every provider sends after the history, so the prompt and history stay a stable
+    # prefix for caching. The first request's budget is in the prompt's session context.
+    def with_rounds_left(results, rounds_left)
+      note = { tool_rounds_left: rounds_left }
+      note[:note] = ROUNDS_LEFT_NOTE if rounds_left.zero?
+
+      *earlier, last = results
+      output = last[:output]
+      tagged = output.is_a?(Hash) ? output.merge(note) : { result: output, **note }
+      [ *earlier, last.merge(output: tagged) ]
+    end
 
     def request_response(function_results: [], previous_response_id: nil, tool_choice: nil)
       response_has_text = false
@@ -117,10 +141,7 @@ class Assistant::Responder
     end
 
     def max_tool_call_iterations
-      configured = Integer(ENV.fetch("ASSISTANT_MAX_TOOL_CALL_ITERATIONS", DEFAULT_MAX_TOOL_CALL_ITERATIONS).to_s, 10)
-      configured.positive? ? configured : DEFAULT_MAX_TOOL_CALL_ITERATIONS
-    rescue ArgumentError
-      DEFAULT_MAX_TOOL_CALL_ITERATIONS
+      @max_tool_call_iterations ||= self.class.max_tool_call_iterations
     end
 
     def get_llm_response(streamer:, function_results: [], previous_response_id: nil, tool_choice: nil)
@@ -130,7 +151,7 @@ class Assistant::Responder
       response = Ai::Sequencer.hold_for_chat(chat_endpoint, user: chat&.user, reply:, on_place: ->(waited) { emit(:request, waited) }) do
         llm.chat_response(
           message.content,
-          model: message.ai_model,
+          model: model,
           instructions: instructions,
           functions: function_tool_caller.function_definitions,
           function_results: function_results,
@@ -267,7 +288,7 @@ class Assistant::Responder
       response = Ai::Sequencer.hold_for_chat(chat_endpoint, user: chat&.user, reply:, on_place: ->(waited) { emit(:request, waited) }) do
         llm.chat_response(
           prompt,
-          model: message.ai_model,
+          model: model,
           instructions: summary_instructions,
           session_id: chat_session_id,
           reasoning_effort: reasoning_effort,

@@ -113,6 +113,15 @@ class ChatTest < ActiveSupport::TestCase
     end
   end
 
+  test "a question in a chat started on a model the instance no longer uses waits on its current chat model" do
+    chat = @user.chats.start!("First question", model: "gpt-retired")
+    Chat.stubs(:default_model).returns("gpt-current")
+
+    chat.messages.create!(type: "UserMessage", content: "A follow-up", ai_model: "gpt-retired")
+
+    assert_equal "gpt-current", chat.messages.where(type: "AssistantMessage").ordered.last.ai_model
+  end
+
   test "creates with default model when model is empty string" do
     prompt = "Test prompt"
 

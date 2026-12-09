@@ -881,11 +881,12 @@ These functions are:
 function:
 
 - The iteration cap counts **rounds** (model round-trips), not individual
-  calls; parallel calls in one round count once. Default 8, override with
-  `ASSISTANT_MAX_TOOL_CALL_ITERATIONS`.
+  calls; parallel calls in one round count once. Default 40, override with
+  `ASSISTANT_MAX_TOOL_CALL_ITERATIONS`. Each round's last result carries
+  `tool_rounds_left`, so the model knows its budget.
 - On the final permitted round the follow-up request offers **no tools**, so
-  the model must answer in text with whatever it gathered (a grace turn
-  instead of a dead chat). `ToolCallLimitError` remains as a backstop.
+  the model answers in text with whatever it gathered, saying what it did not
+  get to. An endpoint that ignores that ends the turn with a worded note.
 - Tool failures do not raise out of the loop. `FunctionToolCaller` returns
   `{error:, hint:}` results, and the system prompt tells the model to follow
   the hint and retry exactly once. Functions should return
@@ -1474,7 +1475,7 @@ Then restart both `web` and `worker` so the new env var is loaded. If you are us
 **Cause:** Three settings interact here, measured over different spans:
 
 - `OPENAI_REQUEST_TIMEOUT` (default `60`) — applies to **each HTTP call** to the model, on its own.
-- `ASSISTANT_MAX_TOOL_CALL_ITERATIONS` (default `8`) — how many chained tool-call rounds one turn may make. A turn costs up to `1 + this` model calls. On the final permitted round the model is offered no tools, so it answers in text instead of erroring.
+- `ASSISTANT_MAX_TOOL_CALL_ITERATIONS` (default `40`) — how many chained tool-call rounds one turn may make. A turn costs up to `1 + this` model calls. On the final permitted round the model is offered no tools, so it answers in text, saying what it did not get to, instead of erroring. Each round's results tell the model how many rounds it has left.
 - `AI_RESPONSE_TIMEOUT` (default `90`) — covers the **whole turn**. Its clock starts when the reply's job starts. A message whose job hasn't started within it is given up on too, unless it's still in the queue of a running worker (see [Where AI jobs run](#where-ai-jobs-run-sidekiq-lanes)). A worker answers `RAILS_AI_MAX_THREADS` chats at once (one by default), so a chat can wait in the queue for another one's turn.
 
 Responses from custom OpenAI-compatible providers are **not streamed**, so nothing appears in the chat until the entire reply is generated. Worse, the assistant only shows text once a response actually contains some — a tool-call-only response produces nothing to display — so a turn that chains several tool calls sits on "Thinking…" through all of them. At the defaults the worst case is nine sequential model calls plus eight tool-round executions.
