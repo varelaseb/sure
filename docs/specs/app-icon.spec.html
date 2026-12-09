@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./.style/spec.css">
+<title>Sure on sure-app has its own icon</title>
+<script defer src="./.viz/runtime.js"></script>
+</head>
+<body>
+<article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">Sure on sure-app has its own icon</h1>
+<nav data-anchor="breadcrumbs">docs / specs / app-icon.spec.html</nav>
+<p data-anchor="context">Owns the icon of the Sure this fork serves on sure-app, told apart from stock Sure at a glance.
+This fork deploys only to sure-app (<a href="box-deploy.spec.html" data-anchor="context-deploy">box deploy</a>), so the repository's icon is that Sure's icon.</p>
+<p data-anchor="icon">The icon is Sure's own mark with its green part in violet, and its grey part unchanged: it still reads as Sure, and no stock Sure shows it.</p>
+<p data-anchor="icon-everywhere">Every place Sure shows its icon shows that mark: the browser tab, the home-screen and installed-app icon, the in-app logo, and the offline page.</p>
+<p data-anchor="non-goals">Sure's name, the dashboard, and every other screen stay as they are; the desktop and mobile apps, which sure-app does not serve, keep their icons.</p>
+</header>
+
+<figure data-anchor="icon-sizes">
+<h2 data-anchor="icon-sizes-heading">The icon at its real sizes</h2>
+<div class="table-scroll">
+<table data-anchor="icon-sizes-table">
+<thead><tr><th></th><th>16 px, tab</th><th>32 px, tab</th><th>180 px, home screen</th><th>512 px, installed app</th></tr></thead>
+<tbody>
+<tr data-anchor="icon-sizes-proposed"><th>Sure on sure-app</th>
+<td><img src="app-icon/proposed.svg" alt="Violet Sure mark at 16 pixels" width="16" height="16"></td>
+<td><img src="app-icon/proposed.svg" alt="Violet Sure mark at 32 pixels" width="32" height="32"></td>
+<td><div style="width:180px;height:180px;display:grid;place-items:center;border:1px solid currentColor"><img src="app-icon/proposed.svg" alt="Violet Sure mark on a 180 pixel home-screen tile" style="width:72%"></div></td>
+<td><div style="width:512px;height:512px;display:grid;place-items:center;border:1px solid currentColor"><img src="app-icon/proposed.svg" alt="Violet Sure mark on a 512 pixel installed-app tile" style="width:72%"></div></td></tr>
+<tr data-anchor="icon-sizes-stock"><th>Stock Sure</th>
+<td><img src="app-icon/current.svg" alt="Stock green Sure mark at 16 pixels" width="16" height="16"></td>
+<td><img src="app-icon/current.svg" alt="Stock green Sure mark at 32 pixels" width="32" height="32"></td>
+<td><div style="width:180px;height:180px;display:grid;place-items:center;border:1px solid currentColor"><img src="app-icon/current.svg" alt="Stock green Sure mark on a 180 pixel home-screen tile" style="width:72%"></div></td>
+<td><div style="width:512px;height:512px;display:grid;place-items:center;border:1px solid currentColor"><img src="app-icon/current.svg" alt="Stock green Sure mark on a 512 pixel installed-app tile" style="width:72%"></div></td></tr>
+</tbody>
+</table>
+</div>
+<figcaption data-anchor="icon-sizes-caption">Sure on sure-app's icon beside stock Sure's, each at the size a browser tab, a home screen, and an installed app show it.</figcaption>
+</figure>
+
+<section data-spec-section="user-stories" data-anchor="user-stories">
+<h2>User stories</h2>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-own-icon">As the box's owner, I tell my Sure on sure-app apart from any stock Sure at a glance, in a browser tab, on my home screen, and inside the app.</p>
+</section>
+
+<section data-spec-section="acceptance" data-acceptance-scope="app-icon" data-anchor="acceptance">
+<h2>Acceptance criteria</h2>
+<p data-acceptance-criterion data-anchor="acceptance-tab" data-story="story-own-icon"><span data-acceptance-scenario>Given the box's owner on a desktop browser, When the owner opens Sure at sure-app's address,</span> <span data-acceptance-observable>Then the browser tab's icon is the violet Sure mark.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-home-screen" data-story="story-own-icon"><span data-acceptance-scenario>Given the box's owner on a phone, When the owner opens Sure at sure-app's address, then adds it to the home screen,</span> <span data-acceptance-observable>Then the home-screen icon is the violet Sure mark, whole inside the icon's shape.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-sidebar" data-story="story-own-icon"><span data-acceptance-scenario>Given the box's owner signed in on a desktop browser, When the owner opens the dashboard,</span> <span data-acceptance-observable>Then the sidebar's logo is the violet Sure mark.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-sign-in" data-story="story-own-icon"><span data-acceptance-scenario>Given the box's owner signed out, When the owner opens Sure's sign-in page,</span> <span data-acceptance-observable>Then the logo above the form is the violet Sure mark.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-offline" data-story="story-own-icon"><span data-acceptance-scenario>Given the box's owner who installed Sure on a phone, When the owner opens it with no connection (needs an induced failure: the network is off),</span> <span data-acceptance-observable>Then the offline page shows the violet Sure mark.</span></p>
+</section>
+
+<section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
+<h2>Modular boundaries</h2>
+<p data-modular-boundary data-anchor="boundary-app-icon">
+  <span data-boundary-responsibility>The app icon owns the image files of Sure's mark: the tab, home-screen, installed-app, and offline icons, and the in-app logo.</span>
+  <span data-boundary-seam>The caller-facing seam is the mark's files at the paths Sure's pages and web app manifest name.</span>
+  <span data-boundary-dependency>Direction is self-contained: the pages and manifest depend on the files, the files on nothing; box deploy carries them to sure-app with every merge.</span>
+  <span data-boundary-scope>Observable scope: the icons and logos Sure on sure-app shows; not Sure's name, its screens, or the desktop and mobile apps.</span>
+</p>
+</section>
+
+</article>
+</body>
+</html>
