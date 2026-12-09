@@ -2,6 +2,7 @@
 nl:
   sure_import:
     preflight:
+      in_chunk: "Deel %{chunk}: %{message}"
       missing_reference: "Regel %{line} %{type} verwijst naar ontbrekend %{field} %{value}."
       skipped_missing_reference: "Regel %{line} %{type} verwijst naar ontbrekend %{field} %{value}. Deze wordt overgeslagen tijdens het importeren."
       skipped_missing_merchant_reference: "Regel %{line} %{type} verwijst naar een handelaar (%{value}) die niet in deze export staat. Dit kan gebeuren bij een export van vóór de tijd dat door providers toegewezen handelaren aan Sure-exports werden toegevoegd. Deze wordt geïmporteerd zonder die handelaar."

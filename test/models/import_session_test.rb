@@ -326,22 +326,43 @@ class ImportSessionTest < ActiveSupport::TestCase
     assert_equal 5, session.imports.reload.first.rows_count
   end
 
-  test "fails loudly when a later chunk references a missing source id" do
-    session = @family.import_sessions.create!(expected_chunks: 1)
-    session.attach_chunk!(
-      sequence: 1,
-      content: build_ndjson(transaction_records),
-      filename: "transactions.ndjson",
-      content_type: "application/x-ndjson"
-    )
+  test "an invalid record in a later chunk fails the session before any chunk imports" do
+    invalid_transaction = transaction_records.first.deep_dup.tap { |record| record[:data].delete(:amount) }
+    session = attach_chunks(@family.import_sessions.create!(expected_chunks: 2), entity_records, [ invalid_transaction ])
 
     session.publish
 
     assert session.reload.failed?
-    chunk = session.imports.first
-    assert chunk.failed?
-    assert_equal "missing_source_reference", chunk.error_details["code"]
-    assert_equal "acct-1", chunk.error_details["source_id"]
+    assert_equal "preflight_failed", session.error_details["code"]
+    assert_equal [ "Chunk 2: Line 1 Transaction is missing required field(s): amount." ],
+                 session.error_details["errors"].pluck("message")
+    assert session.imports.all?(&:pending?)
+    assert_equal 0, @family.accounts.count
+    assert_equal 0, @family.entries.count
+  end
+
+  test "a chunk referencing a record only a later chunk sends fails the session before any chunk imports" do
+    session = attach_chunks(@family.import_sessions.create!(expected_chunks: 2), transaction_records, entity_records)
+
+    session.publish
+
+    assert session.reload.failed?
+    assert_equal "preflight_failed", session.error_details["code"]
+    assert_includes session.error_details["errors"].pluck("message"),
+                    "Chunk 1: Line 1 Transaction references missing account_id \"acct-1\"."
+    assert session.imports.all?(&:pending?)
+    assert_equal 0, @family.accounts.count
+  end
+
+  test "a missing source id fails the session before its chunk imports" do
+    session = attach_chunks(@family.import_sessions.create!(expected_chunks: 1), transaction_records)
+
+    session.publish
+
+    assert session.reload.failed?
+    assert_equal "preflight_failed", session.error_details["code"]
+    assert_equal [ "missing_reference" ], session.error_details["errors"].pluck("code").uniq
+    assert session.imports.first.pending?
     assert_equal 0, @family.entries.count
   end
 
@@ -370,8 +391,9 @@ class ImportSessionTest < ActiveSupport::TestCase
     session.publish
 
     assert session.reload.failed?
-    assert_equal "missing_source_reference", session.imports.first.error_details["code"]
-    assert_equal "acct-1", session.imports.first.error_details["source_id"]
+    assert_equal "preflight_failed", session.error_details["code"]
+    assert_includes session.error_details["errors"].pluck("message"),
+                    "Chunk 1: Line 1 Transaction references missing account_id \"acct-1\"."
     assert_equal 0, @family.entries.count
   end
 
@@ -399,10 +421,9 @@ class ImportSessionTest < ActiveSupport::TestCase
 
     assert session.reload.failed?
     assert_equal 0, @family.accounts.count
-    assert_equal "invalid_import_record", session.imports.first.error_details["code"]
-    assert_equal "Account", session.imports.first.error_details["record_type"]
-    assert_equal "accountable_type", session.imports.first.error_details["field"]
-    assert_equal "Kernel", session.imports.first.error_details["value"]
+    assert_equal "preflight_failed", session.error_details["code"]
+    assert_equal [ "Chunk 1: Line 1 Account has invalid accountable_type \"Kernel\"." ],
+                 session.error_details["errors"].pluck("message")
   end
 
   test "chunk upload is idempotent by sequence and checksum" do
@@ -430,6 +451,29 @@ class ImportSessionTest < ActiveSupport::TestCase
         filename: "different.ndjson",
         content_type: "application/x-ndjson"
       )
+    end
+  end
+
+  test "a published session answers a re-sent chunk with the stored one and refuses any other" do
+    session = @family.import_sessions.create!(expected_chunks: 2)
+    content = build_ndjson(entity_records)
+    stored = session.attach_chunk!(sequence: 1, client_chunk_id: "entities", content: content, filename: "entities.ndjson", content_type: "application/x-ndjson")
+    session.update!(status: :complete)
+
+    assert_no_difference -> { session.imports.count } do
+      resent = session.attach_chunk!(sequence: 1, client_chunk_id: "entities", content: content, filename: "entities.ndjson", content_type: "application/x-ndjson")
+      assert_equal stored, resent
+    end
+
+    [
+      { sequence: 1, client_chunk_id: "entities", content: build_ndjson(transaction_records) },
+      { sequence: 1, client_chunk_id: "other", content: content },
+      { sequence: 2, client_chunk_id: "transactions", content: build_ndjson(transaction_records) }
+    ].each do |chunk|
+      error = assert_raises(ImportSession::ConflictError) do
+        session.attach_chunk!(**chunk, filename: "chunk.ndjson", content_type: "application/x-ndjson")
+      end
+      assert_equal "cannot add chunks after publishing starts", error.message
     end
   end
 
@@ -621,9 +665,9 @@ class ImportSessionTest < ActiveSupport::TestCase
 
     assert session.reload.failed?
     assert_equal 0, @family.rules.count
-    assert_equal "missing_source_reference", session.imports.first.error_details["code"]
-    assert_equal "Rule", session.imports.first.error_details["record_type"]
-    assert_equal "(blank)", session.imports.first.error_details["source_id"]
+    assert_equal "preflight_failed", session.error_details["code"]
+    assert_equal [ "Chunk 1: Line 1 Rule is missing required field(s): id." ],
+                 session.error_details["errors"].pluck("message")
   end
 
   test "session mode imports rule records exported by Sure packages" do
@@ -878,6 +922,18 @@ class ImportSessionTest < ActiveSupport::TestCase
           }
         }
       ]
+    end
+
+    def attach_chunks(session, *chunk_records)
+      chunk_records.each.with_index(1) do |records, sequence|
+        session.attach_chunk!(
+          sequence: sequence,
+          content: build_ndjson(records),
+          filename: "chunk-#{sequence}.ndjson",
+          content_type: "application/x-ndjson"
+        )
+      end
+      session
     end
 
     def build_ndjson(records)

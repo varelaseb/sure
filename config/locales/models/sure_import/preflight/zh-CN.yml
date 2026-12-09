@@ -2,6 +2,7 @@
 zh-CN:
   sure_import:
     preflight:
+      in_chunk: "第 %{chunk} 块：%{message}"
       missing_reference: 第 %{line} 行 %{type} 引用的 %{field} %{value} 不存在。
       skipped_missing_reference: 第 %{line} 行 %{type} 引用的 %{field} %{value} 不存在，导入时将被跳过。
       skipped_missing_merchant_reference: 第 %{line} 行 %{type} 引用的商户（%{value}）未包含在此导出文件中。如果在将提供商分配的商户添加到

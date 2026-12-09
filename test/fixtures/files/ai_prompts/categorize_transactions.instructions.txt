@@ -14,3 +14,7 @@ Closely follow ALL the rules below while auto-categorizing:
 - Each transaction has varying metadata that can be used to determine the category
   - Note: "hint" comes from 3rd party aggregators and typically represents a category name that
     may or may not match any of the user-supplied categories
+- Give "confidence", from 0 to 1, for how sure you are of the category (0 when it is null)
+- Judge each transaction business or personal ("business": true or false), knowing the account
+  it is on ("account" and "account_type"); a plainly business purchase on a personal account is
+  still business. Give "business_confidence", from 0 to 1, for how sure you are of that judgement

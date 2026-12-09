@@ -883,6 +883,7 @@ Rails.application.routes.draw do
       end
       resources :import_sessions, only: [ :show, :create ] do
         post :chunks, on: :member, action: :create_chunk
+        post :preflight, on: :member
         post :publish, on: :member
       end
       resource :usage, only: [ :show ], controller: :usage

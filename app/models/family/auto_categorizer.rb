@@ -5,13 +5,29 @@
 # Ai::Generations::CategorizeTransactions answers on an LLM, and its judgement
 # (Ai::Judgements::CategorizeTransaction) on Jev, in one shape. Answers from a model with
 # `calibrated_confidence` (TypeSafe's Jev, directly or through OpenRouter) can be withheld by the
-# family's threshold; the others always apply. Shadow runs are the generation's own (Ai::ShadowJob).
+# family's threshold; the others always apply. The same answer tags business spending and
+# material ambiguities (tag_judgement). Shadow runs are the generation's own (Ai::ShadowJob).
 class Family::AutoCategorizer
   include Ai::Requester
   include RuleRun::AiProgress
   ai_feature :categorize
 
   Error = Class.new(StandardError)
+
+  # The family tags the AI judgement adds (data-ingest spec #ext-business, #ext-review), each
+  # created the first time it is needed.
+  BUSINESS_TAG = "Business".freeze
+  REVIEW_TAG = "Needs review".freeze
+
+  # The AI is unsure of a judgement it gives a confidence under this, and of a category it leaves
+  # blank. It matches the prompts' "only match a category if 60%+ confident". A judgement given
+  # with no confidence (an older prompt override) counts as sure.
+  UNSURE_BELOW = 0.6
+
+  # From this absolute amount, in the transaction's currency, an unsure answer needs review.
+  # Roughly 500 USD each. Another currency takes the USD amount at the latest stored rate, and
+  # without one is never material.
+  MATERIAL_AMOUNTS = { "USD" => 500, "CAD" => 700, "EUR" => 450, "GBP" => 400, "MXN" => 9_000, "COP" => 2_000_000 }.freeze
 
   def ai_generation
     ids = matching_transaction_ids
@@ -32,7 +48,7 @@ class Family::AutoCategorizer
     end
 
     log_jev_fallback
-    transactions = scope_for(ids).preload(:merchant, :entry).in_order_of(:id, ids)
+    transactions = scope_for(ids).preload(:merchant, entry: :account).in_order_of(:id, ids)
     Ai::Generations::CategorizeTransactions.new(transactions: transactions_input(transactions), categories: categories_input, family:)
   end
 
@@ -47,23 +63,32 @@ class Family::AutoCategorizer
     ActiveRecord::Base.transaction do
       live_category_ids = locked_category_ids(decisions)
       # Locked until the batch commits, so a user's edit lands before the lock check or after the batch.
-      scope_for(decided(decisions.map { _1[:transaction_id] })).preload(:merchant, :entry).lock.each do |transaction|
+      scope_for(decided(decisions.map { _1[:transaction_id] })).preload(:merchant, :tags, :data_enrichments, :entry).lock.each do |transaction|
         decision = decisions.find { _1[:transaction_id] == transaction.id }
-        category_id = categories_input.find { |c| c[:name] == decision&.dig(:category_name) }&.dig(:id)
-        next unless live_category_ids.include?(category_id)
+        next unless decision
 
+        # A category named but deleted since is skipped whole; a blank one is the AI unsure.
+        category_id = categories_input.find { |c| c[:name] == decision[:category_name] }&.dig(:id)
+        next if decision[:category_name] && !live_category_ids.include?(category_id)
+
+        was_modified = false
+        below_threshold = category_id && withhold?(decision, result.route_for(transaction.id))
+        material = material?(transaction.entry)
         # Withheld rather than applied: the transaction is left unlocked and still enrichable, so a
         # later run (or a better model) can try again. Applying a coin-flip guess and locking it
         # would be worse than leaving it blank, because the lock stops anything else correcting it.
-        if withhold?(decision, result.route_for(transaction.id))
+        # A material one keeps its best guess instead, as its Needs review tag puts it before the user.
+        held = below_threshold && !material
+        if held
           withheld << { transaction_id: transaction.id, category_name: decision[:category_name], confidence: decision[:confidence] }
-          next
+        elsif category_id
+          categorized_transaction_ids << transaction.id
+          was_modified = transaction.enrich_attribute(:category_id, category_id, source: "ai")
+          transaction.lock_attr!(:category_id)
         end
 
-        categorized_transaction_ids << transaction.id
-        was_modified = transaction.enrich_attribute(:category_id, category_id, source: "ai")
-        transaction.lock_attr!(:category_id)
-        modified_count += 1 if was_modified
+        tagged = tag_judgement(transaction, decision, review: material && (below_threshold || unsure?(decision)))
+        modified_count += 1 if was_modified || tagged
       end
 
       report_batch(result, modified: modified_count)
@@ -89,7 +114,7 @@ class Family::AutoCategorizer
   # A shadow run's generation: these transactions as they are now. The primary's answer is
   # applied by then, so they're read without `scope_for`'s uncategorized and unlocked filters.
   def ai_shadow_generation
-    transactions = family.transactions.where(id: transaction_ids).includes(:merchant, :entry)
+    transactions = family.transactions.where(id: transaction_ids).includes(:merchant, entry: :account)
     return if transactions.none? || categories_input.empty?
 
     Ai::Generations::CategorizeTransactions.new(transactions: transactions_input(transactions), categories: categories_input, family:)
@@ -107,6 +132,54 @@ class Family::AutoCategorizer
   end
 
   private
+    # With the account each is on, for the business or personal judgement.
+    def transactions_input(transactions)
+      super.zip(transactions).map do |input, transaction|
+        account = transaction.entry.account
+        input.merge(account: account.name, account_type: [ account.accountable_type&.underscore&.humanize, account.subtype ].compact.join(", "))
+      end
+    end
+
+    def unsure?(decision)
+      decision[:category_name].nil? || [ decision[:confidence], decision[:business_confidence] ].any? { !_1.nil? && _1.to_f < UNSURE_BELOW }
+    end
+
+    # Adds the Business tag on a business judgement, and the Needs review tag on a materially
+    # ambiguous answer. Never on tags the user owns: locked tags are left alone, and a tag this AI
+    # added before and someone has since removed is not added again. The AI's tag_ids enrichment
+    # holds every tag it has added, never the user's, so a removal is remembered across runs.
+    # Returns whether the tags changed.
+    def tag_judgement(transaction, decision, review:)
+      wanted = []
+      wanted << BUSINESS_TAG if decision[:business]
+      wanted << REVIEW_TAG if review
+      return false if wanted.empty? || transaction.locked?(:tag_ids)
+
+      current = transaction.tag_ids
+      ai_added = Array(transaction.data_enrichments.find { _1.source == "ai" && _1.attribute_name == "tag_ids" }&.value)
+      added = wanted.map { family_tag(_1).id } - current - (ai_added - current)
+      return false if added.empty?
+      return false unless transaction.enrich_attribute(:tag_ids, current + added, source: "ai")
+
+      transaction.data_enrichments.find_by!(source: "ai", attribute_name: "tag_ids").update!(value: ai_added | added)
+      true
+    end
+
+    def material?(entry)
+      threshold = MATERIAL_AMOUNTS[entry.currency] || usd_threshold_in(entry.currency)
+      threshold.present? && entry.amount.abs >= threshold
+    end
+
+    def usd_threshold_in(currency)
+      rate = ExchangeRate.where(from_currency: "USD", to_currency: currency).order(date: :desc).pick(:rate)
+      MATERIAL_AMOUNTS["USD"] * rate if rate
+    end
+
+    # Not memoized: a batch that rolls back takes a tag it created with it.
+    def family_tag(name)
+      family.tags.find_by(name:) || family.tags.create_or_find_by!(name:, color: Tag::COLORS.sample)
+    end
+
     # The instance chose Jev, but the config left it out because RubyLLM can't reach its endpoint.
     # Without this the only symptom is categorization silently running on the LLM. The endpoint is
     # redacted, because a gateway URL can carry a key.

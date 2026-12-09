@@ -231,6 +231,63 @@ class Api::V1::ImportSessionsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/secret/, response.body)
   end
 
+  test "preflight counts what the session would create and imports nothing" do
+    session = build_import_session
+    attach_chunks(session, entity_records, transaction_records)
+
+    assert_no_difference([ "Account.count", "Entry.count", "Category.count", "Tag.count" ]) do
+      post preflight_api_v1_import_session_url(session), headers: api_headers(@read_only_api_key)
+    end
+
+    assert_response :success
+    data = JSON.parse(response.body)["data"]
+    assert_equal session.id, data["id"]
+    assert data["valid"]
+    assert_equal [], data["errors"]
+    assert_equal 5, data.dig("stats", "rows_count")
+    assert_equal(
+      { "Account" => 1, "Category" => 1, "Merchant" => 1, "Tag" => 1, "Transaction" => 1 },
+      data.dig("stats", "record_type_counts")
+    )
+    assert session.reload.pending?
+  end
+
+  test "preflight names the invalid record and imports nothing" do
+    session = build_import_session
+    invalid_transaction = transaction_records.first.deep_merge(data: { account_id: "api-acct-missing" })
+    attach_chunks(session, entity_records, [ invalid_transaction ])
+
+    assert_no_difference([ "Account.count", "Entry.count" ]) do
+      post preflight_api_v1_import_session_url(session), headers: api_headers(@api_key)
+    end
+
+    assert_response :success
+    data = JSON.parse(response.body)["data"]
+    assert_not data["valid"]
+    error = data["errors"].sole
+    assert_equal "missing_reference", error["code"]
+    assert_equal 2, error["chunk"]
+    assert_includes error["message"], "api-acct-missing"
+    assert session.reload.pending?
+  end
+
+  test "preflight requires authentication" do
+    session = build_import_session
+
+    post preflight_api_v1_import_session_url(session)
+
+    assert_response :unauthorized
+  end
+
+  test "preflight does not expose another family's import session" do
+    other_family = Family.create!(name: "Other Family", currency: "USD", locale: "en")
+    other_session = other_family.import_sessions.create!
+
+    post preflight_api_v1_import_session_url(other_session), headers: api_headers(@api_key)
+
+    assert_response :not_found
+  end
+
   test "does not expose another family's import session" do
     other_family = Family.create!(name: "Other Family", currency: "USD", locale: "en")
     other_session = other_family.import_sessions.create!
@@ -300,6 +357,17 @@ class Api::V1::ImportSessionsControllerTest < ActionDispatch::IntegrationTest
           }
         }
       ]
+    end
+
+    def attach_chunks(session, *chunk_records)
+      chunk_records.each.with_index(1) do |records, sequence|
+        session.attach_chunk!(
+          sequence: sequence,
+          content: build_ndjson(records),
+          filename: "chunk-#{sequence}.ndjson",
+          content_type: "application/x-ndjson"
+        )
+      end
     end
 
     def build_ndjson(records)

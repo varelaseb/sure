@@ -1,0 +1,4 @@
+{"type":"Account","data":{"id":"acct-cad-card","name":"Maple Test Visa","balance":"505.00","currency":"CAD","accountable_type":"CreditCard","accountable":{}}}
+{"type":"Transaction","data":{"id":"card-tx-1","account_id":"acct-cad-card","date":"2026-10-04","amount":"120.00","currency":"CAD","name":"Grocer Test Market"}}
+{"type":"Transaction","data":{"id":"card-tx-2","account_id":"acct-cad-card","date":"2026-10-18","amount":"20.00","currency":"CAD","name":"Streaming Test Plus"}}
+{"type":"Transaction","data":{"id":"card-tx-3","account_id":"acct-cad-card","date":"2026-11-01","amount":"15.00","currency":"CAD","name":"Cafe Test Corner"}}
