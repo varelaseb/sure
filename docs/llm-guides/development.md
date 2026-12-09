@@ -31,6 +31,65 @@ only when that environment work has been explicitly requested. In particular,
 | Security analysis | `bin/brakeman --no-pager` |
 | Ruby dependency audit | `bundle exec bundler-audit check --update` |
 
+## Setting up a Linux box
+
+These steps take a fresh clone on Ubuntu 24.04 (or another Debian-family box with
+systemd) to Ruby, Node, PostgreSQL, Redis, and up-to-date development and test
+databases. No step starts an app server. Run them in order from the clone's root.
+
+1. System packages: Ruby's build dependencies, PostgreSQL and Redis (both start as
+   services), libpq and libvips.
+
+   ```sh
+   sudo apt-get update
+   sudo apt-get install -y build-essential git curl ca-certificates libssl-dev \
+     libyaml-dev libreadline-dev zlib1g-dev libffi-dev libpq-dev libvips \
+     postgresql redis-server
+   ```
+
+2. Node.js 24. Skip this when `node -v` already prints one.
+
+   ```sh
+   curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+   sudo apt-get install -y nodejs
+   ```
+
+3. Ruby at the version in [`.ruby-version`](../../.ruby-version), through rbenv.
+   With rbenv already installed, run `git -C ~/.rbenv/plugins/ruby-build pull`
+   and only the last command.
+
+   ```sh
+   git clone https://github.com/rbenv/rbenv.git ~/.rbenv
+   git clone https://github.com/rbenv/ruby-build.git ~/.rbenv/plugins/ruby-build
+   echo 'eval "$(~/.rbenv/bin/rbenv init - bash)"' >> ~/.bashrc
+   eval "$(~/.rbenv/bin/rbenv init - bash)"
+   rbenv install --skip-existing
+   ```
+
+4. A PostgreSQL superuser named after you, reached over the local socket with no
+   password.
+
+   ```sh
+   sudo -u postgres createuser --superuser "$USER"
+   ```
+
+5. Environment files, pointing both at that socket. `.env.test` holds only that
+   line, as CI sets nothing else: the provider settings `.env.test.example` lists,
+   even blank, change what the tests read.
+
+   ```sh
+   [ -f .env.local ] || cp .env.local.example .env.local
+   grep -q '^DB_HOST=' .env.local || echo 'DB_HOST=/var/run/postgresql' >> .env.local
+   grep -q '^DB_HOST=' .env.test 2>/dev/null || echo 'DB_HOST=/var/run/postgresql' >> .env.test
+   ```
+
+6. `bin/setup`: gems, npm packages, design tokens, and the development and test
+   databases.
+
+Then run the full suite, `bin/rails test`, in a shell that sets no provider
+setting Sure reads, such as `ANTHROPIC_BASE_URL`, which a coding agent's shell may
+carry: `env -u ANTHROPIC_BASE_URL bin/rails test`.
+
 Lookbook is mounted at `/design-system` outside production; see
 [`config/routes.rb`](../../config/routes.rb). Letter Opener supports development
 email previews. Use Docker/devcontainers where useful for consistent environments.

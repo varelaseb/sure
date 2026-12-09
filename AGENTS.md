@@ -15,10 +15,12 @@
 
 ## Tests and pull requests
 
+- Box setup for a Linux box: [Setting up a Linux box](docs/llm-guides/development.md#setting-up-a-linux-box). The full test suite is `bin/rails test`, run as that section says.
+- Merge gate: this fork runs no GitHub Actions, and a pull request merges once its review is clear, with no suite run before it; the full suite runs on main on sure-dev before each deploy ([Box deploy](#box-deploy)), so a failing merge deploys nothing.
 - Use Minitest and fixtures for behavioral tests, with Mocha and VCR where needed. RSpec/rswag is for OpenAPI documentation only. Follow the [testing guide](docs/llm-guides/testing.md).
 - Run `bin/rails test` and ensure it is green before pushing. Before opening a PR, run **all** checks in the [pre-PR checklist](docs/llm-guides/development.md#before-opening-a-pull-request): full Rails tests, applicable system tests, Ruby and ERB lint, Biome and Brakeman. Only create the PR when all required checks pass.
 - Commits use imperative subjects of at most 72 characters, with rationale and issue references where relevant. Target `main` with small, cohesive changes.
-- PRs explain the problem, resulting behavior and validation; link issues and include screenshots for UI changes and migration notes when applicable. Ensure CI passes and the branch is up to date before requesting review; see [CONTRIBUTING.md](CONTRIBUTING.md).
+- PRs explain the problem, resulting behavior and validation; link issues and include screenshots for UI changes and migration notes when applicable. Keep the branch up to date with `main` before requesting review; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## UI changes
 
@@ -43,3 +45,8 @@ Adding or modifying `app/controllers/api/v1/` endpoints requires Minitest behavi
 - For securities providers, follow [adding a securities provider](docs/llm-guides/adding-a-securities-provider.md).
 - For AI transports, AI HTTP clients, AI usage rows or tracing, follow the [AI pipeline guide](docs/llm-guides/ai-pipeline.md).
 - For feature rollout, follow [preview-feature gating](docs/llm-guides/gating-a-preview-feature.md); for goals, read the [Goals guide](docs/llm-guides/goals.md).
+
+## Box deploy
+
+- Each merge into `main` deploys itself to Sure on sure-app once its full suite passes on sure-dev, served at <https://sure.50-116-46-9.sslip.io>; how, in [box deploy](docs/hosting/box-deploy.md).
+- See which commit is serving and how each deploy went with `bin/box-deploy status` on sure-dev; the full log is `~/.local/share/sure-deploy/deploy.log` there.

@@ -1,0 +1,5 @@
+# Sure on sure-app. bin/box-deploy copies this to ~/sure/caddy and writes
+# upstream.caddy beside it, naming the live web slot.
+{$APP_DOMAIN} {
+	import /etc/caddy/upstream.caddy
+}

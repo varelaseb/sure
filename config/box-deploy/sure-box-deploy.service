@@ -1,0 +1,12 @@
+# Installed on sure-dev to /etc/systemd/system; see docs/hosting/box-deploy.md.
+[Unit]
+Description=Suite then deploy main's newest commit to Sure on sure-app
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=admin
+TimeoutStartSec=infinity
+Environment=PATH=/home/admin/.rbenv/shims:/home/admin/.rbenv/bin:/home/admin/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/admin/.local/share/sure-deploy/repo/bin/box-deploy watch

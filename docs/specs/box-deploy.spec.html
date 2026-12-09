@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./.style/spec.css">
+<title>Each merge deploys Sure to its app box</title>
+<script defer src="./.viz/runtime.js"></script>
+</head>
+<body>
+<article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">Each merge deploys Sure to its app box</h1>
+<nav data-anchor="breadcrumbs">docs / specs / box-deploy.spec.html</nav>
+<p data-anchor="context">Owns how each merge into the fork's main reaches the Sure that runs on the app box, at an HTTPS address, with no GitHub Actions.
+It starts from Sure's own <a href="../hosting/docker.md" data-anchor="context-self-hosting">self-hosting path</a>; how the dev box is set up, and the full suite that gates a merge, are the <a href="development-box.spec.html" data-anchor="context-dev-box">development box</a>'s.</p>
+<p data-anchor="context-boxes">Two boxes take part: sure-dev, the dev and CI box, runs the full suite and drives each deploy; sure-app runs Sure and holds its production data, which lives nowhere else.</p>
+<p data-anchor="context-trigger">sure-dev watches main itself: for the newest merged commit, it runs the full suite on that commit, and deploys it to sure-app only once the suite passes; a merge needs no other step, a merge that lands while a deploy runs is taken up once that one ends, and only the newest merged commit is deployed.</p>
+<p data-anchor="runtime">sure-app runs Sure with Docker Compose, built from the repository's own Dockerfile as Sure's self-hosting path does: each deploy builds an image of the merged commit on sure-app, and the image that last passed is what keeps serving when a new one fails.</p>
+<p data-anchor="address">Sure answers at <code>https://sure.50-116-46-9.sslip.io</code>, served over HTTPS from sure-app itself.</p>
+<p data-anchor="context-owner">Sure on sure-app is for the box's owner alone: it holds the owner's one account, and sign-up is closed to everyone else, invites included.
+The app's secrets and the owner's password file are made on sure-app and never leave it; sure-dev holds only the key that lets it deploy.</p>
+<p data-anchor="context-health">A deploy counts only once the new version answers Sure's health check; until then, and whenever it never does, the version that last passed keeps serving.</p>
+<p data-anchor="context-dev-retired">sure-dev runs no Sure of its own: once Sure serves from sure-app, the Sure sure-dev served while it was the deploy target is removed whole, its containers, images, database, secrets, account and password file, watcher, and HTTPS site, and its address stops serving Sure.</p>
+</header>
+
+<section data-spec-section="user-stories" data-anchor="user-stories">
+<h2>User stories</h2>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-deploy">As the box's owner, each change merged into main is live at Sure's HTTPS address soon after its suite passes, without anyone deploying it.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-safe">As the box's owner, a merge whose suite fails, or that cannot start, never takes my Sure down, and my accounts and data outlast every deploy.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-owner-only">As the box's owner, the Sure at its address is mine alone: no one else can create an account there.</p>
+<p data-user-story data-user-facing="false" data-anchor="story-agent">As an agent working in the repository, AGENTS.md tells me how merges deploy to sure-app and where to see which commit is serving and how each deploy went.</p>
+</section>
+
+<section data-spec-section="acceptance" data-acceptance-scope="box-deploy" data-anchor="acceptance">
+<h2>Acceptance criteria</h2>
+<p data-acceptance-criterion data-anchor="acceptance-deploy" data-story="story-deploy" data-project-rule="each merge whose suite passes goes live"><span data-acceptance-scenario>Given Sure serving from sure-app at its HTTPS address, When any change, from every feature, merges into main whose full suite passes on sure-dev,</span> <span data-acceptance-observable>Then, with no one acting, the address serves Sure built from that merged commit over HTTPS, and its health check answers healthy.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-suite-failed" data-story="story-safe"><span data-acceptance-scenario>Given Sure serving from sure-app at its HTTPS address, When a change merges into main whose full suite fails on sure-dev (needs an induced failure: a failing test on main),</span> <span data-acceptance-observable>Then the address keeps serving the commit that last passed, and the deploy log names the merged commit as not deployed because its suite failed.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-failed" data-story="story-safe"><span data-acceptance-scenario>Given Sure serving from sure-app at its HTTPS address, When a change merges into main whose suite passes but whose build never answers the health check (needs an induced failure: the merged build fails to boot),</span> <span data-acceptance-observable>Then the address keeps serving the commit that last passed, and the deploy log names the merged commit as failed.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-data" data-story="story-safe"><span data-acceptance-scenario>Given the box's owner signed in with accounts on Sure at sure-app's address, When a later change merges into main and deploys, then the owner opens Sure again,</span> <span data-acceptance-observable>Then the owner is still signed in and the dashboard shows the same accounts.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-signup-closed" data-story="story-owner-only"><span data-acceptance-scenario>Given a visitor with no account on Sure at sure-app's address, When the visitor opens its address then tries to sign up,</span> <span data-acceptance-observable>Then Sure returns the visitor to sign-in, saying sign-ups are closed, and no account is created.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-dev-retired" data-story="story-owner-only"><span data-acceptance-scenario>Given Sure serving from sure-app, When anyone opens the address sure-dev's own Sure served at,</span> <span data-acceptance-observable>Then no Sure page answers there.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-agents-md" data-story="story-agent story-deploy"><span data-acceptance-scenario>Given an agent working in a clone of Sure, When the agent opens AGENTS.md,</span> <span data-acceptance-observable>Then AGENTS.md names where the deploy to sure-app is described, its HTTPS address, and where to see which commit is serving and the deploy log.</span></p>
+</section>
+
+<section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
+<h2>Modular boundaries</h2>
+<p data-modular-boundary data-anchor="boundary-box-deploy">
+  <span data-boundary-responsibility>Box deploy owns noticing a merge into main, running the full suite on it on sure-dev, building that commit on sure-app, checking its health, switching the address to it, and keeping the last good version serving when either fails.</span>
+  <span data-boundary-seam>The caller-facing seam is the fork's main branch going in and sure-app's HTTPS address and the deploy log coming out, described where AGENTS.md points.</span>
+  <span data-boundary-dependency>Direction is external-provider: deploy depends on the development box's full suite on sure-dev, on SSH access from sure-dev to sure-app and Docker on sure-app, and on Sure's health check; nothing in Sure depends on box deploy, and no GitHub Actions takes part.</span>
+  <span data-boundary-scope>Observable scope: sure-app's address, the commit it serves, the deploy log, and Sure's production data on sure-app; not sure-dev's development and test databases.</span>
+</p>
+</section>
+
+</article>
+</body>
+</html>
