@@ -1,0 +1,33 @@
+<%# locals: (forecast:) %>
+
+<div class="px-4 space-y-4">
+  <% if forecast.available? %>
+    <% lowest = forecast.lowest_month %>
+    <% short = forecast.first_short_month %>
+    <div class="grid gap-4 lg:grid-cols-3">
+      <div id="cash-forecast-summary" class="space-y-3">
+        <div>
+          <p class="text-xs font-medium uppercase text-secondary"><%= t("cash_forecasts.summary.today") %></p>
+          <p class="text-2xl font-medium text-primary privacy-sensitive"><%= format_money(forecast.cash_on_hand) %></p>
+        </div>
+        <div>
+          <p class="text-xs font-medium uppercase text-secondary"><%= t("cash_forecasts.summary.lowest") %></p>
+          <p class="text-2xl font-medium privacy-sensitive <%= lowest.short? ? "text-destructive" : "text-primary" %>"><%= format_money(lowest.cash_at_end) %></p>
+          <p class="text-sm text-secondary"><%= t("cash_forecasts.summary.at_end_of", month: l(lowest.starts_on, format: "%B %Y")) %></p>
+          <% if short %>
+            <p class="text-sm text-destructive font-medium"><%= t("cash_forecasts.summary.runs_short", month: l(short.starts_on, format: "%B")) %></p>
+          <% end %>
+        </div>
+      </div>
+      <div class="lg:col-span-2">
+        <%= render "cash_forecasts/chart", forecast: forecast, height_class: "h-48" %>
+      </div>
+    </div>
+
+    <%= render DS::Disclosure.new(title: t("cash_forecasts.months.month_by_month")) do %>
+      <%= render "cash_forecasts/months", forecast: forecast, inset: true %>
+    <% end %>
+  <% else %>
+    <%= render "cash_forecasts/no_cash" %>
+  <% end %>
+</div>

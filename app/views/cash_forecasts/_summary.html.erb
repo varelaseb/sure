@@ -1,0 +1,26 @@
+<%# locals: (forecast:) %>
+<% lowest = forecast.lowest_month %>
+<% short = forecast.first_short_month %>
+
+<div id="cash-forecast-summary" class="bg-container rounded-xl shadow-border-xs p-4 grid gap-4 md:grid-cols-2">
+  <div class="space-y-1">
+    <p class="text-xs font-medium uppercase text-secondary"><%= t("cash_forecasts.summary.today") %></p>
+    <p class="text-3xl font-medium text-primary leading-tight privacy-sensitive"><%= format_money(forecast.cash_on_hand) %></p>
+    <p class="text-sm text-secondary"><%= t("cash_forecasts.summary.counts", currency: forecast.currency) %></p>
+  </div>
+
+  <div class="space-y-1 md:border-l md:border-subdued md:pl-4">
+    <p class="text-xs font-medium uppercase text-secondary"><%= t("cash_forecasts.summary.lowest") %></p>
+    <p class="text-3xl font-medium leading-tight privacy-sensitive <%= lowest.short? ? "text-destructive" : "text-primary" %>">
+      <%= format_money(lowest.cash_at_end) %>
+    </p>
+    <p class="text-sm text-secondary">
+      <%= t("cash_forecasts.summary.at_end_of", month: l(lowest.starts_on, format: "%B %Y")) %>
+    </p>
+    <% if short %>
+      <p class="text-sm text-destructive font-medium">
+        <%= t("cash_forecasts.summary.runs_short", month: l(short.starts_on, format: "%B")) %>
+      </p>
+    <% end %>
+  </div>
+</div>

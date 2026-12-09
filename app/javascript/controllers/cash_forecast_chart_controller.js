@@ -1,0 +1,207 @@
+import { Controller } from "@hotwired/stimulus";
+import * as d3 from "d3";
+import {
+  CHART_TOOLTIP_CLASSES,
+  CHART_TOOLTIP_CONTEXT_CLASSES,
+  CHART_TOOLTIP_VALUE_CLASSES,
+} from "utils/chart_tooltip";
+import SettledResize from "utils/settled_resize";
+
+// Cash at month end for each month of the forecast, one bar a month, below
+// the zero line when the month runs short. Pointing at or tapping a month
+// shows what came in and went out that month.
+const MARGIN = { top: 12, right: 4, bottom: 24, left: 4 };
+const BAND_PADDING = 0.28;
+const LABEL_GAP_PX = 6;
+
+export default class extends Controller {
+  static values = {
+    data: Array,
+    label: String,
+    moneyInLabel: String,
+    moneyOutLabel: String,
+    cashAtEndLabel: String,
+  };
+
+  _settledResize = null;
+
+  connect() {
+    this._install();
+    document.addEventListener("turbo:load", this._reinstall);
+    this._settledResize = new SettledResize(this.element, this._reinstall, {
+      margins: { left: MARGIN.left, right: MARGIN.right },
+    });
+    this._settledResize.start();
+  }
+
+  disconnect() {
+    this._teardown();
+    document.removeEventListener("turbo:load", this._reinstall);
+    this._settledResize?.stop();
+  }
+
+  _reinstall = () => {
+    this._teardown();
+    this._install();
+    this._settledResize?.drew();
+  };
+
+  _teardown() {
+    d3.select(this.element).selectAll("*").remove();
+  }
+
+  _install() {
+    const width = this.element.clientWidth;
+    const height = this.element.clientHeight;
+    const data = this.dataValue || [];
+    if (width < 50 || height < 50 || data.length === 0) return;
+
+    const innerWidth = width - MARGIN.left - MARGIN.right;
+    const innerHeight = height - MARGIN.top - MARGIN.bottom;
+
+    const svg = d3
+      .select(this.element)
+      .append("svg")
+      .attr("width", width)
+      .attr("height", height)
+      .attr("viewBox", [0, 0, width, height])
+      .attr("role", "img")
+      .attr("aria-label", this.labelValue);
+
+    const group = svg
+      .append("g")
+      .attr("transform", `translate(${MARGIN.left},${MARGIN.top})`);
+
+    const x = d3
+      .scaleBand()
+      .domain(data.map((d) => d.index))
+      .range([0, innerWidth])
+      .padding(BAND_PADDING);
+
+    const low = Math.min(
+      0,
+      d3.min(data, (d) => d.end),
+    );
+    const high = Math.max(
+      0,
+      d3.max(data, (d) => d.end),
+    );
+    const y = d3
+      .scaleLinear()
+      .domain([low * 1.08, high * 1.08 || 1])
+      .range([innerHeight, 0]);
+    const zero = y(0);
+
+    const tooltip = d3
+      .select(this.element)
+      .append("div")
+      .attr("class", `${CHART_TOOLTIP_CLASSES} opacity-0 top-0 left-0`);
+
+    const months = group
+      .selectAll("g.month")
+      .data(data)
+      .join("g")
+      .attr("class", "month cursor-default")
+      .attr("data-month-index", (d) => d.index);
+
+    // The whole column answers the pointer, not only the bar, so a short bar
+    // is as easy to point at as a tall one.
+    months
+      .append("rect")
+      .attr("x", (d) => x(d.index) - (x.step() - x.bandwidth()) / 2)
+      .attr("y", 0)
+      .attr("width", x.step())
+      .attr("height", innerHeight)
+      .attr("rx", 4)
+      .attr("fill", (d) =>
+        d.short ? "var(--color-destructive)" : "transparent",
+      )
+      .attr("fill-opacity", (d) => (d.short ? 0.08 : 0));
+
+    months
+      .append("rect")
+      .attr("class", "bar")
+      .attr("x", (d) => x(d.index))
+      .attr("y", (d) => Math.min(y(d.end), zero))
+      .attr("width", x.bandwidth())
+      .attr("height", (d) => Math.max(2, Math.abs(y(d.end) - zero)))
+      .attr("rx", 3)
+      .attr("fill", (d) =>
+        d.short ? "var(--color-destructive)" : "var(--color-gray-400)",
+      );
+
+    group
+      .append("line")
+      .attr("x1", 0)
+      .attr("x2", innerWidth)
+      .attr("y1", zero)
+      .attr("y2", zero)
+      .attr("stroke", "var(--color-gray-300)")
+      .attr("stroke-dasharray", low < 0 ? "3 3" : null);
+
+    const show = (event, d) => {
+      months
+        .selectAll("rect.bar")
+        .attr("fill-opacity", (m) => (m.index === d.index ? 1 : 0.45));
+      tooltip.html(this._tooltip(d)).style("opacity", 1);
+      const node = tooltip.node();
+      const center = MARGIN.left + x(d.index) + x.bandwidth() / 2;
+      const left = Math.max(
+        0,
+        Math.min(width - node.offsetWidth, center - node.offsetWidth / 2),
+      );
+      const barTop = MARGIN.top + Math.min(y(d.end), zero);
+      const top =
+        barTop - node.offsetHeight - 8 >= 0
+          ? barTop - node.offsetHeight - 8
+          : MARGIN.top;
+      tooltip.style("left", `${left}px`).style("top", `${top}px`);
+    };
+    const hide = () => {
+      months.selectAll("rect.bar").attr("fill-opacity", 1);
+      tooltip.style("opacity", 0);
+    };
+
+    months.on("mouseenter", show).on("click", show);
+    svg.on("mouseleave", hide);
+
+    const labels = group
+      .append("g")
+      .attr("transform", `translate(0,${innerHeight + 6})`)
+      .selectAll("text")
+      .data(data)
+      .join("text")
+      .attr("x", (d) => x(d.index) + x.bandwidth() / 2)
+      .attr("dy", "0.71em")
+      .attr("text-anchor", "middle")
+      .attr("class", (d) =>
+        d.short
+          ? "fill-current text-destructive"
+          : "fill-current text-secondary",
+      )
+      .style("font-size", "12px")
+      .style("font-weight", 500)
+      .text((d) => d.short_label);
+
+    // Every other month when the short names touch, as on a phone.
+    const widest =
+      d3.max(labels.nodes(), (node) => node.getComputedTextLength()) || 0;
+    if (widest > x.step() - LABEL_GAP_PX) {
+      labels.style("display", (_d, i) => (i % 2 === 0 ? null : "none"));
+    }
+  }
+
+  _tooltip(d) {
+    const row = (label, value, tone = "text-primary") =>
+      `<div class="flex justify-between gap-4"><span class="text-secondary">${label}</span><span class="${CHART_TOOLTIP_VALUE_CLASSES} ${tone}">${value}</span></div>`;
+
+    return `
+      <div class="${CHART_TOOLTIP_CONTEXT_CLASSES}">${d.label}</div>
+      <div class="space-y-0.5 min-w-44">
+        ${row(this.moneyInLabelValue, d.in_text)}
+        ${row(this.moneyOutLabelValue, d.out_text)}
+        ${row(this.cashAtEndLabelValue, d.end_text, d.short ? "text-destructive" : "text-primary")}
+      </div>
+    `;
+  }
+}

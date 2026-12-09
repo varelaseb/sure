@@ -12,6 +12,7 @@ else
     { name: t(".nav.home"), path: root_path, icon: "pie-chart", icon_custom: false, active: page_active?(root_path) },
     { name: t(".nav.transactions"), path: transactions_path, icon: "credit-card", icon_custom: false, active: page_active?(transactions_path) },
     bills_nav_item,
+    cash_forecast_nav_item,
     { name: t(".nav.reports"), path: reports_path, icon: "chart-bar", icon_custom: false, active: page_active?(reports_path) },
     plan_nav_item,
     portfolio_nav_item,
@@ -233,7 +234,7 @@ end %>
     <%= tag.nav class: "lg:hidden fixed bottom-0 left-0 right-0 bg-surface z-10 border-t border-tertiary flex justify-around pb-[env(safe-area-inset-bottom)]",
       data: { viewport_target: "bottomNav" } do %>
       <% mobile_nav_items.reject { |item| item[:desktop_only] }.each do |nav_item| %>
-        <%= render "layouts/shared/nav_item", **nav_item %>
+        <%= render "layouts/shared/nav_item", **nav_item, id: (nav_item[:id] && "#{nav_item[:id]}-mobile") %>
       <% end %>
     <% end %>
     <%# "What's new" release highlight: one dialog per deployed release,
