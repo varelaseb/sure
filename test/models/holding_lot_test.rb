@@ -1004,7 +1004,7 @@ class HoldingLotTest < ActiveSupport::TestCase
 
       materialize(:forward)
 
-      assert_equal BigDecimal("17500000000"), HoldingLotDisposal.find_by!(sale_entry_id: sale.id).unit_cost
+      assert_in_delta BigDecimal("17500000000") / 1.1, HoldingLotDisposal.find_by!(sale_entry_id: sale.id).unit_cost, 0.001
     end
   end
 

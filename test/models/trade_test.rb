@@ -14,7 +14,7 @@ class TradeTest < ActiveSupport::TestCase
   # USD, less 200 USD of basis, so 250 USD. The unconverted subtraction
   # reported 100 -- and then Reports scaled that wrong difference by the rate.
   test "a disposal priced in another currency converts its proceeds at the trade date" do
-    sell = cross_currency_disposal(rate: 1.5)
+    sell = cross_currency_disposal(rate: market_rate_for(1.5))
 
     assert_equal BigDecimal(250), sell.realized_gain_loss.value.amount
     assert_equal "USD", sell.realized_gain_loss.value.currency.iso_code,
@@ -25,7 +25,7 @@ class TradeTest < ActiveSupport::TestCase
   # cannot pass by accident of direction. 300 EUR at 0.7 is 210 USD, less 200
   # USD of basis: a 10 USD gain, where the bare subtraction claimed 100.
   test "a disposal at a rate below parity is not overstated" do
-    sell = cross_currency_disposal(rate: 0.7)
+    sell = cross_currency_disposal(rate: market_rate_for(0.7))
 
     assert_equal BigDecimal(10), sell.realized_gain_loss.value.amount
   end
@@ -35,7 +35,7 @@ class TradeTest < ActiveSupport::TestCase
   # at 1.5, less 200 USD of basis: a 235 USD gain, where ignoring the fee
   # reported 250.
   test "a disposal's fee comes off its proceeds" do
-    sell = cross_currency_disposal(rate: 1.5, fee: 10)
+    sell = cross_currency_disposal(rate: market_rate_for(1.5), fee: 10)
 
     assert_equal BigDecimal(235), sell.realized_gain_loss.value.amount
   end
@@ -56,7 +56,7 @@ class TradeTest < ActiveSupport::TestCase
   # 180 EUR, quoted at 200 USD with USD->EUR 0.9: worth 1,800 EUR, no gain.
   test "a purchase's unrealized gain converts a quote in another currency to the trade's" do
     buy = cross_currency_purchase
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.9)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: market_rate_for(0.9))
 
     gain = buy.unrealized_gain_loss
 
@@ -129,7 +129,7 @@ class TradeTest < ActiveSupport::TestCase
 
     trades = (0..3).map do |offset|
       date = Date.new(2026, 3, 10) + offset
-      ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: date, rate: 1.5)
+      ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: date, rate: market_rate_for(1.5))
       account.holdings.create!(security: security, date: date, qty: 5, price: 150,
                                amount: BigDecimal(750), currency: "USD", cost_basis: 100)
       create_trade(security, account: account, qty: -2, date: date, price: 150, currency: "EUR").entryable
@@ -178,7 +178,7 @@ class TradeTest < ActiveSupport::TestCase
   test "a disposal whose pair the preload did not ask about still takes its lookup" do
     account, security = cross_currency_account
     date = Date.new(2026, 3, 10)
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "GBP", date: date, rate: 0.8)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "GBP", date: date, rate: 0.8) # into GBP, converted again: market
     account.holdings.create!(security: security, date: date, qty: 5, price: 150,
                              amount: BigDecimal(750), currency: "GBP", cost_basis: 100)
     trade = create_trade(security, account: account, qty: -2, date: date, price: 150, currency: "EUR").entryable
@@ -199,7 +199,7 @@ class TradeTest < ActiveSupport::TestCase
 
     trades = (0..3).map do |offset|
       date = Date.new(2026, 3, 10) + offset
-      ExchangeRate.create!(from_currency: "EUR", to_currency: "GBP", date: date, rate: 0.8)
+      ExchangeRate.create!(from_currency: "EUR", to_currency: "GBP", date: date, rate: 0.8) # into GBP, converted again: market
       account.holdings.create!(security: security, date: date, qty: 5, price: 150,
                                amount: BigDecimal(750), currency: "GBP", cost_basis: 100)
       create_trade(security, account: account, qty: -2, date: date, price: 150, currency: "EUR").entryable

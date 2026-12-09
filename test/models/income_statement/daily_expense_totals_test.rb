@@ -56,7 +56,7 @@ class IncomeStatement::DailyExpenseTotalsTest < ActiveSupport::TestCase
 
     create_transaction(account: eur_account, amount: 100, currency: "EUR", date: Date.current)
 
-    assert_equal 200, daily_series.first.total
+    assert_in_delta 200 / 1.1, daily_series.first.total, 0.001
   end
 
   test "uses the latest earlier rate when the day's rate is missing" do
@@ -65,7 +65,7 @@ class IncomeStatement::DailyExpenseTotalsTest < ActiveSupport::TestCase
 
     create_transaction(account: eur_account, amount: 100, currency: "EUR", date: Date.current)
 
-    assert_equal 200, daily_series.first.total
+    assert_in_delta 200 / 1.1, daily_series.first.total, 0.001
   end
 
   # Counted at 1 it read as 100 (#3640).

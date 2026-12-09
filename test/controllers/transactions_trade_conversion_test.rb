@@ -30,7 +30,7 @@ class TransactionsTradeConversionTest < ActionDispatch::IntegrationTest
   test "the security picker shows a quote in another currency converted to the transaction's" do
     Security.stubs(:providers).returns([])
     Security.any_instance.stubs(:current_price).returns(Money.new(200, "EUR"))
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.21) # Sure's rate 1.1
     entry = create_transaction(account: accounts(:investment), currency: "USD")
 
     get convert_to_trade_transaction_url(entry.transaction),

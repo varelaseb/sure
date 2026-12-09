@@ -83,6 +83,28 @@ class Account < ApplicationRecord
     balance_money + scheduled_entries_total_money
   end
 
+  # The terms below are what ExchangeRate.sure_rate takes about an amount of
+  # this account, each given only when it holds; none means owned.
+
+  # This account's own amounts as they convert out of its currency: owed when
+  # it is a liability (docs/specs/currency-conversion.spec.html#where-owed).
+  def conversion_owed_terms
+    liability? ? { owed: true } : {}
+  end
+
+  # Money moved into this account from another: a payment when it is a
+  # liability (#where-transfer).
+  def transfer_in_terms
+    liability? ? { debt_payment: true } : {}
+  end
+
+  # An amount converted for the figures this account materializes (balances,
+  # holdings), each of which reaches the family's figures in its currency:
+  # a leg into another currency stays market (#where-once).
+  def conversion_terms
+    { **conversion_owed_terms, family_currency: family.currency }
+  end
+
   enum :classification, { asset: "asset", liability: "liability" }, validate: { allow_nil: true }
   # Which lots a sale consumes: pro rata (the default) or oldest first.
   enum :cost_basis_method, { average: "average", fifo: "fifo" }, prefix: :cost_basis, validate: true
@@ -1062,7 +1084,7 @@ class Account < ApplicationRecord
 
       custom_rate = entry.entryable.exchange_rate if entry.entryable.respond_to?(:exchange_rate)
       converted = begin
-        entry.amount_money.exchange_to(currency, date: entry.date, custom_rate: custom_rate).amount
+        entry.amount_money.exchange_to(currency, date: entry.date, custom_rate: custom_rate, **conversion_terms).amount
       rescue Money::ConversionError
         return nil
       end

@@ -28,7 +28,7 @@ module IncomeStatement::ScopedTransactionsQuery
     # it NULL, so a period with nothing convertible is skipped by the median
     # and average rather than counted as a period with no spending.
     def converted_amount_sql(t)
-      rate = ExchangeRate.rate_sql(from: "ae.currency", to: ":target_currency", on: "ae.date")
+      rate = ExchangeRate.rate_sql(from: "ae.currency", to: ":target_currency", on: "ae.date", owed: ExchangeRate.owed_sql("a"))
       "CASE WHEN #{t}.kind IN ('investment_contribution', 'loan_payment') THEN ABS(ae.amount * #{rate}) ELSE ae.amount * #{rate} END"
     end
 

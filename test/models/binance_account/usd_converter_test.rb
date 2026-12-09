@@ -26,7 +26,7 @@ class BinanceAccount::UsdConverterTest < ActiveSupport::TestCase
 
   test "returns converted amount when exact rate exists" do
     date = Date.new(2026, 3, 28)
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: date, rate: 0.92)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: date, rate: market_rate_for(0.92))
 
     host = Host.new("EUR")
     amount, stale, rate_date = host.send(:convert_from_usd, 1000.0, date: date)
@@ -38,7 +38,7 @@ class BinanceAccount::UsdConverterTest < ActiveSupport::TestCase
 
   test "marks stale and returns converted amount when nearest rate used" do
     old_date = Date.new(2026, 3, 25)
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: old_date, rate: 0.91)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: old_date, rate: market_rate_for(0.91))
 
     host = Host.new("EUR")
     amount, stale, rate_date = host.send(:convert_from_usd, 1000.0, date: Date.new(2026, 3, 28))

@@ -65,7 +65,7 @@ module Holding::TradeCalculatorHelpers
     end
 
     def manual_cost_in_account_currency(cost, currency, date)
-      Money.new(cost, currency).exchange_to(account.currency, date: date).amount
+      Money.new(cost, currency).exchange_to(account.currency, date: date, **account.conversion_terms).amount
     rescue Money::ConversionError
       nil
     end

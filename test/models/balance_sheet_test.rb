@@ -52,19 +52,18 @@ class BalanceSheetTest < ActiveSupport::TestCase
     create_account(balance: 50000, accountable: Depository.new)
     create_account(balance: 1_000_000, currency: "JPY", accountable: Depository.new)
 
-    assert_equal 57000, BalanceSheet.new(@family).net_worth
+    assert_in_delta 50000 + 7000 / 1.1, BalanceSheet.new(@family).net_worth, 0.005
   end
 
-  # docs/specs/currency-conversion.spec.html#formula-rule
+  # docs/specs/currency-conversion.spec.html#acceptance-cop-into-cad
   test "a COP account counts in a CAD family's net worth at market divided by 1.1" do
-    ExchangeRate.stubs(:provider).returns(nil)
-    @family.update!(currency: "CAD")
-    ExchangeRate.create!(from_currency: "COP", to_currency: "CAD", date: Date.current, rate: BigDecimal("0.00040706"))
+    cad_family_with_rate("COP", "0.00040706")
     create_account(balance: 1_000_000, currency: "COP", accountable: Depository.new)
 
     assert_in_delta 407.06 / 1.1, BalanceSheet.new(@family).net_worth, 0.005
   end
 
+  # docs/specs/currency-conversion.spec.html#acceptance-cad-into-cop
   test "a CAD account counts in a COP family's net worth at market divided by 1.1" do
     ExchangeRate.stubs(:provider).returns(nil)
     @family.update!(currency: "COP")
@@ -74,29 +73,61 @@ class BalanceSheetTest < ActiveSupport::TestCase
     assert_in_delta 2233.31, BalanceSheet.new(@family).net_worth, 0.005
   end
 
-  test "a USD account counts in a CAD family's net worth at market" do
-    ExchangeRate.stubs(:provider).returns(nil)
-    @family.update!(currency: "CAD")
-    ExchangeRate.create!(from_currency: "USD", to_currency: "CAD", date: Date.current, rate: BigDecimal("1.37"))
-    create_account(balance: 100, currency: "USD", accountable: Depository.new)
+  # docs/specs/currency-conversion.spec.html#acceptance-cop-debt
+  test "a COP credit card's debt counts in a CAD family's net worth at market divided by 0.9" do
+    cad_family_with_rate("COP", "0.00040706")
+    create_account(balance: 1_000_000, currency: "COP", accountable: CreditCard.new)
 
-    assert_equal 137, BalanceSheet.new(@family).net_worth
+    assert_in_delta(-407.06 / 0.9, BalanceSheet.new(@family).net_worth, 0.005)
+    assert_in_delta 407.06 / 0.9, BalanceSheet.new(@family).liabilities.total, 0.005
   end
 
+  # docs/specs/currency-conversion.spec.html#acceptance-usd-debt
+  test "a USD credit card's debt counts in a CAD family's net worth at market divided by 0.9" do
+    cad_family_with_rate("USD", "1.37")
+    create_account(balance: 100, currency: "USD", accountable: CreditCard.new)
+
+    assert_in_delta(-137 / 0.9, BalanceSheet.new(@family).net_worth, 0.005)
+  end
+
+  # docs/specs/currency-conversion.spec.html#acceptance-usd-owned
+  test "a USD account counts in a CAD family's net worth at market divided by 1.1" do
+    cad_family_with_rate("USD", "1.37")
+    create_account(balance: 100, currency: "USD", accountable: Depository.new)
+
+    assert_in_delta 137 / 1.1, BalanceSheet.new(@family).net_worth, 0.005
+  end
+
+  # docs/specs/currency-conversion.spec.html#acceptance-chart-agrees
   test "the net worth chart's point for today equals net worth across CAD and COP" do
-    ExchangeRate.stubs(:provider).returns(nil)
-    @family.update!(currency: "CAD")
-    ExchangeRate.create!(from_currency: "COP", to_currency: "CAD", date: Date.current, rate: BigDecimal("0.00040706"))
+    cad_family_with_rate("COP", "0.00040706")
     cad = create_account(balance: 500, currency: "CAD", accountable: Depository.new)
     cop = create_account(balance: 1_000_000, currency: "COP", accountable: Depository.new)
     create_balance(account: cad, date: Date.current, balance: 500)
     create_balance(account: cop, date: Date.current, balance: 1_000_000)
 
-    period = Period.custom(start_date: Date.current - 1.day, end_date: Date.current)
-    today = BalanceSheet.new(@family).net_worth_series(period: period).values.index_by(&:date).fetch(Date.current)
-
     assert_in_delta 500 + 407.06 / 1.1, BalanceSheet.new(@family).net_worth, 0.005
-    assert_equal BalanceSheet.new(@family).net_worth.round(2), today.value.amount.round(2)
+    assert_equal BalanceSheet.new(@family).net_worth.round(2), net_worth_today.round(2)
+  end
+
+  # docs/specs/currency-conversion.spec.html#acceptance-chart-agrees-debt
+  test "the net worth chart's point for today equals net worth with a COP debt" do
+    cad_family_with_rate("COP", "0.00040706")
+    cad = create_account(balance: 500, currency: "CAD", accountable: Depository.new)
+    card = create_account(balance: 100_000, currency: "COP", accountable: CreditCard.new)
+    create_balance(account: cad, date: Date.current, balance: 500)
+    create_balance(account: card, date: Date.current, balance: 100_000)
+
+    assert_in_delta 500 - 40.706 / 0.9, BalanceSheet.new(@family).net_worth, 0.005
+    assert_equal BalanceSheet.new(@family).net_worth.round(2), net_worth_today.round(2)
+  end
+
+  # docs/specs/currency-conversion.spec.html#where-owed
+  test "liability totals by type convert owed" do
+    cad_family_with_rate("USD", "1.37")
+    create_account(balance: 100, currency: "USD", accountable: CreditCard.new)
+
+    assert_in_delta 137 / 0.9, CreditCard.balance_money(@family), 0.005
   end
 
   test "disabled accounts do not affect totals" do
@@ -347,6 +378,17 @@ class BalanceSheetTest < ActiveSupport::TestCase
   end
 
   private
+    def cad_family_with_rate(from, rate)
+      ExchangeRate.stubs(:provider).returns(nil)
+      @family.update!(currency: "CAD")
+      ExchangeRate.create!(from_currency: from, to_currency: "CAD", date: Date.current, rate: BigDecimal(rate))
+    end
+
+    def net_worth_today
+      period = Period.custom(start_date: Date.current - 1.day, end_date: Date.current)
+      BalanceSheet.new(@family).net_worth_series(period: period).values.index_by(&:date).fetch(Date.current).value.amount
+    end
+
     def create_account(attributes = {})
       account = @family.accounts.create! name: "Test", currency: "USD", **attributes
       account

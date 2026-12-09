@@ -481,7 +481,7 @@ class RecurringTransaction::AllocatorTest < ActiveSupport::TestCase
   end
 
   test "a partly allocated cross-currency entry defaults to its leftover" do
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", rate: 1.1, date: Date.current)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", rate: market_rate_for(1.1), date: Date.current)
     foreign = @account.entries.create!(
       date: Date.current, amount: 100, currency: "EUR", name: "EU charge",
       entryable: Transaction.new

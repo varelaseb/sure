@@ -39,16 +39,18 @@ module ExchangeRate::Provided
     # or before the date, however old, else the earliest stored one after it.
     # Rates of zero or below are skipped (see #usable_rates). Never calls the
     # provider, so it is safe to use while rendering a page; nil when no
-    # usable rate is stored at all. At Sure's rate (ExchangeRate.sure_rate).
-    def find_stored_rate(from:, to:, date: Date.current)
-      at_sure_rate(any_stored_rates([ from ], to: to, date: date)[from], from: from, to: to)
+    # usable rate is stored at all. At Sure's rate (ExchangeRate.sure_rate,
+    # whose `terms` it takes).
+    def find_stored_rate(from:, to:, date: Date.current, **terms)
+      at_sure_rate(any_stored_rates([ from ], to: to, date: date)[from], from: from, to: to, **terms)
     end
 
     # The stored rate for each [from, to, date] in `wanted`, by that triple,
-    # in one query, at Sure's rate (ExchangeRate.sure_rate): the day's, or with
-    # a `lookback` in days, the latest up to that many days before it. Never
-    # calls the provider; a triple with no such rate is absent.
-    def stored_rates_on(wanted, lookback: 0)
+    # in one query, at Sure's rate (ExchangeRate.sure_rate, whose `terms` it
+    # takes): the day's, or with a `lookback` in days, the latest up to that
+    # many days before it. Never calls the provider; a triple with no such
+    # rate is absent.
+    def stored_rates_on(wanted, lookback: 0, **terms)
       wanted = wanted.uniq.reject { |from, to, _| from == to }
       return {} if wanted.empty?
 
@@ -60,14 +62,15 @@ module ExchangeRate::Provided
 
       wanted.each_with_object({}) do |(from, to, date), rates|
         nearest = stored[[ from, to ]]&.find { |rate| rate.date <= date && rate.date >= date - lookback }
-        rates[[ from, to, date ]] = ExchangeRate.sure_rate(nearest.rate, from: from, to: to) if nearest
+        rates[[ from, to, date ]] = ExchangeRate.sure_rate(nearest.rate, from: from, to: to, **terms) if nearest
       end
     end
 
     # The rate converting `from` into `to` on `date`, at Sure's rate
-    # (ExchangeRate.sure_rate). Stores what the provider gave, a market rate.
-    def find_or_fetch_rate(from:, to:, date: Date.current, cache: true)
-      at_sure_rate(find_or_fetch_market_rate(from: from, to: to, date: date, cache: cache), from: from, to: to)
+    # (ExchangeRate.sure_rate, whose `terms` it takes). Stores what the
+    # provider gave, a market rate.
+    def find_or_fetch_rate(from:, to:, date: Date.current, cache: true, **terms)
+      at_sure_rate(find_or_fetch_market_rate(from: from, to: to, date: date, cache: cache), from: from, to: to, **terms)
     end
 
     # A stored rate of zero or below is skipped, as everywhere else (see
@@ -167,8 +170,9 @@ module ExchangeRate::Provided
     # Each caller decides what an absent rate means for its figure.
     #
     # A stored rate of zero or below is no rate: multiplying by it books an
-    # amount as nothing, or flips its sign. `to` itself converts at 1.
-    def rates_for(currencies, to:, date: Date.current)
+    # amount as nothing, or flips its sign. `to` itself converts at 1. At
+    # Sure's rate (ExchangeRate.sure_rate, whose `terms` it takes).
+    def rates_for(currencies, to:, date: Date.current, **terms)
       unique_currencies = currencies.uniq - [ to ]
       same = currencies.include?(to) ? { to => 1 } : {}
       return same if unique_currencies.empty?
@@ -220,7 +224,7 @@ module ExchangeRate::Provided
         elsif rate.date != date
           Rails.logger.debug("FX rate #{currency}/#{to}: using #{rate.date} for #{date} (gap=#{(date - rate.date).to_i}d)")
         end
-        result[currency] = ExchangeRate.sure_rate(rate.rate, from: currency, to: to)
+        result[currency] = ExchangeRate.sure_rate(rate.rate, from: currency, to: to, **terms)
       end
     end
 
@@ -232,8 +236,9 @@ module ExchangeRate::Provided
     #
     # Arguments are SQL expressions, so a caller passes column names or named
     # binds (`:target_currency`), not values. At Sure's rate
-    # (ExchangeRate.sure_rate_sql).
-    def rate_sql(from:, to:, on:)
+    # (ExchangeRate.sure_rate_sql); `owed` as it takes it, so a query over
+    # several accounts passes each row's (ExchangeRate.owed_sql).
+    def rate_sql(from:, to:, on:, owed: false)
       market = <<~SQL.squish
         COALESCE(
           (SELECT fx.rate FROM exchange_rates fx
@@ -244,7 +249,7 @@ module ExchangeRate::Provided
             ORDER BY fx.date ASC LIMIT 1)
         )
       SQL
-      "CASE WHEN #{from} = #{to} THEN 1 ELSE #{ExchangeRate.sure_rate_sql(market, from: from, to: to)} END"
+      "CASE WHEN #{from} = #{to} THEN 1 ELSE #{ExchangeRate.sure_rate_sql(market, from: from, to: to, owed: owed)} END"
     end
 
     # Of `currencies`, those with no stored rate into `to` on any date. #rate_sql
@@ -317,11 +322,11 @@ module ExchangeRate::Provided
     end
 
     private
-      # A looked-up market rate, as a rate at Sure's rate when that differs.
-      def at_sure_rate(market, from:, to:)
-        return market unless market && ExchangeRate.disadvantaged?(from, to)
+      # A looked-up market rate, as a rate at Sure's rate.
+      def at_sure_rate(market, from:, to:, **terms)
+        return market unless market && from != to
 
-        Provider::ExchangeRateConcept::Rate.new(date: market.date, from: from, to: to, rate: ExchangeRate.sure_rate(market.rate, from: from, to: to))
+        Provider::ExchangeRateConcept::Rate.new(date: market.date, from: from, to: to, rate: ExchangeRate.sure_rate(market.rate, from: from, to: to, **terms))
       end
 
       # Rows a conversion may use. ExchangeRate validates presence only, so a

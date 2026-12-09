@@ -73,7 +73,7 @@ class IncomeStatement::SankeyTest < ActiveSupport::TestCase
 
   test "preserves FX precision, reporting eligibility and surplus" do
     eur = @family.accounts.create!(name: "EUR", currency: "EUR", balance: 0, accountable: Depository.new)
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @month, rate: "1.2345")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @month, rate: market_rate_for("1.2345"))
     create_transaction(account: eur, currency: "EUR", amount: 10, date: @month, category: @child)
     transaction(-100, @parent)
     create_transaction(account: @account, amount: 900, date: @month, excluded: true)

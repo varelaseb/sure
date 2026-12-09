@@ -87,7 +87,7 @@ class MonarchImport::ConverterTest < ActiveSupport::TestCase
 
   test "existing entries count in the account's currency, without split parents" do
     account = existing_account(opening_date: Date.new(2023, 12, 1), opening_balance: 100)
-    ExchangeRate.create!(date: Date.new(2024, 1, 2), from_currency: "EUR", to_currency: "USD", rate: 1.1)
+    ExchangeRate.create!(date: Date.new(2024, 1, 2), from_currency: "EUR", to_currency: "USD", rate: market_rate_for(1.1))
     account.entries.create!(date: Date.new(2024, 1, 2), amount: 10, currency: "EUR", name: "Paris", entryable: Transaction.new)
     parent = account.entries.create!(date: Date.new(2024, 1, 2), amount: 4, currency: "USD", name: "Shop", entryable: Transaction.new)
     parent.split!([ { name: "One", amount: 1, category_id: nil }, { name: "Two", amount: 3, category_id: nil } ])

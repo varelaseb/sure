@@ -271,7 +271,7 @@ class Holding::ForwardCalculatorTest < ActiveSupport::TestCase
     current = calculated.find { |h| h.security_id == @voo.id && h.date == Date.current }
 
     # (10 * 100 + 10) EUR at 2.0 = 2,020 USD for 10 units, not 1,010 at today's rate
-    assert_equal BigDecimal("202"), current.cost_basis
+    assert_in_delta BigDecimal("202") / 1.1, current.cost_basis, 0.001
   end
 
   # No rate for the trade's day means its cost in the account's currency is

@@ -31,7 +31,7 @@ class TradesControllerTest < ActionDispatch::IntegrationTest
     @entry.update!(amount: 1800, currency: "EUR")
     @entry.trade.update!(qty: 10, price: 180, fee: 0, currency: "EUR")
     Security.any_instance.stubs(:current_price).returns(Money.new(200, "USD"))
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.9)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.99) # Sure's rate 0.9
 
     get trade_url(@entry)
 

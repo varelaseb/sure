@@ -30,7 +30,7 @@ class BinanceAccount::ProcessorTest < ActiveSupport::TestCase
 
   test "converts USD balance to family currency when exact rate exists" do
     ExchangeRate.create!(from_currency: "USD", to_currency: "EUR",
-                         date: Date.current, rate: 0.92)
+                         date: Date.current, rate: market_rate_for(0.92))
 
     BinanceAccount::Processor.new(@ba).process
 
@@ -43,7 +43,7 @@ class BinanceAccount::ProcessorTest < ActiveSupport::TestCase
 
   test "uses nearest rate and sets stale flag when exact rate missing" do
     ExchangeRate.create!(from_currency: "USD", to_currency: "EUR",
-                         date: Date.current - 3, rate: 0.90)
+                         date: Date.current - 3, rate: market_rate_for(0.90))
 
     BinanceAccount::Processor.new(@ba).process
 

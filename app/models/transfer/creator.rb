@@ -243,7 +243,8 @@ class Transfer::Creator
            .exchange_to(
              destination_account.currency,
              date: date,
-             custom_rate: exchange_rate
+             custom_rate: exchange_rate,
+             **destination_account.transfer_in_terms
            ).amount
     end
 

@@ -1,6 +1,7 @@
 # Verbatim copy of IncomeStatement::FamilyStats as it existed on main before the
 # IncomeStatement::ScopedTransactionsQuery refactor (base commit 947fe832),
-# renamed so both implementations can run side by side.
+# renamed so both implementations can run side by side. Its rates read at
+# Sure's owned rate (ExchangeRate::OWNED_DIVISOR), as every lookup now does.
 # ScopedTransactionsQueryEquivalenceTest runs each refactored class and its
 # legacy counterpart over the same data and option matrix and asserts
 # identical results. Delete once the refactor is merged and trusted.
@@ -71,7 +72,7 @@ class LegacyIncomeStatementFamilyStats
           SELECT
             date_trunc(:interval, ae.date) as period,
             CASE WHEN t.kind IN ('investment_contribution', 'loan_payment') THEN 'expense' WHEN ae.amount < 0 THEN 'income' ELSE 'expense' END as classification,
-            SUM(CASE WHEN t.kind IN ('investment_contribution', 'loan_payment') THEN ABS(ae.amount * COALESCE(er.rate, 1)) ELSE ae.amount * COALESCE(er.rate, 1) END) as total
+            SUM(CASE WHEN t.kind IN ('investment_contribution', 'loan_payment') THEN ABS(ae.amount * COALESCE(er.rate / #{ExchangeRate::OWNED_DIVISOR.to_s("F")}, 1)) ELSE ae.amount * COALESCE(er.rate / #{ExchangeRate::OWNED_DIVISOR.to_s("F")}, 1) END) as total
           FROM transactions t
           JOIN entries ae ON ae.entryable_id = t.id AND ae.entryable_type = 'Transaction'
           JOIN accounts a ON a.id = ae.account_id

@@ -370,7 +370,7 @@ class Goal < ApplicationRecord
         .includes(:account, :entryable)
         .each do |entry|
           excluded_flows[entry.account_id] += entry.amount_money.exchange_to(
-            entry.account.currency, date: entry.date, custom_rate: entry.entryable.exchange_rate
+            entry.account.currency, date: entry.date, custom_rate: entry.entryable.exchange_rate, **entry.account.conversion_terms
           ).amount.to_d
         rescue Money::ConversionError
           next
