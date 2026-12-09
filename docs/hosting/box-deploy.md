@@ -15,7 +15,7 @@ On sure-dev:
 | What | Where |
 | --- | --- |
 | Commit serving, and the log's tail | `bin/box-deploy status` |
-| Deploy log | `~/.local/share/sure-deploy/deploy.log`: per commit tried, `suite passed` or `SUITE FAILED`, then `DEPLOYED` or `FAILED`, a failed boot's last log lines below it |
+| Deploy log | `~/.local/share/sure-deploy/deploy.log`: per commit tried, `suite passed` or `SUITE FAILED`, then `DEPLOYED` or `FAILED` (or `NOT DEPLOYED YET` while sure-app is unreachable), a failed boot's last log lines below it |
 | A commit's suite output | `~/.local/share/sure-deploy/suite-<commit>.log` |
 | Watcher runs | `journalctl -u sure-box-deploy` |
 
@@ -25,16 +25,24 @@ On sure-app, `~/sure/build.log` holds image build and Compose output.
 
 `sure-box-deploy.timer` on sure-dev starts `sure-box-deploy.service` a minute
 after each run ends. It runs `bin/box-deploy watch` from the tooling clone
-`~/.local/share/sure-deploy/repo`: it fetches `origin/main` and, when its
-newest commit has not been tried, releases that commit alone. A merge that
-lands meanwhile is taken up by the next run. The tooling clone follows `main`
+`~/.local/share/sure-deploy/repo`: it fetches `origin/main` and releases its
+newest commit alone, by that commit's outcome in
+`~/.local/share/sure-deploy/outcome-<commit>`. The suite runs at most once per
+commit. `SUITE FAILED`, `DEPLOYED` and `FAILED` are final: a commit that ends
+in one is never tried again. Only a deploy whose SSH to sure-app fails (exit
+255, before or during the deploy) is tried again, deploy alone, on each run,
+logged once as `NOT DEPLOYED YET`. A local failure on sure-dev, such as
+packing the tooling, is `FAILED`. A merge that lands meanwhile is taken up by
+the next run. The tooling clone follows `main`
 once `main` carries `compose.box.yml`.
 
 A release:
 
 1. Suite, on sure-dev: a clean checkout of the commit runs `bin/rails test`
    under the box lock, as the [development guide](../llm-guides/development.md)
-   says. A failure is logged as `SUITE FAILED` and nothing deploys.
+   says, on its own test database `sure_deploy_test` (parallel workers add
+   `_0`, `_1`, ...), so a developer's `bin/rails test` on `sure_test` can run
+   meanwhile. A failure is logged as `SUITE FAILED` and nothing deploys.
 2. Ship: the deploy tooling is copied to sure-app (`~/sure/tooling`) over SSH
    as `deploy`, with the key `~/.ssh/sure-app-deploy`.
 3. Build, on sure-app: `sure-box:<commit>` from the commit's tree, sent as the
@@ -65,7 +73,8 @@ in the Compose project `sure`'s volumes (`sure_postgres-data`,
 Only Caddy publishes ports, 80 and 443.
 
 sure-dev holds the deploy key and `~/.local/share/sure-deploy` (tooling clone,
-log, suite output), no secret of the app.
+log, suite output) and the suite's `sure_deploy_test` databases, no secret of
+the app.
 
 ## Access
 
