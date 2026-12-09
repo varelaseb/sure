@@ -16,7 +16,7 @@
 ## Tests and pull requests
 
 - Box setup for a Linux box: [Setting up a Linux box](docs/llm-guides/development.md#setting-up-a-linux-box). The full test suite is `bin/rails test`, run as that section says.
-- Merge gate: this fork runs no GitHub Actions. A pull request merges only once that full suite (`bin/rails test`, no system tests) has passed on a box at the exact head it merges.
+- Merge gate: this fork runs no GitHub Actions, and a pull request merges once its review is clear, with no suite run before it; the full suite runs on main on sure-dev before each deploy ([Box deploy](#box-deploy)), so a failing merge deploys nothing.
 - Use Minitest and fixtures for behavioral tests, with Mocha and VCR where needed. RSpec/rswag is for OpenAPI documentation only. Follow the [testing guide](docs/llm-guides/testing.md).
 - Run `bin/rails test` and ensure it is green before pushing. Before opening a PR, run **all** checks in the [pre-PR checklist](docs/llm-guides/development.md#before-opening-a-pull-request): full Rails tests, applicable system tests, Ruby and ERB lint, Biome and Brakeman. Only create the PR when all required checks pass.
 - Commits use imperative subjects of at most 72 characters, with rationale and issue references where relevant. Target `main` with small, cohesive changes.
