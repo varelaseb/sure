@@ -93,29 +93,65 @@ class Provider::AnthropicTest < ActiveSupport::TestCase
     assert_match(/rate limit/i, response.error.message)
   end
 
-  test "chat_response accepts messages: kwarg passed by Responder without raising" do
-    # The OpenAI-shaped `messages:` array is passed alongside `conversation_history:`
-    # for cross-provider parity. Anthropic ignores it but must still accept it as
-    # a keyword argument — historical regression that broke the first chat turn.
-    fake_client = stub_anthropic_client_with(
-      build_anthropic_message(
-        id: "msg_kw",
-        model: @subject_model,
-        text_blocks: [ "ok" ],
-        tool_use_blocks: [],
-        usage: { input_tokens: 1, output_tokens: 1 }
-      )
+  test "chat_response sends the history it is given, summary first, and the effort in Anthropic form" do
+    sent = nil
+    messages_api = mock
+    messages_api.stubs(:create).with { |**params| sent = params }.returns(
+      build_anthropic_message(id: "msg_kw", model: @subject_model, text_blocks: [ "ok" ], tool_use_blocks: [], usage: { input_tokens: 1, output_tokens: 1 })
     )
-    @subject.instance_variable_set(:@client, fake_client)
+    client = mock
+    client.stubs(:messages).returns(messages_api)
+    @subject.instance_variable_set(:@client, client)
+    summary = Assistant::HistoryCompactor.summary_message("Owe Ana $1,250.")
 
     response = @subject.chat_response(
-      "hi",
+      "Her rate?",
       model: @subject_model,
-      messages: [ { role: "user", content: "hi" } ],
-      conversation_history: []
+      instructions: "Be terse.",
+      messages: [ summary, { role: "assistant", content: "Anything else?" }, { role: "user", content: "Her rate?" } ],
+      reasoning_effort: "medium"
     )
 
     assert response.success?
+    assert_equal [ { role: "user", content: summary[:content] }, { role: "assistant", content: [ { type: "text", text: "Anything else?" } ] }, { role: "user", content: "Her rate?" } ], sent[:messages]
+    assert_equal "Be terse.", sent[:system_].sole[:text], "the summary leaves the cached system prompt alone"
+    assert_equal({ type: "adaptive" }, sent[:thinking])
+    assert_equal({ effort: "medium" }, sent[:output_config])
+  end
+
+  test "the reply limit leaves room to think when the request asks to, and ANTHROPIC_MAX_TOKENS wins" do
+    sent = []
+    messages_api = mock
+    messages_api.stubs(:create).with { |**params| sent << params[:max_tokens] }.returns(
+      build_anthropic_message(id: "msg_mt", model: @subject_model, text_blocks: [ "ok" ], tool_use_blocks: [], usage: { input_tokens: 1, output_tokens: 1 })
+    )
+    client = mock
+    client.stubs(:messages).returns(messages_api)
+    @subject.instance_variable_set(:@client, client)
+
+    with_env_overrides("ANTHROPIC_MAX_TOKENS" => nil) do
+      @subject.chat_response("hi", model: @subject_model, reasoning_effort: "high")
+      @subject.chat_response("hi", model: @subject_model)
+    end
+    with_env_overrides("ANTHROPIC_MAX_TOKENS" => "8000") do
+      @subject.chat_response("hi", model: @subject_model, reasoning_effort: "high")
+    end
+
+    assert_equal [ 16_000, 4096, 8000 ], sent
+  end
+
+  test "max_history_tokens fits the chat to the assumed window less the reply and the prompt" do
+    with_env_overrides("LLM_CONTEXT_WINDOW" => nil, "LLM_MAX_HISTORY_TOKENS" => nil, "ANTHROPIC_MAX_TOKENS" => nil, "LLM_REASONING_EFFORT" => nil) do
+      Setting.stubs(:llm_context_window).returns(nil)
+      Setting.stubs(:llm_reasoning_effort).returns(nil)
+      local = Provider::Anthropic.new("token", base_url: "http://192.168.1.20:8080", model: "local-claude")
+
+      assert_equal 128_000 - 4096 - Assistant::TokenEstimator.estimate("Be terse."), @subject.max_history_tokens(instructions: "Be terse.")
+      assert_equal 256, local.max_history_tokens(instructions: "Be terse."), "a local 2,048 window leaves the floor"
+
+      Setting.stubs(:llm_reasoning_effort).returns("medium")
+      assert_equal 128_000 - 16_000 - Assistant::TokenEstimator.estimate("Be terse."), @subject.max_history_tokens(instructions: "Be terse."), "thinking room comes out of the history"
+    end
   end
 
   test "chat_response returns parsed ChatResponse on success" do

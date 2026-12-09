@@ -192,14 +192,9 @@ pl:
           plus czas wykonania narzędzi i czas w kolejce. Obniżenie ASSISTANT_MAX_TOOL_CALL_ITERATIONS
           zmniejsza potrzebną wartość i często jest lepszą dźwignią na wolnym sprzęcie.'
         ai_response_timeout_label: Limit czasu odpowiedzi w sekundach (opcjonalnie)
-        budget_description: Dotyczy wywołań kompatybilnych z OpenAI (czat, auto-kategoryzacja,
-          wykrywanie kontrahenta i przetwarzanie PDF). Wartości domyślne są ostrożne
-          dla lokalnych modeli z małym oknem kontekstu. Zwiększ dla modeli chmurowych
-          z większym oknem kontekstu.
+        budget_description: "Dotyczy wywołań kompatybilnych z OpenAI (czat, auto-kategoryzacja, wykrywanie kontrahenta i przetwarzanie PDF). Okno kontekstu określa też rozmiar historii czatu Anthropic."
         budget_heading: Budżet tokenów
-        context_window_help: 'Łączna liczba tokenów akceptowana przez model. Domyślnie:
-          2048, zwiększ do 8192 lub więcej dla chmurowego OpenAI albo lokalnych modeli
-          z dużym kontekstem.'
+        context_window_help: "Łączna liczba tokenów akceptowana przez model. Gdy puste: 2048 dla endpointu na tym serwerze lub w jego sieci lokalnej, 128 000 dla każdego innego."
         context_window_label: Okno kontekstu (opcjonalnie)
         description: Wprowadź token dostępu i opcjonalnie skonfiguruj niestandardowego
           dostawcę zgodnego z OpenAI

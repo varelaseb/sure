@@ -194,7 +194,7 @@ fr:
         ai_response_timeout_label: Délai de réponse en secondes (facultatif)
         budget_description: S'applique à chaque appel LLM — historique de discussion, auto-catégorisation, détection de marchand et traitement PDF. Les valeurs par défaut sont conservatrices pour les modèles locaux à petit contexte. Augmentez-les pour les modèles cloud avec des fenêtres de contexte plus grandes.
         budget_heading: Budget de tokens
-        context_window_help: 'Nombre total de tokens que le modèle acceptera. Par défaut : 2048 — augmenter à 8192+ pour OpenAI cloud ou les modèles locaux à grand contexte.'
+        context_window_help: "Nombre total de tokens que le modèle acceptera. Si vide : 2 048 pour un endpoint sur ce serveur ou son réseau local, 128 000 pour tout autre."
         context_window_label: Fenêtre de contexte (Optionnel)
         description: Saisissez le jeton d'accès et configurez éventuellement un fournisseur compatible OpenAI personnalisé
         env_configured_message: Configuré avec succès via les variables d'environnement.
