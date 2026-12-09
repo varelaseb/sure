@@ -14,7 +14,7 @@
 <h1 data-anchor="title">Cash forecast: cash on hand, month by month, for the next year</h1>
 <nav data-anchor="breadcrumbs">docs / specs / cash-forecast.spec.html</nav>
 <p data-anchor="context">Owns the cash forecast: one page showing how much cash the family will have on hand at the end of each of the next 12 months, in the family currency, and what moves it each month.</p>
-<p data-anchor="context-existing">It reads what Sure already keeps: account balances, recurring transactions and their bills, the family's typical month of income and spending, and Sure's exchange rates. It adds no new input, setting, or store.</p>
+<p data-anchor="context-existing">It reads what Sure already keeps: account balances, recurring transactions and their bills, the family's typical month of income and spending, and Sure's exchange rates. It adds one input: a line of credit's available credit.</p>
 <p data-anchor="non-goals">It plans nothing: no what-if scenarios, no editing of the projection, no alerts. Sure's 30-day cash warning stays as it is.</p>
 </header>
 
@@ -34,6 +34,8 @@
 <p data-acceptance-criterion data-anchor="acceptance-short" data-story="story-forecast"><span data-acceptance-scenario>Given a family owner whose monthly recurring bills are larger than their monthly recurring salary, so cash runs out within the year, and a credit card whose available credit covers every month below zero (a fixture must be added to provide it), When the owner opens Cash forecast,</span> <span data-acceptance-observable>Then each month whose cash at month end is below zero is marked short and the months before it are not.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-out-of-credit" data-story="story-forecast"><span data-acceptance-scenario>Given a family owner whose monthly recurring bills are larger than their monthly recurring salary, with a credit card whose available credit covers only the first months below zero (a fixture must be added to provide it), When the owner opens Cash forecast,</span> <span data-acceptance-observable>Then the months below zero by less than the card's available credit are marked short, and each later month is marked out of credit.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-collapse" data-story="story-forecast"><span data-acceptance-scenario>Given a family owner with a checking account and a monthly recurring salary (a fixture must be added to provide it), When the owner opens Cash forecast, then collapses the list of months,</span> <span data-acceptance-observable>Then the months' rows are hidden and the chart of cash at month end still shows.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-credit-line-entry" data-story="story-forecast"><span data-acceptance-scenario>Given a family owner with a Line of Credit loan with no available credit recorded (a fixture must be added to provide it), When the owner edits the loan, then enters its available credit, then saves,</span> <span data-acceptance-observable>Then the loan's page shows the available credit entered.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-credit-line" data-story="story-forecast"><span data-acceptance-scenario>Given a family owner whose monthly recurring bills are larger than their monthly recurring salary, with no credit card and a Line of Credit loan whose available credit covers every month below zero (a fixture must be added to provide it), When the owner opens Cash forecast,</span> <span data-acceptance-observable>Then each month below zero is marked short and none is marked out of credit.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-no-cash" data-story="story-forecast"><span data-acceptance-scenario>Given a family owner with no checking or savings account (a fixture must be added to provide it), When the owner opens Cash forecast,</span> <span data-acceptance-observable>Then the page says the forecast needs a checking or savings account and offers to add one.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-phone" data-story="story-forecast"><span data-acceptance-scenario>Given a family owner with a checking account and a monthly recurring salary, on a phone (a fixture must be added to provide it), When the owner opens Cash forecast,</span> <span data-acceptance-observable>Then every month's cash at month end reads without scrolling sideways.</span></p>
 </section>
@@ -43,8 +45,8 @@
 <p data-modular-boundary data-anchor="boundary-forecast">
   <span data-boundary-responsibility>The cash forecast owns projecting the family's cash on hand month by month for the next 12 months, and its page.</span>
   <span data-boundary-seam>The caller-facing seam is the Cash forecast page, scoped to the signed-in user's family and the accounts that user can see.</span>
-  <span data-boundary-dependency>Direction is self-contained: the forecast reads accounts, recurring transactions and their bills, the income statement's typical month, and the exchange-rate lookups every converted figure uses; none of them depends on it.</span>
-  <span data-boundary-scope>Observable scope: the Cash forecast page; no other page, figure, or stored record changes.</span>
+  <span data-boundary-dependency>Direction is self-contained: the forecast reads accounts, recurring transactions and their bills, the income statement's typical month, credit cards' and lines of credit's available credit, and the exchange-rate lookups every converted figure uses; none of them depends on it.</span>
+  <span data-boundary-scope>Observable scope: the Cash forecast page, and a Line of Credit loan's available credit on its edit form and page; no other page, figure, or stored record changes.</span>
 </p>
 </section>
 
@@ -55,7 +57,7 @@
 <p class="sec-note" data-anchor="cash-note">Money the family can spend today without selling or borrowing.</p>
 </div>
 <p data-anchor="cash-accounts">Cash is the balance of every checking and savings account the user can see, in any currency.</p>
-<p data-anchor="cash-not">Credit cards, loans, investments, crypto, property, vehicles, and other assets and liabilities are not cash; what the family pays into them each month is money out. A credit card's available credit counts only as credit to fall back on (<a href="#month-credit">credit</a>).</p>
+<p data-anchor="cash-not">Credit cards, loans, investments, crypto, property, vehicles, and other assets and liabilities are not cash; what the family pays into them each month is money out. A credit card's or line of credit's available credit counts only as credit to fall back on (<a href="#month-credit">credit</a>).</p>
 <p data-anchor="cash-convert">An account or amount in another currency is converted into the family currency at the rate every other figure Sure shows uses (<a href="currency-conversion.spec.html#rule">currency conversion</a>), so COP converts into CAD at Sure's rate, never one of the forecast's own.</p>
 </section>
 
@@ -81,11 +83,8 @@
 <p data-anchor="month-overdue">A bill already overdue is left out, as the balance cannot tell whether it was paid.</p>
 <p data-anchor="month-short">A month whose cash at month end is below zero is marked short.</p>
 <p data-anchor="month-out-of-credit">A month whose cash at month end is below zero by more than the family's credit to fall back on is marked out of credit instead: a month it cannot pay even by borrowing.</p>
-<p data-anchor="month-credit">The family's credit to fall back on is the available credit today of every credit card the user can see, as each card's account shows it, converted as cash is; a card with no available credit recorded adds nothing.</p>
-<p data-anchor="month-credit-lines" data-spec-tbd>Sure records a line of credit as a loan with no credit limit or available credit, so only credit cards can count. Should lines of credit count too, which adds an available credit field to them?
-  <button type="button" data-spec-choice="Credit cards only">Credit cards only (recommended)</button>
-  <button type="button" data-spec-choice="Add available credit to lines of credit">Add available credit to lines of credit</button>
-</p>
+<p data-anchor="month-credit">The family's credit to fall back on is the available credit today of every credit card and line of credit the user can see, as each one's account shows it, converted as cash is; one with no available credit recorded adds nothing.</p>
+<p data-anchor="month-credit-lines">A loan of the Line of Credit type, such as a mortgage line of credit, records its available credit as a credit card does: the owner enters it on the loan, and the loan's page shows it.</p>
 <p data-anchor="month-collapse">The list of months collapses to its heading and opens again at the owner's press; it opens expanded on every visit.</p>
 </figure>
 
