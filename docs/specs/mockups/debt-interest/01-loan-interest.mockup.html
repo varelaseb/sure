@@ -8,21 +8,17 @@
 </head>
 <body>
 <ul data-mockup-regions>
-  <li data-anchor="interest-summary" data-select="[data-testid=interest-summary]" data-illustrates="acceptance-set-up acceptance-usury-new-month">Interest on the loan's overview</li>
+  <li data-anchor="interest-summary" data-select="[data-testid=interest-summary]" data-illustrates="acceptance-set-up">Interest on the loan's overview</li>
   <li data-anchor="interest-group" data-select="[data-testid=debt-interest-fields]" data-illustrates="acceptance-set-up rates">Interest settings</li>
   <li data-anchor="rate-picker" data-select="[data-testid=interest-rate-rule]" data-illustrates="rates-table">Rate</li>
   <li data-anchor="interest-day" data-select="[data-testid=interest-day]" data-illustrates="charge-day">Interest day</li>
   <li data-anchor="sure-adds" data-select="[data-testid=interest-added-by-sure]" data-illustrates="charge-who">Sure adds the interest</li>
-  <li data-anchor="interest-entry" data-select="#entry_24000000-0000-4000-8000-000000000010" data-illustrates="acceptance-charge-usury">Interest transaction</li>
+  <li data-anchor="interest-entry" data-select="#entry_24000000-0000-4000-8000-000000000010" data-illustrates="acceptance-charge-ea">Interest transaction</li>
 </ul>
 <ol data-mockup-steps>
-  <li data-step="overview" data-illustrates="acceptance-usury-new-month">The loan follows Colombia's usury rate, with its next interest day and what it will add</li>
+  <li data-step="overview" data-illustrates="acceptance-set-up">The loan at 29.27% EA, with its next interest day and what it will add</li>
   <li data-step="edit" data-illustrates="acceptance-set-up">Edit loan details opens its interest settings<ul><li data-press="a[href$='/loans/24000000-0000-4000-8000-000000000001/edit']:not([role=menuitem])"></li></ul></li>
-  <li data-step="activity" data-illustrates="acceptance-charge-usury">Last month's Interest charge, dated its interest day<ul><li data-press="dialog[open] button[data-action='DS--dialog#close']"></li><li data-press="button[role=tab][data-id=activity]"></li></ul></li>
+  <li data-step="activity" data-illustrates="acceptance-charge-ea">Last month's Interest charge, dated its interest day<ul><li data-press="dialog[open] button[data-action='DS--dialog#close']"></li><li data-press="button[role=tab][data-id=activity]"></li></ul></li>
 </ol>
-<ul data-mockup-directions data-anchor="directions">
-  <li data-direction="form" data-gives-up="Changing the rate takes opening the loan's whole edit form." data-pick="Interest sits with the loan's other terms, where the rate already lives, and the overview stays a summary.">Interest in the edit form</li>
-  <li data-direction="card" data-gives-up="A second edit place for one loan's terms, apart from the rest." data-route="/accounts/24000000-0000-4000-8000-000000000001?tab=overview&amp;interest_direction=card">Interest card on the overview</li>
-</ul>
 </body>
 </html>
