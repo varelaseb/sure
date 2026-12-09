@@ -13,9 +13,24 @@
 <header data-anchor="header">
 <h1 data-anchor="title">Sure's assistant thinks at a set effort and keeps the whole conversation</h1>
 <nav data-anchor="breadcrumbs">docs / specs / assistant.spec.html</nav>
-<p data-anchor="context">Owns how much the chat assistant thinks before it answers, how many tokens of a chat it sends its model, and what happens to a chat that outgrows that.</p>
+<p data-anchor="context">Owns how much the chat assistant thinks before it answers, how it reads what a question asks for, how many tokens of a chat it sends its model, and what happens to a chat that outgrows that.</p>
 <p data-anchor="non-goals">Which model and endpoint the assistant uses stays the instance's existing AI settings. What a family's own chat prompt says is that family's data, never this spec's. No screen changes: the chat shows every message as it does today.</p>
 </header>
+
+<div data-anchor="intent">
+<h2 data-anchor="intent-heading">Answering what was asked</h2>
+<p data-anchor="intent-classes">Sure's default chat prompt has the assistant sort each question before it acts; a lookup and a plan question are two different kinds:</p>
+<div class="table-scroll">
+<table data-anchor="intent-table">
+<thead><tr><th>Kind</th><th>Such as</th><th>The answer holds</th></tr></thead>
+<tbody>
+<tr data-anchor="intent-lookup"><td>Lookup</td><td>A balance, a total, what is owed to someone, one transaction</td><td>That fact alone, from the account data; anything more, such as a plan, a schedule, or advice, at most offered as a follow-up question</td></tr>
+<tr data-anchor="intent-plan"><td>Plan</td><td>What to pay next, being on track, how much can be spent, when a debt is paid off</td><td>The answer from any plan the family's prompt holds, checked against the account data</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="intent-override">A family prompt replaces the default whole, so a family keeping its own prompt keeps these kinds only as far as its text holds them.</p>
+</div>
 
 <div data-anchor="effort">
 <h2 data-anchor="effort-heading">Thinking effort</h2>
@@ -53,11 +68,14 @@
 <h2>User stories</h2>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-thinks">As the box's owner, I ask my assistant a question and it thinks at the effort I set before answering, so hard money questions get careful answers.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-remembers">As the box's owner, I ask a follow-up in a long chat and the assistant still knows what we said, so I never repeat myself.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-asked">As the box's owner, I ask what I owe someone and get just that, not a plan I did not ask for.</p>
 <p data-user-story data-user-facing="false" data-anchor="story-local">As an operator running a small local model, the assistant still fits my model's small window without my setting one.</p>
 </section>
 
 <section data-spec-section="acceptance" data-acceptance-scope="assistant" data-anchor="acceptance">
 <h2>Acceptance criteria</h2>
+<p data-acceptance-criterion data-anchor="acceptance-lookup-alone" data-story="story-asked"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with loans owed to one person (a fixture must be added to provide it), When the owner asks the assistant how much they owe that person,</span> <span data-acceptance-observable>Then the answer gives the balance of each of that person's loans and their total, and no payment schedule.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-plan-question" data-story="story-asked"><span data-acceptance-scenario>Given the box's owner whose family prompt holds a payoff plan (a fixture must be added to provide it), When the owner asks the assistant what to pay next,</span> <span data-acceptance-observable>Then the answer names the next payment the plan holds.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-effort-sent" data-story="story-thinks"><span data-acceptance-scenario>Given the box's owner on an instance whose assistant thinking effort is medium, When the owner asks the assistant a question in a chat,</span> <span data-acceptance-observable>Then the model is asked to think at medium effort for every request of that answer, each tool round included.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-effort-unset" data-story="story-thinks"><span data-acceptance-scenario>Given the box's owner on an instance with no assistant thinking effort set, When the owner asks the assistant a question in a chat,</span> <span data-acceptance-observable>Then the model is asked for no thinking effort, and the assistant's answer shows in the chat.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-cloud-window" data-story="story-remembers"><span data-acceptance-scenario>Given the box's owner on an instance whose OpenAI-compatible endpoint is a public host and whose window is not set, with a chat of ten earlier turns (a fixture must be added to provide it), When the owner asks a follow-up in that chat,</span> <span data-acceptance-observable>Then the model receives all ten earlier turns word for word, and the account list in its prompt names each account.</span></p>
