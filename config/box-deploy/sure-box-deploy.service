@@ -1,0 +1,12 @@
+# Installed to /etc/systemd/system; see docs/hosting/box-deploy.md.
+[Unit]
+Description=Deploy main's newest commit to the box's Sure
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=admin
+SupplementaryGroups=docker
+Environment=PATH=/home/admin/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/admin/.local/share/sure-box/repo/bin/box-deploy watch

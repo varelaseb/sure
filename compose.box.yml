@@ -1,0 +1,55 @@
+# Box deploy: layered over compose.example.yml by bin/box-deploy, never run on
+# its own. See docs/hosting/box-deploy.md.
+#
+# Each deploy builds sure-box:<commit> from the repository's Dockerfile and
+# starts it in the idle web slot (web-a or web-b, each on its own loopback
+# port). Only once that slot answers /up does the HTTPS front switch to it, so
+# the slot that last passed keeps serving until then, and on failure.
+#
+# The image carries no commit: BUILD_COMMIT_SHA is set here per container, so
+# a new commit reuses the cached gem layers.
+
+x-box-env: &box_env
+  RAILS_ASSUME_SSL: "true"
+  APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
+  ALLOWED_HOSTS: ${APP_DOMAIN}
+  ALLOWED_ORIGINS: https://${APP_DOMAIN}
+  ONBOARDING_STATE: closed
+
+services:
+  web:
+    # Replaced by the two slots below.
+    profiles: [upstream-web]
+
+  web-a:
+    extends:
+      file: ${SURE_BOX_REPO:?run through bin/box-deploy}/compose.example.yml
+      service: web
+    image: sure-box:${SURE_COMMIT_A:-none}
+    ports: !override
+      - 127.0.0.1:${SURE_PORT_A:-3301}:3000
+    environment:
+      <<: *box_env
+      BUILD_COMMIT_SHA: ${SURE_COMMIT_A:-}
+
+  web-b:
+    extends:
+      file: ${SURE_BOX_REPO:?run through bin/box-deploy}/compose.example.yml
+      service: web
+    image: sure-box:${SURE_COMMIT_B:-none}
+    ports: !override
+      - 127.0.0.1:${SURE_PORT_B:-3302}:3000
+    environment:
+      <<: *box_env
+      BUILD_COMMIT_SHA: ${SURE_COMMIT_B:-}
+
+  worker:
+    image: sure-box:${SURE_COMMIT:-none}
+    environment:
+      <<: *box_env
+      BUILD_COMMIT_SHA: ${SURE_COMMIT:-}
+
+  backup:
+    image: sure-box:${SURE_COMMIT:-none}
+    environment:
+      BUILD_COMMIT_SHA: ${SURE_COMMIT:-}

@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Deploys merged commits of main to the Sure running on this box.
+# See docs/hosting/box-deploy.md.
+#
+#   bin/box-deploy init                 secrets and tooling clone, once
+#   bin/box-deploy watch                deploy origin/main's newest commit if not yet tried
+#   bin/box-deploy deploy <commit> [<repo>]  deploy one commit, fetched from <repo> when given
+#   bin/box-deploy owner <email>        create the owner account, password to a 0600 file
+#   bin/box-deploy status               serving commit and the log's tail
+set -euo pipefail
+
+STATE=${SURE_BOX_HOME:-$HOME/.local/share/sure-box}
+REPO=$STATE/repo
+ORIGIN=${SURE_BOX_ORIGIN:-https://github.com/varelaseb/sure.git}
+SITE=${SURE_BOX_SITE:-sure}
+APP_DOMAIN=${SURE_BOX_DOMAIN:-sure.170-187-144-179.sslip.io}
+HEALTH_TIMEOUT=${SURE_BOX_HEALTH_TIMEOUT:-300}
+LOG=$STATE/deploy.log
+SLOTS=$STATE/slots.env
+declare -A PORT=([a]=3301 [b]=3302)
+
+log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$LOG"; }
+
+compose() {
+  SURE_BOX_REPO=$REPO docker compose -p sure --project-directory "$STATE" \
+    --env-file "$STATE/.env" --env-file "$SLOTS" \
+    -f "$REPO/compose.example.yml" -f "$REPO/compose.box.yml" "$@"
+}
+
+slot_get() { sed -n "s/^$1=//p" "$SLOTS" 2>/dev/null; }
+
+slot_set() {
+  local tmp="$SLOTS.tmp"
+  { command grep -v "^$1=" "$SLOTS" 2>/dev/null || true; echo "$1=$2"; } > "$tmp"
+  mv "$tmp" "$SLOTS"
+}
+
+init() {
+  install -d -m 700 "$STATE"
+  [ -d "$REPO/.git" ] || git clone --quiet "$ORIGIN" "$REPO"
+  if [ ! -e "$STATE/.env" ]; then
+    (umask 077 && cat > "$STATE/.env" <<EOF
+SECRET_KEY_BASE=$(openssl rand -hex 64)
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=$(openssl rand -hex 16)
+ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=$(openssl rand -hex 16)
+ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=$(openssl rand -hex 16)
+APP_DOMAIN=$APP_DOMAIN
+OPENAI_ACCESS_TOKEN=
+EOF
+)
+  fi
+  touch "$SLOTS" "$LOG"
+}
+
+# Heavy work waits its turn behind the box's other heavy jobs when the box has a lock.
+heavy() { if command -v octo-lite-lock >/dev/null; then octo-lite-lock "$@"; else "$@"; fi; }
+
+healthy() {
+  local port=$1 deadline=$((SECONDS + HEALTH_TIMEOUT))
+  while [ $SECONDS -lt $deadline ]; do
+    curl -fs -o /dev/null --max-time 5 "http://127.0.0.1:$port/up" && return 0
+    sleep 3
+  done
+  return 1
+}
+
+deploy() {
+  local ref=$1 from=${2:-}
+  exec 9>"$STATE/deploy.lock"
+  flock 9
+  if [ -n "$from" ]; then git -C "$REPO" fetch --quiet "$from" "$ref"; ref=FETCH_HEAD; fi
+  local sha
+  sha=$(git -C "$REPO" rev-parse --verify "$ref^{commit}")
+  local live
+  live=$(slot_get LIVE)
+  local slot=a; [ "$live" = a ] && slot=b
+  local up=${slot^^} port=${PORT[$slot]}
+
+  local t0=$SECONDS
+  log "$sha start: building"
+  echo "== $(date -u +%Y-%m-%dT%H:%M:%SZ) $sha" >> "$STATE/build.log"
+  if ! git -C "$REPO" archive "$sha" | heavy docker build --progress=plain -t "sure-box:$sha" - \
+      >> "$STATE/build.log" 2>&1; then
+    log "$sha FAILED: image build failed, see $STATE/build.log; still serving $(slot_get SURE_COMMIT)"
+    return 1
+  fi
+
+  log "$sha built in $((SECONDS - t0))s: starting web-$slot on 127.0.0.1:$port"
+  slot_set "SURE_COMMIT_$up" "$sha"
+  slot_set "SURE_PORT_$up" "$port"
+  compose up -d --force-recreate "web-$slot" >> "$STATE/build.log" 2>&1
+  if ! healthy "$port"; then
+    compose logs --no-color --tail 30 "web-$slot" 2>&1 | sed "s/^/  /" >> "$LOG"
+    compose rm -sf "web-$slot" >> "$STATE/build.log" 2>&1
+    slot_set "SURE_COMMIT_$up" none
+    log "$sha FAILED: /up did not answer within ${HEALTH_TIMEOUT}s; still serving $(slot_get SURE_COMMIT)"
+    return 1
+  fi
+
+  # The front never repoints a held name, so the switch removes it first: the
+  # address is down for one front reload.
+  if ! proof-site "$SITE=" >> "$STATE/build.log" 2>&1 ||
+     ! proof-site "$SITE=127.0.0.1:$port" >> "$STATE/build.log" 2>&1; then
+    proof-site "$SITE=127.0.0.1:${PORT[$live]:-$port}" >> "$STATE/build.log" 2>&1 || true
+    compose rm -sf "web-$slot" >> "$STATE/build.log" 2>&1
+    slot_set "SURE_COMMIT_$up" none
+    log "$sha FAILED: the HTTPS front did not switch to web-$slot, see $STATE/build.log; still serving $(slot_get SURE_COMMIT)"
+    return 1
+  fi
+  slot_set LIVE "$slot"
+  slot_set SURE_COMMIT "$sha"
+  compose up -d --no-deps worker >> "$STATE/build.log" 2>&1
+  if [ -n "$live" ]; then compose rm -sf "web-$live" >> "$STATE/build.log" 2>&1; fi
+  # Keep the serving image and the one before it; older box images go.
+  docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' sure-box | sort -k2 -r |
+    awk 'NR>2 {print $1}' | xargs -r docker image rm >/dev/null 2>&1 || true
+  log "$sha DEPLOYED in $((SECONDS - t0))s: serving at https://$APP_DOMAIN from web-$slot"
+}
+
+watch() {
+  git -C "$REPO" fetch --quiet origin main
+  local sha
+  sha=$(git -C "$REPO" rev-parse origin/main)
+  [ "$sha" = "$(cat "$STATE/attempted" 2>/dev/null)" ] && return 0
+  echo "$sha" > "$STATE/attempted"
+  # Deploy tooling follows main once main carries it.
+  if git -C "$REPO" cat-file -e "$sha:bin/box-deploy" 2>/dev/null; then
+    git -C "$REPO" checkout --quiet --detach "$sha"
+  fi
+  exec "$REPO/bin/box-deploy" deploy "$sha"
+}
+
+owner() {
+  local email=$1 file=$STATE/owner-password
+  [ -e "$file" ] && { echo "owner already created; password in $file" >&2; return 1; }
+  local password
+  password="$(openssl rand -base64 18 | tr -d '/+=')7!"
+  (umask 077 && printf '%s\n%s\n' "$email" "$password" > "$file")
+  compose exec -T -e OWNER_EMAIL="$email" -e OWNER_PASSWORD="$password" "web-$(slot_get LIVE)" \
+    bin/rails runner '
+      abort "an account already exists" if User.exists?
+      family = Family.create!(name: "Home")
+      family.users.create!(email: ENV["OWNER_EMAIL"], password: ENV["OWNER_PASSWORD"], role: :super_admin)
+      puts "owner created"'
+}
+
+status() {
+  echo "serving: $(slot_get SURE_COMMIT) (web-$(slot_get LIVE)) at https://$APP_DOMAIN"
+  tail -n 20 "$LOG"
+}
+
+cmd=${1:-}; shift || true
+case $cmd in
+  init) init ;;
+  watch) init; watch ;;
+  deploy) init; deploy "$@" ;;
+  owner) owner "$@" ;;
+  status) status ;;
+  *) sed -n '2,9p' "$0" >&2; exit 2 ;;
+esac
