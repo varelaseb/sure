@@ -16,13 +16,15 @@
 <p data-anchor="context">Owns how each merge into the fork's main reaches the Sure that runs on its box, at an HTTPS address, with no GitHub Actions.
 It starts from Sure's own <a href="../hosting/docker.md" data-anchor="context-self-hosting">self-hosting path</a>; how a box is set up for development, and the full suite that gates a merge, are the <a href="development-box.spec.html" data-anchor="context-dev-box">development box</a>'s.</p>
 <p data-anchor="context-trigger">The box watches main itself: a merge needs no other step, a merge that lands while a deploy runs is deployed once that one ends, and only the newest merged commit is deployed.</p>
+<p data-anchor="context-owner">The box's Sure is for the box's owner alone: it holds the owner's one account, and sign-up is closed to everyone else, invites included.</p>
 <p data-anchor="context-health">A deploy counts only once the new version answers Sure's health check; until then, and whenever it never does, the version that last passed keeps serving.</p>
 </header>
 
 <section data-spec-section="user-stories" data-anchor="user-stories">
 <h2>User stories</h2>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-deploy">As the box's owner, each change merged into main is live at Sure's HTTPS address soon after, without anyone deploying it.</p>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-safe">As someone using the box's Sure, a merge that cannot start never takes it down, and my accounts and data outlast every deploy.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-safe">As the box's owner, a merge that cannot start never takes my Sure down, and my accounts and data outlast every deploy.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-owner-only">As the box's owner, the Sure at its address is mine alone: no one else can create an account there.</p>
 <p data-user-story data-user-facing="false" data-anchor="story-agent">As an agent working in the repository, AGENTS.md tells me how the box deploys and where to see which commit is serving and how each deploy went.</p>
 </section>
 
@@ -30,7 +32,7 @@ It starts from Sure's own <a href="../hosting/docker.md" data-anchor="context-se
 <h2>Acceptance criteria</h2>
 <p data-acceptance-criterion data-anchor="acceptance-deploy" data-story="story-deploy"><span data-acceptance-scenario>Given the box's Sure serving at its HTTPS address, When a change merges into main,</span> <span data-acceptance-observable>Then, with no one acting, the address serves Sure built from that merged commit over HTTPS, and its health check answers healthy.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-failed" data-story="story-safe"><span data-acceptance-scenario>Given the box's Sure serving at its HTTPS address, When a change merges into main whose build never answers the health check (needs an induced failure: the merged build fails to boot),</span> <span data-acceptance-observable>Then the address keeps serving the commit that last passed, and the deploy log names the merged commit as failed.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-data" data-story="story-safe"><span data-acceptance-scenario>Given a signed-in user with accounts on the box's Sure, When a later change merges into main and deploys, then the user opens Sure again,</span> <span data-acceptance-observable>Then the user is still signed in and the dashboard shows the same accounts.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-data" data-story="story-safe"><span data-acceptance-scenario>Given the box's owner signed in with accounts on the box's Sure, When a later change merges into main and deploys, then the owner opens Sure again,</span> <span data-acceptance-observable>Then the owner is still signed in and the dashboard shows the same accounts.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-agents-md" data-story="story-agent story-deploy"><span data-acceptance-scenario>Given an agent working in a clone of Sure, When the agent opens AGENTS.md,</span> <span data-acceptance-observable>Then AGENTS.md names where the box's deploy is described, its HTTPS address, and where to see which commit is serving and the deploy log.</span></p>
 <p data-anchor="runtime" data-spec-tbd>How does the box run Sure?
   <button type="button" data-spec-choice="Docker Compose">Docker Compose from the repository's own Dockerfile, as Sure's self-hosting path does; each deploy builds an image and the previous image is the rollback (recommended)</button>
@@ -40,11 +42,7 @@ It starts from Sure's own <a href="../hosting/docker.md" data-anchor="context-se
   <button type="button" data-spec-choice="sure.170-187-144-179.sslip.io">https://sure.170-187-144-179.sslip.io, on the box's existing HTTPS front, nothing to buy or point (recommended)</button>
   <button type="button" data-spec-choice="My own domain">A domain of yours, pointed at the box; comment with the name</button>
 </p>
-<p data-anchor="signup" data-spec-tbd>The address has no login in front of it: who may create an account?
-  <button type="button" data-spec-choice="Invite only">Invite only: you create the first account, then sign-up takes an invite (recommended)</button>
-  <button type="button" data-spec-choice="Closed">Closed: you create the first account, then no one else can sign up</button>
-  <button type="button" data-spec-choice="Open">Open: anyone who finds the address can sign up</button>
-</p>
+<p data-acceptance-criterion data-anchor="acceptance-signup-closed" data-story="story-owner-only"><span data-acceptance-scenario>Given a visitor with no account on the box's Sure, When the visitor opens its address then tries to sign up,</span> <span data-acceptance-observable>Then Sure returns the visitor to sign-in, saying sign-ups are closed, and no account is created.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
