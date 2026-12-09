@@ -40,7 +40,9 @@ A release:
 
 1. Suite, on sure-dev: a clean checkout of the commit runs `bin/rails test`
    under the box lock, as the [development guide](../llm-guides/development.md)
-   says. A failure is logged as `SUITE FAILED` and nothing deploys.
+   says, on its own test database `sure_deploy_test` (parallel workers add
+   `_0`, `_1`, ...), so a developer's `bin/rails test` on `sure_test` can run
+   meanwhile. A failure is logged as `SUITE FAILED` and nothing deploys.
 2. Ship: the deploy tooling is copied to sure-app (`~/sure/tooling`) over SSH
    as `deploy`, with the key `~/.ssh/sure-app-deploy`.
 3. Build, on sure-app: `sure-box:<commit>` from the commit's tree, sent as the
@@ -71,7 +73,8 @@ in the Compose project `sure`'s volumes (`sure_postgres-data`,
 Only Caddy publishes ports, 80 and 443.
 
 sure-dev holds the deploy key and `~/.local/share/sure-deploy` (tooling clone,
-log, suite output), no secret of the app.
+log, suite output) and the suite's `sure_deploy_test` databases, no secret of
+the app.
 
 ## Access
 
