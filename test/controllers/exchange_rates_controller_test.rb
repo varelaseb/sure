@@ -25,6 +25,16 @@ class ExchangeRatesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1.2, json_response["rate"]
   end
 
+  # docs/specs/currency-conversion.spec.html#formula-rule
+  test "suggests the day's market CAD to COP rate divided by 1.1" do
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: 2456.64)
+
+    get exchange_rate_url, params: { from: "CAD", to: "COP", date: Date.current }
+
+    assert_response :success
+    assert_in_delta 2456.64 / 1.1, JSON.parse(response.body)["rate"], 1e-6
+  end
+
   test "returns same_currency flag for matching currencies" do
     get exchange_rate_url, params: {
       from: "USD",

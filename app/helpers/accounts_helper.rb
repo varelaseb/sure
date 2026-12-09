@@ -96,6 +96,8 @@ module AccountsHelper
 
     [
       family.build_cache_key("account_sidebar_tabs_v13", invalidate_on_data_updates: true),
+      # Group totals are converted into the family currency.
+      ExchangeRate::CONVERSION_CACHE_VERSION,
       Current.user&.id,
       Current.account_share_version,
       providers_version,

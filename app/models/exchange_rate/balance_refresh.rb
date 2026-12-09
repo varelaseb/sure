@@ -54,21 +54,42 @@ class ExchangeRate::BalanceRefresh
     end
   end
 
+  # Syncs, from the first date it does, every account whose balances convert
+  # `from` into its currency `to`: for a change to how Sure converts the pair
+  # (ExchangeRate.sure_rate), which every such balance was materialized before.
+  def self.resync_converted(from:, to:)
+    new([]).resync_converted(from, to)
+  end
+
   def initialize(rates)
     @rates = Array(rates)
   end
 
   def schedule
-    dates = earliest_dates
-    return if dates.empty?
+    refresh_accounts(earliest_dates)
+  end
 
-    Account.visible.where(id: dates.keys).find_each do |account|
-      refresh(account, dates.fetch(account.id))
-    end
+  def resync_converted(from, to)
+    sql = <<~SQL
+      SELECT converted.account_id, MIN(converted.date)
+      FROM (#{converted_sql}) converted
+      JOIN accounts ON accounts.id = converted.account_id AND accounts.currency = :to
+      GROUP BY converted.account_id
+    SQL
+
+    refresh_accounts(select_dates(sql, from: from, to: to, first_date: Date.new(1, 1, 1), last_date: Date.new(9999, 12, 31)).to_h)
   end
 
   private
     attr_reader :rates
+
+    def refresh_accounts(dates)
+      return if dates.empty?
+
+      Account.visible.where(id: dates.keys).find_each do |account|
+        refresh(account, dates.fetch(account.id))
+      end
+    end
 
     # A running sync cannot widen its window (Sync#expand_window_if_needed
     # only widens a pending one), so it is asked for a full resync once it
@@ -108,22 +129,7 @@ class ExchangeRate::BalanceRefresh
     def affected_accounts(from, to, dates, stored_at)
       sql = <<~SQL
         SELECT converted.account_id, MIN(converted.date)
-        FROM (
-          SELECT entries.account_id, entries.date FROM entries
-          WHERE entries.currency = :from AND (entries.amount <> 0 OR entries.entryable_type = 'Valuation')
-            AND entries.date BETWEEN :first_date AND LEAST(:last_date, CAST(:today AS date))
-          UNION ALL
-          SELECT holdings.account_id, holdings.date FROM holdings
-          WHERE holdings.amount <> 0
-            AND holdings.date BETWEEN :first_date AND :last_date
-            AND (holdings.currency = :from OR EXISTS (
-              SELECT 1 FROM security_prices sp WHERE sp.security_id = holdings.security_id AND sp.currency = :from))
-          UNION ALL
-          SELECT entries.account_id, entries.date FROM entries
-          JOIN trades ON entries.entryable_type = 'Trade' AND trades.id = entries.entryable_id
-          WHERE trades.currency = :from AND trades.qty <> 0
-            AND entries.date BETWEEN :first_date AND LEAST(:last_date, CAST(:today AS date))
-        ) converted
+        FROM (#{converted_sql}) converted
         JOIN accounts ON accounts.id = converted.account_id AND accounts.currency = :to
         WHERE EXISTS (SELECT 1 FROM exchange_rates r
                       WHERE r.from_currency = :from AND r.to_currency = :to AND r.rate > 0
@@ -136,12 +142,35 @@ class ExchangeRate::BalanceRefresh
         GROUP BY converted.account_id
       SQL
 
-      binds = {
-        from: from, to: to, dates: dates, stored_at: stored_at, today: Date.current + 1.day,
+      select_dates(sql, from: from, to: to, dates: dates, stored_at: stored_at,
         lookback: ExchangeRate::Provided::NEAREST_RATE_LOOKBACK_DAYS,
-        first_date: dates.min, last_date: dates.max + ExchangeRate::Provided::NEAREST_RATE_LOOKBACK_DAYS
-      }
+        first_date: dates.min, last_date: dates.max + ExchangeRate::Provided::NEAREST_RATE_LOOKBACK_DAYS)
+    end
 
+    # Each account_id and date between :first_date and :last_date at which a
+    # balance converted from :from (see #affected_accounts).
+    def converted_sql
+      <<~SQL
+        SELECT entries.account_id, entries.date FROM entries
+        WHERE entries.currency = :from AND (entries.amount <> 0 OR entries.entryable_type = 'Valuation')
+          AND entries.date BETWEEN :first_date AND LEAST(:last_date, CAST(:today AS date))
+        UNION ALL
+        SELECT holdings.account_id, holdings.date FROM holdings
+        WHERE holdings.amount <> 0
+          AND holdings.date BETWEEN :first_date AND :last_date
+          AND (holdings.currency = :from OR EXISTS (
+            SELECT 1 FROM security_prices sp WHERE sp.security_id = holdings.security_id AND sp.currency = :from))
+        UNION ALL
+        SELECT entries.account_id, entries.date FROM entries
+        JOIN trades ON entries.entryable_type = 'Trade' AND trades.id = entries.entryable_id
+        WHERE trades.currency = :from AND trades.qty <> 0
+          AND entries.date BETWEEN :first_date AND LEAST(:last_date, CAST(:today AS date))
+      SQL
+    end
+
+    # [account_id, date] rows of `sql`, two columns, with `binds`.
+    def select_dates(sql, **binds)
+      binds = { today: Date.current + 1.day }.merge(binds)
       ActiveRecord::Base.connection.select_rows(ActiveRecord::Base.sanitize_sql_array([ sql, binds ]))
         .map { |account_id, date| [ account_id, date.to_date ] }
     end

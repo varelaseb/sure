@@ -76,6 +76,14 @@ class AccountsHelperTest < ActionView::TestCase
     assert_not_equal other_key, account_sidebar_tabs_cache_key(family: @family, active_tab: "all", mobile: false)
   end
 
+  test "sidebar cache key changes when the conversion rule changes" do
+    before = account_sidebar_tabs_cache_key(family: @family, active_tab: "all", mobile: false)
+
+    stub_const(ExchangeRate, :CONVERSION_CACHE_VERSION, "fx-next") do
+      assert_not_equal before, account_sidebar_tabs_cache_key(family: @family, active_tab: "all", mobile: false)
+    end
+  end
+
   test "logo caption names where the shown icon comes from" do
     account = accounts(:depository)
     account.update!(institution_domain: "tbank.ru")
