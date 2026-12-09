@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./.style/spec.css">
+<title>Debts carry their interest at their rate, on their day</title>
+<script defer src="./.viz/runtime.js"></script>
+</head>
+<body>
+<article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">Debts carry their interest at their rate, on their day</h1>
+<nav data-anchor="breadcrumbs">docs / specs / debt-interest.spec.html</nav>
+<p data-anchor="context">Owns the interest a loan or credit card charges: its rate, the day of the month it is charged, and, for a debt whose interest no bank record brings into Sure, the monthly interest charge Sure adds to its balance.</p>
+<p data-anchor="rule">On a debt's interest day, Sure adds one interest charge to the debt: what it owed that morning times the month's rate. The balance, the payoff, and the cash forecast then include it.</p>
+<p data-anchor="non-goals">No other account type carries interest. No interest is charged for a date before the debt's interest settings were saved. Sure never changes an account's type on its own.</p>
+</header>
+
+<div data-anchor="rates">
+<div class="sec-head">
+<span class="sec-num">01</span>
+<h2 data-anchor="rates-heading">The rate</h2>
+<p class="sec-note" data-anchor="rates-note">A debt's rate is a fixed yearly rate, or Colombia's usury rate, which moves each month.</p>
+</div>
+<div class="table-scroll">
+<table data-anchor="rates-table">
+<thead><tr><th>Rate</th><th>What it is</th><th>The month's rate</th><th>Example</th></tr></thead>
+<tbody>
+<tr data-anchor="rates-fixed"><td>Fixed yearly rate</td><td>A yearly percentage the owner types, as a card's APR</td><td>The yearly rate divided by 12</td><td>24% a year: 2% a month</td></tr>
+<tr data-anchor="rates-usury"><td>Colombia's usury rate</td><td>The tasa de usura the Superintendencia Financiera certifies for each month: 1.5 times its certified interés bancario corriente for consumo y ordinario, an effective yearly rate</td><td><code>(1 + usury rate)<sup>1/12</sup> - 1</code></td><td>29.27% EA: 2.16% a month</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="rates-usury-source">Sure reads each month's certified rate from Colombia's open data on its own, so no one types it in.</p>
+<p data-anchor="rates-usury-stale">Until a month's rate is published, Sure keeps the last one it has, and the debt says which month its rate is from.</p>
+<p data-anchor="rates-payoff">A loan following Colombia's usury rate takes each month's rate as a rate change dated that month's first day, so its schedule and payoff read the rate each month had.</p>
+</div>
+
+<div data-anchor="charge">
+<div class="sec-head">
+<span class="sec-num">02</span>
+<h2 data-anchor="charge-heading">The interest charge</h2>
+<p class="sec-note" data-anchor="charge-note">One charge a month, on the debt's interest day.</p>
+</div>
+<p data-anchor="charge-formula"><code>interest = what the debt owed at the start of its interest day x the month's rate</code></p>
+<p data-anchor="charge-gloss">Rounded to the currency's smallest unit, in the debt's own currency, and shown as an Interest transaction dated the interest day, so the balance grows by it.</p>
+<p data-anchor="charge-day">An interest day past the month's last day falls on the month's last day.</p>
+<p data-anchor="charge-nothing-owed">A debt that owes nothing, or is in credit, on its interest day gets no charge that month.</p>
+<p data-anchor="charge-once">Each debt gets at most one charge for each month. A charge Sure could not add on the day, for example while it was down, is added once it can, still dated the interest day.</p>
+<p data-anchor="charge-who">Sure adds the charge only to a debt whose setting says Sure adds its interest. A debt whose interest comes into Sure from its bank, through a connection or imported statements, keeps that setting off: its rate and day still show its estimated interest, and Sure adds nothing, so the interest is never counted twice.</p>
+</div>
+
+<div data-anchor="forecast">
+<div class="sec-head">
+<span class="sec-num">03</span>
+<h2 data-anchor="forecast-heading">In the cash forecast</h2>
+<p class="sec-note" data-anchor="forecast-note">The interest is paid from cash each month.</p>
+</div>
+<p data-anchor="forecast-bill">Each debt Sure adds interest to has a monthly bill named for its interest, due on its interest day, paid into that debt, its amount the interest the debt's current balance would be charged at the latest month's rate.</p>
+<p data-anchor="forecast-reading">The <a href="./cash-forecast.spec.html">cash forecast</a> counts that bill as money out as it counts every loan payment, so this spec changes nothing in the forecast.</p>
+<p data-anchor="forecast-bill-life">Sure keeps the bill's amount current after each charge, and ends the bill when the setting is turned off.</p>
+</div>
+
+<section data-spec-section="user-stories" data-anchor="user-stories">
+<h2>User stories</h2>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-charged">As the family's owner paying a bank debt that is not in my name, I see its interest added on the bank's interest day at its rate, so its balance is what the bank would say.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-usury">As the family's owner with COP bank debts, their rate follows Colombia's usury rate each month without my typing it.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-own-cards">As the family's owner whose own cards' interest comes in with their statements, I see each card's rate and interest day and its estimated interest, and Sure adds none of its own.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-forecast">As the family's owner, my cash forecast counts the interest I pay each month.</p>
+</section>
+
+<section data-spec-section="acceptance" data-acceptance-scope="debt-interest" data-anchor="acceptance">
+<h2>Acceptance criteria</h2>
+<p data-acceptance-criterion data-anchor="acceptance-set-up" data-story="story-charged story-usury"><span data-acceptance-scenario>Given a family owner with a COP loan with no interest settings (a fixture must be added to provide it), When the owner edits the loan, then picks Colombia's usury rate, then picks an interest day, then turns on Sure adds the interest, then saves,</span> <span data-acceptance-observable>Then the loan's page shows its rate as Colombia's usury rate with the month it is from, its next interest day, and the interest that day would add.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-charge-fixed" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a CAD credit card at a fixed 24% yearly rate, with an interest day, Sure adds the interest turned on, and a balance owed that the interest day has passed since its settings were saved (a fixture must be added to provide it), When the owner opens the card's transactions,</span> <span data-acceptance-observable>Then one Interest transaction dated the interest day shows, of 2% of what the card owed that day, and the card's balance includes it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-charge-usury" data-story="story-charged story-usury"><span data-acceptance-scenario>Given a family owner with a COP loan following Colombia's usury rate, with an interest day, Sure adds the interest turned on, that month's certified rate stored, and a balance owed that the interest day has passed since its settings were saved (a fixture must be added to provide it), When the owner opens the loan's transactions,</span> <span data-acceptance-observable>Then one Interest transaction dated the interest day shows, of what the loan owed that day times the month's rate from that month's usury rate.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-short-month" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a CAD credit card whose interest day is the 31st, with Sure adds the interest turned on and a balance owed, the 30th of a 30-day month having passed since its settings were saved (a fixture must be added to provide it), When the owner opens the card's transactions,</span> <span data-acceptance-observable>Then that month's Interest transaction is dated the 30th.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-nothing-owed" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a CAD credit card with a rate, an interest day, Sure adds the interest turned on, and nothing owed on an interest day that has passed since its settings were saved (a fixture must be added to provide it), When the owner opens the card's transactions,</span> <span data-acceptance-observable>Then no Interest transaction shows for that month and the balance is zero.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-late-once" data-story="story-charged"><span data-acceptance-scenario>Given a family owner with a COP loan with a rate, an interest day, Sure adds the interest turned on, and a balance owed, whose interest day passed while Sure could not add charges (needs an induced failure: the interest job does not run on the interest day), When the owner opens the loan's transactions after Sure runs again,</span> <span data-acceptance-observable>Then exactly one Interest transaction shows for that month, dated the interest day.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-bank-brings" data-story="story-own-cards"><span data-acceptance-scenario>Given a family owner with a COP credit card with a fixed yearly rate, an interest day, Sure adds the interest turned off, and a balance owed (a fixture must be added to provide it), When the owner opens the card's overview,</span> <span data-acceptance-observable>Then the overview shows the card's estimated monthly interest at its rate, and the card's transactions hold no Interest transaction from Sure.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-usury-new-month" data-story="story-usury"><span data-acceptance-scenario>Given a family owner with a COP loan following Colombia's usury rate, with this month's certified rate stored (a fixture must be added to provide it), When the owner opens the loan's page,</span> <span data-acceptance-observable>Then the loan's rate is this month's usury rate, named with this month.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-usury-unpublished" data-story="story-usury"><span data-acceptance-scenario>Given a family owner with a COP loan following Colombia's usury rate, with only last month's certified rate stored (needs an induced failure: this month's rate is not published), When the owner opens the loan's page,</span> <span data-acceptance-observable>Then the loan's rate is last month's usury rate, named with last month.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-forecast" data-story="story-forecast"><span data-acceptance-scenario>Given a family owner with a checking account and a COP loan with a rate, an interest day, Sure adds the interest turned on, and a balance owed (a fixture must be added to provide it), When the owner opens Cash forecast,</span> <span data-acceptance-observable>Then each month's money out includes the loan's monthly interest.</span></p>
+</section>
+
+<section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
+<h2>Modular boundaries</h2>
+<p data-modular-boundary data-anchor="boundary-debt-interest">
+  <span data-boundary-responsibility>Debt interest owns a loan's or card's rate rule, interest day, and whether Sure adds its interest; the monthly interest charge; and the interest bill.</span>
+  <span data-boundary-seam>The caller-facing seam is the Interest settings of a loan's and a card's edit form, the Interest transactions on the debt, and the interest bill among the family's recurring bills.</span>
+  <span data-boundary-dependency>Direction is external-provider: Colombia's usury rate comes from the Superintendencia Financiera's certified rates on Colombia's open data; debt interest writes to the debt's transactions, the loan's rate changes, and recurring bills, and none of them depends on it.</span>
+  <span data-boundary-scope>Observable scope: loans and credit cards with interest settings, their balances, payoffs, and overviews, and the cash forecast through the interest bill; no other account.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-usury-feed">
+  <span data-boundary-responsibility>The usury feed owns each month's Colombian usury rate, read once it is published.</span>
+  <span data-boundary-seam>The caller-facing seam is the month's usury rate a debt asks for, with the month it is from.</span>
+  <span data-boundary-dependency>Direction is external-provider: Colombia's open data publishes the certified rates; debt interest depends on the feed, never the reverse.</span>
+  <span data-boundary-scope>Observable scope: the rate of each debt following Colombia's usury rate.</span>
+</p>
+</section>
+
+</article>
+</body>
+</html>
