@@ -5,6 +5,8 @@ require "test_helper"
 # card extracts that overlap on one transaction (docs/specs/data-ingest.spec.html).
 class ImportSession::CollectionTest < ActiveSupport::TestCase
   CHUNKS = %w[collection.ndjson card_2026_10.ndjson card_2026_11.ndjson].freeze
+  # The invalid record references an account the first chunk sends.
+  CHUNKS_WITH_INVALID_RECORD = %w[collection.ndjson invalid_record.ndjson card_2026_11.ndjson].freeze
 
   COLLECTED_ACCOUNTS = {
     "Maple Test Chequing" => [ "CAD", "4350.00" ],
@@ -24,32 +26,43 @@ class ImportSession::CollectionTest < ActiveSupport::TestCase
   test "dry run counts each kind of record and imports none of them" do
     session = start_session(client_session_id: "collection-dry-run")
 
-    results = session.imports.ordered_by_sequence.map(&:sure_preflight)
+    result = session.preflight
 
-    results.each { |result| assert result.valid?, result.error_message }
-    collection, october_card, november_card = results.map { |result| result.stats[:entity_counts] }
-    assert_equal 7, collection[:accounts]
-    assert_equal 11, collection[:valuations]
-    assert_equal 4, collection[:balances]
-    assert_equal 5, collection[:recurring_transactions]
-    assert_equal 9, collection[:transactions]
-    assert_equal 1, collection[:transfers]
-    assert_equal 3, october_card[:transactions]
-    assert_equal 2, november_card[:transactions]
+    assert result.valid?, result.error_message
+    # The card account each extract sends again, and the transaction both
+    # extracts carry, count once.
+    counts = result.stats[:entity_counts]
+    assert_equal 7, counts[:accounts]
+    assert_equal 11, counts[:valuations]
+    assert_equal 4, counts[:balances]
+    assert_equal 5, counts[:recurring_transactions]
+    assert_equal 13, counts[:transactions]
+    assert_equal 1, counts[:transfers]
     assert session.reload.pending?
     assert_equal NOTHING_IMPORTED, collected_record_counts
   end
 
   test "dry run names the invalid record and nothing is imported" do
-    session = @family.import_sessions.create!(client_session_id: "collection-invalid")
-    content = read_chunk("collection.ndjson") + file_fixture("data_ingest/invalid_record.ndjson").read
-    session.attach_chunk!(sequence: 1, content: content, filename: "collection.ndjson", content_type: "application/x-ndjson")
-    invalid_line = content.lines.size
+    session = start_session(client_session_id: "collection-invalid", chunks: CHUNKS_WITH_INVALID_RECORD)
 
-    result = session.imports.first.sure_preflight
+    result = session.preflight
 
     assert_not result.valid?
-    assert_equal [ "Line #{invalid_line} Transaction is missing required field(s): amount." ], result.error_messages
+    assert_equal [ "Chunk 2: Line 1 Transaction is missing required field(s): amount." ], result.error_messages
+    assert_equal NOTHING_IMPORTED, collected_record_counts
+  end
+
+  test "publishing a collection with an invalid record imports none of its chunks and names the record" do
+    session = start_session(client_session_id: "collection-invalid", chunks: CHUNKS_WITH_INVALID_RECORD)
+    dry_run_errors = session.preflight.errors.map(&:stringify_keys)
+
+    session.publish
+
+    assert session.reload.failed?
+    assert_equal "preflight_failed", session.error_details["code"]
+    assert_equal dry_run_errors, session.error_details["errors"]
+    assert_includes session.error_details["message"], "Chunk 2: Line 1 Transaction is missing required field(s): amount."
+    assert session.imports.all?(&:pending?)
     assert_equal NOTHING_IMPORTED, collected_record_counts
   end
 
@@ -130,14 +143,14 @@ class ImportSession::CollectionTest < ActiveSupport::TestCase
       file_fixture("data_ingest/#{name}").read
     end
 
-    def start_session(client_session_id:)
+    def start_session(client_session_id:, chunks: CHUNKS)
       session = ImportSession.create_or_find_for!(
         family: @family,
         import_type: "SureImport",
         client_session_id: client_session_id,
-        expected_chunks: CHUNKS.size
+        expected_chunks: chunks.size
       )
-      CHUNKS.each.with_index(1) do |name, sequence|
+      chunks.each.with_index(1) do |name, sequence|
         session.attach_chunk!(
           sequence: sequence,
           client_chunk_id: name,

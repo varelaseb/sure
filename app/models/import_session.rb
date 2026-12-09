@@ -269,8 +269,10 @@ class ImportSession < ApplicationRecord
 
     Rails.logger.info("ImportSession publish started import_session_id=#{id}")
 
-    # Loaded once, so the link pass below reuses each chunk's downloaded file.
+    # Loaded once, so the preflight, the imports and the link pass below share
+    # each chunk's downloaded file.
     chunks = imports.ordered_by_sequence.to_a
+    validate_preflight!(chunks)
     chunks.each do |import|
       process_chunk!(import)
     end
@@ -291,6 +293,15 @@ class ImportSession < ApplicationRecord
     Rails.logger.error("ImportSession publish failed import_session_id=#{id} exception=#{error.class}")
   end
 
+  # The session's dry run: every chunk checked as one import, so a chunk may
+  # reference a record an earlier or later chunk sends.
+  def preflight(chunks = imports.ordered_by_sequence.to_a)
+    SureImport::Preflight.new(
+      family: family,
+      chunks: chunks.map { |chunk| [ chunk.sequence, chunk.ndjson_blob_string ] }
+    ).call
+  end
+
   def aggregate_chunk_summaries
     imports.reload.each_with_object({}) do |import, totals|
       merge_summary!(totals, import.summary || {})
@@ -309,6 +320,15 @@ class ImportSession < ApplicationRecord
         update!(status: :importing, error_details: {}) unless importing?
         true
       end
+    end
+
+    # Any invalid record fails the session before a chunk imports, so nothing
+    # of it is imported.
+    def validate_preflight!(chunks)
+      result = preflight(chunks)
+      return if result.valid?
+
+      raise SureImport::PreflightError.new(result.error_message, errors: result.errors)
     end
 
     def enqueue_family_sync

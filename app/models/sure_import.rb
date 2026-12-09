@@ -1,6 +1,16 @@
 class SureImport < Import
   NotPublishableError = Class.new(StandardError)
-  PreflightError = Class.new(StandardError)
+  class PreflightError < StandardError
+    attr_reader :errors
+
+    def initialize(message = nil, errors: [])
+      super(message)
+      @errors = errors
+    end
+
+    def code = "preflight_failed"
+    def details = { errors: errors }
+  end
 
   DEFAULT_MAX_NDJSON_SIZE_MB = 10
   DEFAULT_MAX_ROW_COUNT = 100_000
@@ -278,6 +288,15 @@ class SureImport < Import
     reset_readback_verification! if pending?
   end
 
+  def ndjson_blob_string
+    blob_id = ndjson_file.blob&.id
+
+    return @ndjson_blob_string if defined?(@ndjson_blob_string) && @ndjson_blob_id == blob_id
+
+    @ndjson_blob_id = blob_id
+    @ndjson_blob_string = ndjson_file.download.force_encoding(Encoding::UTF_8)
+  end
+
   private
 
     def sync_ndjson_counts!
@@ -393,20 +412,11 @@ class SureImport < Import
       (readback_verification || {}).to_h.deep_stringify_keys
     end
 
-    def ndjson_blob_string
-      blob_id = ndjson_file.blob&.id
-
-      return @ndjson_blob_string if defined?(@ndjson_blob_string) && @ndjson_blob_id == blob_id
-
-      @ndjson_blob_id = blob_id
-      @ndjson_blob_string = ndjson_file.download.force_encoding(Encoding::UTF_8)
-    end
-
     def validate_sure_preflight!
       result = sure_preflight
       return if result.valid?
 
       update! status: :failed, error: result.error_message
-      raise PreflightError, result.error_message
+      raise PreflightError.new(result.error_message, errors: result.errors)
     end
 end
