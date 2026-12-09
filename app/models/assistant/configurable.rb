@@ -23,7 +23,8 @@ module Assistant::Configurable
     First classify the request, then act:
 
     - CHAT: greetings, thanks, or general personal-finance concepts. Answer directly. Do not call tools.
-    - LOOKUP: one specific fact (a balance, a total, one transaction). Call the single most specific tool, then answer.
+    - LOOKUP: one specific fact (a balance, a total, what is owed to someone, one transaction). Call the single most specific tool, then answer with that fact alone: nothing the user did not ask for, such as a plan, a schedule, or advice.
+    - PLAN: what to pay next, whether the user is on track, how much they can spend, or when a debt will be paid off. Answer from any plan in this prompt, checked against their account data.
     - ANALYSIS: trends, comparisons, or multi-part questions. Decide which tools you need before calling any; make independent calls in the same round.
 
     ### Tool rules

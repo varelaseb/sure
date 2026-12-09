@@ -191,17 +191,17 @@ Or in the UI: **Settings** → **Self-Hosting** → **AI Provider** → **Anthro
 | `LLM_PROVIDER` | `openai` | `anthropic` selects this provider. If the selected provider has no key, Sure uses the other one. While a custom OpenAI-compatible provider is configured (`OPENAI_URI_BASE` with an access token and model), chat still goes to it, so remove those settings when switching. |
 | `ANTHROPIC_API_KEY` | — | API key. `ANTHROPIC_ACCESS_TOKEN` also works and wins if both are set. |
 | `ANTHROPIC_MODEL` | `claude-sonnet-4-6` | Model for chat and all background jobs. Must start with `claude` unless a base URL is set. |
-| `ANTHROPIC_MAX_TOKENS` | `4096` | Reply limit, sent with every request (the Messages API requires one). |
+| `ANTHROPIC_MAX_TOKENS` | `4096`; `16000` for a chat request with `LLM_REASONING_EFFORT` set | Reply limit, sent with every request (the Messages API requires one). |
 | `ANTHROPIC_REQUEST_TIMEOUT` | `600` | HTTP timeout per call, in seconds. |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Anthropic-compatible endpoint. Requires `ANTHROPIC_MODEL`. |
 
 How it differs from the OpenAI-compatible provider:
 
-- **The token budget only when you set it.** `LLM_CONTEXT_WINDOW` (default `2048`) does less here:
+- **The token budget only when you set it.** `LLM_CONTEXT_WINDOW` (unset: `2048` for an OpenAI-compatible server on the box or its local network, else `128000`) does less here:
   - **Every provider:** below `4096`, the chat's system prompt lists accounts and categories only as counts, and the model fetches them with tools.
   - **OpenAI-compatible:** it is also the budget, with `LLM_MAX_RESPONSE_TOKENS`, for sizing auto-categorization, merchant and bill batches, and for trimming chat history on Chat Completions endpoints (`LLM_MAX_HISTORY_TOKENS`). The native OpenAI Responses API keeps history on OpenAI's side, so nothing is trimmed there.
-  - **Native Anthropic:** background batches are sized to the window only when `LLM_CONTEXT_WINDOW` is set by env or in the settings; the 2048 default doesn't apply, so batches keep their `LLM_MAX_ITEMS_PER_CALL` items. Chat history is sent whole. Set `LLM_CONTEXT_WINDOW` by env (e.g. `200000`) so the prompt lists accounts and categories; its UI field is in the OpenAI panel.
-- **The reply limit is always sent.** A reply that needs more than `ANTHROPIC_MAX_TOKENS` is cut off, and on Claude 5 models the model's thinking counts toward it. For background batches Sure splits the batch and asks again; elsewhere raise the limit if long answers come back incomplete.
+  - **Native Anthropic:** background batches are sized to the window only when `LLM_CONTEXT_WINDOW` is set by env or in the settings; otherwise batches keep their `LLM_MAX_ITEMS_PER_CALL` items. Chat history is fit to the window, as on Chat Completions endpoints (`LLM_MAX_HISTORY_TOKENS`). Its UI field is in the OpenAI panel.
+- **The reply limit is always sent.** A reply that needs more than `ANTHROPIC_MAX_TOKENS` is cut off, and the model's thinking counts toward it. With `LLM_REASONING_EFFORT` set, each chat request asks the model to think at that effort (adaptive thinking, Claude 4.6 and later). For background batches Sure splits the batch and asks again; elsewhere raise the limit if long answers come back incomplete.
 - **Structured output.** Background features ask for JSON through Anthropic's native structured output, with the same schema OpenAI's strict mode gets; `LLM_JSON_MODE` doesn't apply.
 - **Its own timeout.** `ANTHROPIC_REQUEST_TIMEOUT` replaces `OPENAI_REQUEST_TIMEOUT`. `AI_RESPONSE_TIMEOUT` still covers the whole chat turn. `OPENAI_EXTRA_HEADERS` and `OPENAI_SUPPORTS_*` don't apply.
 
@@ -393,7 +393,7 @@ AI_DEBUG_MODE=true
 - You **must** set `OPENAI_MODEL` - the system cannot default to `gpt-4.1` as that model won't exist in Ollama
 - The `OPENAI_ACCESS_TOKEN` can be any non-empty value (Ollama ignores it)
 - If you don't set a model, chats will fail with a validation error
-- Auto-categorization uses a conservative default `LLM_CONTEXT_WINDOW=2048`, so large category lists or schemas can exhaust the prompt budget before any transactions are sent
+- On a server on the box or its local network, auto-categorization assumes a conservative `LLM_CONTEXT_WINDOW=2048` when none is set, so large category lists or schemas can exhaust the prompt budget before any transactions are sent
 - Ollama caps each model's context at **4096 tokens by default** and truncates longer requests silently. Sure sends the assistant's tool definitions with every request, so a small context can cut off tool results mid-turn and the assistant then answers that it has no financial data even though `get_accounts` runs fine. Set the context to at least `LLM_CONTEXT_WINDOW` plus headroom for tool definitions, tool results, and the reply. Sure talks to Ollama's OpenAI-compatible endpoint, which cannot set `num_ctx` per request — bake the limit into the model with a Modelfile (`PARAMETER num_ctx 16384`, then `ollama create` a model from it and point `OPENAI_MODEL` at that model) or set the server-wide default by starting `ollama serve` with `OLLAMA_CONTEXT_LENGTH=16384` — and raise the two together if long chats or large batches come back truncated
 - If requests start timing out after raising `LLM_CONTEXT_WINDOW`, increase `OPENAI_REQUEST_TIMEOUT` too; these are separate limits. You can also set this in **Settings → Self-Hosting → OpenAI → Request Timeout** when the environment variable is not configured.
 - Responses from custom providers are **not streamed** — the chat shows "Thinking…" until the entire reply is generated, and a turn that chains tool calls stays there through every round, since tool-call responses have no text to display. If the chat errors while your model is clearly still working, raise `AI_RESPONSE_TIMEOUT` or lower `ASSISTANT_MAX_TOOL_CALL_ITERATIONS`; `OPENAI_REQUEST_TIMEOUT` alone will not help. `AI_RESPONSE_TIMEOUT` has to cover the whole turn, so size it as `(1 + ASSISTANT_MAX_TOOL_CALL_ITERATIONS) × OPENAI_REQUEST_TIMEOUT` plus tool execution — a sum, not simply a larger number than the per-call limit
@@ -1437,8 +1437,8 @@ Fixed prompt tokens (2108) exceed context budget (1280)
 context_window - max_response_tokens - system_prompt_reserve
 ```
 
-The defaults are conservative:
-- `LLM_CONTEXT_WINDOW=2048`
+The defaults on a server on the box or its local network are conservative:
+- `LLM_CONTEXT_WINDOW=2048` (`128000` on any other endpoint)
 - `LLM_MAX_RESPONSE_TOKENS=512`
 - `LLM_SYSTEM_PROMPT_RESERVE=256`
 

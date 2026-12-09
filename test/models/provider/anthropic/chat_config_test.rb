@@ -21,6 +21,35 @@ class Provider::Anthropic::ChatConfigTest < ActiveSupport::TestCase
     assert_equal 8192, req[:max_tokens]
   end
 
+  test "asks the model to think at the effort, and for no thinking or effort when unset" do
+    with_effort = Provider::Anthropic::ChatConfig.new(prompt: "hi", reasoning_effort: "high").build_request(model: "claude-sonnet-4-6")
+    without = Provider::Anthropic::ChatConfig.new(prompt: "hi").build_request(model: "claude-sonnet-4-6")
+
+    assert_equal({ type: "adaptive" }, with_effort[:thinking])
+    assert_equal({ effort: "high" }, with_effort[:output_config])
+    assert_not without.key?(:thinking)
+    assert_not without.key?(:output_config)
+  end
+
+  test "asks for effort in the form each model takes" do
+    request = ->(model) { Provider::Anthropic::ChatConfig.new(prompt: "hi", reasoning_effort: "medium").build_request(model: model) }
+
+    %w[claude-opus-4-6 claude-opus-4-8 claude-opus-5-5 claude-sonnet-5 claude-haiku-5-5 claude-fable-5-2 us.anthropic.claude-sonnet-4-6].each do |model|
+      assert_equal({ type: "adaptive" }, request.(model)[:thinking], model)
+      assert_equal({ effort: "medium" }, request.(model)[:output_config], model)
+    end
+
+    %w[claude-opus-4-5 claude-opus-4-5-20251101].each do |model|
+      assert_not request.(model).key?(:thinking), model
+      assert_equal({ effort: "medium" }, request.(model)[:output_config], model)
+    end
+
+    %w[claude-sonnet-4-5 claude-haiku-4-5-20251001 claude-opus-4-1 claude-opus-4-20250514 claude-3-7-sonnet-20250219].each do |model|
+      assert_not request.(model).key?(:thinking), model
+      assert_not request.(model).key?(:output_config), model
+    end
+  end
+
   test "wraps instructions as cacheable system block" do
     config = Provider::Anthropic::ChatConfig.new(prompt: "hi", instructions: "Be terse.")
 

@@ -12,38 +12,38 @@ class Provider::Anthropic::MessageFormatterTest < ActiveSupport::TestCase
   end
 
   test "skips empty content from history" do
-    history = [ stub_user_message("") ]
+    history = [ { role: "user", content: "" }, { role: "user", content: "next" } ]
 
-    messages = Provider::Anthropic::MessageFormatter.new(prompt: "next", conversation_history: history).build
+    messages = Provider::Anthropic::MessageFormatter.new(prompt: "next", messages: history).build
 
     assert_equal [ { role: "user", content: "next" } ], messages
   end
 
   test "renders text-only assistant history with no tool calls" do
     history = [
-      stub_user_message("first question"),
-      stub_assistant_message("first answer")
+      { role: "user", content: "first question" },
+      { role: "assistant", content: "first answer" },
+      { role: "user", content: "second question" }
     ]
 
-    messages = Provider::Anthropic::MessageFormatter.new(prompt: "second question", conversation_history: history).build
+    messages = Provider::Anthropic::MessageFormatter.new(prompt: "second question", messages: history).build
 
     assert_equal({ role: "user", content: "first question" }, messages[0])
     assert_equal "assistant", messages[1][:role]
     assert_equal [ { type: "text", text: "first answer" } ], messages[1][:content]
     assert_equal({ role: "user", content: "second question" }, messages[2])
+    assert_equal 3, messages.size, "the prompt is the history's last turn, not added again"
   end
 
   test "renders assistant tool_call history with paired tool_result turn" do
-    tool_call = stub_tool_call(
-      id: "toolu_1",
-      name: "get_net_worth",
-      arguments: { "currency" => "USD" },
-      result: { "amount" => 12345, "currency" => "USD" }
-    )
-    assistant = stub_assistant_message("Your net worth is $12,345.", tool_calls: [ tool_call ])
-    history = [ stub_user_message("net worth?"), assistant ]
+    history = [
+      { role: "user", content: "net worth?" },
+      tool_call_message("Your net worth is $12,345.", [ [ "toolu_1", "get_net_worth", { "currency" => "USD" } ] ]),
+      { role: "tool", tool_call_id: "toolu_1", content: { "amount" => 12345, "currency" => "USD" }.to_json },
+      { role: "user", content: "anything else?" }
+    ]
 
-    messages = Provider::Anthropic::MessageFormatter.new(prompt: "anything else?", conversation_history: history).build
+    messages = Provider::Anthropic::MessageFormatter.new(prompt: "anything else?", messages: history).build
 
     assert_equal({ role: "user", content: "net worth?" }, messages[0])
     assert_equal "assistant", messages[1][:role]
@@ -59,6 +59,29 @@ class Provider::Anthropic::MessageFormatterTest < ActiveSupport::TestCase
     assert_equal({ "amount" => 12345, "currency" => "USD" }.to_json, messages[2][:content].first[:content])
 
     assert_equal({ role: "user", content: "anything else?" }, messages[3])
+  end
+
+  test "the chat's summary opens the conversation as a user turn" do
+    summary = Assistant::HistoryCompactor.summary_message("Owe Ana $1,250 on the car loan.")
+    history = [ summary, { role: "assistant", content: "Anything else?" }, { role: "user", content: "Her rate?" } ]
+
+    messages = Provider::Anthropic::MessageFormatter.new(prompt: "Her rate?", messages: history).build
+
+    assert_equal({ role: "user", content: summary[:content] }, messages[0])
+    assert_equal %w[user assistant user], messages.map { |m| m[:role] }
+  end
+
+  test "with no summary, turns before the oldest user turn kept are left out" do
+    history = [
+      tool_call_message("", [ [ "toolu_1", "get_loans", {} ] ]),
+      { role: "tool", tool_call_id: "toolu_1", content: "[]" },
+      { role: "assistant", content: "No loans." },
+      { role: "user", content: "Thanks" }
+    ]
+
+    messages = Provider::Anthropic::MessageFormatter.new(prompt: "Thanks", messages: history).build
+
+    assert_equal [ { role: "user", content: "Thanks" } ], messages
   end
 
   test "renders in-flight function_results as assistant tool_use + user tool_result" do
@@ -111,11 +134,26 @@ class Provider::Anthropic::MessageFormatterTest < ActiveSupport::TestCase
     assert_equal [ "toolu_b", "toolu_c" ], third_request[4][:content].map { |b| b[:tool_use_id] }
   end
 
-  # Confirms the round-trip flagged in PR #1983 review: an Anthropic tool_use
-  # block returned by the model → ChatFunctionRequest → ToolCall::Function
-  # persisted on the AssistantMessage → MessageFormatter rebuild on the next
-  # turn produces an Anthropic-compatible history where tool_use_id pairs back
-  # to the original block.
+  test "sends each in-flight tool round's turn back as the model returned it, thinking first" do
+    turn = [
+      { type: "thinking", thinking: "", signature: "sig_1" },
+      { type: "tool_use", id: "toolu_a", name: "get_accounts", input: {} }
+    ]
+    function_results = [
+      { call_id: "toolu_a", name: "get_accounts", arguments: "{}", output: [], round: 1, assistant_content: turn },
+      { call_id: "toolu_b", name: "get_tags", arguments: "{}", output: [], round: 2 }
+    ]
+
+    messages = Provider::Anthropic::MessageFormatter.new(prompt: "hi", function_results: function_results).build
+
+    assert_equal({ role: "assistant", content: turn }, messages[1])
+    assert_equal [ "toolu_a" ], messages[2][:content].map { |b| b[:tool_use_id] }
+    assert_equal [ { type: "tool_use", id: "toolu_b", name: "get_tags", input: {} } ], messages[3][:content], "a round with no turn in hand is rebuilt"
+  end
+
+  # An Anthropic tool_use block returned by the model, persisted as a
+  # ToolCall::Function, renders on the next turn with its tool_use_id paired
+  # to its result.
   test "ChatParser → ToolCall::Function → MessageFormatter round-trips tool_use_id" do
     anthropic_response = OpenStruct.new(
       id: "msg_abc",
@@ -126,17 +164,16 @@ class Provider::Anthropic::MessageFormatterTest < ActiveSupport::TestCase
     )
 
     parsed = Provider::Anthropic::ChatParser.new(anthropic_response).parsed
-    function_request = parsed.function_requests.first
+    persisted = ToolCall::Function.from_function_request(parsed.function_requests.first, { "amount" => 12345, "currency" => "USD" })
+    result = persisted.to_result
+    history = [
+      { role: "user", content: "net worth?" },
+      { role: "assistant", content: "Your net worth is $12,345.", tool_calls: [ persisted.to_tool_call ] },
+      { role: "tool", tool_call_id: result[:call_id], content: result[:output].to_json },
+      { role: "user", content: "follow-up" }
+    ]
 
-    persisted_tool_call = ToolCall::Function.from_function_request(
-      function_request,
-      { "amount" => 12345, "currency" => "USD" }
-    )
-
-    assistant = stub_assistant_message("Your net worth is $12,345.", tool_calls: [ persisted_tool_call ])
-    history = [ stub_user_message("net worth?"), assistant ]
-
-    rebuilt = Provider::Anthropic::MessageFormatter.new(prompt: "follow-up", conversation_history: history).build
+    rebuilt = Provider::Anthropic::MessageFormatter.new(prompt: "follow-up", messages: history).build
 
     tool_use_block = rebuilt[1][:content].find { |b| b[:type] == "tool_use" }
     tool_result_block = rebuilt[2][:content].first
@@ -148,30 +185,19 @@ class Provider::Anthropic::MessageFormatterTest < ActiveSupport::TestCase
   end
 
   test "renders multi-tool assistant turn with all pairings preserved" do
-    tool_a = stub_tool_call(
-      id: "toolu_a",
-      name: "get_accounts",
-      arguments: {},
-      result: [ { "id" => 1, "name" => "Checking" } ]
-    )
-    tool_b = stub_tool_call(
-      id: "toolu_b",
-      name: "get_holdings",
-      arguments: {},
-      result: [ { "ticker" => "VTI", "qty" => 10 } ]
-    )
-    assistant = stub_assistant_message("Looked up your accounts and holdings.", tool_calls: [ tool_a, tool_b ])
+    history = [
+      { role: "user", content: "accounts and holdings?" },
+      tool_call_message("Looked up your accounts and holdings.", [ [ "toolu_a", "get_accounts", {} ], [ "toolu_b", "get_holdings", {} ] ]),
+      { role: "tool", tool_call_id: "toolu_a", content: [ { "id" => 1, "name" => "Checking" } ].to_json },
+      { role: "tool", tool_call_id: "toolu_b", content: [ { "ticker" => "VTI", "qty" => 10 } ].to_json },
+      { role: "user", content: "follow-up" }
+    ]
 
-    messages = Provider::Anthropic::MessageFormatter.new(
-      prompt: "follow-up",
-      conversation_history: [ stub_user_message("accounts and holdings?"), assistant ]
-    ).build
+    messages = Provider::Anthropic::MessageFormatter.new(prompt: "follow-up", messages: history).build
 
     tool_uses = messages[1][:content].select { |b| b[:type] == "tool_use" }
     tool_results = messages[2][:content]
 
-    assert_equal 2, tool_uses.size
-    assert_equal 2, tool_results.size
     assert_equal [ "toolu_a", "toolu_b" ], tool_uses.map { |b| b[:id] }
     assert_equal [ "toolu_a", "toolu_b" ], tool_results.map { |b| b[:tool_use_id] }
     # Anthropic requires the user turn to follow the assistant turn that used tools
@@ -236,27 +262,12 @@ class Provider::Anthropic::MessageFormatterTest < ActiveSupport::TestCase
   end
 
   private
-    def stub_user_message(content)
-      msg = UserMessage.new(content: content, ai_model: "claude-sonnet-4-6")
-      msg.id = SecureRandom.uuid
-      msg
-    end
-
-    def stub_assistant_message(content, tool_calls: [])
-      msg = AssistantMessage.new(content: content, ai_model: "claude-sonnet-4-6")
-      msg.id = SecureRandom.uuid
-      msg.stubs(:tool_calls).returns(tool_calls)
-      msg
-    end
-
-    def stub_tool_call(id:, name:, arguments:, result:)
-      tc = ToolCall::Function.new(
-        function_name: name,
-        function_arguments: arguments,
-        function_result: result
-      )
-      tc.stubs(:provider_call_id).returns(id)
-      tc.stubs(:provider_id).returns(id)
-      tc
+    # An OpenAI-shaped assistant message with tool calls, as Assistant::Responder sends history.
+    def tool_call_message(content, calls)
+      {
+        role: "assistant",
+        content: content,
+        tool_calls: calls.map { |id, name, args| { id: id, type: "function", function: { name: name, arguments: args.to_json } } }
+      }
     end
 end
