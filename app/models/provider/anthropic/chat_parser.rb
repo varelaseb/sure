@@ -10,7 +10,8 @@ class Provider::Anthropic::ChatParser
       id: response_id,
       model: response_model,
       messages: messages,
-      function_requests: function_requests
+      function_requests: function_requests,
+      assistant_content: assistant_content
     )
   end
 
@@ -55,6 +56,25 @@ class Provider::Anthropic::ChatParser
             function_args: input.is_a?(String) ? input.presence || "{}" : (input || {}).to_json
           )
         end
+    end
+
+    # The reply as an assistant turn to send back, its thinking blocks and their signatures
+    # unchanged: a thinking model needs them in the tool round that follows.
+    def assistant_content
+      content_blocks.filter_map do |block|
+        case block_type(block)
+        when :thinking
+          { type: "thinking", thinking: block_value(block, :thinking).to_s, signature: block_value(block, :signature) }
+        when :redacted_thinking
+          { type: "redacted_thinking", data: block_value(block, :data) }
+        when :text
+          text = block_value(block, :text).to_s
+          { type: "text", text: text } if text.present?
+        when :tool_use
+          input = block_value(block, :input)
+          { type: "tool_use", id: block_value(block, :id), name: block_value(block, :name), input: input.is_a?(Hash) ? input : {} }
+        end
+      end
     end
 
     def content_blocks

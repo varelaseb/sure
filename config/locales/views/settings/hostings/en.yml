@@ -214,7 +214,7 @@ en:
         json_mode_json_object: JSON Object
         json_mode_help: "Strict mode works best with thinking models (qwen-thinking, deepseek-reasoner). None mode works best with standard models (llama, mistral, gpt-oss)."
         budget_heading: Token Budget
-        budget_description: Applies to OpenAI-compatible calls (chat, auto-categorization, merchant detection, and PDF processing). Defaults are conservative for small-context local models. Raise for cloud models with larger context windows.
+        budget_description: Applies to OpenAI-compatible calls (chat, auto-categorization, merchant detection, and PDF processing). The context window also sizes Anthropic chat history.
         context_window_label: Context Window (Optional)
         context_window_help: "Total tokens the model will accept. When unset: 2,048 for an endpoint on this server or its local network, 128,000 for any other."
         max_response_tokens_label: Max Response Tokens (Optional)

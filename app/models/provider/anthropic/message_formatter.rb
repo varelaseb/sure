@@ -10,7 +10,8 @@ class Provider::Anthropic::MessageFormatter
   #   so the cached system prompt stays the same as the summary grows.
   # - function_results: tool-result entries for the in-flight follow-up call
   #   (the responder feeds these back after executing the tool_use blocks
-  #   returned by the previous requests, tagging each with its :round)
+  #   returned by the previous requests, tagging each with its :round and the
+  #   :assistant_content of the reply that asked for it)
   def initialize(prompt:, messages: [], function_results: [])
     @prompt = prompt
     @messages = Array(messages)
@@ -23,9 +24,11 @@ class Provider::Anthropic::MessageFormatter
 
     # One assistant tool_use turn plus its user tool_result turn per round, in
     # order, so each follow-up request extends the previous one and prompt
-    # caching keeps working.
+    # caching keeps working. The turn goes back as the model returned it when
+    # in hand, so a thinking model gets its thinking blocks back.
     Assistant::Responder.group_by_round(@function_results).each do |round_results|
-      built << { role: "assistant", content: round_results.map { |fr| tool_use_block_from_result(fr) } }
+      turn = round_results.first[:assistant_content].presence || round_results.map { |fr| tool_use_block_from_result(fr) }
+      built << { role: "assistant", content: turn }
       built << { role: "user", content: round_results.map { |fr| tool_result_block(fr) } }
     end
 

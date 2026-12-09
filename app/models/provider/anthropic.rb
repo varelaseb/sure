@@ -8,6 +8,7 @@ class Provider::Anthropic < Provider
   # Supported Anthropic model prefixes
   DEFAULT_ANTHROPIC_MODEL_PREFIXES = %w[claude].freeze
   DEFAULT_MODEL = "claude-sonnet-4-6"
+  THINKING_MAX_TOKENS = 16_000
 
   # Models that read images and PDFs, which Ai::LegacyEnvConfig reads for `vision` and
   # `documents`.
@@ -94,7 +95,7 @@ class Provider::Anthropic < Provider
         function_results: function_results,
         tool_choice: tool_choice,
         messages: messages,
-        default_max_tokens: default_max_tokens,
+        default_max_tokens: max_tokens(reasoning_effort),
         reasoning_effort: reasoning_effort
       )
 
@@ -158,7 +159,7 @@ class Provider::Anthropic < Provider
   def max_history_tokens(instructions: nil)
     Assistant::TokenBudget.max_history_tokens(
       context_window: Assistant::TokenBudget.context_window(@base_url),
-      response_tokens: default_max_tokens,
+      response_tokens: max_tokens(Assistant::TokenBudget.reasoning_effort),
       instructions: instructions
     )
   end
@@ -166,8 +167,10 @@ class Provider::Anthropic < Provider
   private
     attr_reader :client
 
-    def default_max_tokens
-      ENV.fetch("ANTHROPIC_MAX_TOKENS", 4096).to_i
+    # The reply limit, ANTHROPIC_MAX_TOKENS when set. Thinking counts toward it, so a request that
+    # asks to think gets room to think and still answer.
+    def max_tokens(reasoning_effort)
+      ENV["ANTHROPIC_MAX_TOKENS"].presence&.to_i || (reasoning_effort ? THINKING_MAX_TOKENS : Ai::LegacyEnvConfig::ANTHROPIC_MAX_TOKENS)
     end
 
     def sync_chat_response(request_params:)

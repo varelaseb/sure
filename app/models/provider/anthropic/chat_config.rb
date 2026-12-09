@@ -26,8 +26,12 @@ class Provider::Anthropic::ChatConfig
       messages: build_messages
     }
 
-    # Anthropic takes the thinking effort in output_config; unset sends none.
-    params[:output_config] = { effort: @reasoning_effort } if @reasoning_effort
+    # Effort only sets how deep a thinking model thinks; Claude 4.6 and later think at it with
+    # adaptive thinking on (Sonnet 4.6, the default, thinks not at all without it). Unset sends neither.
+    if @reasoning_effort
+      params[:thinking] = { type: "adaptive" }
+      params[:output_config] = { effort: @reasoning_effort }
+    end
 
     system_blocks = build_system_blocks
     params[:system_] = system_blocks if system_blocks.present?

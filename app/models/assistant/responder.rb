@@ -44,8 +44,11 @@ class Assistant::Responder
 
       function_tool_calls = function_tool_caller.fulfill_requests(response.function_requests)
       function_results = function_tool_calls.map(&:to_result)
-      # Tag each result with its round; see .group_by_round.
-      in_flight_function_results.concat(function_results.map { |result| result.merge(round: iteration) })
+      # Tag each result with its round (see .group_by_round) and the turn that made it, for a
+      # provider that sends that turn back as it came.
+      round_tag = { round: iteration }
+      round_tag[:assistant_content] = response.assistant_content if response.assistant_content
+      in_flight_function_results.concat(function_results.map { |result| result.merge(round_tag) })
 
       emit(:response, {
         id: response.id,

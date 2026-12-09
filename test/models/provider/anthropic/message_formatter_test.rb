@@ -134,6 +134,23 @@ class Provider::Anthropic::MessageFormatterTest < ActiveSupport::TestCase
     assert_equal [ "toolu_b", "toolu_c" ], third_request[4][:content].map { |b| b[:tool_use_id] }
   end
 
+  test "sends each in-flight tool round's turn back as the model returned it, thinking first" do
+    turn = [
+      { type: "thinking", thinking: "", signature: "sig_1" },
+      { type: "tool_use", id: "toolu_a", name: "get_accounts", input: {} }
+    ]
+    function_results = [
+      { call_id: "toolu_a", name: "get_accounts", arguments: "{}", output: [], round: 1, assistant_content: turn },
+      { call_id: "toolu_b", name: "get_tags", arguments: "{}", output: [], round: 2 }
+    ]
+
+    messages = Provider::Anthropic::MessageFormatter.new(prompt: "hi", function_results: function_results).build
+
+    assert_equal({ role: "assistant", content: turn }, messages[1])
+    assert_equal [ "toolu_a" ], messages[2][:content].map { |b| b[:tool_use_id] }
+    assert_equal [ { type: "tool_use", id: "toolu_b", name: "get_tags", input: {} } ], messages[3][:content], "a round with no turn in hand is rebuilt"
+  end
+
   # An Anthropic tool_use block returned by the model, persisted as a
   # ToolCall::Function, renders on the next turn with its tool_use_id paired
   # to its result.
