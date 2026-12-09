@@ -145,17 +145,16 @@ export default class extends Controller {
         .attr("fill-opacity", (m) => (m.index === d.index ? 1 : 0.45));
       tooltip.html(this._tooltip(d)).style("opacity", 1);
       const node = tooltip.node();
-      const center = MARGIN.left + x(d.index) + x.bandwidth() / 2;
-      const left = Math.max(
-        0,
-        Math.min(width - node.offsetWidth, center - node.offsetWidth / 2),
-      );
-      const barTop = MARGIN.top + Math.min(y(d.end), zero);
-      const top =
-        barTop - node.offsetHeight - 8 >= 0
-          ? barTop - node.offsetHeight - 8
-          : MARGIN.top;
-      tooltip.style("left", `${left}px`).style("top", `${top}px`);
+      // Along the top, beside the month rather than over it, so the pointer
+      // and the month it rests on stay in view.
+      const columnLeft = MARGIN.left + x(d.index);
+      const columnRight = columnLeft + x.bandwidth();
+      const beside =
+        columnRight + 8 + node.offsetWidth <= width
+          ? columnRight + 8
+          : columnLeft - 8 - node.offsetWidth;
+      const left = Math.max(0, Math.min(width - node.offsetWidth, beside));
+      tooltip.style("left", `${left}px`).style("top", "0px");
     };
     const hide = () => {
       months.selectAll("rect.bar").attr("fill-opacity", 1);
