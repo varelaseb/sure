@@ -211,7 +211,7 @@ es:
         json_mode_json_object: Objeto JSON
         json_mode_help: El modo Estricto funciona mejor con modelos de razonamiento (qwen-thinking, deepseek-reasoner). El modo Ninguno funciona mejor con modelos estándar (llama, mistral, gpt-oss).
         budget_heading: Presupuesto de tokens
-        budget_description: Se aplica a las llamadas compatibles con OpenAI (chat, categorización automática, detección de comercios y procesamiento de PDF). Los valores predeterminados son conservadores para modelos locales de contexto pequeño. Auméntalos para modelos en la nube con ventanas de contexto mayores.
+        budget_description: "Se aplica a las llamadas compatibles con OpenAI (chat, categorización automática, detección de comercios y procesamiento de PDF). La ventana de contexto también dimensiona el historial de chat de Anthropic."
         context_window_label: Ventana de contexto (opcional)
         context_window_help: "Total de tokens que aceptará el modelo. Si se deja vacío: 2.048 para un endpoint en este servidor o su red local, 128.000 para cualquier otro."
         max_response_tokens_label: Tokens máximos de respuesta (opcional)

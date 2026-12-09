@@ -71,9 +71,18 @@ class Provider::Anthropic::ChatParser
           text = block_value(block, :text).to_s
           { type: "text", text: text } if text.present?
         when :tool_use
-          input = block_value(block, :input)
-          { type: "tool_use", id: block_value(block, :id), name: block_value(block, :name), input: input.is_a?(Hash) ? input : {} }
+          { type: "tool_use", id: block_value(block, :id), name: block_value(block, :name), input: tool_input(block) }
         end
+      end
+    end
+
+    # A streamed tool_use carries its input as the raw JSON string, empty when it takes no arguments.
+    def tool_input(block)
+      input = block_value(block, :input)
+      case input
+      when Hash then input
+      when String then JSON.parse(input.presence || "{}")
+      else {}
       end
     end
 

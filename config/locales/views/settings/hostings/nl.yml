@@ -207,7 +207,7 @@ nl:
         json_mode_json_object: "JSON Object"
         json_mode_help: "Strikte modus werkt het beste met denkende modellen (qwen-thinking, deepseek-reasoner). Geen modus werkt het beste met standaard modellen (llama, mistral, gpt-oss)."
         budget_heading: "Tokenbudget"
-        budget_description: "Geldt voor OpenAI-compatibele aanroepen (chat, automatisch categoriseren, handelaarherkenning en PDF-verwerking). De standaardwaarden zijn voorzichtig gekozen voor lokale modellen met een kleine context. Verhoog ze voor cloudmodellen met grotere contextvensters."
+        budget_description: "Geldt voor OpenAI-compatibele aanroepen (chat, automatisch categoriseren, handelaarherkenning en PDF-verwerking). Het contextvenster bepaalt ook de omvang van de Anthropic-chatgeschiedenis."
         context_window_label: "Contextvenster (optioneel)"
         context_window_help: "Totaal aantal tokens dat het model accepteert. Indien leeg: 2.048 voor een endpoint op deze server of het lokale netwerk ervan, 128.000 voor elk ander."
         max_response_tokens_label: "Maximum aantal antwoordtokens (optioneel)"

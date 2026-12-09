@@ -137,7 +137,7 @@ it:
         json_mode_json_object: Oggetto JSON
         json_mode_help: "La modalità Strict funziona meglio con i modelli thinking (qwen-thinking, deepseek-reasoner). La modalità None funziona meglio con i modelli standard (llama, mistral, gpt-oss)."
         budget_heading: Budget token
-        budget_description: Si applica alle chiamate compatibili con OpenAI (chat, auto-categorizzazione, rilevamento commercianti ed elaborazione PDF). I valori predefiniti sono conservativi per i modelli locali a contesto ridotto. Aumenta per i modelli cloud con finestre di contesto più grandi.
+        budget_description: "Si applica alle chiamate compatibili con OpenAI (chat, auto-categorizzazione, rilevamento commercianti ed elaborazione PDF). La finestra di contesto determina anche la dimensione della cronologia delle chat Anthropic."
         context_window_label: Finestra di contesto (facoltativo)
         context_window_help: "Token totali che il modello accetterà. Se vuoto: 2.048 per un endpoint su questo server o sulla sua rete locale, 128.000 per qualsiasi altro."
         max_response_tokens_label: Token risposta massimi (facoltativo)

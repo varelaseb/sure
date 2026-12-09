@@ -31,6 +31,25 @@ class Provider::Anthropic::ChatConfigTest < ActiveSupport::TestCase
     assert_not without.key?(:output_config)
   end
 
+  test "asks for effort in the form each model takes" do
+    request = ->(model) { Provider::Anthropic::ChatConfig.new(prompt: "hi", reasoning_effort: "medium").build_request(model: model) }
+
+    %w[claude-opus-4-6 claude-opus-4-8 claude-opus-5-5 claude-sonnet-5 claude-haiku-5-5 claude-fable-5-2 us.anthropic.claude-sonnet-4-6].each do |model|
+      assert_equal({ type: "adaptive" }, request.(model)[:thinking], model)
+      assert_equal({ effort: "medium" }, request.(model)[:output_config], model)
+    end
+
+    %w[claude-opus-4-5 claude-opus-4-5-20251101].each do |model|
+      assert_not request.(model).key?(:thinking), model
+      assert_equal({ effort: "medium" }, request.(model)[:output_config], model)
+    end
+
+    %w[claude-sonnet-4-5 claude-haiku-4-5-20251001 claude-opus-4-1 claude-opus-4-20250514 claude-3-7-sonnet-20250219].each do |model|
+      assert_not request.(model).key?(:thinking), model
+      assert_not request.(model).key?(:output_config), model
+    end
+  end
+
   test "wraps instructions as cacheable system block" do
     config = Provider::Anthropic::ChatConfig.new(prompt: "hi", instructions: "Be terse.")
 

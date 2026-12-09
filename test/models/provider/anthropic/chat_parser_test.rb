@@ -129,6 +129,22 @@ class Provider::Anthropic::ChatParserTest < ActiveSupport::TestCase
     ], Provider::Anthropic::ChatParser.new(raw).parsed.assistant_content
   end
 
+  test "replays a streamed tool call with its input parsed from the raw JSON string" do
+    raw = build_message(
+      id: "msg_6",
+      model: "claude-sonnet-4-6",
+      content: [
+        Anthropic::Models::ToolUseBlock.new(id: "toolu_2", name: "get_loans", input: '{"status":"open"}', caller_: nil),
+        Anthropic::Models::ToolUseBlock.new(id: "toolu_3", name: "get_categories", input: "", caller_: nil)
+      ]
+    )
+
+    assert_equal [
+      { type: "tool_use", id: "toolu_2", name: "get_loans", input: { "status" => "open" } },
+      { type: "tool_use", id: "toolu_3", name: "get_categories", input: {} }
+    ], Provider::Anthropic::ChatParser.new(raw).parsed.assistant_content
+  end
+
   private
     def build_message(id:, model:, content:)
       OpenStruct.new(id: id, model: model, content: content)

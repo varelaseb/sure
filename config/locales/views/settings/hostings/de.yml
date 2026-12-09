@@ -113,7 +113,7 @@ de:
         json_mode_json_object: JSON-Objekt
         json_mode_help: "Der strenge Modus funktioniert am besten mit Denk-Modellen (qwen-thinking, deepseek-reasoner). Der Modus Keiner funktioniert am besten mit Standard-Modellen (llama, mistral, gpt-oss)."
         title: OpenAI
-        budget_description: 'Gilt für alle OpenAI-kompatiblen Aufrufe: Chat, automatische Kategorisierung, Händlererkennung und PDF-Verarbeitung. Die Vorgaben sind auf kleine lokale Modelle ausgelegt. Für Cloud-Modelle mit größerem Kontextfenster kannst du sie anheben.'
+        budget_description: "Gilt für alle OpenAI-kompatiblen Aufrufe: Chat, automatische Kategorisierung, Händlererkennung und PDF-Verarbeitung. Das Kontextfenster bestimmt auch den Umfang des Anthropic-Chatverlaufs."
         budget_heading: Token-Budget
         context_window_help: "Gesamtzahl der Tokens, die das Modell annimmt. Wenn leer: 2.048 für einen Endpunkt auf diesem Server oder in seinem lokalen Netz, 128.000 für jeden anderen."
         context_window_label: Kontextfenster (optional)
