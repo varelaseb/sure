@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_233000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2282,6 +2282,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_233000) do
     t.uuid "category_id"
     t.datetime "created_at", null: false
     t.string "currency", null: false
+    t.uuid "debt_account_id"
     t.date "declared_on"
     t.string "dedup_scope", default: "", null: false
     t.uuid "destination_account_id"
@@ -2322,6 +2323,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_233000) do
     t.index ["family_id", "account_id", "merchant_id", "amount", "currency", "dedup_scope"], name: "idx_recurring_txns_acct_merchant", unique: true, where: "((merchant_id IS NOT NULL) AND (destination_account_id IS NULL))"
     t.index ["family_id", "account_id", "name", "amount", "currency", "dedup_scope"], name: "idx_recurring_txns_acct_name", unique: true, where: "((name IS NOT NULL) AND (merchant_id IS NULL) AND (destination_account_id IS NULL))"
     t.index ["family_id", "status"], name: "index_recurring_transactions_on_family_id_and_status"
+    t.index ["debt_account_id"], name: "index_recurring_transactions_on_live_debt_account", unique: true, where: "((status)::text <> 'ended'::text)"
     t.index ["merchant_id"], name: "index_recurring_transactions_on_merchant_id"
     t.index ["next_expected_date"], name: "index_recurring_transactions_on_next_expected_date"
     t.check_constraint "destination_account_id IS NULL OR account_id IS NOT NULL", name: "chk_recurring_txns_transfer_requires_source"
@@ -3447,6 +3449,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_233000) do
   add_foreign_key "recurring_transaction_suggestions", "families", on_delete: :cascade
   add_foreign_key "recurring_transaction_suggestions", "recurring_transactions", on_delete: :cascade
   add_foreign_key "recurring_transaction_suggestions", "users", on_delete: :cascade
+  add_foreign_key "recurring_transactions", "accounts", column: "debt_account_id", on_delete: :cascade
   add_foreign_key "recurring_transactions", "accounts", column: "destination_account_id", on_delete: :cascade
   add_foreign_key "recurring_transactions", "accounts", on_delete: :cascade
   add_foreign_key "recurring_transactions", "categories", on_delete: :nullify

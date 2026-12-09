@@ -27,6 +27,10 @@ module DebtInterest
                 if: -> { will_save_change_to_interest_paid? || will_save_change_to_interest_day? }
 
     scope :interest_added, -> { where(interest_paid: "added") }
+
+    # A change to how interest is paid, the rate or the day reaches the
+    # Interest bill here; a change to the balance, after the account's sync.
+    after_commit :refresh_interest_bill, on: %i[create update]
   end
 
   class_methods do
@@ -126,6 +130,10 @@ module DebtInterest
 
     this_month = interest_date_in(as_of)
     this_month >= as_of ? this_month : interest_date_in(as_of.next_month)
+  end
+
+  def refresh_interest_bill
+    DebtInterest::Bill.refresh(self)
   end
 
   private
