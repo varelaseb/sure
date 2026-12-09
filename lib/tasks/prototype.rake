@@ -1,5 +1,5 @@
 namespace :prototype do
-  desc "Development only: a CAD family with CAD and COP cash, a salary, monthly bills, a loan payment and a yearly bill"
+  desc "Development only: a CAD family with CAD and COP cash, a salary, monthly bills, a loan payment, a yearly bill, and a card and line of credit to fall back on"
   task cash_forecast: :environment do
     abort "prototype:cash_forecast runs in development only" unless Rails.env.development?
 
@@ -22,6 +22,12 @@ namespace :prototype do
       family.accounts.create!(name: "Bancolombia Ahorros", balance: 1_800_000, currency: "COP",
                               accountable: Depository.new(subtype: "savings"))
       loan = family.accounts.create!(name: "Car loan", balance: 14_200, currency: "CAD", accountable: Loan.new)
+      # Credit to fall back on: enough to cover the first months below zero, not the last.
+      family.accounts.create!(name: "TD Visa Infinite", balance: 1_300, currency: "CAD",
+                              accountable: CreditCard.new(available_credit: 1_500))
+      # A fixed id, so the line of credit mockup can name its edit form.
+      family.accounts.create!(id: "6f3e2a10-5c1d-4b7e-9a42-0c22a0b0f522", name: "Scotia home equity line", balance: 45_500, currency: "CAD",
+                              accountable: Loan.new(subtype: "line_of_credit", available_credit: 4_500))
 
       (0..5).each do |back|
         ExchangeRate.find_or_create_by!(from_currency: "COP", to_currency: "CAD", date: today - back) { |rate| rate.rate = 0.000336 }
@@ -30,6 +36,7 @@ namespace :prototype do
       groceries = family.categories.create!(name: "Groceries", color: "#4da568", lucide_icon: "shopping-basket")
       housing = family.categories.create!(name: "Housing", color: "#6471eb", lucide_icon: "house")
       utilities = family.categories.create!(name: "Utilities", color: "#db5a54", lucide_icon: "plug")
+      childcare = family.categories.create!(name: "Childcare", color: "#e99537", lucide_icon: "baby")
 
       # Six months of history, so the typical month has income and spending.
       (1..6).each do |back|
@@ -41,6 +48,7 @@ namespace :prototype do
         add.call(25, -4_600, "Payroll - Northwind")
         add.call(1, 2_350, "Rent - Maple Property", housing)
         add.call(15, 540, "Car loan payment")
+        add.call(3, 1_600, "Daycare - Little Maples", childcare)
         add.call(12, 85, "Rogers wireless", utilities)
         add.call(18, 145, "Hydro Ottawa", utilities)
         add.call(20, 80, "Bell internet", utilities)
@@ -58,6 +66,7 @@ namespace :prototype do
 
       declare.call("Payroll - Northwind", 4_600, next_on.call(25), "monthly", income: true)
       declare.call("Rent - Maple Property", 2_350, next_on.call(1), "monthly", category: housing)
+      declare.call("Daycare - Little Maples", 1_600, next_on.call(3), "monthly", category: childcare)
       declare.call("Rogers wireless", 85, next_on.call(12), "monthly", category: utilities)
       declare.call("Hydro Ottawa", 145, next_on.call(18), "monthly", category: utilities)
       declare.call("Bell internet", 80, next_on.call(20), "monthly", category: utilities)

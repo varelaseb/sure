@@ -5,12 +5,15 @@ en:
       title: Cash forecast
     forecast:
       chart_title: Cash at month end
+      credit_line: Credit runs out
     summary:
       today: Cash on hand today
       counts: Checking and savings, in %{currency}
       lowest: Lowest month ahead
       at_end_of: At the end of %{month}
       runs_short: Runs short in %{month}
+      out_of_credit: Out of credit in %{month}
+      credit: Plus %{amount} of credit to fall back on
     months:
       label: Each month's money in, money out, and cash at month end
       month: Month
@@ -19,12 +22,9 @@ en:
       money_out: Money out
       cash_at_end: Cash at month end
       short: Short
+      out_of_credit: Out of credit
       in: In %{amount}
       out: Out %{amount}
     no_cash:
       title: The forecast needs a checking or savings account
       add: Add account
-  pages:
-    dashboard:
-      cash_forecast:
-        title: Cash forecast

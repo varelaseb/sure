@@ -39,6 +39,17 @@ class Loan < ApplicationRecord
   # same loan against 5,000.
   validates :down_payment, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
 
+  # What a line of credit can still draw, recorded as a credit card's is.
+  validates :available_credit, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+
+  def line_of_credit?
+    subtype == "line_of_credit"
+  end
+
+  def available_credit_money
+    available_credit ? Money.new(available_credit, account.currency) : nil
+  end
+
   validates :insurance_rate, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   # The form's "None" option submits an empty string, which means no type
   # recorded (read as decreasing). Stored as NULL: the column's check

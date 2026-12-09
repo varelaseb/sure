@@ -13,6 +13,15 @@
 
     <%= render "shared/ruler", classes: "my-4" %>
 
+    <% if account.loan.line_of_credit? %>
+      <div id="loan-available-credit-field" class="flex items-center gap-2 mb-2">
+        <%= loan_form.money_field :available_credit,
+                                 label: t("loans.form.available_credit"),
+                                 placeholder: t("loans.form.available_credit_placeholder"),
+                                 default_currency: Current.family.currency %>
+      </div>
+    <% end %>
+
     <div class="space-y-2"
          data-controller="loan-rate-changes"
          data-loan-rate-changes-fixed-type-value="<%= Loan::FIXED_RATE_TYPE %>">

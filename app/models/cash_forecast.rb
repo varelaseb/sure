@@ -5,8 +5,12 @@
 class CashForecast
   MONTHS = 12
 
-  Month = Data.define(:index, :starts_on, :cash_at_start, :money_in, :money_out, :cash_at_end) do
-    def short? = cash_at_end.negative?
+  # Below zero, a month is short while the family's credit to fall back on
+  # covers it, and out of credit once it does not.
+  Month = Data.define(:index, :starts_on, :cash_at_start, :money_in, :money_out, :cash_at_end, :credit) do
+    def below_zero? = cash_at_end.negative?
+    def out_of_credit? = -cash_at_end.amount > credit.amount
+    def short? = below_zero? && !out_of_credit?
   end
 
   attr_reader :family, :user, :today
@@ -29,6 +33,12 @@ class CashForecast
     Money.new(cash_today, currency)
   end
 
+  # Today's available credit of every visible credit card and line of credit;
+  # one with none recorded adds nothing.
+  def credit
+    Money.new(credit_today, currency)
+  end
+
   def months
     @months ||= begin
       cash = cash_today
@@ -43,7 +53,8 @@ class CashForecast
           cash_at_start: Money.new(cash, currency),
           money_in: Money.new(money_in, currency),
           money_out: Money.new(money_out, currency),
-          cash_at_end: Money.new(cash_at_end, currency)
+          cash_at_end: Money.new(cash_at_end, currency),
+          credit: credit
         )
         cash = cash_at_end
         month
@@ -57,6 +68,10 @@ class CashForecast
 
   def first_short_month
     months.find(&:short?)
+  end
+
+  def first_out_of_credit_month
+    months.find(&:out_of_credit?)
   end
 
   private
@@ -73,6 +88,21 @@ class CashForecast
       @cash_today ||= cash_accounts.sum { |account| convert(account.balance, account.currency) }
     end
 
+    # Credit cards and lines of credit, the accounts that record available credit.
+    def credit_accounts
+      @credit_accounts ||= family.accounts.visible.accessible_by(user)
+        .where(accountable_type: %w[CreditCard Loan])
+        .includes(:accountable)
+        .select { |account| account.accountable_type == "CreditCard" || account.accountable.line_of_credit? }
+    end
+
+    def credit_today
+      @credit_today ||= credit_accounts.sum(0.to_d) do |account|
+        available = account.accountable.available_credit
+        available ? convert(available, account.currency) : 0.to_d
+      end
+    end
+
     # The lookup the dashboard's net worth converts with (BalanceSheet::AccountTotals).
     def convert(amount, from)
       return amount.to_d if from == currency
@@ -83,7 +113,7 @@ class CashForecast
 
     def rates
       @rates ||= ExchangeRate.rates_for(
-        cash_accounts.map(&:currency) + series.map(&:currency),
+        (cash_accounts + credit_accounts).map(&:currency) + series.map(&:currency),
         to: currency, date: today
       )
     end

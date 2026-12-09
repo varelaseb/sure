@@ -1,6 +1,7 @@
 module CashForecastsHelper
   def cash_forecast_chart_data(forecast)
     forecast.months.map do |month|
+      status = cash_forecast_month_status(month)
       {
         index: month.index,
         label: l(month.starts_on, format: "%B %Y"),
@@ -8,11 +9,36 @@ module CashForecastsHelper
         in: month.money_in.amount.to_f,
         out: month.money_out.amount.to_f,
         end: month.cash_at_end.amount.to_f,
-        short: month.short?,
+        status: status,
+        status_text: status && t("cash_forecasts.months.#{status}"),
         in_text: format_money(month.money_in),
         out_text: format_money(month.money_out),
         end_text: format_money(month.cash_at_end)
       }
+    end
+  end
+
+  def cash_forecast_month_status(month)
+    if month.out_of_credit?
+      "out_of_credit"
+    elsif month.short?
+      "short"
+    end
+  end
+
+  def cash_forecast_month_row_class(month)
+    if month.out_of_credit?
+      "bg-destructive/10"
+    elsif month.short?
+      "bg-warning/10"
+    end
+  end
+
+  def cash_forecast_month_pill(month)
+    if month.out_of_credit?
+      render DS::Pill.new(label: t("cash_forecasts.months.out_of_credit"), tone: :destructive, style: :filled, marker: false, icon: "circle-alert")
+    elsif month.short?
+      render DS::Pill.new(label: t("cash_forecasts.months.short"), tone: :warning, marker: false)
     end
   end
 end

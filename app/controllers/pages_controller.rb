@@ -54,7 +54,6 @@ class PagesController < ApplicationController
 
     @dashboard_view_params = dashboard_view_params
     @dashboard_sections, @hidden_dashboard_sections = build_dashboard_sections
-    @dashboard_sections.unshift(cash_forecast_section) if params[:cash_forecast_direction] == "dashboard"
     @customizing_dashboard = params[:customize].present?
     @just_hidden_section = params[:hidden_section]
     @just_shown_section = params[:shown_section]
@@ -340,18 +339,6 @@ class PagesController < ApplicationController
         layout: section_layout("insights_feed"),
         locals: { insights: insights },
         visible: insights.any?,
-        collapsible: true
-      }
-    end
-
-    def cash_forecast_section
-      {
-        key: "cash_forecast",
-        title: "pages.dashboard.cash_forecast.title",
-        partial: "pages/dashboard/cash_forecast",
-        layout: section_layout("cash_forecast").merge(col_span: "full"),
-        locals: { forecast: CashForecast.new(Current.family, user: Current.user) },
-        visible: true,
         collapsible: true
       }
     end

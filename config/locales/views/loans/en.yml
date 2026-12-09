@@ -7,6 +7,8 @@ en:
     form:
       interest_rate: Interest rate
       interest_rate_placeholder: '5.25'
+      available_credit: Available credit
+      available_credit_placeholder: '50000'
       initial_balance: Original loan balance
       day_count_convention: Interest basis
       day_count_convention_actual_365: Actual/365
@@ -139,6 +141,7 @@ en:
         total_cost: Total Cost
         total_interest: Total Interest
       overview:
+        available_credit: Available Credit
         insurance_rate_only: "%{rate} a year"
         interest_rate: Interest Rate
         leverage: Leverage

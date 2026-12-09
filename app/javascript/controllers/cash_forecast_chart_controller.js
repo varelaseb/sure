@@ -8,15 +8,26 @@ import {
 import SettledResize from "utils/settled_resize";
 
 // Cash at month end for each month of the forecast, one bar a month, below
-// the zero line when the month runs short. Pointing at or tapping a month
-// shows what came in and went out that month.
+// the zero line when the month runs short and below the credit line when the
+// family's credit cannot cover it. Pointing at or tapping a month shows
+// what came in and went out that month.
 const MARGIN = { top: 12, right: 4, bottom: 24, left: 4 };
 const BAND_PADDING = 0.28;
 const LABEL_GAP_PX = 6;
+const STATUS_COLOR = {
+  short: "var(--color-warning)",
+  out_of_credit: "var(--color-destructive)",
+};
+const STATUS_TEXT = {
+  short: "text-primary",
+  out_of_credit: "text-destructive",
+};
 
 export default class extends Controller {
   static values = {
     data: Array,
+    credit: Number,
+    creditLabel: String,
     label: String,
     moneyInLabel: String,
     moneyOutLabel: String,
@@ -113,10 +124,8 @@ export default class extends Controller {
       .attr("width", x.step())
       .attr("height", innerHeight)
       .attr("rx", 4)
-      .attr("fill", (d) =>
-        d.short ? "var(--color-destructive)" : "transparent",
-      )
-      .attr("fill-opacity", (d) => (d.short ? 0.08 : 0));
+      .attr("fill", (d) => STATUS_COLOR[d.status] || "transparent")
+      .attr("fill-opacity", (d) => (d.status ? 0.1 : 0));
 
     months
       .append("rect")
@@ -126,9 +135,7 @@ export default class extends Controller {
       .attr("width", x.bandwidth())
       .attr("height", (d) => Math.max(2, Math.abs(y(d.end) - zero)))
       .attr("rx", 3)
-      .attr("fill", (d) =>
-        d.short ? "var(--color-destructive)" : "var(--color-gray-400)",
-      );
+      .attr("fill", (d) => STATUS_COLOR[d.status] || "var(--color-gray-400)");
 
     group
       .append("line")
@@ -138,6 +145,28 @@ export default class extends Controller {
       .attr("y2", zero)
       .attr("stroke", "var(--color-gray-300)")
       .attr("stroke-dasharray", low < 0 ? "3 3" : null);
+
+    // Where the available credit runs out, once a month reaches it.
+    const creditFloor = -this.creditValue;
+    if (data.some((d) => d.status === "out_of_credit") && creditFloor < 0) {
+      const floorY = y(creditFloor);
+      group
+        .append("line")
+        .attr("x1", 0)
+        .attr("x2", innerWidth)
+        .attr("y1", floorY)
+        .attr("y2", floorY)
+        .attr("stroke", "var(--color-destructive)")
+        .attr("stroke-dasharray", "4 3");
+      group
+        .append("text")
+        .attr("x", 0)
+        .attr("y", floorY - 4)
+        .attr("class", "fill-current text-destructive")
+        .style("font-size", "12px")
+        .style("font-weight", 500)
+        .text(this.creditLabelValue);
+    }
 
     const show = (event, d) => {
       months
@@ -173,10 +202,9 @@ export default class extends Controller {
       .attr("x", (d) => x(d.index) + x.bandwidth() / 2)
       .attr("dy", "0.71em")
       .attr("text-anchor", "middle")
-      .attr("class", (d) =>
-        d.short
-          ? "fill-current text-destructive"
-          : "fill-current text-secondary",
+      .attr(
+        "class",
+        (d) => `fill-current ${STATUS_TEXT[d.status] || "text-secondary"}`,
       )
       .style("font-size", "12px")
       .style("font-weight", 500)
@@ -195,11 +223,11 @@ export default class extends Controller {
       `<div class="flex justify-between gap-4"><span class="text-secondary">${label}</span><span class="${CHART_TOOLTIP_VALUE_CLASSES} ${tone}">${value}</span></div>`;
 
     return `
-      <div class="${CHART_TOOLTIP_CONTEXT_CLASSES}">${d.label}</div>
+      <div class="${CHART_TOOLTIP_CONTEXT_CLASSES}">${d.label}${d.status_text ? ` · <span class="font-medium ${STATUS_TEXT[d.status]}">${d.status_text}</span>` : ""}</div>
       <div class="space-y-0.5 min-w-44">
         ${row(this.moneyInLabelValue, d.in_text)}
         ${row(this.moneyOutLabelValue, d.out_text)}
-        ${row(this.cashAtEndLabelValue, d.end_text, d.short ? "text-destructive" : "text-primary")}
+        ${row(this.cashAtEndLabelValue, d.end_text, d.status === "out_of_credit" ? "text-destructive" : "text-primary")}
       </div>
     `;
   }

@@ -1,28 +1,40 @@
-<%# locals: (forecast:, inset: false) %>
+<%# locals: (forecast:) %>
 
-<%= render DS::Table.new(
-      rows: forecast.months,
+<%= render DS::Disclosure.new(
+      variant: :card,
+      open: true,
       id: "cash-forecast-months",
-      inset: inset,
-      class: "@container",
-      label: t("cash_forecasts.months.label"),
-      row_class: ->(month) { "bg-destructive/5" if month.short? }
-    ) do |table| %>
-  <% table.with_column(t("cash_forecasts.months.month"), row_header: true) do |month| %>
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span><%= l(month.starts_on, format: "%B %Y") %></span>
-      <% if month.short? %>
-        <%= render DS::Pill.new(label: t("cash_forecasts.months.short"), tone: :destructive, marker: false) %>
-      <% end %>
-    </div>
-    <div class="@md:hidden mt-0.5 text-xs font-normal text-secondary tabular-nums privacy-sensitive">
-      <p><%= t("cash_forecasts.months.in", amount: format_money(month.money_in)) %></p>
-      <p><%= t("cash_forecasts.months.out", amount: format_money(month.money_out)) %></p>
+      summary_id: "cash-forecast-months-toggle",
+      body_class: "mt-3"
+    ) do |disclosure| %>
+  <% disclosure.with_summary_content do %>
+    <div class="flex items-center justify-between gap-3">
+      <h2 class="text-xs font-medium uppercase text-secondary"><%= t("cash_forecasts.months.month_by_month") %></h2>
+      <%= icon "chevron-down", size: "sm", class: "text-secondary group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-150" %>
     </div>
   <% end %>
-  <% table.with_column(t("cash_forecasts.months.money_in"), numeric: true, hide_below: :md, class: "privacy-sensitive") { |month| format_money(month.money_in) } %>
-  <% table.with_column(t("cash_forecasts.months.money_out"), numeric: true, hide_below: :md, class: "privacy-sensitive") { |month| format_money(month.money_out) } %>
-  <% table.with_column(t("cash_forecasts.months.cash_at_end"), numeric: true, class: "privacy-sensitive font-medium") do |month| %>
-    <%= tag.span format_money(month.cash_at_end), class: (month.short? ? "text-destructive" : "text-primary") %>
+
+  <%= render DS::Table.new(
+        rows: forecast.months,
+        inset: true,
+        class: "@container",
+        label: t("cash_forecasts.months.label"),
+        row_class: ->(month) { cash_forecast_month_row_class(month) }
+      ) do |table| %>
+    <% table.with_column(t("cash_forecasts.months.month"), row_header: true) do |month| %>
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span><%= l(month.starts_on, format: "%B %Y") %></span>
+        <%= cash_forecast_month_pill(month) %>
+      </div>
+      <div class="@md:hidden mt-0.5 text-xs font-normal text-secondary tabular-nums privacy-sensitive">
+        <p><%= t("cash_forecasts.months.in", amount: format_money(month.money_in)) %></p>
+        <p><%= t("cash_forecasts.months.out", amount: format_money(month.money_out)) %></p>
+      </div>
+    <% end %>
+    <% table.with_column(t("cash_forecasts.months.money_in"), numeric: true, hide_below: :md, class: "privacy-sensitive") { |month| format_money(month.money_in) } %>
+    <% table.with_column(t("cash_forecasts.months.money_out"), numeric: true, hide_below: :md, class: "privacy-sensitive") { |month| format_money(month.money_out) } %>
+    <% table.with_column(t("cash_forecasts.months.cash_at_end"), numeric: true, class: "privacy-sensitive font-medium") do |month| %>
+      <%= tag.span format_money(month.cash_at_end), class: (month.out_of_credit? ? "text-destructive" : "text-primary") %>
+    <% end %>
   <% end %>
 <% end %>
