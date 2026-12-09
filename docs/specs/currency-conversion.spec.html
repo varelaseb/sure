@@ -18,19 +18,17 @@
 <p data-anchor="non-goals">No setting turns the disadvantage on or off or changes its size.</p>
 </header>
 
-<p data-anchor="scope-pairs" data-spec-tbd>Which currencies does the rule cover? Every pair keeps one rule with no list to maintain, and any currency the owner adds later reads conservatively too; COP and USD only leaves every other currency, such as EUR, at market.
-  <button type="button" data-spec-choice="Every pair of currencies">Every pair of currencies (recommended)</button>
-  <button type="button" data-spec-choice="Only CAD with COP and CAD with USD">Only CAD with COP and CAD with USD</button>
-</p>
+<p data-anchor="scope-pairs">The rule covers every currency: each foreign currency against the family currency, and any other pair Sure converts.</p>
 
 <figure data-anchor="formula">
 <h2 data-anchor="formula-heading">The rate</h2>
 <p data-anchor="formula-owned"><code>Owned or received: Sure's rate = market rate / 1.1</code></p>
 <p data-anchor="formula-owed"><code>Owed: Sure's rate = market rate x 1.1</code></p>
 <p data-anchor="formula-gloss">An amount owned or received buys 1/1.1 of what the market gives, about 9.1% less. An amount owed costs 10% more than the market says to pay off.</p>
-<p data-anchor="formula-owed-choice" data-spec-tbd>How much dearer does a debt read? Market x 1.1 makes it exactly 10% dearer and mirrors the owned side, one rule read both ways; market / 0.9 makes it about 11.1% dearer.
-  <button type="button" data-spec-choice="Market x 1.1">Market x 1.1 (recommended)</button>
-  <button type="button" data-spec-choice="Market / 0.9">Market / 0.9</button>
+<p data-anchor="formula-owed-choice" data-spec-tbd>Which pair of rates? Owned / 1.1 and owed x 1.1 keeps the owned rate already live and mirrors it, one 10% read both ways (owned reads about 9.1% weaker). Owned x 0.9 and owed x 1.1 makes each exactly 10%, moving every owned figure about 1% lower again. Owned / 1.1 and owed / 0.9 makes debts about 11.1% dearer.
+  <button type="button" data-spec-choice="Owned / 1.1, owed x 1.1">Owned / 1.1, owed x 1.1 (recommended)</button>
+  <button type="button" data-spec-choice="Owned x 0.9, owed x 1.1">Owned x 0.9, owed x 1.1</button>
+  <button type="button" data-spec-choice="Owned / 1.1, owed / 0.9">Owned / 1.1, owed / 0.9</button>
 </p>
 <div class="table-scroll">
 <table data-anchor="formula-examples">
@@ -48,6 +46,7 @@
 <h2 data-anchor="where-heading">Where it applies</h2>
 <p data-anchor="where-owed">An amount is owed when it belongs to an account Sure classifies as a liability, such as a credit card or a loan: its balance, and each transaction on it. Every other converted amount is owned or received.</p>
 <p data-anchor="where-transfer">Money moving between two accounts is received by the account it goes into, so the rate a transfer form suggests gives that account 10% less than market, whether it holds money or a debt being paid down. Paying a COP debt from a CAD account so costs the same CAD that debt reads as in net worth.</p>
+<p data-anchor="where-once">The disadvantage applies once per amount: an amount converted through a third currency, or converted again on its way to another figure, still reads only 10% against the owner.</p>
 <p data-anchor="where-everywhere">Every figure Sure converts with a rate it looks up itself uses Sure's rate: net worth, account totals, balance and net worth charts, reports, budgets, goals, and the rate a transfer or transaction form suggests. So every converted figure agrees with every other.</p>
 <p data-anchor="where-given-rate">A rate the user typed for one transfer or transaction, or one a connected provider gave for one trade, is that amount's real rate and stays as given.</p>
 <p data-anchor="where-stored-market">The exchange rates Sure imports and keeps stay market rates; the disadvantage applies as Sure converts, so it never compounds and a rate refreshed from the provider needs nothing more.</p>
