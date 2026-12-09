@@ -145,6 +145,22 @@ class Provider::Anthropic::ChatParserTest < ActiveSupport::TestCase
     ], Provider::Anthropic::ChatParser.new(raw).parsed.assistant_content
   end
 
+  test "parses a streamed tool call whose input was cut off, keeping the raw arguments" do
+    raw = build_message(
+      id: "msg_7",
+      model: "claude-sonnet-4-6",
+      content: [
+        Anthropic::Models::ToolUseBlock.new(id: "toolu_4", name: "get_loans", input: '{"status":"op', caller_: nil)
+      ]
+    )
+
+    parsed = Provider::Anthropic::ChatParser.new(raw).parsed
+
+    assert_equal [ { type: "tool_use", id: "toolu_4", name: "get_loans", input: {} } ], parsed.assistant_content
+    assert_equal '{"status":"op', parsed.function_requests.first.function_args
+    assert_raises(JSON::ParserError) { JSON.parse(parsed.function_requests.first.function_args) }
+  end
+
   private
     def build_message(id:, model:, content:)
       OpenStruct.new(id: id, model: model, content: content)

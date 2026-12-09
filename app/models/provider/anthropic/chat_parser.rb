@@ -46,14 +46,11 @@ class Provider::Anthropic::ChatParser
       content_blocks
         .select { |block| block_type(block) == :tool_use }
         .map do |block|
-          input = block_value(block, :input)
           ChatFunctionRequest.new(
             id: block_value(block, :id),
             call_id: block_value(block, :id),
             function_name: block_value(block, :name),
-            # A tool_use block with no arguments streams in as an empty string.
-            # Normalize it to an empty JSON object so downstream JSON.parse succeeds.
-            function_args: input.is_a?(String) ? input.presence || "{}" : (input || {}).to_json
+            function_args: tool_args(block)
           )
         end
     end
@@ -76,14 +73,20 @@ class Provider::Anthropic::ChatParser
       end
     end
 
-    # A streamed tool_use carries its input as the raw JSON string, empty when it takes no arguments.
-    def tool_input(block)
+    # The tool call's arguments as a JSON string. A streamed tool_use carries its input as the
+    # raw JSON string, empty when it takes no arguments, so empty becomes an empty object.
+    def tool_args(block)
       input = block_value(block, :input)
-      case input
-      when Hash then input
-      when String then JSON.parse(input.presence || "{}")
-      else {}
-      end
+      input.is_a?(String) ? input.presence || "{}" : (input || {}).to_json
+    end
+
+    # Raw input that is not valid JSON, such as one cut off at max_tokens, replays as an empty
+    # object; function_args keeps the raw string, so the tool caller answers the model with its
+    # invalid-arguments error.
+    def tool_input(block)
+      JSON.parse(tool_args(block))
+    rescue JSON::ParserError
+      {}
     end
 
     def content_blocks
