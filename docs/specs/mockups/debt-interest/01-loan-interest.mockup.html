@@ -17,8 +17,8 @@
 </ul>
 <ol data-mockup-steps>
   <li data-step="overview" data-illustrates="acceptance-usury-new-month">The loan follows Colombia's usury rate, with its next interest day and what it will add</li>
-  <li data-step="edit" data-illustrates="acceptance-set-up">Edit loan details opens its interest settings<ul><li data-press="a[href$='/loans/24000000-0000-4000-8000-000000000001/edit']"></li></ul></li>
-  <li data-step="activity" data-illustrates="acceptance-charge-usury">Last month's Interest charge, dated its interest day<ul><li data-press="a[href*='tab=activity']"></li></ul></li>
+  <li data-step="edit" data-illustrates="acceptance-set-up">Edit loan details opens its interest settings<ul><li data-press="a[href$='/loans/24000000-0000-4000-8000-000000000001/edit']:not([role=menuitem])"></li></ul></li>
+  <li data-step="activity" data-illustrates="acceptance-charge-usury">Last month's Interest charge, dated its interest day<ul><li data-press="dialog[open] button[data-action='DS--dialog#close']"></li><li data-press="button[role=tab][data-id=activity]"></li></ul></li>
 </ol>
 <ul data-mockup-directions data-anchor="directions">
   <li data-direction="form" data-gives-up="Changing the rate takes opening the loan's whole edit form." data-pick="Interest sits with the loan's other terms, where the rate already lives, and the overview stays a summary.">Interest in the edit form</li>
