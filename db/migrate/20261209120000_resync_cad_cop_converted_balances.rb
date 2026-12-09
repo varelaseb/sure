@@ -6,8 +6,7 @@
 # holding one syncs again. Only schedules syncs.
 #
 # A failure to schedule raises, failing db:prepare, so the release does not
-# serve and the migration runs again on the next boot; a sync already
-# scheduled merges into the one it schedules then.
+# serve and the migration runs again on the next deploy.
 class ResyncCadCopConvertedBalances < ActiveRecord::Migration[8.1]
   # Each sync is queued after its own commit, so a queue failure raises here,
   # before the migration is recorded, not after.
