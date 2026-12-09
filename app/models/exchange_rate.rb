@@ -26,10 +26,12 @@ class ExchangeRate < ApplicationRecord
   end
 
   # .sure_rate in SQL. Arguments are SQL expressions (column names or named
-  # binds), as for .rate_sql. A NULL market rate stays NULL.
+  # binds), as for .rate_sql. A NULL market rate stays NULL. Any other pair is
+  # the market expression itself: numeric division widens the scale even by 1.
   def self.sure_rate_sql(market_rate, from:, to:)
     currencies = DISADVANTAGED_CURRENCIES.map { |currency| connection.quote(currency) }.join(", ")
-    "((#{market_rate}) / CASE WHEN #{from} <> #{to} AND #{from} IN (#{currencies}) AND #{to} IN (#{currencies}) THEN #{DISADVANTAGE.to_s("F")} ELSE 1 END)"
+    "(CASE WHEN #{from} <> #{to} AND #{from} IN (#{currencies}) AND #{to} IN (#{currencies}) " \
+      "THEN (#{market_rate}) / #{DISADVANTAGE.to_s("F")} ELSE (#{market_rate}) END)"
   end
 
   def self.disadvantaged?(from, to)
