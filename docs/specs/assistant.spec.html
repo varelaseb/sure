@@ -22,6 +22,7 @@
 <p data-anchor="intent-prompt">Sure's default chat prompt is written for a frontier model: it says who the assistant works for, what it can see and change, and what a good answer is, and leaves the steps to the model. It holds no step that sorts a request into kinds before acting.</p>
 <p data-anchor="intent-lookup">A question for a fact, such as a balance, a total, what is owed to someone, or one transaction, gets that fact alone, from the account data; anything more, such as a plan, a schedule, or advice, is at most offered as a follow-up question.</p>
 <p data-anchor="intent-plan">A question about the user's plan, such as what to pay next, being on track, or when a debt is paid off, gets its answer from the plan in the user's notes, checked against the account data.</p>
+<p data-anchor="intent-records">Every figure in an answer comes from the account data or the user's notes, never a guess; the answer says what a figure covers, such as its date and accounts, and shows each amount in its own currency, with a total in the preferred currency when one is asked for.</p>
 <p data-anchor="intent-act">A clear request to change data is carried out, then the answer says what changed. The assistant asks first only when a request reads two ways, and then asks the one question that settles it, never one whose answer an earlier turn of the chat already gives.</p>
 <p data-anchor="intent-override">A family prompt replaces the default whole, so a family keeping its own prompt keeps these ways of answering only as far as its text holds them.</p>
 </div>
@@ -29,6 +30,7 @@
 <div data-anchor="steps">
 <h2 data-anchor="steps-heading">Tool rounds</h2>
 <p data-anchor="steps-budget">One answer may take up to 40 rounds of tool calls, calls made together counting as one round. The instance may set another limit, as it can today.</p>
+<p data-anchor="steps-left">Each request tells the model how many rounds it has left.</p>
 <p data-anchor="steps-limit">On its last round the assistant answers in words with what it has, saying what it did not get to, never an error.</p>
 </div>
 
