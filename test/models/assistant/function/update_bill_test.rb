@@ -205,6 +205,42 @@ class Assistant::Function::UpdateBillTest < ActiveSupport::TestCase
     assert_empty series.recurring_occurrences.where("due_on > ?", current_due)
   end
 
+  test "due_on alone moves a one-off to a later date" do
+    series = create_series(name: "Card payoff", amount: 500)
+    assert call_tool(series.id, "frequency" => "once")[:updated]
+    later = series.reload.anchor_date + 10
+
+    result = call_tool(series.id, "due_on" => later.iso8601)
+
+    assert result[:updated], result[:error]
+    assert_equal later, series.reload.anchor_date
+    assert_equal [ later ], series.recurring_occurrences.open_status.pluck(:due_on)
+  end
+
+  test "due_on with a repeating frequency is refused" do
+    series = create_series(name: "Rent", amount: 2150)
+
+    result = call_tool(series.id, "frequency" => "monthly", "due_on" => (Date.current + 5).iso8601)
+
+    assert_match(/once only/, result[:error])
+  end
+
+  test "due_on on a repeating bill without frequency is refused" do
+    series = create_series(name: "Rent", amount: 2150)
+
+    assert_match(/need frequency/, call_tool(series.id, "due_on" => (Date.current + 5).iso8601)[:error])
+  end
+
+  test "a semimonthly bill takes its second day" do
+    series = create_series(name: "Support", amount: 300)
+
+    result = call_tool(series.id, "frequency" => "semimonthly", "due_day_of_month" => 1, "second_due_day_of_month" => 20)
+
+    assert result[:updated], result[:error]
+    detection = RecurringTransaction::FrequencyPreset.detect(series.reload)
+    assert_equal [ "semimonthly", 1, 20 ], [ detection.key, detection.day_of_month, detection.second_day_of_month ]
+  end
+
   test "an unrecognized frequency is rejected before anything saves" do
     series = create_series(name: "Insurance", amount: 60)
 

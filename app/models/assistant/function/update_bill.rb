@@ -22,7 +22,9 @@ class Assistant::Function::UpdateBill < Assistant::Function
         - account_name / category_name must exactly match names from get_accounts /
           get_categories. Pass category_name "Uncategorized" to clear the category.
         - Changing the schedule (frequency / due day) pins it: automatic detection
-          will respect it as the user's intent from then on.
+          will respect it as the user's intent from then on. A one-off (frequency
+          once) moves to another date with due_on. To move one payment of a
+          repeating bill, use update_bill_payment.
         - status "paused" sets the bill aside (no new occurrences); "active" resumes it.
         - bill_type can move between bill, subscription and installment only.
 
@@ -49,9 +51,11 @@ class Assistant::Function::UpdateBill < Assistant::Function
         frequency: {
           type: "string",
           enum: RecurringTransaction::FrequencyPreset::PRESETS,
-          description: "New cadence. once is a single occurrence on the bill's current due date. Combine other cadences with due_day_of_month / weekday / month_of_year as needed."
+          description: "New cadence. once is a single occurrence on due_on, else on the bill's next due date. Combine other cadences with due_day_of_month / second_due_day_of_month / weekday / month_of_year as needed."
         },
         due_day_of_month: { type: "integer", minimum: 1, maximum: 31 },
+        second_due_day_of_month: { type: "integer", minimum: 1, maximum: 31, description: "semimonthly only: the second day." },
+        due_on: { type: "string", description: "once only: the payment's date, YYYY-MM-DD." },
         weekday: { type: "integer", minimum: 0, maximum: 6, description: "0 = Sunday." },
         month_of_year: { type: "integer", minimum: 1, maximum: 12 },
         autopay: { type: "boolean" },
@@ -236,9 +240,30 @@ class Assistant::Function::UpdateBill < Assistant::Function
     # An AI-applied cadence is user intent by proxy: pin it so detection
     # cannot quietly move it back, exactly as the edit dialog does.
     def apply_schedule(series, params, changed)
-      companions = %w[due_day_of_month weekday month_of_year].select { |key| params.key?(key) }
+      companions = %w[due_day_of_month second_due_day_of_month weekday month_of_year due_on].select { |key| params.key?(key) }
 
-      unless params.key?("frequency")
+      once = RecurringTransaction::FrequencyPreset::ONCE
+      due_on = nil
+      if params.key?("due_on")
+        due_on = begin
+          Date.iso8601(params["due_on"].to_s)
+        rescue Date::Error
+          return { error: "due_on is not a valid date", hint: "Use YYYY-MM-DD." }
+        end
+      end
+
+      # A one-off's date is its whole schedule, so due_on alone moves it.
+      frequency = params["frequency"]
+      frequency ||= once if due_on && RecurringTransaction::FrequencyPreset.detect(series).key == once
+
+      if due_on && frequency.present? && frequency != once
+        return {
+          error: "due_on applies to frequency once only",
+          hint: "Use due_day_of_month or weekday for a repeating bill, or update_bill_payment to move one payment."
+        }
+      end
+
+      if frequency.nil?
         # Day details without a cadence would be silently dropped; a financial
         # write is the wrong place to guess which cadence they belong to.
         if companions.any?
@@ -252,19 +277,21 @@ class Assistant::Function::UpdateBill < Assistant::Function
 
       # Same contract as create_bill: an unrecognized cadence is rejected, not
       # guessed around, and the other edits in this call are not saved with it.
-      unless params["frequency"].to_s.presence_in(RecurringTransaction::FrequencyPreset::PRESETS)
+      unless frequency.to_s.presence_in(RecurringTransaction::FrequencyPreset::PRESETS)
         return {
-          error: "#{params["frequency"]} is not a frequency this app recognizes",
+          error: "#{frequency} is not a frequency this app recognizes",
           hint: "Use one of: #{RecurringTransaction::FrequencyPreset::PRESETS.join(', ')}."
         }
       end
 
       applied = RecurringTransaction::FrequencyPreset.apply(
         series,
-        preset: params["frequency"],
+        preset: frequency,
         day_of_month: params["due_day_of_month"],
+        second_day_of_month: params["second_due_day_of_month"],
         weekday: params["weekday"],
-        month_of_year: params["month_of_year"]
+        month_of_year: params["month_of_year"],
+        once_on: due_on
       )
 
       # A refused cadence (a paid one-off's date, say) is reported, not saved
