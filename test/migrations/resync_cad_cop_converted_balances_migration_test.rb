@@ -25,17 +25,6 @@ class ResyncCadCopConvertedBalancesMigrationTest < ActiveSupport::TestCase
     assert_equal 0, usd.syncs.count, "CAD into USD converts at market, as before"
   end
 
-  test "a failure on one direction still resyncs the other" do
-    cad = account("CAD")
-    cad.entries.create!(name: "COP deposit", date: @date, amount: -1000, currency: "COP", entryable: Transaction.new)
-    ExchangeRate::BalanceRefresh.expects(:resync_converted).with(from: "CAD", to: "COP").raises(RuntimeError, "queue down")
-    ExchangeRate::BalanceRefresh.expects(:resync_converted).with(from: "COP", to: "CAD").once
-
-    migration = ResyncCadCopConvertedBalances.new
-    migration.expects(:say).with(regexp_matches(/CAD to COP.*queue down/))
-    migration.up
-  end
-
   private
     def account(currency)
       @family.accounts.create!(name: currency, balance: 0, currency: currency, accountable: Depository.new)

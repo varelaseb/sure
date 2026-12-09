@@ -4,17 +4,18 @@
 # Sure now converts the pair at its own rate
 # (docs/specs/currency-conversion.spec.html#where-on-deploy), so each account
 # holding one syncs again. Only schedules syncs.
+#
+# A failure to schedule raises, failing db:prepare, so the release does not
+# serve and the migration runs again on the next boot; a sync already
+# scheduled merges into the one it schedules then.
 class ResyncCadCopConvertedBalances < ActiveRecord::Migration[8.1]
-  # Each sync is queued after its own commit, so a queue failure is rescued
-  # here rather than aborting the migration.
+  # Each sync is queued after its own commit, so a queue failure raises here,
+  # before the migration is recorded, not after.
   disable_ddl_transaction!
 
   def up
-    [ %w[CAD COP], %w[COP CAD] ].each do |from, to|
-      ExchangeRate::BalanceRefresh.resync_converted(from: from, to: to)
-    rescue => e
-      say "Could not schedule the #{from} to #{to} balance resync (#{e.message}); those accounts convert at Sure's rate on their next full sync"
-    end
+    ExchangeRate::BalanceRefresh.resync_converted(from: "CAD", to: "COP")
+    ExchangeRate::BalanceRefresh.resync_converted(from: "COP", to: "CAD")
   end
 
   def down

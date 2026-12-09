@@ -392,6 +392,16 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a body built before the conversion rule changed is built again" do
+    with_memory_cache do
+      assert ReportsController.warm_body_cache(user: @user, query: { period_type: :ytd })
+
+      stub_const(ExchangeRate, :CONVERSION_CACHE_VERSION, "fx-next") do
+        assert ReportsController.warm_body_cache(user: @user, query: { period_type: :ytd })
+      end
+    end
+  end
+
   test "a built body is kept for as many days as the page cache setting says" do
     with_env_overrides PAGE_CACHE_DAYS: nil do
       Setting.stubs(:page_cache_days).returns(30)
