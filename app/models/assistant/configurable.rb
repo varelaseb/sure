@@ -60,7 +60,7 @@ module Assistant::Configurable
 
       if chat.user.ui_layout_intro?
         {
-          instructions: intro_instructions(preferred_currency, preferred_date_format),
+          instructions: "#{intro_instructions(preferred_currency, preferred_date_format)}#{memory_context(chat.user)}",
           functions: []
         }
       else
@@ -120,8 +120,31 @@ module Assistant::Configurable
           - Today's date: #{Date.current}. For functions that require dates, use it as your reference point.
           - Date format: #{preferred_date_format}
           - Preferred currency: #{preferred_currency.iso_code} (symbol #{preferred_currency.symbol}, precision #{preferred_currency.default_precision}, format #{preferred_currency.default_format}, separator "#{preferred_currency.separator}", delimiter "#{preferred_currency.delimiter}")
-          #{accounts_context(user)}#{categories_context(user)}
+          #{accounts_context(user)}#{categories_context(user)}#{memory_context(user)}
         PROMPT
+      end
+
+      # The user's whole memory, as last saved. Never shortened: it is bounded
+      # by Assistant::Memory::MAX_LENGTH instead.
+      def memory_context(user)
+        return "" if user.nil?
+
+        memory = Assistant::Memory.new(user)
+
+        <<~CONTEXT
+
+          ### Memory
+
+          The user's own memory, as last saved. Strategy is how they want money handled: weigh it in every plan. Other is anything else they asked you to remember.
+
+          #### Strategy
+
+          #{memory.strategy.presence || "(empty)"}
+
+          #### Other
+
+          #{memory.other.presence || "(empty)"}
+        CONTEXT
       end
 
       # One line per account, from columns already loaded. Collapses to counts

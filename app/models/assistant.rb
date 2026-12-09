@@ -127,7 +127,8 @@ module Assistant
         Function::GetTransferMatchCandidates,
         Function::MatchTransfer,
         Function::ReviewTransfer,
-        Function::UpdateBudget
+        Function::UpdateBudget,
+        Function::UpdateMemory
       ]
 
       classes += PREVIEW_FUNCTION_CLASSES if user&.preview_features_enabled?

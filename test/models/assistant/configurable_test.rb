@@ -107,4 +107,27 @@ class AssistantConfigurableTest < ActiveSupport::TestCase
     assert_includes config[:instructions],
       "Never mention internal tool or function names in your responses"
   end
+
+  test "every chat's prompt carries its own user's memory whole in the session context tail" do
+    chat = chats(:one)
+    Assistant::Memory.new(chat.user).update(strategy: "Pay the highest interest debt first.\nKeep each month positive.", other: "File taxes by April.")
+    Assistant::Memory.new(chats(:two).user).update(strategy: "Pay order: family loan first.")
+
+    instructions = Assistant.config_for(chat)[:instructions]
+
+    assert_operator instructions.index("### Memory"), :>, instructions.index("## Session context")
+    assert_includes instructions, "Pay the highest interest debt first.\nKeep each month positive."
+    assert_includes instructions, "File taxes by April."
+    assert_not_includes instructions, "family loan"
+  end
+
+  test "a family prompt override and the intro prompt still carry the memory" do
+    chat = chats(:one)
+    chat.user.family.update!(ai_prompt_chat_system: "CUSTOM IDENTITY")
+    Assistant::Memory.new(chat.user).update(strategy: "Highest interest first.")
+    Assistant::Memory.new(chats(:intro).user).update(other: "Call the bank on Monday.")
+
+    assert_includes Assistant.config_for(chat)[:instructions], "Highest interest first."
+    assert_includes Assistant.config_for(chats(:intro))[:instructions], "Call the bank on Monday."
+  end
 end
