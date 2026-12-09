@@ -88,7 +88,7 @@
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-budget">
-<span data-boundary-responsibility>The assistant owns its budget: the window, the effort, and what of a chat fits, summarizing what no longer does.</span>
+<span data-boundary-responsibility>The assistant owns its default prompt, the question kinds included, and its budget: the window, the effort, and what of a chat fits, summarizing what no longer does.</span>
 <span data-boundary-seam>Its seam to the model provider is the chat request: the messages to send, the summary among them, and the effort; the provider only puts them in its endpoint's form.</span>
 <span data-boundary-dependency>Direction is external-provider: the assistant depends on the provider and the instance's AI settings; the provider reads no chat.</span>
 <span data-boundary-scope>Observable scope: what each chat request carries, and the chat's kept summary.</span>
