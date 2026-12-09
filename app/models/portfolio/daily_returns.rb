@@ -250,16 +250,14 @@ class Portfolio::DailyReturns
   # Money#exchange_to refuses a non-positive rate, so that is NULL too.
   # InvestmentStatement#period_return_trend reads it too.
   def self.entry_rate_lookup(currency_expression, date_expression, to:)
-    <<~SQL.squish
-      CASE
-        WHEN #{currency_expression} = #{to} THEN 1::numeric
-        ELSE (SELECT CASE WHEN r.rate > 0 THEN r.rate END FROM exchange_rates r
-               WHERE r.from_currency = #{currency_expression}
-                 AND r.to_currency = #{to}
-                 AND r.date BETWEEN #{date_expression} - #{ExchangeRate::Provided::NEAREST_RATE_LOOKBACK_DAYS} AND #{date_expression}
-               ORDER BY r.date DESC LIMIT 1)
-      END
+    market = <<~SQL.squish
+      (SELECT CASE WHEN r.rate > 0 THEN r.rate END FROM exchange_rates r
+        WHERE r.from_currency = #{currency_expression}
+          AND r.to_currency = #{to}
+          AND r.date BETWEEN #{date_expression} - #{ExchangeRate::Provided::NEAREST_RATE_LOOKBACK_DAYS} AND #{date_expression}
+        ORDER BY r.date DESC LIMIT 1)
     SQL
+    "CASE WHEN #{currency_expression} = #{to} THEN 1::numeric ELSE #{ExchangeRate.sure_rate_sql(market, from: currency_expression, to: to)} END"
   end
 
   # A security journal: a Transfer-labelled trade with no cash amount.
@@ -1204,23 +1202,21 @@ class Portfolio::DailyReturns
     #
     # `to` defaults to the family's currency; the flows pass an account's.
     def rate_lookup(currency_expression, date_expression, to: ":target_currency")
-      <<~SQL.squish
-        CASE
-          WHEN #{currency_expression} = #{to} THEN 1::numeric
-          ELSE COALESCE(
-            (SELECT r.rate FROM exchange_rates r
-              WHERE r.from_currency = #{currency_expression}
-                AND r.to_currency = #{to}
-                AND r.date <= #{date_expression}
-              ORDER BY r.date DESC LIMIT 1),
-            (SELECT r.rate FROM exchange_rates r
-              WHERE r.from_currency = #{currency_expression}
-                AND r.to_currency = #{to}
-                AND r.date > #{date_expression}
-              ORDER BY r.date ASC LIMIT 1)
-          )
-        END
+      market = <<~SQL.squish
+        COALESCE(
+          (SELECT r.rate FROM exchange_rates r
+            WHERE r.from_currency = #{currency_expression}
+              AND r.to_currency = #{to}
+              AND r.date <= #{date_expression}
+            ORDER BY r.date DESC LIMIT 1),
+          (SELECT r.rate FROM exchange_rates r
+            WHERE r.from_currency = #{currency_expression}
+              AND r.to_currency = #{to}
+              AND r.date > #{date_expression}
+            ORDER BY r.date ASC LIMIT 1)
+        )
       SQL
+      "CASE WHEN #{currency_expression} = #{to} THEN 1::numeric ELSE #{ExchangeRate.sure_rate_sql(market, from: currency_expression, to: to)} END"
     end
 
     def entry_rate_lookup(currency_expression, date_expression, to:)

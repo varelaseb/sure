@@ -368,24 +368,7 @@ class Balance::ChartSeriesBuilder
           LIMIT 1
         ) last_bal ON TRUE
         LEFT JOIN LATERAL (
-          SELECT COALESCE(
-            (SELECT er.rate
-             FROM exchange_rates er
-             WHERE er.from_currency = accounts.currency
-               AND er.to_currency = :target_currency
-               AND er.date <= d.date
-               AND er.rate > 0
-             ORDER BY er.date DESC
-             LIMIT 1),
-            (SELECT er.rate
-             FROM exchange_rates er
-             WHERE er.from_currency = accounts.currency
-               AND er.to_currency = :target_currency
-               AND er.date > d.date
-               AND er.rate > 0
-             ORDER BY er.date ASC
-             LIMIT 1)
-          ) AS rate
+          SELECT #{ExchangeRate.rate_sql(from: "accounts.currency", to: ":target_currency", on: "d.date")} AS rate
         ) er ON TRUE
         GROUP BY d.date
         ORDER BY d.date
@@ -544,24 +527,7 @@ class Balance::ChartSeriesBuilder
             LIMIT 1
           ) last_basis ON TRUE
           LEFT JOIN LATERAL (
-            SELECT COALESCE(
-              (SELECT er.rate
-               FROM exchange_rates er
-               WHERE er.from_currency = last_h.currency
-                 AND er.to_currency = :target_currency
-                 AND er.date <= d.date
-                 AND er.rate > 0
-               ORDER BY er.date DESC
-               LIMIT 1),
-              (SELECT er.rate
-               FROM exchange_rates er
-               WHERE er.from_currency = last_h.currency
-                 AND er.to_currency = :target_currency
-                 AND er.date > d.date
-                 AND er.rate > 0
-               ORDER BY er.date ASC
-               LIMIT 1)
-            ) AS rate
+            SELECT #{ExchangeRate.rate_sql(from: "last_h.currency", to: ":target_currency", on: "d.date")} AS rate
           ) er ON TRUE
           GROUP BY d.date
         )
