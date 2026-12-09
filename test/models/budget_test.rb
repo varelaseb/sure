@@ -555,6 +555,17 @@ class BudgetTest < ActiveSupport::TestCase
     assert_equal derived, target_bc.reload[:rolled_over_amount]
   end
 
+  # Carries hold spending converted into the family currency, so a change to
+  # how Sure converts has to recompute them.
+  test "rollover inputs change when the conversion rule changes" do
+    calculator = Budget::RolloverCalculator.new(family: families(:dylan_family), user: nil)
+    before = calculator.send(:inputs_fingerprint)
+
+    stub_const(ExchangeRate, :CONVERSION_CACHE_VERSION, "fx-next") do
+      refute_equal before, calculator.send(:inputs_fingerprint)
+    end
+  end
+
   test "rollover leaves allocated_spending and available_to_allocate alone" do
     family = families(:dylan_family)
 

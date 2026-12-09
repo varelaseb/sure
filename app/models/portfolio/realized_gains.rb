@@ -229,22 +229,11 @@ class Portfolio::RealizedGains
         next if gain.nil?
 
         from = gain.value.currency.iso_code
-        [ from, trade.entry.date ] unless from == currency
-      end.uniq
-
-      return {} if wanted.empty?
-
-      lookback = ExchangeRate::Provided::NEAREST_RATE_LOOKBACK_DAYS
-      windows = wanted.map(&:last).uniq.map { |date| (date - lookback)..date }
-      stored = ExchangeRate
-        .where(from_currency: wanted.map(&:first).uniq, to_currency: currency, date: windows)
-        .order(date: :desc)
-        .group_by(&:from_currency)
-
-      wanted.each_with_object({}) do |(from, date), rates|
-        nearest = stored[from]&.find { |rate| rate.date <= date && rate.date >= date - lookback }
-        rates[[ from, date ]] = ExchangeRate.sure_rate(nearest.rate, from: from, to: currency) if nearest
+        [ from, currency, trade.entry.date ]
       end
+
+      ExchangeRate.stored_rates_on(wanted, lookback: ExchangeRate::Provided::NEAREST_RATE_LOOKBACK_DAYS)
+        .transform_keys { |from, _, date| [ from, date ] }
     end
 
     def account_ids

@@ -71,6 +71,20 @@ class ExchangeRate::SureRateTest < ActiveSupport::TestCase
     assert_equal 1, sql.call("COP")
   end
 
+  test "stored_rates_on reads each pair and date at Sure's rate, within a lookback when given" do
+    day = Date.current
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: day - 2, rate: CAD_COP)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "COP", date: day, rate: 4100)
+    wanted = [ [ "CAD", "COP", day ], [ "USD", "COP", day ], [ "CAD", "COP", day - 2 ] ]
+
+    exact = ExchangeRate.stored_rates_on(wanted)
+    assert_equal({ [ "USD", "COP", day ] => 4100, [ "CAD", "COP", day - 2 ] => CAD_COP / BigDecimal("1.1") }, exact)
+
+    within = ExchangeRate.stored_rates_on(wanted, lookback: 5)
+    assert_equal CAD_COP / BigDecimal("1.1"), within[[ "CAD", "COP", day ]]
+    assert_equal CAD_COP, ExchangeRate.find_by!(from_currency: "CAD", to_currency: "COP").rate
+  end
+
   test "a disposal's proceeds convert at Sure's rate" do
     ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: CAD_COP)
     trade = Trade.new(currency: "CAD")

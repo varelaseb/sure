@@ -44,6 +44,26 @@ module ExchangeRate::Provided
       at_sure_rate(any_stored_rates([ from ], to: to, date: date)[from], from: from, to: to)
     end
 
+    # The stored rate for each [from, to, date] in `wanted`, by that triple,
+    # in one query, at Sure's rate (ExchangeRate.sure_rate): the day's, or with
+    # a `lookback` in days, the latest up to that many days before it. Never
+    # calls the provider; a triple with no such rate is absent.
+    def stored_rates_on(wanted, lookback: 0)
+      wanted = wanted.uniq.reject { |from, to, _| from == to }
+      return {} if wanted.empty?
+
+      stored = usable_rates
+        .where(from_currency: wanted.map(&:first).uniq, to_currency: wanted.map(&:second).uniq,
+               date: wanted.map(&:third).uniq.map { |date| (date - lookback)..date })
+        .order(date: :desc)
+        .group_by { |rate| [ rate.from_currency, rate.to_currency ] }
+
+      wanted.each_with_object({}) do |(from, to, date), rates|
+        nearest = stored[[ from, to ]]&.find { |rate| rate.date <= date && rate.date >= date - lookback }
+        rates[[ from, to, date ]] = ExchangeRate.sure_rate(nearest.rate, from: from, to: to) if nearest
+      end
+    end
+
     # The rate converting `from` into `to` on `date`, at Sure's rate
     # (ExchangeRate.sure_rate). Stores what the provider gave, a market rate.
     def find_or_fetch_rate(from:, to:, date: Date.current, cache: true)

@@ -410,6 +410,20 @@ class Portfolio::PerformanceTest < ActiveSupport::TestCase
     refute_equal before_key, performance.cache_key
   end
 
+  # A change to how Sure converts bumps the version, and no figure cached
+  # under the old rule may outlive the deploy.
+  test "cache key changes when the conversion rule changes" do
+    build_textbook_case
+    before_key = performance.cache_key
+
+    stub_const(ExchangeRate, :CONVERSION_CACHE_VERSION, "fx-next") do
+      refute_equal before_key, Portfolio::Performance.new(
+        family: @family, account_ids: [ @account.id ],
+        period: Period.custom(start_date: @day_one, end_date: @day_two)
+      ).cache_key
+    end
+  end
+
   # Refreshing prices rebuilds a linked account's balances in place
   # (HoldingsController#sync_prices runs Balance::Materializer directly),
   # completing no Sync and writing no account, so only the balance rows

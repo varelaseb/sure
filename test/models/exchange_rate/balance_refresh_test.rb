@@ -225,6 +225,36 @@ class ExchangeRate::BalanceRefreshTest < ActiveSupport::TestCase
     assert_equal [ @date ], @account.syncs.pluck(:window_start_date)
   end
 
+  # A change to how a pair converts: every balance converted from it was
+  # materialized at the old rule, whenever its rate was stored.
+  test "resync_converted syncs each account converting the pair, from its first such date" do
+    cop = @family.accounts.create!(name: "COP", balance: 0, currency: "COP", accountable: Depository.new)
+    cop.entries.create!(name: "CAD deposit", date: @date + 3.days, amount: -100, currency: "CAD", entryable: Transaction.new)
+    cop.entries.create!(name: "CAD deposit", date: @date + 1.day, amount: -50, currency: "CAD", entryable: Transaction.new)
+
+    holding_account = @family.accounts.create!(name: "COP brokerage", balance: 0, currency: "COP", accountable: Investment.new)
+    security = Security.create!(ticker: "CADX#{SecureRandom.hex(3)}", name: "CAD fund")
+    Security::Price.create!(security: security, date: @date, price: 100, currency: "CAD")
+    holding_account.holdings.create!(security: security, date: @date, qty: 1, price: 100, amount: 100, currency: "COP")
+
+    trade_account = @family.accounts.create!(name: "COP trades", balance: 0, currency: "COP", accountable: Investment.new)
+    trade_security = Security.create!(ticker: "CADT#{SecureRandom.hex(3)}", name: "CAD transfer")
+    trade_account.entries.create!(name: "CAD transfer", date: @date + 2.days, amount: 0, currency: "CAD",
+                                  entryable: Trade.new(security: trade_security, qty: 10, price: 50, currency: "CAD"))
+
+    cad = @family.accounts.create!(name: "CAD", balance: 0, currency: "CAD", accountable: Depository.new)
+    cad.entries.create!(name: "COP deposit", date: @date, amount: -1000, currency: "COP", entryable: Transaction.new)
+    eur_deposit(account: @account, date: @date, amount: 100)
+
+    ExchangeRate::BalanceRefresh.resync_converted(from: "CAD", to: "COP")
+
+    assert_equal [ @date + 1.day ], cop.syncs.pluck(:window_start_date)
+    assert_equal [ @date ], holding_account.syncs.pluck(:window_start_date)
+    assert_equal [ @date + 2.days ], trade_account.syncs.pluck(:window_start_date)
+    assert_equal 0, cad.syncs.count, "COP into CAD is the other direction"
+    assert_equal 0, @account.syncs.count, "EUR into USD is another pair"
+  end
+
   test "no changed rates schedule nothing" do
     eur_deposit(account: @account, date: @date, amount: 100)
 

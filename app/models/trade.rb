@@ -211,13 +211,7 @@ class Trade < ApplicationRecord
       return
     end
 
-    rates = ExchangeRate
-      .where(
-        from_currency: wanted.map(&:first).uniq,
-        to_currency: wanted.map(&:second).uniq,
-        date: wanted.map(&:third).uniq
-      )
-      .to_h { |rate| [ [ rate.from_currency, rate.to_currency, rate.date ], ExchangeRate.sure_rate(rate.rate, from: rate.from_currency, to: rate.to_currency) ] }
+    rates = ExchangeRate.stored_rates_on(wanted)
 
     wanted.each { |key| rates[key] = nil unless rates.key?(key) }
 
@@ -508,6 +502,6 @@ class Trade < ApplicationRecord
       key = [ from, to, entry.date ]
       return @preloaded_exchange_rates[key] if @preloaded_exchange_rates&.key?(key)
 
-      ExchangeRate.sure_rate(ExchangeRate.find_by(from_currency: from, to_currency: to, date: entry.date)&.rate, from: from, to: to)
+      ExchangeRate.stored_rates_on([ key ])[key]
     end
 end
