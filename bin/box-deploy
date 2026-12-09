@@ -6,9 +6,11 @@
 #   bin/box-deploy watch [<ref> <repo>]   newest origin/main commit (or <ref> fetched from <repo>):
 #                                         suite, then deploy. Each commit's outcome is kept in
 #                                         outcome-<commit>: its suite runs at most once; SUITE FAILED,
-#                                         DEPLOYED and FAILED are final; only a deploy that never
-#                                         reached sure-app (ssh exit 255) is tried again, deploy alone
-#   bin/box-deploy suite <commit> [<repo>]   full suite on a clean checkout of <commit>
+#                                         DEPLOYED and FAILED are final; only a deploy whose ssh to
+#                                         sure-app failed (exit 255), before or during it, is tried
+#                                         again, deploy alone
+#   bin/box-deploy suite <commit> [<repo>]   full suite on a clean checkout of <commit>, on its own
+#                                         test database (sure_deploy_test), apart from a developer's
 #   bin/box-deploy deploy <commit> [<repo>]  build and switch on sure-app, no suite
 #   bin/box-deploy owner <email>          create the owner account on sure-app
 #   bin/box-deploy status                 commit serving on sure-app, and the log's tail
@@ -53,9 +55,11 @@ suite() {
   git -C "$REPO" worktree add --quiet --detach "$dir" "$sha"
   echo 'DB_HOST=/var/run/postgresql' > "$dir/.env.test"
   local out=$STATE/suite-$sha.log ok=0
-  # A provider setting in the caller's env changes what the tests read.
-  (cd "$dir" && bundle install --quiet && env -u ANTHROPIC_BASE_URL RAILS_ENV=test bin/rails db:test:prepare &&
-    heavy env -u ANTHROPIC_BASE_URL bin/rails test) > "$out" 2>&1 || ok=$?
+  # A provider setting in the caller's env changes what the tests read. Its own database, which
+  # parallel workers suffix (_0, _1, ...), lets a developer's bin/rails test run meanwhile.
+  local run=(env -u ANTHROPIC_BASE_URL POSTGRES_DB=sure_deploy_test)
+  (cd "$dir" && bundle install --quiet && "${run[@]}" RAILS_ENV=test bin/rails db:test:prepare &&
+    heavy "${run[@]}" bin/rails test) > "$out" 2>&1 || ok=$?
   git -C "$REPO" worktree remove --force "$dir"
   if [ "$ok" -ne 0 ]; then
     outcome "$sha" suite-failed
@@ -66,7 +70,8 @@ suite() {
   log "$sha suite passed in $((SECONDS - t0))s: $(command grep -m1 'runs,' "$out" || true)"
 }
 
-# A commit's outcome: suite-failed, suite-passed (deploy pending), deployed, or failed.
+# A commit's outcome: suite-failed, suite-passed (deploy pending), unreached (suite passed, deploy
+# pending after ssh failed), deployed, or failed.
 outcome() {
   if [ $# -gt 1 ]; then echo "$2" > "$STATE/outcome-$1"; else cat "$STATE/outcome-$1" 2>/dev/null || true; fi
 }
@@ -74,17 +79,15 @@ outcome() {
 failed() {
   outcome "$1" failed
   log "$1 FAILED: $2; run status for what serves"
-  rm -f "$STATE/unreached"
   return 1
 }
 
-# sure-app was never reached or the connection dropped before an outcome, so the commit
-# stays suite-passed and the next watcher run deploys it again. Logged once per commit, until it
-# reaches an outcome.
+# sure-app was never reached or the connection dropped before an outcome, so the next watcher run
+# deploys the commit again. Logged once per commit, until it reaches an outcome.
 unreached() {
-  if [ "$(cat "$STATE/unreached" 2>/dev/null)" != "$1" ]; then
+  if [ "$(outcome "$1")" != unreached ]; then
     log "$1 NOT DEPLOYED YET: $2: ssh to sure-app failed (exit 255); each watcher run tries the deploy again, no suite"
-    echo "$1" > "$STATE/unreached"
+    outcome "$1" unreached
   fi
   return 1
 }
@@ -119,8 +122,8 @@ deploy() {
     done || ok=$?
   rm -rf "$dir"
   case $said,$ok in
-    deployed,*|,0) outcome "$sha" deployed; rm -f "$STATE/unreached" ;;
-    failed,*) outcome "$sha" failed; rm -f "$STATE/unreached"; return 1 ;;
+    deployed,*|,0) outcome "$sha" deployed ;;
+    failed,*) outcome "$sha" failed; return 1 ;;
     ,255) unreached "$sha" "app-deploy dropped before an outcome"; return ;;
     *) failed "$sha" "app-deploy exited $ok on sure-app, see sure-app ~/sure/build.log"; return ;;
   esac
@@ -131,7 +134,7 @@ release() {
   local sha=$1
   case $(outcome "$sha") in
     '') suite "$sha" && deploy "$sha" ;;
-    suite-passed) deploy "$sha" ;;
+    suite-passed|unreached) deploy "$sha" ;;
     *) return 0 ;;
   esac
 }
@@ -141,7 +144,7 @@ watch() {
   git -C "$REPO" fetch --quiet origin main
   local sha
   sha=$(git -C "$REPO" rev-parse origin/main)
-  case $(outcome "$sha") in ''|suite-passed) ;; *) return 0 ;; esac
+  case $(outcome "$sha") in ''|suite-passed|unreached) ;; *) return 0 ;; esac
   # Deploy tooling follows main once main carries it.
   if git -C "$REPO" cat-file -e "$sha:compose.box.yml" 2>/dev/null; then
     git -C "$REPO" checkout --quiet --detach "$sha"
@@ -310,5 +313,5 @@ case $cmd in
   app-deploy) app_deploy "$@" ;;
   app-owner) app_owner "$@" ;;
   app-status) app_status ;;
-  *) sed -n '2,13p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
