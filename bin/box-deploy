@@ -4,7 +4,10 @@
 #
 # On sure-dev:
 #   bin/box-deploy watch [<ref> <repo>]   newest origin/main commit (or <ref> fetched from <repo>):
-#                                         suite, then deploy; origin/main commits are tried once
+#                                         suite, then deploy. Each commit's outcome is kept in
+#                                         outcome-<commit>: its suite runs at most once; SUITE FAILED,
+#                                         DEPLOYED and FAILED are final; only a deploy that never
+#                                         reached sure-app (ssh exit 255) is tried again, deploy alone
 #   bin/box-deploy suite <commit> [<repo>]   full suite on a clean checkout of <commit>
 #   bin/box-deploy deploy <commit> [<repo>]  build and switch on sure-app, no suite
 #   bin/box-deploy owner <email>          create the owner account on sure-app
@@ -55,46 +58,82 @@ suite() {
     heavy env -u ANTHROPIC_BASE_URL bin/rails test) > "$out" 2>&1 || ok=$?
   git -C "$REPO" worktree remove --force "$dir"
   if [ "$ok" -ne 0 ]; then
+    outcome "$sha" suite-failed
     log "$sha SUITE FAILED in $((SECONDS - t0))s: not deployed, see $out; $(tail -n 3 "$out" | command grep -m1 'runs,' || echo 'no summary')"
     return 1
   fi
+  outcome "$sha" suite-passed
   log "$sha suite passed in $((SECONDS - t0))s: $(command grep -m1 'runs,' "$out" || true)"
 }
 
-ship() {
-  # Tooling comes from this checkout, so it reaches sure-app before main carries it.
-  tar -C "$REPO" -c bin/box-deploy compose.example.yml compose.box.yml config/box-deploy |
-    app 'mkdir -p ~/sure/tooling && chmod 700 ~/sure && tar -x -C ~/sure/tooling' &&
-    app "$APP_TOOL app-init"
+# A commit's outcome: suite-failed, suite-passed (deploy pending), deployed, or failed.
+outcome() {
+  if [ $# -gt 1 ]; then echo "$2" > "$STATE/outcome-$1"; else cat "$STATE/outcome-$1" 2>/dev/null || true; fi
 }
 
-# sure-app was never reached, so nothing changed there: the next watcher run tries this commit again.
+failed() {
+  outcome "$1" failed
+  log "$1 FAILED: $2; run status for what serves"
+  rm -f "$STATE/unreached"
+  return 1
+}
+
+# sure-app was never reached or the connection dropped before an outcome, so the commit
+# stays suite-passed and the next watcher run deploys it again. Logged once per commit, until it
+# reaches an outcome.
 unreached() {
-  log "$1 FAILED: $2: sure-app not reached; the next watcher run tries again"
-  if [ "$(cat "$STATE/attempted" 2>/dev/null)" = "$1" ]; then rm -f "$STATE/attempted"; fi
+  if [ "$(cat "$STATE/unreached" 2>/dev/null)" != "$1" ]; then
+    log "$1 NOT DEPLOYED YET: $2: ssh to sure-app failed (exit 255); each watcher run tries the deploy again, no suite"
+    echo "$1" > "$STATE/unreached"
+  fi
+  return 1
+}
+
+# Runs one ssh step; local input comes from a file, so a local failure never reads as sure-app's.
+step() {
+  local sha=$1 name=$2 input=$3 ok=0; shift 3
+  app "$@" < "$input" || ok=$?
+  case $ok in
+    0) ;;
+    255) unreached "$sha" "$name" ;;
+    *) failed "$sha" "$name exited $ok on sure-app" ;;
+  esac
 }
 
 deploy() {
-  local sha=$1 t0=$SECONDS ok=0 line said=
-  if ! ship; then unreached "$sha" ship; return 1; fi
+  local sha=$1 t0=$SECONDS ok=0 line said= dir
+  dir=$(mktemp -d "$STATE/ship.XXXXXX")
+  # Tooling comes from this checkout, so it reaches sure-app before main carries it.
+  if ! tar -C "$REPO" -cf "$dir/tooling.tar" bin/box-deploy compose.example.yml compose.box.yml config/box-deploy ||
+    ! git -C "$REPO" archive -o "$dir/src.tar" "$sha"; then
+    rm -rf "$dir"
+    failed "$sha" "packing on sure-dev failed"; return
+  fi
+  step "$sha" ship "$dir/tooling.tar" 'mkdir -p ~/sure/tooling && chmod 700 ~/sure && tar -x -C ~/sure/tooling' &&
+    step "$sha" app-init /dev/null "$APP_TOOL app-init" || { rm -rf "$dir"; return 1; }
   shopt -s lastpipe
-  git -C "$REPO" archive "$sha" | app "$APP_TOOL app-deploy $sha" |
+  app "$APP_TOOL app-deploy $sha" < "$dir/src.tar" |
     while IFS= read -r line; do
       log "$line"
-      case $line in "$sha FAILED"*) said=failed ;; *) said=${said:-reached} ;; esac
+      case $line in "$sha FAILED"*) said=failed ;; "$sha DEPLOYED"*) said=deployed ;; esac
     done || ok=$?
-  if [ "$ok" -eq 255 ] && [ -z "$said" ]; then unreached "$sha" app-deploy; return 1; fi
-  if [ "$ok" -ne 0 ]; then
-    [ "$said" = failed ] ||
-      log "$sha FAILED: app-deploy exited $ok on sure-app, see sure-app ~/sure/build.log; run status for what serves"
-    return "$ok"
-  fi
+  rm -rf "$dir"
+  case $said,$ok in
+    deployed,*|,0) outcome "$sha" deployed; rm -f "$STATE/unreached" ;;
+    failed,*) outcome "$sha" failed; rm -f "$STATE/unreached"; return 1 ;;
+    ,255) unreached "$sha" "app-deploy dropped before an outcome"; return ;;
+    *) failed "$sha" "app-deploy exited $ok on sure-app, see sure-app ~/sure/build.log"; return ;;
+  esac
   log "$sha deploy took $((SECONDS - t0))s from sure-dev (ship, build, switch)"
 }
 
 release() {
   local sha=$1
-  suite "$sha" && deploy "$sha"
+  case $(outcome "$sha") in
+    '') suite "$sha" && deploy "$sha" ;;
+    suite-passed) deploy "$sha" ;;
+    *) return 0 ;;
+  esac
 }
 
 watch() {
@@ -102,8 +141,7 @@ watch() {
   git -C "$REPO" fetch --quiet origin main
   local sha
   sha=$(git -C "$REPO" rev-parse origin/main)
-  [ "$sha" = "$(cat "$STATE/attempted" 2>/dev/null)" ] && return 0
-  echo "$sha" > "$STATE/attempted"
+  case $(outcome "$sha") in ''|suite-passed) ;; *) return 0 ;; esac
   # Deploy tooling follows main once main carries it.
   if git -C "$REPO" cat-file -e "$sha:compose.box.yml" 2>/dev/null; then
     git -C "$REPO" checkout --quiet --detach "$sha"
