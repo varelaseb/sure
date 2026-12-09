@@ -64,17 +64,32 @@ suite() {
 ship() {
   # Tooling comes from this checkout, so it reaches sure-app before main carries it.
   tar -C "$REPO" -c bin/box-deploy compose.example.yml compose.box.yml config/box-deploy |
-    app 'mkdir -p ~/sure/tooling && chmod 700 ~/sure && tar -x -C ~/sure/tooling'
-  app "$APP_TOOL app-init"
+    app 'mkdir -p ~/sure/tooling && chmod 700 ~/sure && tar -x -C ~/sure/tooling' &&
+    app "$APP_TOOL app-init"
+}
+
+# sure-app was never reached, so nothing changed there: the next watcher run tries this commit again.
+unreached() {
+  log "$1 FAILED: $2: sure-app not reached; the next watcher run tries again"
+  if [ "$(cat "$STATE/attempted" 2>/dev/null)" = "$1" ]; then rm -f "$STATE/attempted"; fi
 }
 
 deploy() {
-  local sha=$1 t0=$SECONDS ok=0
-  ship
+  local sha=$1 t0=$SECONDS ok=0 line said=
+  if ! ship; then unreached "$sha" ship; return 1; fi
+  shopt -s lastpipe
   git -C "$REPO" archive "$sha" | app "$APP_TOOL app-deploy $sha" |
-    while IFS= read -r line; do log "$line"; done || ok=$?
-  [ "$ok" -eq 0 ] && log "$sha deploy took $((SECONDS - t0))s from sure-dev (ship, build, switch)"
-  return "$ok"
+    while IFS= read -r line; do
+      log "$line"
+      case $line in "$sha FAILED"*) said=failed ;; *) said=${said:-reached} ;; esac
+    done || ok=$?
+  if [ "$ok" -eq 255 ] && [ -z "$said" ]; then unreached "$sha" app-deploy; return 1; fi
+  if [ "$ok" -ne 0 ]; then
+    [ "$said" = failed ] ||
+      log "$sha FAILED: app-deploy exited $ok on sure-app, see sure-app ~/sure/build.log; run status for what serves"
+    return "$ok"
+  fi
+  log "$sha deploy took $((SECONDS - t0))s from sure-dev (ship, build, switch)"
 }
 
 release() {
@@ -168,6 +183,14 @@ point() {
   fi
 }
 
+# Removes a slot that failed to come up, and its image; the live slot keeps serving.
+drop() {
+  local up=${1^^}
+  compose rm -sf "web-$1" >> "$HOME_APP/build.log" 2>&1 || true
+  slot_set "SURE_COMMIT_$up" none
+  docker image rm "sure-box:$2" >/dev/null 2>&1 || true
+}
+
 app_deploy() {
   local sha=$1 t0=$SECONDS
   exec 9>"$HOME_APP/deploy.lock"
@@ -187,23 +210,22 @@ app_deploy() {
 
   echo "$sha built in $((SECONDS - t0))s: starting web-$slot"
   slot_set "SURE_COMMIT_$up" "$sha"
-  compose up -d --force-recreate "web-$slot" >> "$HOME_APP/build.log" 2>&1
+  if ! compose up -d --force-recreate "web-$slot" >> "$HOME_APP/build.log" 2>&1; then
+    drop "$slot" "$sha"
+    echo "$sha FAILED: web-$slot did not start, see sure-app ~/sure/build.log; still serving ${serving:-nothing}"
+    return 1
+  fi
   if ! healthy "$port"; then
     compose logs --no-color --tail 30 "web-$slot" 2>&1 | sed "s/^/  /"
-    compose rm -sf "web-$slot" >> "$HOME_APP/build.log" 2>&1
-    slot_set "SURE_COMMIT_$up" none
-    docker image rm "sure-box:$sha" >/dev/null 2>&1 || true
+    drop "$slot" "$sha"
     echo "$sha FAILED: /up did not answer within ${SURE_HEALTH_TIMEOUT:-300}s; still serving ${serving:-nothing}"
     return 1
   fi
 
   local t1=$SECONDS
-  point "$slot" >> "$HOME_APP/build.log" 2>&1
-  if ! https_up; then
-    [ -n "$live" ] && point "$live" >> "$HOME_APP/build.log" 2>&1
-    compose rm -sf "web-$slot" >> "$HOME_APP/build.log" 2>&1
-    slot_set "SURE_COMMIT_$up" none
-    docker image rm "sure-box:$sha" >/dev/null 2>&1 || true
+  if ! point "$slot" >> "$HOME_APP/build.log" 2>&1 || ! https_up; then
+    if [ -n "$live" ]; then point "$live" >> "$HOME_APP/build.log" 2>&1 || true; fi
+    drop "$slot" "$sha"
     echo "$sha FAILED: https://$APP_DOMAIN/up did not answer through Caddy; still serving ${serving:-nothing}"
     return 1
   fi
@@ -222,13 +244,16 @@ app_owner() {
   [ -e "$file" ] && { echo "owner already created; password in $file on sure-app" >&2; return 1; }
   local password
   password="$(openssl rand -base64 18 | tr -d '/+=')7!"
-  (umask 077 && printf '%s\n%s\n' "$email" "$password" > "$file")
-  compose exec -T -e OWNER_EMAIL="$email" -e OWNER_PASSWORD="$password" "web-$(slot_get LIVE)" \
+  if ! compose exec -T -e OWNER_EMAIL="$email" -e OWNER_PASSWORD="$password" "web-$(slot_get LIVE)" \
     bin/rails runner '
       abort "an account already exists" if User.exists?
       family = Family.create!(name: "Home")
       family.users.create!(email: ENV["OWNER_EMAIL"], password: ENV["OWNER_PASSWORD"], role: :super_admin)
-      puts "owner created"' 2>/dev/null
+      puts "owner created"'; then
+    echo "owner not created" >&2
+    return 1
+  fi
+  (umask 077 && printf '%s\n%s\n' "$email" "$password" > "$file")
   echo "password in $file on sure-app"
 }
 

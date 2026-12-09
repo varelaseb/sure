@@ -47,7 +47,7 @@ databases. No step starts an app server. Run them in order from the clone's root
      postgresql redis-server
    ```
 
-2. Node.js 22 or later (CI uses 24). Skip this when `node -v` already prints one.
+2. Node.js 24. Skip this when `node -v` already prints one.
 
    ```sh
    curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
