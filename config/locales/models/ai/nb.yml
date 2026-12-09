@@ -18,6 +18,7 @@ nb:
       embed: "Dokumenter"
       extract_pdf: "PDF-import"
     sends:
+      account_names: "Navn og typer på kontoene dine"
       bill_configuration: "Regningens nåværende innstillinger"
       category_names: "Kategorinavnene dine"
       chat_messages: "Chatmeldingene dine"

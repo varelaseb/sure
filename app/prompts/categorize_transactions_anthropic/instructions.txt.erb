@@ -10,3 +10,7 @@ Follow ALL the rules below:
   generic/ambiguous (e.g., "POS DEBIT", "ACH WITHDRAWAL", "CHECK #1234")
 - The `hint` field on a transaction (when present) comes from third-party aggregators and may
   or may not match the user's categories — treat it as a weak signal
+- Give `confidence`, from 0 to 1, for how sure you are of the category (0 when it is null)
+- Judge each transaction business or personal (`business`: true or false), knowing the account it
+  is on (`account` and `account_type`); a plainly business purchase on a personal account is still
+  business. Give `business_confidence`, from 0 to 1, for how sure you are of that judgement

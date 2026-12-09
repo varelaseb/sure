@@ -54,6 +54,20 @@ class Ai::Judgements::CategorizeTransactionTest < ActiveSupport::TestCase
     assert_equal [ 1.0, 0.0 ], generation.call.value[:categorizations].map { _1[:confidence] }
   end
 
+  test "asks business against personal with the account in the state, and answers it with its confidence" do
+    on_account = TRANSACTIONS.map { _1.merge(account: "Everyday chequing", account_type: "Depository") }
+    requests = stub_ai(:categorize) do
+      { "txn_1" => { category: [ "Coffee Shops", 0.9 ], business: [ "business", 0.8 ] }, "txn_2" => { category: [ "Salary", 0.9 ] } }
+    end
+
+    value = generation(on_account).call.value
+
+    request = requests.first
+    assert_equal Ai::Judgements::CategorizeTransaction::BUSINESS_OPTIONS, request.questions.fetch(:business)[:options]
+    assert_equal({ account: "Everyday chequing", account_type: "Depository" }, request.states.fetch("txn_1").slice(:account, :account_type))
+    assert_equal [ [ true, 0.8 ], [ nil, nil ] ], value[:categorizations].map { _1.values_at(:business, :business_confidence) }
+  end
+
   test "failover from a judge model to an LLM switches class, in the same shape" do
     use_ai_routes(categorize: %w[jev/jev-latest openai/gpt-4.1-mini])
 
