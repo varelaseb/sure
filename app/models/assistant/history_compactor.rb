@@ -10,6 +10,10 @@ class Assistant::HistoryCompactor
 
   # The summary may take up to this share of the budget.
   SUMMARY_SHARE = 0.25
+  # Times a summary over its share is folded alone again before the fold fails.
+  SHRINK_ATTEMPTS = 2
+  # Characters a word takes in the estimate, its space included, to ask for the share in words.
+  CHARS_PER_WORD = 6
   # A fold keeps newest turns up to this share of what the summary leaves, so the next turns
   # fit beside them without folding again on every request.
   KEPT_SHARE = 0.5
@@ -57,7 +61,17 @@ class Assistant::HistoryCompactor
     end
 
     def summary_tokens
-      chat.history_summary.present? ? Assistant::TokenEstimator.estimate(self.class.summary_message(chat.history_summary)) : 0
+      chat.history_summary.present? ? tokens_of_summary(chat.history_summary) : 0
+    end
+
+    def tokens_of_summary(summary) = Assistant::TokenEstimator.estimate(self.class.summary_message(summary))
+
+    def summary_limit = (max_tokens * SUMMARY_SHARE).floor
+
+    # The summary's share in words, after the header its message carries.
+    def summary_words
+      text_tokens = summary_limit - tokens_of_summary("")
+      [ (text_tokens * Assistant::TokenEstimator::CHARS_PER_TOKEN / Assistant::TokenEstimator::SAFETY_FACTOR / CHARS_PER_WORD).floor, 1 ].max
     end
 
     def tokens(groups) = groups.sum { |group| Assistant::TokenEstimator.estimate(group.messages) }
@@ -81,9 +95,7 @@ class Assistant::HistoryCompactor
     # there: the turns it held are left out of this request and folded on the next.
     def fold(fallen)
       batches(fallen).each do |batch|
-        summary = summarize.call(fold_prompt(batch), INSTRUCTIONS).to_s.strip
-        raise "empty summary" if summary.blank?
-
+        summary = within_share(request_summary(chat.history_summary, batch.flat_map(&:messages)))
         chat.update!(history_summary: summary, history_summary_through: batch.last.at)
       end
     rescue => e
@@ -107,13 +119,35 @@ class Assistant::HistoryCompactor
       end
     end
 
-    def fold_prompt(batch)
+    def request_summary(summary_so_far, messages)
+      summary = summarize.call(fold_prompt(summary_so_far, messages), INSTRUCTIONS).to_s.strip
+      raise "empty summary" if summary.blank?
+
+      summary
+    end
+
+    # A summary over its share is folded alone again, so it never outgrows the budget and every
+    # later request still fits beside it.
+    def within_share(summary)
+      SHRINK_ATTEMPTS.times do
+        return summary if tokens_of_summary(summary) <= summary_limit
+
+        summary = request_summary(summary, [])
+      end
+      raise "summary over its #{summary_limit}-token share" if tokens_of_summary(summary) > summary_limit
+
+      summary
+    end
+
+    def fold_prompt(summary_so_far, messages)
       <<~TEXT
         Summary so far:
-        #{chat.history_summary.presence || "(none)"}
+        #{summary_so_far.presence || "(none)"}
 
         New turns:
-        #{batch.flat_map(&:messages).map { |message| transcript_line(message) }.join("\n")}
+        #{messages.any? ? messages.map { |message| transcript_line(message) }.join("\n") : "(none)"}
+
+        Keep the whole summary under #{summary_words} words.
       TEXT
     end
 

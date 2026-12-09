@@ -197,9 +197,7 @@ pl:
           dla lokalnych modeli z małym oknem kontekstu. Zwiększ dla modeli chmurowych
           z większym oknem kontekstu.
         budget_heading: Budżet tokenów
-        context_window_help: 'Łączna liczba tokenów akceptowana przez model. Domyślnie:
-          2048, zwiększ do 8192 lub więcej dla chmurowego OpenAI albo lokalnych modeli
-          z dużym kontekstem.'
+        context_window_help: "Łączna liczba tokenów akceptowana przez model. Gdy puste: 2048 dla endpointu na tym serwerze lub w jego sieci lokalnej, 128 000 dla każdego innego."
         context_window_label: Okno kontekstu (opcjonalnie)
         description: Wprowadź token dostępu i opcjonalnie skonfiguruj niestandardowego
           dostawcę zgodnego z OpenAI

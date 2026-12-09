@@ -79,7 +79,6 @@ class Provider::Anthropic < Provider
     function_results: [],
     tool_choice: nil,
     messages: nil,
-    conversation_history: [],
     streamer: nil,
     previous_response_id: nil,
     session_id: nil,
@@ -94,8 +93,9 @@ class Provider::Anthropic < Provider
         functions: functions,
         function_results: function_results,
         tool_choice: tool_choice,
-        conversation_history: conversation_history,
-        default_max_tokens: default_max_tokens
+        messages: messages,
+        default_max_tokens: default_max_tokens,
+        reasoning_effort: reasoning_effort
       )
 
       request_params = chat_config.build_request(model: model)
@@ -152,6 +152,15 @@ class Provider::Anthropic < Provider
         raise
       end
     end
+  end
+
+  # The history the assistant fits a chat to (Assistant::HistoryCompactor).
+  def max_history_tokens(instructions: nil)
+    Assistant::TokenBudget.max_history_tokens(
+      context_window: Assistant::TokenBudget.context_window(@base_url),
+      response_tokens: default_max_tokens,
+      instructions: instructions
+    )
   end
 
   private

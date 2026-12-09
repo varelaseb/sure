@@ -9,12 +9,12 @@ class Ai::LegacyEnvConfigTest < ActiveSupport::TestCase
     JEV_REQUEST_TIMEOUT CATEGORIZATION_PROVIDER VECTOR_STORE_PROVIDER EMBEDDING_URI_BASE EMBEDDING_ACCESS_TOKEN
     EMBEDDING_MODEL EMBEDDING_DIMENSIONS EXTERNAL_ASSISTANT_URL EXTERNAL_ASSISTANT_TOKEN EXTERNAL_ASSISTANT_MODEL
     EXTERNAL_ASSISTANT_AGENT_ID EXTERNAL_ASSISTANT_ALLOWED_EMAILS ASSISTANT_TYPE LLM_JSON_MODE LLM_CONTEXT_WINDOW
-    LLM_MAX_RESPONSE_TOKENS LLM_MAX_ITEMS_PER_CALL LLM_REASONING_EFFORT ANTHROPIC_MAX_TOKENS JEV_CONCURRENCY
+    LLM_MAX_RESPONSE_TOKENS LLM_MAX_ITEMS_PER_CALL ANTHROPIC_MAX_TOKENS JEV_CONCURRENCY
   ].freeze
 
   # The budget settings take their defaults from the host's LLM_* variables when Setting loads,
   # which `build` clearing ENV can't undo; a test that needs one stubs it again.
-  setup { %i[llm_context_window llm_max_response_tokens llm_max_items_per_call llm_reasoning_effort].each { Setting.stubs(_1).returns(nil) } }
+  setup { %i[llm_context_window llm_max_response_tokens llm_max_items_per_call].each { Setting.stubs(_1).returns(nil) } }
 
   def build(env = {})
     with_env_overrides(AI_VARIABLES.index_with { nil }.merge(env)) { Ai::LegacyEnvConfig.build }
@@ -83,15 +83,6 @@ class Ai::LegacyEnvConfigTest < ActiveSupport::TestCase
     config = build("OPENAI_ACCESS_TOKEN" => "sk-test", "OPENAI_URI_BASE" => "https://proxy.example.com/v1", "OPENAI_MODEL" => "claude-opus-5-5")
 
     assert_equal 128_000, first_model(config, :chat).context_window
-    assert_equal Assistant::TokenBudget.context_window("https://proxy.example.com/v1"), first_model(config, :chat).context_window
-  end
-
-  test "chat's entries carry the assistant's effort, and no other feature's do" do
-    compatible = { "OPENAI_ACCESS_TOKEN" => "sk-test", "OPENAI_URI_BASE" => "https://proxy.example.com/v1", "OPENAI_MODEL" => "m" }
-
-    assert_equal "medium", build(compatible.merge("LLM_REASONING_EFFORT" => "medium")).routes_for(:chat).first.reasoning_effort
-    assert_nil build(compatible.merge("LLM_REASONING_EFFORT" => "medium")).routes_for(:categorize).first.reasoning_effort
-    assert_nil build(compatible).routes_for(:chat).first.reasoning_effort
   end
 
   test "in auto, bill setup and PDF import ask a compatible server for json_object, as main did, and the rest keep auto" do

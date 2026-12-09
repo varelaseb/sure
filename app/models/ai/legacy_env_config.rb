@@ -40,7 +40,7 @@ class Ai::LegacyEnvConfig
     openai_access_token openai_uri_base openai_model openai_request_timeout anthropic_access_token anthropic_model
     anthropic_base_url llm_provider jev_api_key jev_endpoint jev_model external_assistant_url external_assistant_token
     external_assistant_model external_assistant_agent_id openai_json_mode llm_context_window llm_max_response_tokens
-    llm_max_items_per_call llm_reasoning_effort categorization_provider
+    llm_max_items_per_call categorization_provider
   ].freeze
   CATEGORIZATION_PROVIDERS = %w[llm jev].freeze
 
@@ -299,11 +299,9 @@ class Ai::LegacyEnvConfig
       Ai::Transport::Http.same_url?(Ai::Transport::Http.compatible_base(url), Ai::Transport::Http.compatible_base(other))
     end
 
-    # Chat's entries carry the assistant's thinking effort, which Assistant::Responder sends.
     def route_list(feature, models)
       models.map do |model|
-        Ai::Route.new(feature:, model:, prompt: self.class.prompt_for(feature, model.endpoint), json_mode: json_mode_for(feature, model.endpoint),
-                      reasoning_effort: (Assistant::TokenBudget.reasoning_effort if feature == :chat && !model.endpoint.agent?))
+        Ai::Route.new(feature:, model:, prompt: self.class.prompt_for(feature, model.endpoint), json_mode: json_mode_for(feature, model.endpoint))
       end
     end
 

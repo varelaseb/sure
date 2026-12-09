@@ -92,6 +92,41 @@ class Assistant::HistoryCompactorTest < ActiveSupport::TestCase
     assert_equal "summary #{@prompts.size}", @chat.reload.history_summary
   end
 
+  test "a summary over its share is folded alone again, so the next turns fit beside it" do
+    long = "Ana is owed $1,250 on the car loan. " * 40
+    summaries = [ long, "Owe Ana $1,250 on the car loan." ]
+    summarize = ->(prompt, _instructions) do
+      @prompts << prompt
+      summaries.shift || "summary #{@prompts.size}"
+    end
+    groups = turns("How much do I owe Ana?", "You owe Ana $1,250 on the car loan.", *padding(8), "And Ana's rate?")
+
+    result = Assistant::HistoryCompactor.new(chat: @chat, groups:, max_tokens: 200, summarize:).call
+
+    assert_equal 2, @prompts.size
+    assert_match(/Keep the whole summary under \d+ words\./, @prompts.first)
+    assert_includes @prompts.last, "Summary so far:\n#{long.strip}"
+    assert_includes @prompts.last, "New turns:\n(none)"
+    assert_equal "Owe Ana $1,250 on the car loan.", @chat.reload.history_summary
+    assert_operator Assistant::TokenEstimator.estimate(result), :<=, 200
+
+    follow_up = groups + turns("Thanks", "Welcome", from: groups.size)
+    Assistant::HistoryCompactor.new(chat: @chat, groups: follow_up, max_tokens: 200, summarize:).call
+    assert_equal 2, @prompts.size, "a short follow-up writes no new summary"
+  end
+
+  test "a summary that stays over its share is not kept" do
+    groups = turns("How much do I owe Ana?", *padding(9), "And Ana's rate?")
+    verbose = ->(_prompt, _instructions) { "Ana is owed $1,250 on the car loan. " * 40 }
+
+    assert_difference -> { DebugLogEntry.where(source: "assistant.history_compactor").count }, 1 do
+      @result = Assistant::HistoryCompactor.new(chat: @chat, groups:, max_tokens: 200, summarize: verbose).call
+    end
+
+    assert_nil @chat.reload.history_summary
+    assert_operator Assistant::TokenEstimator.estimate(@result), :<=, 200
+  end
+
   test "a failed fold keeps no summary and sends the turns that fit" do
     groups = turns("How much do I owe Ana?", *padding(9), "And Ana's rate?")
     failing = ->(_prompt, _instructions) { raise IOError, "down" }

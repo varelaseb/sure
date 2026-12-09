@@ -133,7 +133,6 @@ class Assistant::Responder
           function_results: function_results,
           tool_choice: tool_choice,
           messages: history,
-          conversation_history: chat_message_records,
           streamer: streamer,
           previous_response_id: previous_response_id,
           session_id: chat_session_id,
@@ -184,9 +183,7 @@ class Assistant::Responder
       @chat_endpoint = Ai::Sequencer.chat_endpoint(chat&.user)
     end
 
-    # Memoized fetch — both `chat_message_records` and `openai_messages_payload`
-    # derive their shape from this one in-memory array so a single chat turn
-    # fires one history query instead of two.
+    # Memoized so a chat turn fires one history query, however many requests it makes.
     def complete_chat_messages
       return @complete_chat_messages if defined?(@complete_chat_messages)
 
@@ -202,17 +199,9 @@ class Assistant::Responder
         end
     end
 
-    # Raw Message records preceding the current turn — providers that build
-    # their own native message shape (Anthropic) consume this directly so they
-    # do not have to round-trip through the OpenAI-shaped payload below.
-    def chat_message_records
-      complete_chat_messages.reject { |m| m.id == message.id }
-    end
-
-    # The OpenAI-shaped history (role: "user" | "assistant" | "tool"; tool_call_id pairing)
-    # Provider::Openai's generic chat path sends, fit to its history budget once per turn by
-    # Assistant::HistoryCompactor. The Responses path chains history server-side and Anthropic
-    # reads chat_message_records, so neither is compacted.
+    # The OpenAI-shaped history (role: "user" | "assistant" | "tool"; tool_call_id pairing), fit to
+    # the provider's history budget once per turn by Assistant::HistoryCompactor. Each provider puts
+    # it in its endpoint's form. The Responses path chains history server-side, so is not compacted.
     def openai_messages_payload
       return @openai_messages_payload if defined?(@openai_messages_payload)
 
@@ -232,14 +221,17 @@ class Assistant::Responder
 
     def history_groups
       complete_chat_messages.filter_map do |chat_message|
-        if chat_message.tool_calls.any?
+        # Tool calls have no association order; sort them so each replay of the history is the same
+        # and the calls come in the order the model made them.
+        tool_calls = chat_message.tool_calls.sort_by { |tc| [ tc.created_at || Time.zone.at(0), tc.id.to_s ] }
+        if tool_calls.any?
           messages = [ {
             role: chat_message.role,
             content: chat_message.content || "",
-            tool_calls: chat_message.tool_calls.map(&:to_tool_call)
+            tool_calls: tool_calls.map(&:to_tool_call)
           } ]
 
-          chat_message.tool_calls.map(&:to_result).each do |fn_result|
+          tool_calls.map(&:to_result).each do |fn_result|
             # Handle nil explicitly to avoid serializing to "null"
             output = fn_result[:output]
             content = if output.nil?
@@ -275,6 +267,7 @@ class Assistant::Responder
           model: message.ai_model,
           instructions: summary_instructions,
           session_id: chat_session_id,
+          reasoning_effort: reasoning_effort,
           user_identifier: chat_user_identifier,
           family: chat&.user&.family
         )

@@ -209,7 +209,7 @@ nl:
         budget_heading: "Tokenbudget"
         budget_description: "Geldt voor OpenAI-compatibele aanroepen (chat, automatisch categoriseren, handelaarherkenning en PDF-verwerking). De standaardwaarden zijn voorzichtig gekozen voor lokale modellen met een kleine context. Verhoog ze voor cloudmodellen met grotere contextvensters."
         context_window_label: "Contextvenster (optioneel)"
-        context_window_help: "Totaal aantal tokens dat het model accepteert. Standaard: 2048. Verhoog naar 8192+ voor OpenAI in de cloud of lokale modellen met een grote context."
+        context_window_help: "Totaal aantal tokens dat het model accepteert. Indien leeg: 2.048 voor een endpoint op deze server of het lokale netwerk ervan, 128.000 voor elk ander."
         max_response_tokens_label: "Maximum aantal antwoordtokens (optioneel)"
         max_response_tokens_help: "Tokens die gereserveerd zijn voor het antwoord van het model. Standaard: 512. Verlaag dit om ruimte te maken voor een langere geschiedenis."
         timeout_heading: "Time-outs"

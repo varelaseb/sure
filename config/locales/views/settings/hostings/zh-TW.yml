@@ -144,7 +144,7 @@ zh-TW:
         budget_heading: Token 預算
         budget_description: 適用於相容 OpenAI 的呼叫（聊天、自動分類、商家辨識與 PDF 處理）。預設值是為了小上下文的本機模型而保守設定的。若使用上下文視窗較大的雲端模型，請把數值調高。
         context_window_label: 上下文視窗（選填）
-        context_window_help: 模型可接受的 Token 總數。預設值：2048 - 使用雲端 OpenAI 或大上下文的本機模型時請提高到 8192 以上。
+        context_window_help: "模型可接受的 Token 總數。留空時：本伺服器或其區域網路上的端點為 2,048，其他端點為 128,000。"
         max_response_tokens_label: 回應 Token 數上限（選填）
         max_response_tokens_help: 保留給模型回覆的 Token 數。預設值：512。調低可以空出更多空間給較長的對話紀錄。
         title: OpenAI

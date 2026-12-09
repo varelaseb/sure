@@ -5,16 +5,18 @@ class Provider::Anthropic::ChatConfig
     functions: [],
     function_results: [],
     tool_choice: nil,
-    conversation_history: [],
-    default_max_tokens: 4096
+    messages: [],
+    default_max_tokens: 4096,
+    reasoning_effort: nil
   )
     @prompt = prompt
     @instructions = instructions
     @functions = functions
     @function_results = function_results
     @tool_choice = tool_choice
-    @conversation_history = conversation_history
+    @messages = messages
     @default_max_tokens = default_max_tokens
+    @reasoning_effort = reasoning_effort
   end
 
   def build_request(model:)
@@ -23,6 +25,9 @@ class Provider::Anthropic::ChatConfig
       max_tokens: @default_max_tokens,
       messages: build_messages
     }
+
+    # Anthropic takes the thinking effort in output_config; unset sends none.
+    params[:output_config] = { effort: @reasoning_effort } if @reasoning_effort
 
     system_blocks = build_system_blocks
     params[:system_] = system_blocks if system_blocks.present?
@@ -43,7 +48,7 @@ class Provider::Anthropic::ChatConfig
     def build_messages
       Provider::Anthropic::MessageFormatter.new(
         prompt: @prompt,
-        conversation_history: @conversation_history,
+        messages: @messages,
         function_results: @function_results
       ).build
     end

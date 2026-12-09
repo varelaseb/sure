@@ -21,6 +21,14 @@ class Provider::Anthropic::ChatConfigTest < ActiveSupport::TestCase
     assert_equal 8192, req[:max_tokens]
   end
 
+  test "sends the thinking effort in output_config, and none when unset" do
+    with_effort = Provider::Anthropic::ChatConfig.new(prompt: "hi", reasoning_effort: "high").build_request(model: "claude-sonnet-4-6")
+    without = Provider::Anthropic::ChatConfig.new(prompt: "hi").build_request(model: "claude-sonnet-4-6")
+
+    assert_equal({ effort: "high" }, with_effort[:output_config])
+    assert_not without.key?(:output_config)
+  end
+
   test "wraps instructions as cacheable system block" do
     config = Provider::Anthropic::ChatConfig.new(prompt: "hi", instructions: "Be terse.")
 

@@ -717,11 +717,12 @@ class AssistantTest < ActiveSupport::TestCase
       provider_success_response(answer.data)
     )
 
-    @assistant.respond_to(message)
+    with_env_overrides("LLM_REASONING_EFFORT" => "medium") { @assistant.respond_to(message) }
 
     summary_prompt, summary_options = calls.first
     assert_includes summary_prompt, "You owe Ana $1,250 on the car loan."
     assert_equal "gpt-4.1", summary_options[:model]
+    assert_equal "medium", summary_options[:reasoning_effort], "the summary request asks for the effort too"
     assert_nil summary_options[:functions]
     assert_equal "Ana is owed $1,250 on the car loan.", @chat.reload.history_summary
 

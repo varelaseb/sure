@@ -213,7 +213,7 @@ es:
         budget_heading: Presupuesto de tokens
         budget_description: Se aplica a las llamadas compatibles con OpenAI (chat, categorización automática, detección de comercios y procesamiento de PDF). Los valores predeterminados son conservadores para modelos locales de contexto pequeño. Auméntalos para modelos en la nube con ventanas de contexto mayores.
         context_window_label: Ventana de contexto (opcional)
-        context_window_help: 'Total de tokens que aceptará el modelo. Predeterminado: 2048 — súbelo a 8192 o más para OpenAI en la nube o modelos locales de contexto grande.'
+        context_window_help: "Total de tokens que aceptará el modelo. Si se deja vacío: 2.048 para un endpoint en este servidor o su red local, 128.000 para cualquier otro."
         max_response_tokens_label: Tokens máximos de respuesta (opcional)
         max_response_tokens_help: 'Tokens reservados para la respuesta del modelo. Predeterminado: 512. Bájalo para dejar sitio a un historial más largo.'
         timeout_heading: Tiempos de espera

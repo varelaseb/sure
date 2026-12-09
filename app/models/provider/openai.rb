@@ -184,20 +184,12 @@ class Provider::Openai < Provider
   end
 
   def max_history_tokens(instructions: nil)
-    explicit = ENV["LLM_MAX_HISTORY_TOKENS"].presence&.to_i
-    return explicit if explicit&.positive?
-
-    # When the actual instructions are in hand, budget against their real
-    # estimated size instead of the flat reserve; the prompt with session
-    # context routinely exceeds the historical 256-token figure.
-    prompt_reserve =
-      if instructions.present?
-        Assistant::TokenEstimator.estimate(instructions.to_s)
-      else
-        system_prompt_reserve
-      end
-
-    [ context_window - max_response_tokens - prompt_reserve, 256 ].max
+    Assistant::TokenBudget.max_history_tokens(
+      context_window: context_window,
+      response_tokens: max_response_tokens,
+      instructions: instructions,
+      prompt_reserve: system_prompt_reserve
+    )
   end
 
   def chat_response(
@@ -208,7 +200,6 @@ class Provider::Openai < Provider
     function_results: [],
     tool_choice: nil,
     messages: nil,
-    conversation_history: [],
     streamer: nil,
     previous_response_id: nil,
     session_id: nil,

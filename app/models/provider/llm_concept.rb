@@ -18,7 +18,6 @@ module Provider::LlmConcept
     function_results: [],
     tool_choice: nil,
     messages: nil,
-    conversation_history: [],
     streamer: nil,
     previous_response_id: nil,
     session_id: nil,

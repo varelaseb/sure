@@ -164,8 +164,7 @@ tr:
           yerel modeller için muhafazakârdır. Daha büyük bağlam pencerelerine sahip
           bulut modelleri için yükseltin.
         budget_heading: Token Bütçesi
-        context_window_help: 'Modelin kabul edeceği toplam token sayısı. Varsayılan:
-          2048 — bulut OpenAI veya büyük bağlamlı yerel modeller için 8192+''e yükseltin.'
+        context_window_help: "Modelin kabul edeceği toplam token sayısı. Boş bırakılırsa: bu sunucudaki veya yerel ağındaki bir uç nokta için 2.048, diğerleri için 128.000."
         context_window_label: Bağlam Penceresi (İsteğe Bağlı)
         description: Erişim token'ını girin ve isteğe bağlı olarak özel bir OpenAI
           uyumlu sağlayıcı yapılandırın

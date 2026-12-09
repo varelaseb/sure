@@ -214,7 +214,7 @@ pt-BR:
         budget_heading: Limites de tokens
         budget_description: Aplica-se às chamadas compatíveis com OpenAI (chat, categorização automática, detecção de estabelecimentos e processamento de PDFs). Os valores padrão são conservadores, pensados para modelos locais com contexto pequeno. Aumente-os para modelos em nuvem com janelas de contexto maiores.
         context_window_label: Janela de contexto (opcional)
-        context_window_help: "Total de tokens que o modelo aceita. Padrão: 2048 — aumente para 8192+ para a OpenAI em nuvem ou modelos locais com contexto grande."
+        context_window_help: "Total de tokens que o modelo aceita. Quando vazio: 2.048 para um endpoint neste servidor ou em sua rede local, 128.000 para qualquer outro."
         max_response_tokens_label: Máximo de tokens na resposta (opcional)
         max_response_tokens_help: "Tokens reservados para a resposta do modelo. Padrão: 512. Reduza para liberar espaço para um histórico mais longo."
         timeout_heading: Tempos limite

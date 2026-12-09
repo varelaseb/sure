@@ -115,7 +115,7 @@ de:
         title: OpenAI
         budget_description: 'Gilt für alle OpenAI-kompatiblen Aufrufe: Chat, automatische Kategorisierung, Händlererkennung und PDF-Verarbeitung. Die Vorgaben sind auf kleine lokale Modelle ausgelegt. Für Cloud-Modelle mit größerem Kontextfenster kannst du sie anheben.'
         budget_heading: Token-Budget
-        context_window_help: 'Gesamtzahl der Tokens, die das Modell annimmt. Standard: 2048 – für OpenAI in der Cloud oder lokale Modelle mit großem Kontext auf 8192 oder mehr anheben.'
+        context_window_help: "Gesamtzahl der Tokens, die das Modell annimmt. Wenn leer: 2.048 für einen Endpunkt auf diesem Server oder in seinem lokalen Netz, 128.000 für jeden anderen."
         context_window_label: Kontextfenster (optional)
         max_response_tokens_help: 'Tokens, die für die Antwort des Modells reserviert sind. Standard: 512. Niedriger ansetzen, um Platz für längere Verläufe zu schaffen.'
         max_response_tokens_label: Maximale Antwort-Tokens (optional)

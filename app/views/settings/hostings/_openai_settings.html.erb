@@ -78,7 +78,7 @@
 
     <%= form.number_field :llm_context_window,
                           label: t(".context_window_label"),
-                          placeholder: "2048",
+                          placeholder: Assistant::TokenBudget.assumed_context_window,
                           value: Setting.llm_context_window,
                           min: 256,
                           disabled: ENV["LLM_CONTEXT_WINDOW"].present?,

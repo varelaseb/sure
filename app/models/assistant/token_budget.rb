@@ -13,7 +13,12 @@ module Assistant::TokenBudget
 
   # base_url: the OpenAI-compatible endpoint's; blank means OpenAI's own.
   def context_window(base_url = Ai::LegacyEnvConfig.openai_uri_base)
-    explicit_context_window || (local_endpoint?(base_url) ? DEFAULT_CONTEXT_WINDOW : CLOUD_CONTEXT_WINDOW)
+    explicit_context_window || assumed_context_window(base_url)
+  end
+
+  # The window assumed when none is set.
+  def assumed_context_window(base_url = Ai::LegacyEnvConfig.openai_uri_base)
+    local_endpoint?(base_url) ? DEFAULT_CONTEXT_WINDOW : CLOUD_CONTEXT_WINDOW
   end
 
   # The window the instance set, or nil.
@@ -37,6 +42,16 @@ module Assistant::TokenBudget
   # The word the assistant's model is asked to think at, or nil to ask for none.
   def reasoning_effort
     [ ENV["LLM_REASONING_EFFORT"], Setting.llm_reasoning_effort ].map { _1.to_s.strip.downcase }.find { _1.match?(EFFORT) }
+  end
+
+  # The tokens a chat's history may take: LLM_MAX_HISTORY_TOKENS when set, else the window less the
+  # reply's room and the prompt (its estimate when in hand, else prompt_reserve), never below 256.
+  def max_history_tokens(context_window:, response_tokens:, instructions: nil, prompt_reserve: 256)
+    explicit = ENV["LLM_MAX_HISTORY_TOKENS"].to_s.strip.to_i
+    return explicit if explicit.positive?
+
+    prompt_tokens = instructions.present? ? Assistant::TokenEstimator.estimate(instructions.to_s) : prompt_reserve
+    [ context_window - response_tokens - prompt_tokens, 256 ].max
   end
 
   # Below this, per-request context like account rosters is collapsed to

@@ -2,96 +2,76 @@ class Provider::Anthropic::MessageFormatter
   # Builds the `messages` array Anthropic expects.
   #
   # Inputs:
-  # - prompt: text of the current user turn
-  # - conversation_history: chronologically-ordered Message records preceding
-  #   the current user message (UserMessage / AssistantMessage)
+  # - prompt: text of the current user turn, sent alone when there is no history
+  # - messages: the chat history the assistant fit to its budget, in the OpenAI
+  #   shape (role "user" | "assistant" | "tool"; tool_calls paired to tool
+  #   results by tool_call_id), the current user turn last. A system message,
+  #   such as the chat's summary, which leads it, becomes the first user turn,
+  #   so the cached system prompt stays the same as the summary grows.
   # - function_results: tool-result entries for the in-flight follow-up call
   #   (the responder feeds these back after executing the tool_use blocks
   #   returned by the previous requests, tagging each with its :round)
-  def initialize(prompt:, conversation_history: [], function_results: [])
+  def initialize(prompt:, messages: [], function_results: [])
     @prompt = prompt
-    @conversation_history = conversation_history
+    @messages = Array(messages)
     @function_results = function_results
   end
 
   def build
-    messages = []
-
-    @conversation_history.each do |historical|
-      case historical
-      when UserMessage
-        messages << { role: "user", content: historical.content.to_s } if historical.content.present?
-      when AssistantMessage
-        messages.concat(assistant_history_blocks(historical))
-      end
-    end
-
-    messages << { role: "user", content: @prompt.to_s }
+    built = history_turns
+    built = [ { role: "user", content: @prompt.to_s } ] if built.empty?
 
     # One assistant tool_use turn plus its user tool_result turn per round, in
     # order, so each follow-up request extends the previous one and prompt
     # caching keeps working.
     Assistant::Responder.group_by_round(@function_results).each do |round_results|
-      messages << { role: "assistant", content: round_results.map { |fr| tool_use_block_from_result(fr) } }
-      messages << { role: "user", content: round_results.map { |fr| tool_result_block(fr) } }
+      built << { role: "assistant", content: round_results.map { |fr| tool_use_block_from_result(fr) } }
+      built << { role: "user", content: round_results.map { |fr| tool_result_block(fr) } }
     end
 
-    messages
+    built
   end
 
   private
-    # ToolCall records have no association-level order; enforce
-    # chronological order here so message arrays are deterministic across
-    # replays and Anthropic sees tool_use blocks in the order the model
-    # originally emitted them.
-    def ordered_tool_calls(assistant_message)
-      assistant_message.tool_calls.sort_by { |tc| [ tc.created_at || Time.zone.at(0), tc.id.to_s ] }
-    end
+    def history_turns
+      turns = []
+      results = []
+      sent_ids = []
 
-    def assistant_history_blocks(assistant_message)
-      tool_calls = ordered_tool_calls(assistant_message).select { |tc| tool_call_id(tc).present? }
+      @messages.each do |message|
+        case message[:role].to_s
+        when "system", "user"
+          turns << { role: "user", content: message[:content].to_s } if message[:content].present?
+        when "assistant"
+          blocks, ids = assistant_blocks(message)
+          next if blocks.empty?
 
-      blocks = []
-      blocks.concat(tool_calls.map { |tc| tool_use_block_from_record(tc) }) if tool_calls.any?
-      blocks << { type: "text", text: assistant_message.content.to_s } if assistant_message.content.present?
-
-      return [] if blocks.empty?
-
-      result = [ { role: "assistant", content: blocks } ]
-
-      # If the assistant turn used tools, Anthropic requires a user turn with
-      # matching tool_result blocks before the next assistant turn.
-      if tool_calls.any?
-        result << {
-          role: "user",
-          content: tool_calls.map { |tc| tool_result_block_from_record(tc) }
-        }
+          turns << { role: "assistant", content: blocks }
+          sent_ids = ids
+          results = []
+          # Anthropic requires a user turn of matching tool_result blocks right
+          # after an assistant turn that used tools.
+          turns << { role: "user", content: results } if ids.any?
+        when "tool"
+          id = message[:tool_call_id].to_s
+          results << { type: "tool_result", tool_use_id: id, content: serialize_output(message[:content]) } if sent_ids.include?(id)
+        end
       end
 
-      result
+      # The conversation must open with a user turn. With no summary ahead of
+      # them, the turns before the oldest user turn kept are left out.
+      turns.drop_while { |turn| turn[:role] == "assistant" || turn[:content].is_a?(Array) }
     end
 
-    # tool_use_id is required; skip tool_calls missing both identifiers
-    # rather than sending `id: nil` and getting rejected by Anthropic.
-    def tool_call_id(tool_call)
-      tool_call.provider_call_id.presence || tool_call.provider_id.presence
-    end
-
-    def tool_use_block_from_record(tool_call)
-      {
-        type: "tool_use",
-        id: tool_call_id(tool_call),
-        name: tool_call.function_name,
-        input: parse_arguments(tool_call.function_arguments)
-      }
-    end
-
-    def tool_result_block_from_record(tool_call)
-      {
-        type: "tool_result",
-        tool_use_id: tool_call_id(tool_call),
-        content: serialize_output(tool_call.function_result)
-      }
+    # tool_use id is required; calls without one are skipped, with their
+    # results, rather than sending `id: nil` and getting rejected by Anthropic.
+    def assistant_blocks(message)
+      calls = Array(message[:tool_calls]).select { |call| call[:id].present? }
+      blocks = calls.map do |call|
+        { type: "tool_use", id: call[:id], name: call.dig(:function, :name), input: parse_arguments(call.dig(:function, :arguments)) }
+      end
+      blocks << { type: "text", text: message[:content].to_s } if message[:content].present?
+      [ blocks, calls.map { |call| call[:id].to_s } ]
     end
 
     def tool_use_block_from_result(function_result)
