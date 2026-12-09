@@ -19,6 +19,52 @@
 <p data-anchor="context-dashboard">The dashboard is unchanged.</p>
 </header>
 
+<section data-spec-section="user-stories" data-anchor="user-stories">
+<h2>User stories</h2>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-ingest">As the family's owner, I bring every account, balance, transaction, liability, receivable, income source, and commitment I collected into Sure in one go, checked first, and safe to run again or undo.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-reconcile">As the family's owner, I see which statement months reconcile with the balances Sure holds and which do not.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-classify">As the family's owner, my ingested transactions come out categorized, with transfers between my accounts paired, including between currencies, and business spending tagged.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-review">As the family's owner, I review only the transactions that matter and Sure was unsure of, in one list, without the import waiting on me.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-mcp">As the family's owner, I ask ChatGPT about my finances and it answers from my Sure data over MCP.</p>
+</section>
+
+<section data-spec-section="acceptance" data-acceptance-scope="data-ingest" data-anchor="acceptance">
+<h2>Acceptance criteria</h2>
+<p data-acceptance-criterion data-anchor="acceptance-dry-run" data-story="story-ingest"><span data-acceptance-scenario>Given a family owner holding a synthetic collection in Sure import NDJSON, in CAD, COP, and USD, with bank and card accounts, a loan, an other liability, an other asset, and recurring income and commitments, a fixture must be added to provide it, When the owner starts an import session with it and runs its dry run,</span> <span data-acceptance-observable>Then the dry run counts each kind of record it would create and Sure holds none of them yet.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-invalid" data-story="story-ingest"><span data-acceptance-scenario>Given a family owner holding that synthetic collection with one invalid record, When the owner runs its dry run,</span> <span data-acceptance-observable>Then the dry run names the invalid record and nothing is imported.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-publish" data-story="story-ingest"><span data-acceptance-scenario>Given a family owner holding that synthetic collection, When the owner publishes its import session, then opens the accounts page,</span> <span data-acceptance-observable>Then every collected account shows, each in its own currency, with its current balance as collected.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-rerun" data-story="story-ingest"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, When the owner publishes the same collection again under the same session id, then opens the transactions list,</span> <span data-acceptance-observable>Then each collected transaction shows once.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-revert" data-story="story-ingest"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, When the owner reverts its import, then opens the accounts page,</span> <span data-acceptance-observable>Then none of the collected accounts shows.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-reconcile" data-story="story-reconcile"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, whose statements include one month that agrees with its transactions and one that does not, When the owner uploads those statements to their account, then opens the account's statement coverage,</span> <span data-acceptance-observable>Then the agreeing month shows covered and the other shows mismatched.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-transfer" data-story="story-classify"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, which holds a CAD account sending money that arrives in a COP account, When the owner opens the transactions list,</span> <span data-acceptance-observable>Then the two transactions show as one transfer between those accounts.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-categorize" data-story="story-classify"><span data-acceptance-scenario>Given a family owner who published that synthetic collection and has the AI categorization rule, When the owner applies the rule, then opens the transactions list,</span> <span data-acceptance-observable>Then the collected transactions show categories.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-business" data-story="story-classify"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, which holds a plainly business purchase on a personal account, and has the AI categorization rule, When the owner applies the rule, then opens the transactions list,</span> <span data-acceptance-observable>Then that purchase shows the Business tag.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-review" data-story="story-review"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, which holds a large transaction with no clear category and a small one with no clear category, and has the AI categorization rule, When the owner applies the rule, then filters the transactions list by the Needs review tag,</span> <span data-acceptance-observable>Then the large transaction shows and the small one does not.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-mcp" data-story="story-mcp"><span data-acceptance-scenario>Given the family owner with ChatGPT connected to production Sure as an MCP connector, When the owner asks ChatGPT for the current balance of one of the family's accounts,</span> <span data-acceptance-observable>Then ChatGPT answers with the balance that account shows in Sure; the answer is on ChatGPT's own page.</span></p>
+</section>
+
+<section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
+<h2>Modular boundaries</h2>
+<p data-modular-boundary data-anchor="boundary-ingest">
+  <span data-boundary-responsibility>Sure import owns turning a Sure import NDJSON collection into a family's records: validating, counting, importing once, and reverting.</span>
+  <span data-boundary-seam>The caller-facing seam is the Sure import NDJSON format and the import session, through the API or the imports page.</span>
+  <span data-boundary-dependency>Direction is self-contained: whoever converts collected records depends on the format; Sure depends on no collector.</span>
+  <span data-boundary-scope>Observable scope: the dry run's counts and errors, the imported records, and their revert.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-classify">
+  <span data-boundary-responsibility>AI categorization owns each transaction's category, Business tag, and Needs review tag after ingest.</span>
+  <span data-boundary-seam>The caller-facing seam is a family rule with the Auto-categorize transactions with AI action.</span>
+  <span data-boundary-dependency>Direction is external-provider: it depends on the AI provider configured for categorization; ingest never depends on it.</span>
+  <span data-boundary-scope>Observable scope: categories and the two tags on the family's transactions.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-mcp">
+  <span data-boundary-responsibility>MCP owns answering an outside assistant from the family's data.</span>
+  <span data-boundary-seam>The caller-facing seam is Sure's MCP endpoint behind its OAuth sign-in.</span>
+  <span data-boundary-dependency>Direction is self-contained: ChatGPT depends on Sure's MCP; Sure depends on no assistant.</span>
+  <span data-boundary-scope>Observable scope: the assistant's answers, drawn from the family's records.</span>
+</p>
+</section>
+
 <section data-anchor="needs">
 <div class="sec-head">
 <span class="sec-num">01</span>
@@ -74,52 +120,6 @@ A tag the user set or removed is kept.</p>
 Such a transaction gets the family's Needs review tag and keeps the AI's best guess; an unsure one under the material amount gets its best guess and no tag.
 Nothing stops or waits on the review: the import is complete before any review.
 The user reviews by filtering transactions by the Needs review tag and removes the tag once settled.</p>
-</section>
-
-<section data-spec-section="user-stories" data-anchor="user-stories">
-<h2>User stories</h2>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-ingest">As the family's owner, I bring every account, balance, transaction, liability, receivable, income source, and commitment I collected into Sure in one go, checked first, and safe to run again or undo.</p>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-reconcile">As the family's owner, I see which statement months reconcile with the balances Sure holds and which do not.</p>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-classify">As the family's owner, my ingested transactions come out categorized, with transfers between my accounts paired, including between currencies, and business spending tagged.</p>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-review">As the family's owner, I review only the transactions that matter and Sure was unsure of, in one list, without the import waiting on me.</p>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-mcp">As the family's owner, I ask ChatGPT about my finances and it answers from my Sure data over MCP.</p>
-</section>
-
-<section data-spec-section="acceptance" data-acceptance-scope="data-ingest" data-anchor="acceptance">
-<h2>Acceptance criteria</h2>
-<p data-acceptance-criterion data-anchor="acceptance-dry-run" data-story="story-ingest"><span data-acceptance-scenario>Given a family owner holding a synthetic collection in Sure import NDJSON, in CAD, COP, and USD, with bank and card accounts, a loan, an other liability, an other asset, and recurring income and commitments, a fixture must be added to provide it, When the owner starts an import session with it and runs its dry run,</span> <span data-acceptance-observable>Then the dry run counts each kind of record it would create and Sure holds none of them yet.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-invalid" data-story="story-ingest"><span data-acceptance-scenario>Given a family owner holding that synthetic collection with one invalid record, When the owner runs its dry run,</span> <span data-acceptance-observable>Then the dry run names the invalid record and nothing is imported.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-publish" data-story="story-ingest"><span data-acceptance-scenario>Given a family owner holding that synthetic collection, When the owner publishes its import session, then opens the accounts page,</span> <span data-acceptance-observable>Then every collected account shows, each in its own currency, with its current balance as collected.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-rerun" data-story="story-ingest"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, When the owner publishes the same collection again under the same session id, then opens the transactions list,</span> <span data-acceptance-observable>Then each collected transaction shows once.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-revert" data-story="story-ingest"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, When the owner reverts its import, then opens the accounts page,</span> <span data-acceptance-observable>Then none of the collected accounts shows.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-reconcile" data-story="story-reconcile"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, whose statements include one month that agrees with its transactions and one that does not, When the owner uploads those statements to their account, then opens the account's statement coverage,</span> <span data-acceptance-observable>Then the agreeing month shows covered and the other shows mismatched.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-transfer" data-story="story-classify"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, which holds a CAD account sending money that arrives in a COP account, When the owner opens the transactions list,</span> <span data-acceptance-observable>Then the two transactions show as one transfer between those accounts.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-categorize" data-story="story-classify"><span data-acceptance-scenario>Given a family owner who published that synthetic collection and has the AI categorization rule, When the owner applies the rule, then opens the transactions list,</span> <span data-acceptance-observable>Then the collected transactions show categories.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-business" data-story="story-classify"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, which holds a plainly business purchase on a personal account, and has the AI categorization rule, When the owner applies the rule, then opens the transactions list,</span> <span data-acceptance-observable>Then that purchase shows the Business tag.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-review" data-story="story-review"><span data-acceptance-scenario>Given a family owner who published that synthetic collection, which holds a large transaction with no clear category and a small one with no clear category, and has the AI categorization rule, When the owner applies the rule, then filters the transactions list by the Needs review tag,</span> <span data-acceptance-observable>Then the large transaction shows and the small one does not.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-mcp" data-story="story-mcp"><span data-acceptance-scenario>Given the family owner with ChatGPT connected to production Sure as an MCP connector, When the owner asks ChatGPT for the current balance of one of the family's accounts,</span> <span data-acceptance-observable>Then ChatGPT answers with the balance that account shows in Sure; the answer is on ChatGPT's own page.</span></p>
-</section>
-
-<section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
-<h2>Modular boundaries</h2>
-<p data-modular-boundary data-anchor="boundary-ingest">
-  <span data-boundary-responsibility>Sure import owns turning a Sure import NDJSON collection into a family's records: validating, counting, importing once, and reverting.</span>
-  <span data-boundary-seam>The caller-facing seam is the Sure import NDJSON format and the import session, through the API or the imports page.</span>
-  <span data-boundary-dependency>Direction is inbound: whoever converts collected records depends on the format; Sure depends on no collector.</span>
-  <span data-boundary-scope>Observable scope: the dry run's counts and errors, the imported records, and their revert.</span>
-</p>
-<p data-modular-boundary data-anchor="boundary-classify">
-  <span data-boundary-responsibility>AI categorization owns each transaction's category, Business tag, and Needs review tag after ingest.</span>
-  <span data-boundary-seam>The caller-facing seam is a family rule with the Auto-categorize transactions with AI action.</span>
-  <span data-boundary-dependency>Direction is external-provider: it depends on the AI provider configured for categorization; ingest never depends on it.</span>
-  <span data-boundary-scope>Observable scope: categories and the two tags on the family's transactions.</span>
-</p>
-<p data-modular-boundary data-anchor="boundary-mcp">
-  <span data-boundary-responsibility>MCP owns answering an outside assistant from the family's data.</span>
-  <span data-boundary-seam>The caller-facing seam is Sure's MCP endpoint behind its OAuth sign-in.</span>
-  <span data-boundary-dependency>Direction is inbound: ChatGPT depends on Sure's MCP; Sure depends on no assistant.</span>
-  <span data-boundary-scope>Observable scope: the assistant's answers, drawn from the family's records.</span>
-</p>
 </section>
 
 </article>
