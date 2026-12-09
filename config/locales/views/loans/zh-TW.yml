@@ -4,7 +4,6 @@ zh-TW:
     edit:
       edit: 編輯 %{account}
     form:
-      interest_rate: 利率
       interest_rate_placeholder: '5.25'
       initial_balance: 原始貸款餘額
       rate_type: 利率類型

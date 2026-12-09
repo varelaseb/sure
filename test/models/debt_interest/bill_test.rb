@@ -37,7 +37,8 @@ class DebtInterest::BillTest < ActiveSupport::TestCase
   test "an EA rate gives the bill the month's rate it compounds from" do
     @card.update!(apr: BigDecimal("29.27"), rate_stated_as: "ea", interest_day: 15, interest_paid: "monthly")
 
-    assert_equal @card.monthly_interest(1000).amount, live_bill.amount
+    # 29.27% EA compounds to 2.1625% a month.
+    assert_equal BigDecimal("21.62"), live_bill.amount
   end
 
   test "a new balance reaches the bill once the account's sync completes" do
@@ -57,6 +58,29 @@ class DebtInterest::BillTest < ActiveSupport::TestCase
       @card.update!(apr: 12)
     end
     assert_equal BigDecimal("10"), live_bill.amount
+  end
+
+  test "the bill falls due on the family's calendar" do
+    @account.family.update!(timezone: "America/New_York")
+
+    travel_to Time.utc(2026, 12, 16, 3) do
+      pay_monthly(apr: 24, interest_day: 15)
+    end
+
+    assert_equal Date.new(2026, 12, 15), live_bill.next_expected_date
+  end
+
+  test "the bill is named in the family's language" do
+    @account.family.update!(locale: "fr")
+
+    I18n.with_locale(:en) do
+      I18n.backend.store_translations(:fr, debt_interest: { bill: { name: "Intérêts %{debt}" } })
+      pay_monthly(apr: 24, interest_day: 15)
+    end
+
+    assert_equal "Intérêts Credit Card", live_bill.name
+  ensure
+    I18n.reload!
   end
 
   test "a new interest day moves the bill" do

@@ -125,7 +125,7 @@ module DebtInterest
     date.change(day: [ interest_day, date.end_of_month.day ].min)
   end
 
-  def next_interest_date(as_of: Date.current)
+  def next_interest_date(as_of:)
     return if interest_day.nil?
 
     this_month = interest_date_in(as_of)

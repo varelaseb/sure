@@ -14,7 +14,6 @@ fr:
     form:
       annual_fee: Frais annuels
       annual_fee_placeholder: '99'
-      apr: TAEG
       apr_placeholder: '15.99'
       available_credit: Crédit disponible
       available_credit_placeholder: '10000'

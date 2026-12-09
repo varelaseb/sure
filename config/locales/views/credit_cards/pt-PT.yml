@@ -6,7 +6,6 @@ pt-PT:
     form:
       annual_fee: Taxa anual
       annual_fee_placeholder: '99'
-      apr: TAE
       apr_placeholder: '15,99'
       available_credit: Crédito disponível
       available_credit_placeholder: '10000'

@@ -6,7 +6,6 @@ hu:
     form:
       annual_fee: Éves díj
       annual_fee_placeholder: '99'
-      apr: THM
       apr_placeholder: '15.99'
       available_credit: Rendelkezésre álló hitelkeret
       available_credit_placeholder: '10000'

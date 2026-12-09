@@ -40,6 +40,15 @@ class DebtInterest::Bill
       @account ||= Account.find_by(accountable: debt)
     end
 
+    def family
+      account.family
+    end
+
+    # On the family's calendar, as added interest is.
+    def next_interest_date
+      debt.next_interest_date(as_of: family.local_date)
+    end
+
     def live_bill
       RecurringTransaction.lock.where.not(status: "ended").find_by(debt_account_id: account.id)
     end
@@ -52,14 +61,14 @@ class DebtInterest::Bill
       balance, status = Account.where(id: account.id).pick(:balance, :status)
       return unless Account::VISIBLE_STATUSES.include?(status)
 
-      debt.monthly_interest(balance, debt.yearly_rate_on(debt.next_interest_date))
+      debt.monthly_interest(balance, debt.yearly_rate_on(next_interest_date))
     end
 
     def create(amount)
-      due = debt.next_interest_date
-      bill = account.family.recurring_transactions.new(
+      due = next_interest_date
+      bill = family.recurring_transactions.new(
         debt_account: account,
-        name: I18n.t("debt_interest.bill.name", debt: account.name),
+        name: I18n.t("debt_interest.bill.name", debt: account.name, locale: family.locale.presence || I18n.default_locale),
         bill_type: "bill",
         amount: amount.amount,
         currency: amount.currency.iso_code,
@@ -79,7 +88,7 @@ class DebtInterest::Bill
     def update(bill, amount)
       bill.assign_attributes(amount: amount.amount, currency: amount.currency.iso_code)
       if bill.expected_day_of_month != debt.interest_day
-        due = debt.next_interest_date
+        due = next_interest_date
         bill.assign_attributes(expected_day_of_month: debt.interest_day, anchor_date: due, next_expected_date: due)
         schedule(bill, due)
       end

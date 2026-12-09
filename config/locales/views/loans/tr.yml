@@ -5,7 +5,6 @@ tr:
       edit: "%{account} düzenle"
     form:
       initial_balance: Orijinal kredi bakiyesi
-      interest_rate: Faiz oranı
       interest_rate_placeholder: '5.25'
       none: Yok
       rate_type: Oran türü

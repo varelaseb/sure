@@ -4,7 +4,6 @@ vi:
     edit:
       edit: Chỉnh sửa %{account}
     form:
-      interest_rate: Lãi suất
       interest_rate_placeholder: '5.25'
       initial_balance: Số dư khoản vay ban đầu
       rate_type: Loại lãi suất

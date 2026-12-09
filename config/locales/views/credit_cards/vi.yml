@@ -6,7 +6,6 @@ vi:
     form:
       annual_fee: Phí thường niên
       annual_fee_placeholder: '99'
-      apr: Lãi suất APR
       apr_placeholder: '15.99'
       available_credit: Hạn mức tín dụng còn lại
       available_credit_placeholder: '10000'

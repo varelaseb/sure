@@ -71,11 +71,22 @@ class DebtInterest::AddedInterestTest < ActiveSupport::TestCase
     set_up(currency: "CAD", rate: 24, stated_as: "apr", day: 10, saved_on: Date.new(2026, 10, 1), owed: 1000)
     add_due(as_of: Date.new(2026, 10, 10))
 
-    # The other run read no entry for the month before this one wrote it.
-    DebtInterest::AddedInterest.any_instance.stubs(:added_for?).returns(false)
+    # The other run read the debt before this one marked the month added.
+    @loan.update_column(:interest_added_through, nil)
 
     assert_empty add_due(as_of: Date.new(2026, 10, 10))
     assert_equal 1, interest_entries.count
+  end
+
+  test "an Interest transaction the user deletes is not added again" do
+    set_up(currency: "CAD", rate: 24, stated_as: "apr", day: 10, saved_on: Date.new(2026, 10, 1), owed: 1000)
+    assert_equal [ Date.new(2026, 10, 10), Date.new(2026, 11, 10) ], add_due(as_of: Date.new(2026, 11, 12)).map(&:date)
+
+    interest_entries.find_by(date: Date.new(2026, 10, 10)).destroy!
+
+    assert_empty add_due(as_of: Date.new(2026, 11, 12))
+    assert_empty add_due(as_of: Date.new(2026, 11, 30))
+    assert_equal [ Date.new(2026, 11, 10) ], interest_entries.pluck(:date)
   end
 
   test "months missed in a row each add their month's interest on what the last one left" do
@@ -126,7 +137,7 @@ class DebtInterest::AddedInterestTest < ActiveSupport::TestCase
       @account.update!(currency: currency)
       travel_to(saved_on.in_time_zone.change(hour: 9)) do
         @loan.update!(@loan.class.yearly_rate_attribute => rate, rate_stated_as: stated_as, interest_day: day,
-                      interest_paid: paid)
+                      interest_paid: paid, interest_added_through: nil)
       end
       @account.set_opening_anchor_balance(balance: owed, date: saved_on - 1.month)
       materialize

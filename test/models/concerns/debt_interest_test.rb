@@ -144,9 +144,11 @@ class DebtInterestTest < ActiveSupport::TestCase
     resolver = Loan::RateResolver.for(@loan.reload)
 
     assert_equal BigDecimal("20"), @loan.current_variable_rate(Date.new(2025, 6, 1))
-    assert_equal @loan.monthly_rate(20) * 1200, resolver.accrual_rate_for(Date.new(2025, 6, 1))
-    assert_equal [ { date: Date.new(2025, 1, 1), rate: @loan.monthly_rate(20) * 1200 } ],
-                 resolver.re_amortisation_events(Date.new(2024, 1, 1), Date.new(2026, 1, 1))
+    # 20% EA compounds to 1.5309% a month, a nominal 18.3714% a year.
+    assert_in_delta 18.3713645997, resolver.accrual_rate_for(Date.new(2025, 6, 1)), 1e-9
+    events = resolver.re_amortisation_events(Date.new(2024, 1, 1), Date.new(2026, 1, 1))
+    assert_equal [ Date.new(2025, 1, 1) ], events.map { |event| event[:date] }
+    assert_in_delta 18.3713645997, events.first[:rate], 1e-9
   end
 
   test "a card's estimated interest uses the same monthly rate" do
@@ -161,8 +163,9 @@ class DebtInterestTest < ActiveSupport::TestCase
       card = account.reload.credit_card
       summary = card.statement_summary(as_of: Date.current, viewer: users(:family_admin))
 
-      assert_equal card.monthly_interest(summary.remaining), summary.estimated_interest
-      assert_equal card.monthly_rate * 100, summary.monthly_rate
+      # 29.27% EA compounds to 2.1625% a month: 1,200 owed accrues 25.95.
+      assert_equal Money.new(BigDecimal("25.95"), "USD"), summary.estimated_interest
+      assert_in_delta 2.1624922702, summary.monthly_rate, 1e-9
     end
   end
 end
