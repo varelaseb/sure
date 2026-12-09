@@ -60,7 +60,7 @@ This fork deploys only to sure-app (<a href="box-deploy.spec.html" data-anchor="
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-app-icon">
   <span data-boundary-responsibility>The app icon owns the image files of Sure's mark: the tab, home-screen, installed-app, and offline icons, and the in-app logo.</span>
-  <span data-boundary-seam>The caller-facing seam is the files at the paths Sure's pages and web app manifest already name, unchanged.</span>
+  <span data-boundary-seam>The caller-facing seam is the mark's files at the paths Sure's pages and web app manifest name.</span>
   <span data-boundary-dependency>Direction is self-contained: the pages and manifest depend on the files, the files on nothing; box deploy carries them to sure-app with every merge.</span>
   <span data-boundary-scope>Observable scope: the icons and logos Sure on sure-app shows; not Sure's name, its screens, or the desktop and mobile apps.</span>
 </p>
