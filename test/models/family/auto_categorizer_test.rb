@@ -410,6 +410,24 @@ class Family::AutoCategorizerTest < ActiveSupport::TestCase
     assert_in_delta 0.52, withheld["confidence"], 0.001
   end
 
+  # data-ingest spec #ext-review: a material answer is never left blank, as its tag puts it before the user.
+  test "keeps the best guess of a material answer below the threshold and tags it Needs review" do
+    @family.update!(categorization_confidence_threshold: 0.7)
+    material = create_transaction(account: @account, name: "WIRE 88213", amount: 2500).transaction
+    small = create_transaction(account: @account, name: "POS DEBIT 4411", amount: 40).transaction
+    category = @family.categories.create!(name: "Office")
+    use_ai_routes(categorize: %w[jev/jev-latest])
+    stub_ai(:categorize) { [ material, small ].to_h { [ _1.id, { category: [ category.name, 0.65 ] } ] } }
+
+    categorize([ material.id, small.id ])
+
+    assert_equal category, material.reload.category
+    assert_equal [ "Needs review" ], material.tags.map(&:name)
+    assert_nil small.reload.category
+    assert_empty small.tags
+    assert_includes @account.transactions.reload.enrichable(:category_id), small
+  end
+
   test "applies an answer at or above the confidence threshold" do
     @family.update!(categorization_confidence_threshold: 0.7)
     txn = create_transaction(account: @account, name: "Blue Bottle Coffee").transaction
@@ -626,6 +644,23 @@ class Family::AutoCategorizerTest < ActiveSupport::TestCase
 
     assert_equal [ "Needs review" ], removed.reload.tags.map(&:name)
     assert_equal [ "Trip" ], locked.reload.tags.map(&:name)
+  end
+
+  # data-ingest spec #ext-business: a removal outlives a later run that adds another tag.
+  test "a Needs review tag the user removed stays off after a later run adds Business" do
+    txn = create_transaction(account: @account, name: "CONFERENCE", amount: 1500).transaction
+    answers = [ false, true, true ]
+    stub_ai(:categorize) { { categorizations: [ { transaction_id: txn.id, category_name: nil, business: answers.shift } ] } }
+
+    run_rule_categorization([ txn ])
+    assert_equal [ "Needs review" ], txn.reload.tags.map(&:name)
+
+    txn.update!(tag_ids: [])
+    run_rule_categorization([ txn ])
+    assert_equal [ "Business" ], txn.reload.tags.map(&:name)
+
+    run_rule_categorization([ txn ])
+    assert_equal [ "Business" ], txn.reload.tags.map(&:name)
   end
 
   private

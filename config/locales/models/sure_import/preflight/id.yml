@@ -2,6 +2,7 @@
 id:
   sure_import:
     preflight:
+      in_chunk: "Bagian %{chunk}: %{message}"
       missing_reference: "Baris %{line} %{type} merujuk ke %{field} %{value} yang tidak ada."
       skipped_missing_reference: "Baris %{line} %{type} merujuk ke %{field} %{value} yang tidak ada. Baris ini akan dilewati saat impor."
       skipped_missing_merchant_reference: "Baris %{line} %{type} merujuk ke merchant (%{value}) yang tidak disertakan dalam ekspor ini. Ini dapat terjadi pada ekspor yang dibuat sebelum merchant yang ditetapkan penyedia ditambahkan ke ekspor Sure. Data akan diimpor tanpa merchant tersebut."

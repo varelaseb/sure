@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 class Api::V1::ImportSessionsController < Api::V1::BaseController
-  before_action :ensure_read_scope, only: [ :show ]
+  before_action :ensure_read_scope, only: [ :show, :preflight ]
   before_action :ensure_write_scope, only: [ :create, :create_chunk, :publish ]
   # Import sessions only carry Sure imports, which write family configuration.
   before_action :reject_guest_writes!, only: [ :create, :create_chunk, :publish ]
-  before_action :set_import_session, only: [ :show, :create_chunk, :publish ]
+  before_action :set_import_session, only: [ :show, :create_chunk, :preflight, :publish ]
 
   def create
     @import_session = ImportSession.create_or_find_for!(
@@ -54,6 +54,23 @@ class Api::V1::ImportSessionsController < Api::V1::BaseController
       :unprocessable_entity,
       errors: e.record.errors.full_messages
     )
+  end
+
+  # The session's dry run: counts what publish would create and names each
+  # invalid record, importing nothing.
+  def preflight
+    result = @import_session.preflight
+
+    render json: {
+      data: {
+        id: @import_session.id,
+        valid: result.valid?,
+        stats: result.stats,
+        errors: result.errors,
+        # The OpenAPI contract documents preflight warnings as strings.
+        warnings: result.warnings.map { |warning| warning[:message] }
+      }
+    }
   end
 
   def publish

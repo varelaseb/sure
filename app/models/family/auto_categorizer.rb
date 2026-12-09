@@ -72,10 +72,13 @@ class Family::AutoCategorizer
         next if decision[:category_name] && !live_category_ids.include?(category_id)
 
         was_modified = false
+        below_threshold = category_id && withhold?(decision, result.route_for(transaction.id))
+        material = material?(transaction.entry)
         # Withheld rather than applied: the transaction is left unlocked and still enrichable, so a
         # later run (or a better model) can try again. Applying a coin-flip guess and locking it
         # would be worse than leaving it blank, because the lock stops anything else correcting it.
-        held = category_id && withhold?(decision, result.route_for(transaction.id))
+        # A material one keeps its best guess instead, as its Needs review tag puts it before the user.
+        held = below_threshold && !material
         if held
           withheld << { transaction_id: transaction.id, category_name: decision[:category_name], confidence: decision[:confidence] }
         elsif category_id
@@ -84,7 +87,7 @@ class Family::AutoCategorizer
           transaction.lock_attr!(:category_id)
         end
 
-        tagged = tag_judgement(transaction, decision, unsure: held || unsure?(decision))
+        tagged = tag_judgement(transaction, decision, review: material && (below_threshold || unsure?(decision)))
         modified_count += 1 if was_modified || tagged
       end
 
@@ -141,22 +144,25 @@ class Family::AutoCategorizer
       decision[:category_name].nil? || [ decision[:confidence], decision[:business_confidence] ].any? { !_1.nil? && _1.to_f < UNSURE_BELOW }
     end
 
-    # Adds the Business tag on a business judgement, and the Needs review tag on an unsure answer
-    # at a material amount. Never on tags the user owns: locked tags are left alone, and a tag
-    # this AI added before and someone has since removed is not added again. Returns whether the
-    # tags changed.
-    def tag_judgement(transaction, decision, unsure:)
+    # Adds the Business tag on a business judgement, and the Needs review tag on a materially
+    # ambiguous answer. Never on tags the user owns: locked tags are left alone, and a tag this AI
+    # added before and someone has since removed is not added again. The AI's tag_ids enrichment
+    # holds every tag it has added, never the user's, so a removal is remembered across runs.
+    # Returns whether the tags changed.
+    def tag_judgement(transaction, decision, review:)
       wanted = []
       wanted << BUSINESS_TAG if decision[:business]
-      wanted << REVIEW_TAG if unsure && material?(transaction.entry)
+      wanted << REVIEW_TAG if review
       return false if wanted.empty? || transaction.locked?(:tag_ids)
 
       current = transaction.tag_ids
-      removed = Array(transaction.data_enrichments.find { _1.source == "ai" && _1.attribute_name == "tag_ids" }&.value) - current
-      added = wanted.map { family_tag(_1).id } - current - removed
+      ai_added = Array(transaction.data_enrichments.find { _1.source == "ai" && _1.attribute_name == "tag_ids" }&.value)
+      added = wanted.map { family_tag(_1).id } - current - (ai_added - current)
       return false if added.empty?
+      return false unless transaction.enrich_attribute(:tag_ids, current + added, source: "ai")
 
-      transaction.enrich_attribute(:tag_ids, current + added, source: "ai")
+      transaction.data_enrichments.find_by!(source: "ai", attribute_name: "tag_ids").update!(value: ai_added | added)
+      true
     end
 
     def material?(entry)

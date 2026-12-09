@@ -4,6 +4,8 @@ require "test_helper"
 # brought in through an import session: the collection file, then two monthly
 # card extracts that overlap on one transaction (docs/specs/data-ingest.spec.html).
 class ImportSession::CollectionTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   CHUNKS = %w[collection.ndjson card_2026_10.ndjson card_2026_11.ndjson].freeze
   # The invalid record references an account the first chunk sends.
   CHUNKS_WITH_INVALID_RECORD = %w[collection.ndjson invalid_record.ndjson card_2026_11.ndjson].freeze
@@ -136,6 +138,29 @@ class ImportSession::CollectionTest < ActiveSupport::TestCase
     assert_equal transfer, inflow.transfer
     assert_equal [ chequing, ahorros ], [ transfer.from_account, transfer.to_account ]
     assert_equal [ "funds_movement", "funds_movement" ], [ outflow.reload.kind, inflow.reload.kind ]
+  end
+
+  # data-ingest spec #ext-business, on the collection's plainly business line.
+  test "AI categorization tags the collection's coworking charge Business" do
+    publish_collection
+    clear_enqueued_jobs
+    office = @family.categories.create!(name: "Office")
+    checking = @family.accounts.find_by!(name: "Harbor Test Checking")
+    coworking = checking.entries.find_by!(external_id: "Transaction:tx-usd-2").entryable
+    use_ai_routes
+    requests = stub_ai(:categorize) do |request|
+      ids = request.schema.dig(:properties, :categorizations, :items, :properties, :transaction_id, :enum)
+      { categorizations: ids.map do |id|
+        { transaction_id: id, category_name: office.name, confidence: 0.9, business: id == coworking.id, business_confidence: 0.9 }
+      end }
+    end
+
+    @family.auto_categorize_transactions_later(@family.transactions)
+    ActiveJob::Base.execute(enqueued_jobs.shift.stringify_keys) until enqueued_jobs.empty?
+
+    assert requests.any? { _1.input.to_s.include?(%("account":"Harbor Test Checking")) }
+    business = @family.tags.find_by!(name: "Business")
+    assert_equal [ coworking ], business.transactions.to_a
   end
 
   private
