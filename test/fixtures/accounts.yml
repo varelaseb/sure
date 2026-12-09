@@ -70,6 +70,16 @@ loan:
   accountable: one
   status: active
 
+line_of_credit:
+  family: dylan_family
+  owner: family_admin
+  name: Home Equity Line
+  balance: 20000
+  currency: USD
+  accountable_type: Loan
+  accountable: line_of_credit
+  status: active
+
 property:
   family: dylan_family
   owner: family_admin

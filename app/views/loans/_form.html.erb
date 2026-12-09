@@ -18,7 +18,9 @@
         <%= loan_form.money_field :available_credit,
                                  label: t("loans.form.available_credit"),
                                  placeholder: t("loans.form.available_credit_placeholder"),
-                                 default_currency: Current.family.currency %>
+                                 currency_value_override: account.currency,
+                                 default_currency: Current.family.currency,
+                                 min: 0 %>
       </div>
     <% end %>
 
