@@ -21,9 +21,13 @@ class Ai::Judgements::CategorizeTransaction < Ai::Judgement
     @transactions, @categories = transactions, categories
   end
 
+  # Business against personal is judged knowing the account, so it's asked only when every
+  # transaction carries one (Family::AutoCategorizer's do; an eval's don't).
   def questions
-    { category: { type: :choice, instructions: INSTRUCTIONS, options: },
-      business: { type: :choice, instructions: BUSINESS_INSTRUCTIONS, options: BUSINESS_OPTIONS } }
+    category = { category: { type: :choice, instructions: INSTRUCTIONS, options: } }
+    return category unless @transactions.all? { _1[:account] }
+
+    category.merge(business: { type: :choice, instructions: BUSINESS_INSTRUCTIONS, options: BUSINESS_OPTIONS })
   end
 
   def states = @transactions.to_h { [ _1[:id].to_s, state_for(_1) ] }

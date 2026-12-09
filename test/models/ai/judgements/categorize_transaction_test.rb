@@ -35,6 +35,7 @@ class Ai::Judgements::CategorizeTransactionTest < ActiveSupport::TestCase
     assert_equal Ai::Judgements::CategorizeTransaction::INSTRUCTIONS, question[:instructions]
     assert_equal({ "Food" => "Food", "Coffee Shops" => "Subcategory of Food", "Salary" => "Salary",
                    "__uncategorized__" => "No listed category is a reasonable fit" }, question[:options])
+    assert_equal [ :category ], request.questions.keys, "business is judged only knowing the account"
   end
 
   test "a decimal amount is sent as a number" do
