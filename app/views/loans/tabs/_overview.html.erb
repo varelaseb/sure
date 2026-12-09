@@ -6,11 +6,9 @@
 <% today = as_of %>
 <% interest_settings = account.loan.interest_settings? %>
 
-<%# Prototype directions: the Interest settings live in the loan's edit form,
-    or, with interest_direction=card, on this card with its own edit. %>
+<%# A loan with interest settings states its rate in the Interest summary. %>
 <% if interest_settings %>
-  <%= render "debt_interest/summary", account: account, as_of: today,
-             edit_href: (edit_account_debt_interest_path(account) if params[:interest_direction] == "card") %>
+  <%= render "debt_interest/summary", account: account, as_of: today %>
 <% end %>
 
 <div class="grid grid-cols-3 gap-2">

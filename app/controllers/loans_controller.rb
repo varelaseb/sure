@@ -5,7 +5,7 @@ class LoansController < ApplicationController
     :id, :subtype, :rate_type, :interest_rate, :term_months, :initial_balance, :start_date,
     :down_payment, :insurance_rate, :insurance_rate_type, :day_count_convention,
     :principal_only_transfers, :rate_schedule_snapshot,
-    :interest_rule, :interest_day, :interest_added_by_sure,
+    :rate_stated_as, :interest_day, :interest_paid,
     { rate_changes: [ :effective_date, :rate ] }
   )
 

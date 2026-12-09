@@ -1,55 +1,37 @@
-<%# locals: (form:, rate_label:, rate_placeholder:, rate_step:, show_title: true) %>
+<%# locals: (form:, rate_placeholder:, rate_step:) %>
 <%# A loan's or card's Interest settings, nested in its accountable fields.
-    The fixed rate is the debt's own yearly rate column (a loan's interest
-    rate, a card's APR). %>
+    The yearly rate is the debt's own rate column (a loan's interest rate, a
+    card's APR). %>
 <% debt = form.object %>
-<% rule = debt.interest_rule.to_s %>
-<% usury = ColombiaUsuryRate.for(Date.current) %>
 
-<fieldset class="space-y-2" data-controller="debt-interest-rule" data-testid="debt-interest-fields">
-  <legend class="<%= show_title ? "text-sm font-medium text-primary mb-2" : "sr-only" %>"><%= t("debt_interest.fields.title") %></legend>
+<fieldset class="space-y-2" data-testid="debt-interest-fields">
+  <legend class="text-sm font-medium text-primary mb-2"><%= t("debt_interest.fields.title") %></legend>
 
-  <div class="flex items-start gap-2">
+  <div class="flex items-start gap-2" data-testid="interest-rate-rule">
     <div class="flex-1 min-w-0">
-      <%= form.select :interest_rule,
-                      [ [ t("debt_interest.rules.fixed"), "fixed" ], [ t("debt_interest.rules.colombia_usury"), "colombia_usury" ] ],
-                      { label: t("debt_interest.fields.rate"), include_blank: t("debt_interest.fields.no_rate") },
-                      { data: { debt_interest_rule_target: "rule", action: "debt-interest-rule#toggle", testid: "interest-rate-rule" } } %>
-    </div>
-
-    <div class="w-32 shrink-0" data-debt-interest-rule-target="fixed" data-testid="interest-fixed-rate" <%= "hidden" unless rule == "fixed" %>>
-      <%= form.number_field debt.class.fixed_yearly_rate_attribute,
-                            label: rate_label,
+      <%= form.number_field debt.class.yearly_rate_attribute,
+                            label: t("debt_interest.fields.yearly_rate"),
                             placeholder: rate_placeholder,
                             min: 0,
-                            step: rate_step,
-                            disabled: rule != "fixed" %>
+                            step: rate_step %>
+    </div>
+
+    <div class="flex-1 min-w-0">
+      <%= form.select :rate_stated_as,
+                      DebtInterest::RATE_STATED_AS.map { |basis| [ t("debt_interest.stated_as.#{basis}"), basis ] },
+                      { label: t("debt_interest.fields.stated_as") } %>
     </div>
   </div>
 
-  <p class="text-xs text-secondary" data-debt-interest-rule-target="usury" data-testid="interest-usury-rate" <%= "hidden" unless rule == "colombia_usury" %>>
-    <% if usury %>
-      <%= t("debt_interest.fields.usury_rate", month: l(usury.month, format: "%B %Y"), rate: number_to_percentage(usury.effective_yearly_rate, precision: 2)) %>
-    <% else %>
-      <%= t("debt_interest.fields.usury_rate_pending") %>
-    <% end %>
-  </p>
+  <div data-testid="interest-day">
+    <%= form.select :interest_day,
+                    options_for_select(credit_card_day_of_month_options, debt.interest_day),
+                    { include_blank: true, label: t("debt_interest.fields.interest_day") } %>
+  </div>
 
-  <div class="space-y-2" data-debt-interest-rule-target="schedule" <%= "hidden" if rule.blank? %>>
-    <div data-testid="interest-day">
-      <%= form.select :interest_day,
-                      options_for_select(credit_card_day_of_month_options, debt.interest_day),
-                      { include_blank: true, label: t("debt_interest.fields.interest_day") },
-                      { disabled: rule.blank? } %>
-    </div>
-
-    <div class="flex items-center justify-between gap-4" data-testid="interest-added-by-sure">
-      <div class="space-y-1">
-        <p class="text-sm" id="<%= form.field_id(:interest_added_by_sure, :label) %>"><%= t("debt_interest.fields.added_by_sure") %></p>
-        <p class="text-secondary text-xs"><%= t("debt_interest.fields.added_by_sure_hint") %></p>
-      </div>
-      <%= form.toggle :interest_added_by_sure,
-                      "aria-labelledby": form.field_id(:interest_added_by_sure, :label) %>
-    </div>
+  <div data-testid="interest-added-by-sure">
+    <%= form.select :interest_paid,
+                    DebtInterest::INTEREST_PAID.map { |way| [ t("debt_interest.paid.#{way}"), way ] },
+                    { include_blank: true, label: t("debt_interest.fields.paid") } %>
   </div>
 </fieldset>

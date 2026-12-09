@@ -1,35 +1,26 @@
-<%# locals: (account:, as_of:, edit_href: nil) %>
-<%# A debt's rate, its next interest day, and the interest that day would add. %>
+<%# locals: (account:, as_of:) %>
+<%# A debt's rate, how its interest is paid, its next interest day, and the
+    interest that day comes to on what it owes now. %>
 <% debt = account.accountable %>
 <% next_date = debt.next_interest_date(as_of: as_of) %>
-<% rate = debt.interest_rate_on(next_date) %>
+<% yearly_rate = debt.yearly_rate_on(next_date) %>
 
 <%= render DS::Card.new(class: "gap-3 mb-2", data: { testid: "interest-summary" }) do %>
-  <div class="flex items-center justify-between gap-2">
-    <h3 class="text-sm font-medium text-primary"><%= t("debt_interest.summary.title") %></h3>
-    <% if edit_href %>
-      <%= render DS::Link.new(text: t("debt_interest.summary.edit"), variant: "ghost", size: :sm, icon: "pencil",
-                              href: edit_href, frame: :modal, data: { testid: "interest-summary-edit" }) %>
-    <% end %>
-  </div>
+  <h3 class="text-sm font-medium text-primary"><%= t("debt_interest.summary.title") %></h3>
 
   <dl class="space-y-2">
-    <%= render DS::DetailRow.new(label: t("debt_interest.summary.rate"), align: :baseline, data: { testid: "interest-summary-rate" }) do |row| %>
-      <% row.with_value do %>
-        <% if rate.usury_month %>
-          <%= t("debt_interest.summary.usury_rate", month: l(rate.usury_month, format: "%B %Y"),
-                                                     rate: number_to_percentage(rate.yearly_rate, precision: 2)) %>
-        <% else %>
-          <%= t("debt_interest.summary.fixed_rate", rate: number_to_percentage(rate.yearly_rate, precision: 2)) %>
-        <% end %>
-      <% end %>
-    <% end %>
+    <%= render DS::DetailRow.new(label: t("debt_interest.summary.rate"), align: :baseline,
+                                 value: t("debt_interest.summary.rate_#{debt.rate_stated_as}", rate: number_to_percentage(yearly_rate, precision: 2, strip_insignificant_zeros: true)),
+                                 data: { testid: "interest-summary-rate" }) %>
+
+    <%= render DS::DetailRow.new(label: t("debt_interest.summary.paid"), align: :baseline,
+                                 value: t("debt_interest.paid.#{debt.interest_paid}"), data: { testid: "interest-summary-paid" }) %>
 
     <%= render DS::DetailRow.new(label: t("debt_interest.summary.next_interest_day"), align: :baseline,
                                  value: l(next_date, format: :long), data: { testid: "interest-summary-next-day" }) %>
 
-    <%= render DS::DetailRow.new(label: debt.interest_added_by_sure? ? t("debt_interest.summary.added_by_sure") : t("debt_interest.summary.estimated"),
-                                 align: :baseline, value: format_money(debt.interest_on(next_date)),
+    <%= render DS::DetailRow.new(label: t("debt_interest.summary.amount.#{debt.interest_paid}"), align: :baseline,
+                                 value: format_money(debt.monthly_interest(account.balance_money, yearly_rate)),
                                  value_class: "privacy-sensitive font-medium", data: { testid: "interest-summary-amount" }) %>
   </dl>
 <% end %>

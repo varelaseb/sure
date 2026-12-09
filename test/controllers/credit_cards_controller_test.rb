@@ -565,6 +565,30 @@ class CreditCardsControllerTest < ActionDispatch::IntegrationTest
     assert_nil sophtron_account.reload.balance_sign_override
   end
 
+  test "the edit form saves the card's interest settings and its overview shows the estimated interest" do
+    get edit_credit_card_path(@account)
+    assert_response :success
+    assert_select "[data-testid=debt-interest-fields] input[name='account[accountable_attributes][apr]']"
+
+    assert_no_difference -> { @account.entries.count } do
+      patch credit_card_path(@account), params: { account: { accountable_attributes: {
+        id: @account.accountable_id, apr: "29.27", rate_stated_as: "ea", interest_day: "5", interest_paid: "bank"
+      } } }
+    end
+
+    assert_redirected_to @account
+    card = @account.reload.credit_card
+    assert_equal [ BigDecimal("29.27"), "ea", 5, "bank" ], [ card.apr, card.rate_stated_as, card.interest_day, card.interest_paid ]
+
+    get account_url(@account, tab: "overview")
+
+    assert_response :success
+    assert_select "[data-testid=interest-summary-rate]", text: /29\.27% EA/
+    assert_select "[data-testid=interest-summary-amount]",
+                  text: /#{Regexp.escape(ApplicationController.helpers.format_money(card.monthly_interest(@account.balance_money)))}/
+    assert_match I18n.t("debt_interest.summary.amount.bank"), response.body
+  end
+
   private
     def create_linked_enable_banking_account
       enable_banking_item = EnableBankingItem.create!(
