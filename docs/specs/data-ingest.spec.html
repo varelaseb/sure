@@ -118,7 +118,7 @@ A transaction it judges business gets the family's Business tag, which the famil
 A tag the user set or removed is kept.</p>
 <h3 data-anchor="ext-review">AI tags material ambiguities</h3>
 <p data-anchor="ext-review-rule">A transaction is materially ambiguous when its amount is material for its currency and the AI is unsure of its category or of business against personal.
-Such a transaction gets the family's Needs review tag and keeps the AI's best guess; an unsure one under the material amount gets its best guess and no tag.
+Such a transaction gets the family's Needs review tag and keeps the AI's best guess; an unsure one under the material amount gets no tag, and gets its best guess unless the family's categorization confidence threshold withholds it, as that threshold already does for every AI categorization.
 Nothing stops or waits on the review: the import is complete before any review.
 The user reviews by filtering transactions by the Needs review tag and removes the tag once settled.</p>
 </section>
