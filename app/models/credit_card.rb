@@ -1,5 +1,8 @@
 class CreditCard < ApplicationRecord
   include Accountable
+  include DebtInterest
+
+  fixed_yearly_rate_from :apr
 
   DEFAULT_SUBTYPE = "credit_card"
 
