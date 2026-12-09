@@ -160,7 +160,12 @@ class ImportSession < ApplicationRecord
     chunk_needs_finalization = false
 
     chunk = with_lock do
-      raise ConflictError, "cannot add chunks after publishing starts" unless pending? || failed?
+      unless pending? || failed?
+        stored = stored_chunk_matching(sequence: sequence, client_chunk_id: normalized_client_chunk_id, checksum: checksum)
+        raise ConflictError, "cannot add chunks after publishing starts" unless stored
+
+        next stored
+      end
 
       existing = existing_chunk_for!(
         sequence: sequence,
@@ -264,8 +269,10 @@ class ImportSession < ApplicationRecord
 
     Rails.logger.info("ImportSession publish started import_session_id=#{id}")
 
-    # Loaded once, so the link pass below reuses each chunk's downloaded file.
+    # Loaded once, so the preflight, the imports and the link pass below share
+    # each chunk's downloaded file.
     chunks = imports.ordered_by_sequence.to_a
+    validate_preflight!(chunks)
     chunks.each do |import|
       process_chunk!(import)
     end
@@ -284,6 +291,15 @@ class ImportSession < ApplicationRecord
       summary: aggregate_chunk_summaries
     )
     Rails.logger.error("ImportSession publish failed import_session_id=#{id} exception=#{error.class}")
+  end
+
+  # The session's dry run: every chunk checked as one import, so a chunk may
+  # reference a record an earlier or later chunk sends.
+  def preflight(chunks = imports.ordered_by_sequence.to_a)
+    SureImport::Preflight.new(
+      family: family,
+      chunks: chunks.map { |chunk| [ chunk.sequence, chunk.ndjson_blob_string ] }
+    ).call
   end
 
   def aggregate_chunk_summaries
@@ -306,6 +322,15 @@ class ImportSession < ApplicationRecord
       end
     end
 
+    # Any invalid record fails the session before a chunk imports, so nothing
+    # of it is imported.
+    def validate_preflight!(chunks)
+      result = preflight(chunks)
+      return if result.valid?
+
+      raise SureImport::PreflightError.new(result.error_message, errors: result.errors)
+    end
+
     def enqueue_family_sync
       family.sync_later
     rescue => error
@@ -313,6 +338,17 @@ class ImportSession < ApplicationRecord
       Rails.logger.error(
         "ImportSession family sync enqueue failed import_session_id=#{id} exception=#{error.class}"
       )
+    end
+
+    # A re-run of a session that is already publishing or published sends its
+    # chunks again. Each one already stored is answered with that chunk, left
+    # untouched, so the re-run goes on to publish, which imports nothing twice.
+    def stored_chunk_matching(sequence:, client_chunk_id:, checksum:)
+      chunk = imports.find_by(sequence: sequence)
+      return unless chunk&.checksum == checksum
+      return if client_chunk_id.present? && chunk.client_chunk_id.present? && chunk.client_chunk_id != client_chunk_id
+
+      chunk
     end
 
     def existing_chunk_for!(sequence:, client_chunk_id:, checksum:)

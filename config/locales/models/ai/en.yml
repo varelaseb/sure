@@ -20,6 +20,7 @@ en:
       embed: Documents
       extract_pdf: PDF import
     sends:
+      account_names: The names and types of your accounts
       bill_configuration: The bill's current settings
       category_names: Your category names
       chat_messages: Your chat messages

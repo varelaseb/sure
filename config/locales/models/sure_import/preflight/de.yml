@@ -2,6 +2,7 @@
 de:
   sure_import:
     preflight:
+      in_chunk: "Teil %{chunk}: %{message}"
       missing_reference: 'Zeile %{line}: %{type} verweist über %{field}=%{value} auf einen nicht vorhandenen Datensatz.'
       skipped_missing_reference: 'Zeile %{line}: %{type} verweist über %{field}=%{value} auf einen nicht vorhandenen Datensatz. Der Datensatz in dieser Zeile wird beim Import übersprungen.'
       skipped_missing_merchant_reference: "Zeile %{line}: %{type} verweist auf einen Händler (%{value}), der nicht in diesem Export enthalten ist. Das kann bei Exporten vorkommen, die erstellt wurden, bevor Sure-Exporte vom Anbieter zugewiesene Händler enthielten. Der Datensatz wird ohne diesen Händler importiert."

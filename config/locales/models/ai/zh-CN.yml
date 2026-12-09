@@ -20,6 +20,7 @@ zh-CN:
       embed: 文档
       extract_pdf: PDF 导入
     sends:
+      account_names: 您账户的名称和类型
       bill_configuration: 该账单的当前设置
       category_names: 您的分类名称
       chat_messages: 您的聊天消息

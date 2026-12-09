@@ -333,6 +333,67 @@ RSpec.describe 'API V1 Import Sessions', type: :request do
     end
   end
 
+  path '/api/v1/import_sessions/{id}/preflight' do
+    parameter name: :id, in: :path, type: :string, required: true, description: 'Import session ID'
+
+    let(:import_session) { family.import_sessions.create!(expected_chunks: 2) }
+    let(:id) { import_session.id }
+
+    post 'Preflight import session' do
+      description 'Dry run the uploaded chunks as one import: count each kind of record publish would create and name each invalid record. Imports nothing.'
+      tags 'Import Sessions'
+      security [ { apiKeyAuth: [] } ]
+      produces 'application/json'
+
+      response '200', 'import session preflight completed' do
+        schema '$ref' => '#/components/schemas/ImportSessionPreflightResponse'
+
+        before do
+          import_session.attach_chunk!(
+            sequence: 1,
+            client_chunk_id: 'docs-entities',
+            content: entity_ndjson,
+            filename: 'entities.ndjson',
+            content_type: 'application/x-ndjson'
+          )
+          import_session.attach_chunk!(
+            sequence: 2,
+            client_chunk_id: 'docs-transactions',
+            content: transaction_ndjson,
+            filename: 'transactions.ndjson',
+            content_type: 'application/x-ndjson'
+          )
+        end
+
+        run_test!
+      end
+
+      response '401', 'unauthorized' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+
+        let(:'X-Api-Key') { nil }
+
+        run_test!
+      end
+
+      response '403', 'insufficient scope' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+
+        let(:'X-Api-Key') { api_key_without_read_scope.plain_key }
+
+        run_test!
+      end
+
+      response '404', 'import session not found' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+
+        let(:id) { SecureRandom.uuid }
+
+        run_test!
+      end
+    end
+  end
+
   path '/api/v1/import_sessions/{id}/publish' do
     parameter name: :id, in: :path, type: :string, required: true, description: 'Import session ID'
 

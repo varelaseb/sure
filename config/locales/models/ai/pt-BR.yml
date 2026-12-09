@@ -20,6 +20,7 @@ pt-BR:
       embed: Documentos
       extract_pdf: Importação de PDF
     sends:
+      account_names: Os nomes e tipos das suas contas
       bill_configuration: As configurações atuais da conta a pagar
       category_names: Os nomes das suas categorias
       chat_messages: Suas mensagens no chat

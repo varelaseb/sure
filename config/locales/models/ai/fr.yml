@@ -18,6 +18,7 @@ fr:
       embed: Documents
       extract_pdf: Import PDF
     sends:
+      account_names: Les noms et types de vos comptes
       bill_configuration: Les paramètres actuels de la facture
       category_names: Les noms de vos catégories
       chat_messages: Vos messages de discussion

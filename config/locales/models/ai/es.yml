@@ -18,6 +18,7 @@ es:
       embed: Documentos
       extract_pdf: Importación de PDF
     sends:
+      account_names: Los nombres y tipos de tus cuentas
       bill_configuration: La configuración actual del recibo
       category_names: Los nombres de tus categorías
       chat_messages: Tus mensajes del chat

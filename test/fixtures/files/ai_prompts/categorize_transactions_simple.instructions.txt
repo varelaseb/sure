@@ -7,6 +7,8 @@ CRITICAL RULES:
 4. Match income transactions to income categories only
 5. Return "null" if the description is generic/ambiguous (e.g., "POS DEBIT", "ACH WITHDRAWAL", "CHECK #1234")
 6. Prefer MORE SPECIFIC subcategories over general parent categories when available
+7. Give confidence from 0 to 1 for the category (0 when it is "null")
+8. Set business to true for business spending or income, false for personal, weighing the account; give business_confidence from 0 to 1
 
 CATEGORY HIERARCHY NOTES:
 - Use "Restaurants" for sit-down restaurants, "Fast Food" for quick service chains
@@ -16,4 +18,4 @@ CATEGORY HIERARCHY NOTES:
 - For income: use "Salary" for payroll/employer deposits, "Income" for generic income sources
 
 Output JSON format only (no markdown, no explanation):
-{"categorizations": [{"transaction_id": "...", "category_name": "..."}]}
+{"categorizations": [{"transaction_id": "...", "category_name": "...", "confidence": 0.9, "business": false, "business_confidence": 0.9}]}

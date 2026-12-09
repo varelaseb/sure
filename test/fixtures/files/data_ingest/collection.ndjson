@@ -1,0 +1,37 @@
+{"type":"Account","data":{"id":"acct-cad-chq","name":"Maple Test Chequing","balance":"4350.00","currency":"CAD","accountable_type":"Depository","accountable":{"subtype":"checking"}}}
+{"type":"Account","data":{"id":"acct-cop-sav","name":"Andes Test Ahorros","balance":"5200000.00","currency":"COP","accountable_type":"Depository","accountable":{"subtype":"savings"}}}
+{"type":"Account","data":{"id":"acct-usd-chk","name":"Harbor Test Checking","balance":"2750.00","currency":"USD","accountable_type":"Depository","accountable":{"subtype":"checking"}}}
+{"type":"Account","data":{"id":"acct-cad-card","name":"Maple Test Visa","balance":"640.00","currency":"CAD","accountable_type":"CreditCard","accountable":{}}}
+{"type":"Account","data":{"id":"acct-usd-loan","name":"Harbor Test Car Loan","balance":"12000.00","currency":"USD","accountable_type":"Loan","accountable":{}}}
+{"type":"Account","data":{"id":"acct-cad-tax","name":"Test Revenue Agency Balance Owing","balance":"1800.00","currency":"CAD","accountable_type":"OtherLiability","accountable":{}}}
+{"type":"Account","data":{"id":"acct-usd-recv","name":"Loan to Sam Example","balance":"1500.00","currency":"USD","accountable_type":"OtherAsset","accountable":{}}}
+{"type":"Valuation","data":{"id":"val-cad-chq-open","account_id":"acct-cad-chq","date":"2026-09-30","amount":"2450.00","currency":"CAD","name":"Opening balance","kind":"opening_anchor"}}
+{"type":"Valuation","data":{"id":"val-cop-sav-open","account_id":"acct-cop-sav","date":"2026-09-30","amount":"3750000.00","currency":"COP","name":"Opening balance","kind":"opening_anchor"}}
+{"type":"Valuation","data":{"id":"val-usd-chk-open","account_id":"acct-usd-chk","date":"2026-09-30","amount":"1400.00","currency":"USD","name":"Opening balance","kind":"opening_anchor"}}
+{"type":"Valuation","data":{"id":"val-cad-card-open","account_id":"acct-cad-card","date":"2026-09-30","amount":"350.00","currency":"CAD","name":"Opening balance","kind":"opening_anchor"}}
+{"type":"Valuation","data":{"id":"val-usd-loan-open","account_id":"acct-usd-loan","date":"2026-09-30","amount":"12000.00","currency":"USD","name":"Opening balance","kind":"opening_anchor"}}
+{"type":"Valuation","data":{"id":"val-cad-tax-open","account_id":"acct-cad-tax","date":"2026-09-30","amount":"1800.00","currency":"CAD","name":"Opening balance","kind":"opening_anchor"}}
+{"type":"Valuation","data":{"id":"val-usd-recv-open","account_id":"acct-usd-recv","date":"2026-09-30","amount":"1500.00","currency":"USD","name":"Opening balance","kind":"opening_anchor"}}
+{"type":"Valuation","data":{"id":"val-cad-chq-current","account_id":"acct-cad-chq","date":"2026-11-30","amount":"4350.00","currency":"CAD","name":"Collected balance","kind":"reconciliation"}}
+{"type":"Valuation","data":{"id":"val-cop-sav-current","account_id":"acct-cop-sav","date":"2026-11-30","amount":"5200000.00","currency":"COP","name":"Collected balance","kind":"reconciliation"}}
+{"type":"Valuation","data":{"id":"val-usd-chk-current","account_id":"acct-usd-chk","date":"2026-11-30","amount":"2750.00","currency":"USD","name":"Collected balance","kind":"reconciliation"}}
+{"type":"Valuation","data":{"id":"val-cad-card-current","account_id":"acct-cad-card","date":"2026-11-30","amount":"640.00","currency":"CAD","name":"Collected balance","kind":"reconciliation"}}
+{"type":"Balance","data":{"account_id":"acct-cad-chq","date":"2026-11-30","balance":"4350.00","currency":"CAD","cash_balance":"4350.00","start_cash_balance":"4350.00"}}
+{"type":"Balance","data":{"account_id":"acct-cop-sav","date":"2026-11-30","balance":"5200000.00","currency":"COP","cash_balance":"5200000.00","start_cash_balance":"5200000.00"}}
+{"type":"Balance","data":{"account_id":"acct-usd-chk","date":"2026-11-30","balance":"2750.00","currency":"USD","cash_balance":"2750.00","start_cash_balance":"2750.00"}}
+{"type":"Balance","data":{"account_id":"acct-cad-card","date":"2026-11-30","balance":"640.00","currency":"CAD","cash_balance":"640.00","start_cash_balance":"640.00"}}
+{"type":"RecurringTransaction","data":{"id":"rec-payroll","account_id":"acct-cad-chq","name":"Payroll Northwind Test Co","amount":"-3000.00","currency":"CAD","expected_day_of_month":1,"last_occurrence_date":"2026-11-01","next_expected_date":"2026-12-01","status":"active"}}
+{"type":"RecurringTransaction","data":{"id":"rec-retainer","account_id":"acct-usd-chk","name":"Retainer Fable Test Studio","amount":"-2000.00","currency":"USD","expected_day_of_month":3,"last_occurrence_date":"2026-10-03","next_expected_date":"2026-11-03","status":"active"}}
+{"type":"RecurringTransaction","data":{"id":"rec-rent","account_id":"acct-cad-chq","name":"Rent Test Property","amount":"1800.00","currency":"CAD","expected_day_of_month":5,"last_occurrence_date":"2026-11-05","next_expected_date":"2026-12-05","status":"active"}}
+{"type":"RecurringTransaction","data":{"id":"rec-car-loan","account_id":"acct-usd-chk","name":"Harbor Test Car Loan payment","amount":"400.00","currency":"USD","expected_day_of_month":28,"last_occurrence_date":"2026-10-28","next_expected_date":"2026-11-28","status":"active"}}
+{"type":"RecurringTransaction","data":{"id":"rec-tax-instalment","account_id":"acct-cad-chq","name":"Test Revenue Agency instalment","amount":"450.00","currency":"CAD","expected_day_of_month":15,"last_occurrence_date":"2026-09-15","next_expected_date":"2026-12-15","status":"active"}}
+{"type":"Transaction","data":{"id":"tx-cad-1","account_id":"acct-cad-chq","date":"2026-10-01","amount":"-3000.00","currency":"CAD","name":"Payroll Northwind Test Co"}}
+{"type":"Transaction","data":{"id":"tx-cad-2","account_id":"acct-cad-chq","date":"2026-10-05","amount":"1800.00","currency":"CAD","name":"Rent Test Property"}}
+{"type":"Transaction","data":{"id":"tx-cad-to-cop","account_id":"acct-cad-chq","date":"2026-10-15","amount":"500.00","currency":"CAD","name":"Transfer to Andes Test Ahorros"}}
+{"type":"Transaction","data":{"id":"tx-cad-3","account_id":"acct-cad-chq","date":"2026-11-01","amount":"-3000.00","currency":"CAD","name":"Payroll Northwind Test Co"}}
+{"type":"Transaction","data":{"id":"tx-cad-4","account_id":"acct-cad-chq","date":"2026-11-05","amount":"1800.00","currency":"CAD","name":"Rent Test Property"}}
+{"type":"Transaction","data":{"id":"tx-cop-from-cad","account_id":"acct-cop-sav","date":"2026-10-16","amount":"-1450000.00","currency":"COP","name":"Transfer from Maple Test Chequing"}}
+{"type":"Transaction","data":{"id":"tx-usd-1","account_id":"acct-usd-chk","date":"2026-10-03","amount":"-2000.00","currency":"USD","name":"Retainer Fable Test Studio"}}
+{"type":"Transaction","data":{"id":"tx-usd-2","account_id":"acct-usd-chk","date":"2026-10-12","amount":"250.00","currency":"USD","name":"Desk Test Hub coworking"}}
+{"type":"Transaction","data":{"id":"tx-usd-3","account_id":"acct-usd-chk","date":"2026-10-28","amount":"400.00","currency":"USD","name":"Harbor Test Car Loan payment"}}
+{"type":"Transfer","data":{"id":"xfer-cad-cop","inflow_transaction_id":"tx-cop-from-cad","outflow_transaction_id":"tx-cad-to-cop","status":"confirmed"}}

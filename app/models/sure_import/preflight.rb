@@ -101,15 +101,25 @@ class SureImport::Preflight
     "BudgetCategory" => { budgets: %w[budget_id], categories: %w[category_id] }
   }.freeze
 
-  def initialize(family:, content:)
+  # An import session's chunks are checked together as `chunks:`, pairs of
+  # [sequence, content] in import order: a reference resolves against its own
+  # chunk or an earlier one, as those import first; a record a later chunk
+  # sends again is counted once; and each message names its chunk. Duplicate
+  # checks stay within one chunk, as a later chunk may send a record again to
+  # update it.
+  def initialize(family:, content: nil, chunks: nil)
     @family = family
-    @content = content.to_s
+    @chunks = chunks ? chunks.map { |sequence, chunk_content| [ sequence, chunk_content.to_s ] } : [ [ nil, content.to_s ] ]
     @errors = []
     @warnings = []
     @line_counts = Hash.new(0)
     @records = Hash.new { |hash, key| hash[key] = [] }
-    @source_ids = Hash.new { |hash, key| hash[key] = Set.new }
-    @source_id_locations = Hash.new { |hash, key| hash[key] = Hash.new { |ids, id| ids[id] = [] } }
+    @chunk_order = @chunks.each_with_index.to_h { |(sequence, _), order| [ sequence, order ] }
+    # Each source id, with the order of the first chunk that sends it.
+    @source_ids = Hash.new { |hash, key| hash[key] = {} }
+    @source_id_locations = Hash.new do |chunks_hash, chunk|
+      chunks_hash[chunk] = Hash.new { |hash, key| hash[key] = Hash.new { |ids, id| ids[id] = [] } }
+    end
     @rows_count = 0
     @valid_rows_count = 0
   end
@@ -143,57 +153,68 @@ class SureImport::Preflight
     attr_reader :family
 
     def parse_records
-      @content.each_line.with_index(1) do |line, line_number|
+      @chunks.each { |chunk, content| parse_chunk(chunk, content) }
+    end
+
+    def parse_chunk(chunk, content)
+      chunk_rows_count = 0
+      content.each_line.with_index(1) do |line, line_number|
         next if line.strip.blank?
         @rows_count += 1
+        chunk_rows_count += 1
         record = JSON.parse(line)
         unless record.is_a?(Hash)
-          add_error(:invalid_ndjson_record, "Line #{line_number} must be a JSON object.")
+          add_error(:invalid_ndjson_record, "Line #{line_number} must be a JSON object.", chunk:)
           next
         end
 
         type = record["type"]
         data = record["data"]
         if type.blank? || !record.key?("data")
-          add_error(:invalid_ndjson_record, "Line #{line_number} must include type and data.")
+          add_error(:invalid_ndjson_record, "Line #{line_number} must include type and data.", chunk:)
           next
         end
 
-        @line_counts[type] += 1
+        mapping_key = SOURCE_ID_TYPES[type]
+        source_id = data["id"].presence if mapping_key && data.is_a?(Hash)
+        @line_counts[type] += 1 unless source_id && sent_by_earlier_chunk?(chunk, mapping_key, source_id)
         unless Family::DataImporter::SUPPORTED_TYPES.include?(type)
-          add_error(:unsupported_record_type, "Line #{line_number} has unsupported record type #{type}.")
+          add_error(:unsupported_record_type, "Line #{line_number} has unsupported record type #{type}.", chunk:)
           next
         end
 
         unless data.is_a?(Hash)
-          add_error(:invalid_ndjson_record, "Line #{line_number} data must be a JSON object.")
+          add_error(:invalid_ndjson_record, "Line #{line_number} data must be a JSON object.", chunk:)
           next
         end
 
         @valid_rows_count += 1
-        @records[type] << { line_number: line_number, data: data }
-        mapping_key = SOURCE_ID_TYPES[type]
-        track_source_id(mapping_key, data["id"], "Line #{line_number} #{type}") if mapping_key && data["id"].present?
-        add_split_line_source_ids(data, line_number) if type == "Transaction"
+        @records[type] << { chunk: chunk, line_number: line_number, data: data }
+        track_source_id(chunk, mapping_key, source_id, "Line #{line_number} #{type}") if source_id
+        add_split_line_source_ids(chunk, data, line_number) if type == "Transaction"
       rescue JSON::ParserError => e
-        add_error(:invalid_json, "Line #{line_number} is not valid JSON: #{e.message}")
+        add_error(:invalid_json, "Line #{line_number} is not valid JSON: #{e.message}", chunk:)
       end
 
-      add_error(:no_data_rows, "No data rows were found.") if @rows_count.zero?
+      add_error(:no_data_rows, "No data rows were found.", chunk:) if chunk_rows_count.zero?
     end
 
-    def track_source_id(mapping_key, id, location)
+    def sent_by_earlier_chunk?(chunk, mapping_key, id)
+      @source_ids[mapping_key].key?(id.to_s) && !@source_id_locations[chunk][mapping_key].key?(id.to_s)
+    end
+
+    def track_source_id(chunk, mapping_key, id, location)
       id = id.to_s
-      @source_ids[mapping_key].add(id)
-      @source_id_locations[mapping_key][id] << location
+      @source_ids[mapping_key][id] ||= @chunk_order.fetch(chunk)
+      @source_id_locations[chunk][mapping_key][id] << location
     end
 
-    def add_split_line_source_ids(data, line_number)
+    def add_split_line_source_ids(chunk, data, line_number)
       split_lines = split_lines_value(data)
       return unless split_lines.is_a?(Array)
       split_lines.each_with_index do |split_line, index|
         next unless split_line.is_a?(Hash) && split_line["id"].present?
-        track_source_id(:transactions, split_line["id"], "Line #{line_number} Transaction split line #{index + 1}")
+        track_source_id(chunk, :transactions, split_line["id"], "Line #{line_number} Transaction split line #{index + 1}")
       end
     end
 
@@ -209,7 +230,8 @@ class SureImport::Preflight
           next if name.blank? || !existing_names.include?(name)
           add_warning(
             :existing_taxonomy_collision,
-            "Line #{record[:line_number]} #{type} name #{name.inspect} already exists in this family and will be reused."
+            "Line #{record[:line_number]} #{type} name #{name.inspect} already exists in this family and will be reused.",
+            chunk: record[:chunk]
           )
         end
       end
@@ -217,23 +239,26 @@ class SureImport::Preflight
 
     def validate_duplicate_taxonomy_names
       TAXONOMY_TYPES.each_key do |type|
-        grouped = @records[type].group_by { |record| record[:data]["name"].to_s }
-        grouped.each do |name, records|
+        grouped = @records[type].group_by { |record| [ record[:chunk], record[:data]["name"].to_s ] }
+        grouped.each do |(chunk, name), records|
           next if name.blank? || records.one?
           lines = records.map { |record| record[:line_number] }.join(", ")
-          add_error(:duplicate_taxonomy_name, "#{type} name #{name.inspect} appears more than once in the NDJSON on lines #{lines}.")
+          add_error(:duplicate_taxonomy_name, "#{type} name #{name.inspect} appears more than once in the NDJSON on lines #{lines}.", chunk:)
         end
       end
     end
 
     def validate_duplicate_source_ids
-      @source_id_locations.each do |mapping_key, ids|
-        ids.each do |id, locations|
-          next if locations.one?
-          add_error(
-            :duplicate_source_id,
-            "#{mapping_key.to_s.singularize.tr('_', ' ')} source id #{id.inspect} appears more than once (#{locations.join(', ')})."
-          )
+      @source_id_locations.each do |chunk, source_ids|
+        source_ids.each do |mapping_key, ids|
+          ids.each do |id, locations|
+            next if locations.one?
+            add_error(
+              :duplicate_source_id,
+              "#{mapping_key.to_s.singularize.tr('_', ' ')} source id #{id.inspect} appears more than once (#{locations.join(', ')}).",
+              chunk:
+            )
+          end
         end
       end
     end
@@ -244,7 +269,7 @@ class SureImport::Preflight
         records.each do |record|
           missing = required_fields.select { |field| blank_required_value?(record[:data][field]) }
           next if missing.empty?
-          add_error(:missing_required_fields, "Line #{record[:line_number]} #{type} is missing required field(s): #{missing.join(', ')}.")
+          add_error(:missing_required_fields, "Line #{record[:line_number]} #{type} is missing required field(s): #{missing.join(', ')}.", chunk: record[:chunk])
         end
       end
     end
@@ -255,7 +280,7 @@ class SureImport::Preflight
         accountable_type = data["accountable_type"].to_s
         accountable_class = Family::DataImporter.accountable_class_for(accountable_type)
         unless accountable_class
-          add_error(:invalid_accountable_type, "Line #{record[:line_number]} Account has invalid accountable_type #{accountable_type.inspect}.")
+          add_error(:invalid_accountable_type, "Line #{record[:line_number]} Account has invalid accountable_type #{accountable_type.inspect}.", chunk: record[:chunk])
           next
         end
 
@@ -263,7 +288,7 @@ class SureImport::Preflight
         next if subtype.blank?
         subtype_map = accountable_class.const_defined?(:SUBTYPES) ? accountable_class::SUBTYPES : {}
         next if subtype_map.blank? || subtype_map.key?(subtype)
-        add_error(:invalid_accountable_subtype, "Line #{record[:line_number]} Account has invalid #{accountable_type} subtype #{subtype.inspect}.")
+        add_error(:invalid_accountable_subtype, "Line #{record[:line_number]} Account has invalid #{accountable_type} subtype #{subtype.inspect}.", chunk: record[:chunk])
       end
     end
 
@@ -272,20 +297,20 @@ class SureImport::Preflight
         split_lines = split_lines_value(record[:data])
         next if split_lines.blank?
         unless split_lines.is_a?(Array)
-          add_error(:invalid_split_lines, "Line #{record[:line_number]} Transaction split_lines must be an array.")
+          add_error(:invalid_split_lines, "Line #{record[:line_number]} Transaction split_lines must be an array.", chunk: record[:chunk])
           next
         end
 
         complete_amounts = true
         split_lines.each_with_index do |split_line, index|
           unless split_line.is_a?(Hash)
-            add_error(:invalid_split_line, "Line #{record[:line_number]} Transaction split line #{index + 1} must be a JSON object.")
+            add_error(:invalid_split_line, "Line #{record[:line_number]} Transaction split line #{index + 1} must be a JSON object.", chunk: record[:chunk])
             complete_amounts = false
             next
           end
 
           next unless blank_required_value?(split_line_amount(split_line))
-          add_error(:missing_required_fields, "Line #{record[:line_number]} Transaction split line #{index + 1} is missing required field(s): amount.")
+          add_error(:missing_required_fields, "Line #{record[:line_number]} Transaction split line #{index + 1} is missing required field(s): amount.", chunk: record[:chunk])
           complete_amounts = false
         end
 
@@ -299,7 +324,8 @@ class SureImport::Preflight
       return if split_total == expected_amount
       add_error(
         :split_amount_mismatch,
-        "Line #{record[:line_number]} Transaction split line amounts must sum to transaction amount #{expected_amount.to_s('F')} but sum to #{split_total.to_s('F')}."
+        "Line #{record[:line_number]} Transaction split line amounts must sum to transaction amount #{expected_amount.to_s('F')} but sum to #{split_total.to_s('F')}.",
+        chunk: record[:chunk]
       )
     end
 
@@ -321,21 +347,23 @@ class SureImport::Preflight
 
     def validate_reference(record, type, mapping_key, field, value)
       return if value.blank?
-      return if @source_ids[mapping_key].include?(value.to_s)
+      first_order = @source_ids[mapping_key][value.to_s]
+      return if first_order && first_order <= @chunk_order.fetch(record[:chunk])
       interpolations = {
         line: record[:line_number],
         type: type,
         field: field,
         value: value.inspect
       }
+      chunk = record[:chunk]
       if SOFT_REFERENCE_TYPES.include?(type)
-        add_warning(:skipped_missing_reference, I18n.t("sure_import.preflight.skipped_missing_reference", **interpolations))
+        add_warning(:skipped_missing_reference, I18n.t("sure_import.preflight.skipped_missing_reference", **interpolations), chunk:)
       elsif unnamed_recurring_without_merchant?(record, type, field)
-        add_warning(:skipped_unnamed_recurring, I18n.t("sure_import.preflight.skipped_unnamed_recurring", **interpolations))
+        add_warning(:skipped_unnamed_recurring, I18n.t("sure_import.preflight.skipped_unnamed_recurring", **interpolations), chunk:)
       elsif SOFT_REFERENCE_FIELDS.fetch(type, []).include?(field)
-        add_warning(:skipped_missing_merchant_reference, I18n.t("sure_import.preflight.skipped_missing_merchant_reference", **interpolations))
+        add_warning(:skipped_missing_merchant_reference, I18n.t("sure_import.preflight.skipped_missing_merchant_reference", **interpolations), chunk:)
       else
-        add_error(:missing_reference, I18n.t("sure_import.preflight.missing_reference", **interpolations))
+        add_error(:missing_reference, I18n.t("sure_import.preflight.missing_reference", **interpolations), chunk:)
       end
     end
 
@@ -372,9 +400,9 @@ class SureImport::Preflight
         account_id = record[:data]["account_id"]
         date = record[:data]["date"]
         next if account_id.blank? || date.blank?
-        key = [ account_id.to_s, date.to_s ]
+        key = [ record[:chunk], account_id.to_s, date.to_s ]
         if seen.key?(key)
-          add_error(:duplicate_valuation, "Line #{record[:line_number]} duplicates valuation for account #{account_id.inspect} on #{date}; first seen on line #{seen[key]}.")
+          add_error(:duplicate_valuation, "Line #{record[:line_number]} duplicates valuation for account #{account_id.inspect} on #{date}; first seen on line #{seen[key]}.", chunk: record[:chunk])
         else
           seen[key] = record[:line_number]
         end
@@ -387,9 +415,9 @@ class SureImport::Preflight
         budget_id = record[:data]["budget_id"]
         category_id = record[:data]["category_id"]
         next if budget_id.blank? || category_id.blank?
-        key = [ budget_id.to_s, category_id.to_s ]
+        key = [ record[:chunk], budget_id.to_s, category_id.to_s ]
         if seen.key?(key)
-          add_error(:duplicate_budget_category, "Line #{record[:line_number]} duplicates budget category for budget #{budget_id.inspect} and category #{category_id.inspect}; first seen on line #{seen[key]}.")
+          add_error(:duplicate_budget_category, "Line #{record[:line_number]} duplicates budget category for budget #{budget_id.inspect} and category #{category_id.inspect}; first seen on line #{seen[key]}.", chunk: record[:chunk])
         else
           seen[key] = record[:line_number]
         end
@@ -413,18 +441,25 @@ class SureImport::Preflight
             name: data["name"],
             fields: diff.pluck(:field).join(", ")
           ),
-          details: { merchant_name: data["name"], diff: diff }
+          details: { merchant_name: data["name"], diff: diff },
+          chunk: record[:chunk]
         )
       end
     end
 
     def blank_required_value?(value) = value.blank?
 
-    def add_error(code, message) = @errors << { code: code.to_s, message: message }
+    def add_error(code, message, chunk: nil) = @errors << finding(code, message, chunk)
 
-    def add_warning(code, message, details: nil)
-      warning = { code: code.to_s, message: message }
+    def add_warning(code, message, chunk: nil, details: nil)
+      warning = finding(code, message, chunk)
       warning[:details] = details if details
       @warnings << warning
+    end
+
+    def finding(code, message, chunk)
+      return { code: code.to_s, message: message } if chunk.nil?
+
+      { code: code.to_s, message: I18n.t("sure_import.preflight.in_chunk", chunk: chunk, message: message), chunk: chunk }
     end
 end

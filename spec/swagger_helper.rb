@@ -1344,7 +1344,12 @@ RSpec.configure do |config|
             required: %w[code message],
             properties: {
               code: { type: :string },
-              message: { type: :string }
+              message: { type: :string },
+              chunk: {
+                type: :integer,
+                minimum: 1,
+                description: 'Import sessions only. Sequence of the chunk holding the record.'
+              }
             }
           },
           ImportPreflightStats: {
@@ -1562,6 +1567,30 @@ RSpec.configure do |config|
             required: %w[data],
             properties: {
               data: { '$ref' => '#/components/schemas/ImportSession' }
+            }
+          },
+          ImportSessionPreflight: {
+            type: :object,
+            required: %w[id valid stats errors warnings],
+            properties: {
+              id: { type: :string, format: :uuid },
+              valid: { type: :boolean },
+              stats: { '$ref' => '#/components/schemas/ImportPreflightStats' },
+              errors: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/ImportPreflightError' }
+              },
+              warnings: {
+                type: :array,
+                items: { type: :string }
+              }
+            }
+          },
+          ImportSessionPreflightResponse: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: { '$ref' => '#/components/schemas/ImportSessionPreflight' }
             }
           },
           ProviderConnectionInstitution: {

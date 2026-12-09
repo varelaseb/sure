@@ -1,7 +1,7 @@
 AVAILABLE CATEGORIES: <%= categories.map { _1[:name] }.join(", ") %>
 
 TRANSACTIONS TO CATEGORIZE:
-<%= transactions.map { |t| "- ID: #{t[:id]}, Amount: #{t[:amount]}, Type: #{t[:classification]}, Description: \"#{t[:description].presence || t[:merchant].presence || ""}\"" }.join("\n") %>
+<%= transactions.map { |t| "- ID: #{t[:id]}, Amount: #{t[:amount]}, Type: #{t[:classification]}, Description: \"#{t[:description].presence || t[:merchant].presence || ""}\"#{", Account: \"#{t[:account]}\" (#{t[:account_type]})" if t[:account]}" }.join("\n") %>
 
 CATEGORIZATION GUIDELINES:
 - Prefer specific subcategories over general parent categories when confident
@@ -18,4 +18,4 @@ IMPORTANT:
 - Do NOT include any explanation or reasoning - only output JSON
 
 Respond with ONLY this JSON (no markdown code blocks, no other text):
-{"categorizations": [{"transaction_id": "...", "category_name": "..."}]}
+{"categorizations": [{"transaction_id": "...", "category_name": "...", "confidence": 0.9, "business": false, "business_confidence": 0.9}]}
