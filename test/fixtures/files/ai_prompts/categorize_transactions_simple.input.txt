@@ -19,4 +19,4 @@ IMPORTANT:
 - Do NOT include any explanation or reasoning - only output JSON
 
 Respond with ONLY this JSON (no markdown code blocks, no other text):
-{"categorizations": [{"transaction_id": "...", "category_name": "..."}]}
+{"categorizations": [{"transaction_id": "...", "category_name": "...", "confidence": 0.9, "business": false, "business_confidence": 0.9}]}

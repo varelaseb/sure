@@ -20,6 +20,7 @@ de:
       embed: "Dokumente"
       extract_pdf: "PDF-Import"
     sends:
+      account_names: "Namen und Arten Ihrer Konten"
       bill_configuration: "Die aktuellen Einstellungen der Rechnung"
       category_names: "Die Namen deiner Kategorien"
       chat_messages: "Deine Chat-Nachrichten"

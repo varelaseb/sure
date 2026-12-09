@@ -121,8 +121,8 @@ flowchart LR
 | `extract_pdf` | prompt | generation: structured_output; ocr: ocr | PDF import (user) | The document you upload |
 | `embed` | prompt | embedding | Documents (user) | Your uploaded documents, as whole files to a vector store or as text chunks to an embedding model |
 | `search_documents` | interactive | embedding | Documents (user) | Your search text |
-| `categorize` | background | generation: structured_output; judgement: judge | Categories (family) | Transaction names; Transaction amounts; Categories your bank suggests; Your category names |
-| `shadow_categorize` | background | generation: structured_output; judgement: judge | Categories (shadow runs) (family) | Transaction names; Transaction amounts; Categories your bank suggests; Your category names |
+| `categorize` | background | generation: structured_output; judgement: judge | Categories (family) | Transaction names; Transaction amounts; Categories your bank suggests; Your category names; The names and types of your accounts |
+| `shadow_categorize` | background | generation: structured_output; judgement: judge | Categories (shadow runs) (family) | Transaction names; Transaction amounts; Categories your bank suggests; Your category names; The names and types of your accounts |
 | `detect_merchants` | background | structured_output | Merchants (family) | Transaction names; Merchant names |
 | `enhance_merchants` | background | structured_output | Merchants (family) | Merchant names |
 <!-- /ai:routes_doc -->

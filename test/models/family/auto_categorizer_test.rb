@@ -518,7 +518,123 @@ class Family::AutoCategorizerTest < ActiveSupport::TestCase
     assert_equal 0, Ai::GenerationRun.count
   end
 
+  # data-ingest spec #ext-business: judged with the account in view, tagged once per family.
+  test "the rule's run tags business spending with the family's Business tag, knowing the account" do
+    @account.update!(name: "Everyday chequing")
+    groceries = @family.categories.create!(name: "Groceries")
+    software = @family.categories.create!(name: "Software")
+    saas = create_transaction(account: @account, name: "FIGMA PROFESSIONAL ANNUAL", amount: 180).transaction
+    hosting = create_transaction(account: @account, name: "AWS INVOICE", amount: 60).transaction
+    food = create_transaction(account: @account, name: "SAFEWAY #1234", amount: 85).transaction
+    requests = stub_ai(:categorize, returns: { categorizations: [
+      { transaction_id: saas.id, category_name: software.name, confidence: 0.9, business: true, business_confidence: 0.95 },
+      { transaction_id: hosting.id, category_name: software.name, confidence: 0.9, business: true, business_confidence: 0.9 },
+      { transaction_id: food.id, category_name: groceries.name, confidence: 0.95, business: false, business_confidence: 0.9 }
+    ] })
+
+    assert_difference -> { @family.tags.where(name: "Business").count }, 1 do
+      run_rule_categorization([ saas, hosting, food ])
+    end
+
+    sent = requests.first.input.to_s
+    assert_includes sent, %("account":"Everyday chequing")
+    assert_includes sent, %("account_type":"Depository")
+    assert_equal [ "Business" ], saas.reload.tags.map(&:name)
+    assert_equal [ "Business" ], hosting.reload.tags.map(&:name)
+    assert_empty food.reload.tags
+    assert_equal [ software, software, groceries ], [ saas, hosting, food ].map(&:category)
+  end
+
+  # data-ingest spec #ext-review.
+  test "an unsure answer at a material amount gets Needs review and keeps the best guess; under it, no tag" do
+    office = @family.categories.create!(name: "Office")
+    large_blank, small_blank, large_unsure_business, large_sure =
+      [ [ "WIRE 88213", 2500 ], [ "POS DEBIT 4411", 40 ], [ "COSTCO WHOLESALE", 900 ], [ "STAPLES", 800 ] ]
+        .map { |name, amount| create_transaction(account: @account, name:, amount:).transaction }
+    stub_ai(:categorize, returns: { categorizations: [
+      { transaction_id: large_blank.id, category_name: nil, confidence: 0, business: false, business_confidence: 0.8 },
+      { transaction_id: small_blank.id, category_name: nil, confidence: 0, business: false, business_confidence: 0.8 },
+      { transaction_id: large_unsure_business.id, category_name: office.name, confidence: 0.8, business: true, business_confidence: 0.4 },
+      { transaction_id: large_sure.id, category_name: office.name, confidence: 0.9, business: false, business_confidence: 0.9 }
+    ] })
+
+    run_rule_categorization([ large_blank, small_blank, large_unsure_business, large_sure ])
+
+    review = @family.tags.find_by!(name: "Needs review")
+    assert_equal [ large_blank, large_unsure_business ].map(&:id).sort, review.transactions.pluck(:id).sort
+    assert_equal office, large_unsure_business.reload.category
+    assert_equal [ "Business", "Needs review" ], large_unsure_business.tags.map(&:name).sort
+    assert_empty small_blank.reload.tags
+    assert_empty large_sure.reload.tags
+  end
+
+  test "what is material depends on the currency" do
+    amounts = { "CAD" => [ 700, 650 ], "COP" => [ 2_000_000, 1_500_000 ], "USD" => [ 500, 499 ] }
+    txns = amounts.flat_map do |currency, pair|
+      pair.map { |amount| create_transaction(account: @account, name: "TRANSFER #{currency} #{amount}", amount:, currency:).transaction }
+    end
+    stub_ai(:categorize, returns: { categorizations: txns.map { { transaction_id: _1.id, category_name: nil, business: false } } })
+
+    run_rule_categorization(txns)
+
+    assert_equal [ true, false ] * 3, txns.map { _1.reload.tags.any? }
+  end
+
+  test "a currency with no amount of its own is material from the USD amount at the latest stored rate" do
+    ExchangeRate.create!(from_currency: "USD", to_currency: "JPY", rate: 150, date: Date.current)
+    large, small = [ 80_000, 70_000 ].map { create_transaction(account: @account, name: "ATM #{_1}", amount: _1, currency: "JPY").transaction }
+    unrated = create_transaction(account: @account, name: "ATM", amount: 10_000_000, currency: "KRW").transaction
+    stub_ai(:categorize, returns: { categorizations: [ large, small, unrated ].map { { transaction_id: _1.id, category_name: nil } } })
+
+    run_rule_categorization([ large, small, unrated ])
+
+    assert_equal [ true, false, false ], [ large, small, unrated ].map { _1.reload.tags.any? }
+  end
+
+  test "a judgement from Jev tags by its business answer and its confidences" do
+    use_ai_routes(categorize: %w[jev/jev-latest])
+    office = @family.categories.create!(name: "Office")
+    business, unsure = 2.times.map { |i| create_transaction(account: @account, name: "Office #{i}", amount: 1200).transaction }
+    requests = stub_ai(:categorize) do
+      { business.id => { category: [ office.name, 0.9 ], business: [ "business", 0.9 ] },
+        unsure.id => { category: [ office.name, 0.9 ], business: [ "personal", 0.5 ] } }
+    end
+
+    run_rule_categorization([ business, unsure ])
+
+    assert_equal "Rule test", requests.first.states.fetch(business.id.to_s)[:account]
+    assert_equal [ "Business" ], business.reload.tags.map(&:name)
+    assert_equal [ "Needs review" ], unsure.reload.tags.map(&:name)
+    assert_equal office, unsure.category
+  end
+
+  test "never tags over the user's tags: locked tags stay, and a removed AI tag is not added again" do
+    keep = @family.tags.create!(name: "Trip")
+    locked = create_transaction(account: @account, name: "HOTEL", amount: 1500, tags: [ keep ]).transaction
+    locked.lock_attr!(:tag_ids)
+    removed = create_transaction(account: @account, name: "CONFERENCE", amount: 1500).transaction
+    answer = ->(*) { { categorizations: [ locked, removed ].map { { transaction_id: _1.id, category_name: nil, business: true } } } }
+    stub_ai(:categorize, returns: answer)
+
+    run_rule_categorization([ locked, removed ])
+    assert_equal [ "Trip" ], locked.reload.tags.map(&:name)
+    assert_equal [ "Business", "Needs review" ], removed.reload.tags.map(&:name).sort
+
+    # The user takes Business off by a path that doesn't lock tags; the next run leaves it off.
+    removed.update!(tag_ids: removed.tags.where(name: "Needs review").pluck(:id))
+    run_rule_categorization([ locked, removed ])
+
+    assert_equal [ "Needs review" ], removed.reload.tags.map(&:name)
+    assert_equal [ "Trip" ], locked.reload.tags.map(&:name)
+  end
+
   private
+    # As the rule's Auto-categorize action does (Rule::ActionExecutor::AutoCategorize).
+    def run_rule_categorization(transactions)
+      @family.auto_categorize_transactions_later(@family.transactions.where(id: transactions.map(&:id)))
+      ActiveJob::Base.execute(enqueued_jobs.shift.stringify_keys) until enqueued_jobs.empty?
+    end
+
     def ai_rule_run(count)
       RuleRun.create!(rule: rules(:one), execution_type: "manual", status: "pending", pending_jobs_count: 0,
                       transactions_queued: count, executed_at: Time.current).tap { _1.await_ai!(count) }

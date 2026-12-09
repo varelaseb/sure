@@ -20,6 +20,7 @@ id:
       embed: Dokumen
       extract_pdf: Impor PDF
     sends:
+      account_names: Nama dan jenis akun Anda
       bill_configuration: Pengaturan tagihan saat ini
       category_names: Nama kategori Anda
       chat_messages: Pesan obrolan Anda

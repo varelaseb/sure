@@ -1,4 +1,5 @@
-# Picks a category for each transaction from the family's own, or none. On a `judge` model
+# Picks a category for each transaction from the family's own, or none, and judges it business or
+# personal knowing its account, each with a confidence (Family::AutoCategorizer tags from these). On a `judge` model
 # (Jev), Ai::Judgements::CategorizeTransaction answers instead, in the same shape.
 class Ai::Generations::CategorizeTransactions < Ai::Generation
   feature :categorize
@@ -25,7 +26,8 @@ class Ai::Generations::CategorizeTransactions < Ai::Generation
 
   MIN_CONTAINED = 4
 
-  # transactions: [{ id:, amount:, classification:, description:, merchant: }];
+  # transactions: [{ id:, amount:, classification:, description:, merchant:, account:, account_type: }],
+  # the account keys optional (evals send none);
   # categories: the family's, [{ id:, name:, is_subcategory:, parent_id: }].
   def initialize(transactions:, categories:, family:)
     super(family:)
@@ -52,9 +54,12 @@ class Ai::Generations::CategorizeTransactions < Ai::Generation
             properties: {
               transaction_id: { type: "string", description: "The internal ID of the original transaction", enum: items.map { _1[:id].to_s } },
               category_name: { type: %w[string null], description: "The matched category name of the transaction, or null if no match",
-                               enum: [ *@categories.map { _1[:name] }, "null", nil ] }
+                               enum: [ *@categories.map { _1[:name] }, "null", nil ] },
+              confidence: { type: "number", minimum: 0, maximum: 1, description: "How sure the category is, from 0 to 1" },
+              business: { type: "boolean", description: "Whether the transaction is business spending or income rather than personal" },
+              business_confidence: { type: "number", minimum: 0, maximum: 1, description: "How sure the business or personal judgement is, from 0 to 1" }
             },
-            required: %w[transaction_id category_name],
+            required: %w[transaction_id category_name confidence business business_confidence],
             additionalProperties: false
           }
         }
