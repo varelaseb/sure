@@ -867,6 +867,12 @@ Rails.application.routes.draw do
         get :to_upload, on: :collection
       end
       resources :balances, only: [ :index, :show ]
+      scope "financial_tasks", controller: "financial_tasks", as: "financial_tasks" do
+        get :coming_due
+        get "runs/to_relay", action: :runs_to_relay, as: :runs_to_relay
+        post "runs/:id/take", action: :take_run, as: :take_run
+        post "runs/:id/report", action: :report_run, as: :report_run
+      end
       resources :budgets, only: [ :index, :show ]
       resources :budget_categories, only: [ :index, :show ]
       resources :categories, only: [ :index, :show, :create ]

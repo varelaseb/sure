@@ -16,6 +16,22 @@ class FinancialTaskRun < ApplicationRecord
   validate :one_with_aside_per_kind, if: :with_aside?
 
   scope :newest_first, -> { order(started_at: :desc, created_at: :desc) }
+  # Runs with Aside the box's task relay has not yet taken to send Aside.
+  scope :to_relay, -> { with_aside.where(taken_at: nil) }
+
+  # Marks the run taken by the relay, so Aside gets one job for it. False when
+  # another take got there first or the run is no longer with Aside.
+  def take!
+    taken = self.class.to_relay.where(id: id).update_all(taken_at: Time.current, updated_at: Time.current) == 1
+    reload
+    taken
+  end
+
+  # Whether the kind has no done run before this one, so no script yet for
+  # Aside to follow (docs/specs/financial-tasks.spec.html#job-table).
+  def first_run?
+    kind.nil? || !kind.runs.done.where.not(id: id).exists?
+  end
 
   def report
     @report ||= Report.new(self[:report])

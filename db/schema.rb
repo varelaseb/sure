@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1150,6 +1150,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_160000) do
     t.jsonb "report", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "taken_at"
     t.index ["family_id", "started_at"], name: "index_financial_task_runs_on_family_id_and_started_at"
     t.index ["financial_task_kind_id", "started_at"], name: "idx_on_financial_task_kind_id_started_at_678ece39a3"
     t.index ["financial_task_kind_id"], name: "index_financial_task_runs_one_with_aside_per_kind", unique: true, where: "((state)::text = 'with_aside'::text)"

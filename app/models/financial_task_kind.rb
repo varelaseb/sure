@@ -40,7 +40,7 @@ class FinancialTaskKind < ApplicationRecord
                         .merge(RecurringTransaction.payable.needs_action)
                         .merge(RecurringTransaction.accessible_by(user))
                         .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} <= ?", today + COMING_DUE_DAYS)
-                        .includes(recurring_transaction: %i[financial_task_kind_bill merchant])
+                        .includes(recurring_transaction: [ { financial_task_kind_bill: :kind }, :merchant ])
                         .to_a
 
     RecurringOccurrence.preload_confirmed_allocated(occurrences)
