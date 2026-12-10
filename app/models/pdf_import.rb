@@ -699,22 +699,40 @@ class PdfImport < Import
       parts.index_by(&:currency)
     end
 
-    # The one other account of the family in `currency` of the import account's kind at the
-    # statement's bank, as a card's dollar side beside its peso side. The statement's last four
-    # digits rule out an account whose name shows other four digits and break a tie; two
-    # accounts still alike, or none, give no sibling.
+    # The import account's other side in `currency`, as a card's dollar account beside its peso
+    # account: the pair is the family's accounts of the import account's kind at the statement's
+    # bank that fit its last four digits, and must be exactly the import account in its currency
+    # and one account in `currency`. Anything ambiguous on either side gives no sibling.
     def currency_sibling(currency)
       bank = (account_statement.institution_name_hint.presence || extracted_data["bank_name"]).to_s.downcase.squish
       return if bank.blank?
 
-      last4 = extracted_data["account_number"].to_s.gsub(/\D/, "").last(4)
-      last4 = nil unless last4.length == 4
-      candidates = family.accounts.visible.where(currency:, accountable_type: account.accountable_type).where.not(id: account.id).select do |candidate|
-        [ candidate.name, candidate.institution_name ].compact.join(" ").downcase.include?(bank) &&
-          (last4.nil? || (shown = candidate.name.to_s.scan(/(?<!\d)\d{4}(?!\d)/)).empty? || shown.include?(last4))
-      end
-      candidates = candidates.select { _1.name.to_s.include?(last4) } if last4 && candidates.many?
-      candidates.sole if candidates.one?
+      last4 = extracted_data["account_number"].to_s.gsub(/\D/, "").last(4).presence
+      last4 = nil unless last4&.length == 4
+      pinned = last4.present? && shown_last4s(account).include?(last4)
+
+      pair = family.accounts.visible.where(accountable_type: account.accountable_type, currency: [ account.currency, currency ])
+                   .select { at_bank?(_1, bank) && fits_last4?(_1, last4, pinned:) }
+      own, other = pair.partition { _1.currency == account.currency }
+      other.sole if own == [ account ] && other.one?
+    end
+
+    def at_bank?(candidate, bank)
+      [ candidate.name, candidate.institution_name ].compact.join(" ").downcase.include?(bank)
+    end
+
+    # A name's four-digit groups, read as the card's last four digits.
+    def shown_last4s(candidate)
+      candidate.name.to_s.scan(/(?<!\d)\d{4}(?!\d)/)
+    end
+
+    # An account fits the statement's last four when its name shows them, or shows no four digits
+    # while the import account's name does not show them either (`pinned`).
+    def fits_last4?(candidate, last4, pinned:)
+      return true if last4.nil?
+
+      shown = shown_last4s(candidate)
+      shown.include?(last4) || (shown.empty? && !pinned)
     end
 
     # A statement's posting date routinely differs by a day or two from the date

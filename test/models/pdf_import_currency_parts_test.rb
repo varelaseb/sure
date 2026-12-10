@@ -53,6 +53,29 @@ class PdfImportCurrencyPartsTest < ActiveSupport::TestCase
     assert_empty import.account_statement.currency_parts
   end
 
+  test "a card with no account in the other currency files no part on another card of the bank" do
+    @cop.update!(name: "Bancolombia Mastercard COP")
+    @usd.destroy!
+    card("Bancolombia Visa COP", "COP", 0)
+    visa_usd = card("Bancolombia Visa USD", "USD", 0)
+
+    import = read(two_currency_extraction)
+
+    assert_empty import.account_statement.currency_parts
+    assert_empty visa_usd.account_statements
+  end
+
+  test "a card whose name shows the statement's last four files no part on a card that does not show them" do
+    @usd.destroy!
+    card("Bancolombia Visa COP", "COP", 0)
+    visa_usd = card("Bancolombia Visa USD", "USD", 0)
+
+    import = read(two_currency_extraction)
+
+    assert_empty import.account_statement.currency_parts
+    assert_empty visa_usd.account_statements
+  end
+
   test "the statement's last four digits pick the card out of two dollar cards of the bank" do
     card("Bancolombia Visa USD", "USD", 0)
 
