@@ -25,6 +25,8 @@ module Authentication
       if session_record = find_session_by_cookie
         Current.session = session_record
         end_impersonation_if_target_inactive!
+      elsif (session_record = prototype_session)
+        Current.session = session_record
       else
         if self_hosted_first_login?
           redirect_to new_registration_url
@@ -32,6 +34,16 @@ module Authentication
           redirect_to new_session_url
         end
       end
+    end
+
+    # Development and test only: a prototype served for review signs its
+    # reviewer in as PROTOTYPE_SIGN_IN_EMAIL, so a review frame opens a screen
+    # with no sign-in step.
+    def prototype_session
+      return unless Rails.env.local?
+
+      email = ENV["PROTOTYPE_SIGN_IN_EMAIL"].presence
+      email && create_session_for(User.find_by(email: email)).presence
     end
 
     def find_session_by_cookie

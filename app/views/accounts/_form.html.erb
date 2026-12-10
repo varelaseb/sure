@@ -39,6 +39,13 @@
       </div>
     <% end %>
 
+    <% if account.persisted? && params[:due_direction] == "edit" %>
+      <div class="flex items-center justify-between gap-3 py-2" data-testid="monthly-statement">
+        <p class="text-sm text-primary"><%= t("account_statements.account_tab.monthly_statement") %></p>
+        <%= form.toggle :monthly_statement %>
+      </div>
+    <% end %>
+
     <% if account.persisted? && account.supports_trades? %>
       <div class="space-y-1">
         <%= form.select :cost_basis_method,

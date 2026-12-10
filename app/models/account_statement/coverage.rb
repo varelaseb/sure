@@ -29,12 +29,16 @@ class AccountStatement::Coverage
     def not_expected?
       status == "not_expected"
     end
+
+    def due?
+      status == "due"
+    end
   end
 
-  attr_reader :account, :start_month, :end_month, :expected_start_month, :expected_end_month, :selected_year, :available_years
+  attr_reader :account, :start_month, :end_month, :expected_start_month, :expected_end_month, :selected_year, :available_years, :due_month
 
   class << self
-    def for_year(account, year)
+    def for_year(account, year, due_month: nil)
       expected_end_month = default_expected_end_month
       expected_start_month = default_expected_start_month(account, fallback_end_month: expected_end_month)
       available_years = years_between(expected_start_month, expected_end_month)
@@ -47,7 +51,8 @@ class AccountStatement::Coverage
         expected_start_month: expected_start_month,
         expected_end_month: expected_end_month,
         selected_year: selected_year,
-        available_years: available_years
+        available_years: available_years,
+        due_month: due_month
       )
     end
 
@@ -91,7 +96,7 @@ class AccountStatement::Coverage
       end
   end
 
-  def initialize(account, start_month: nil, end_month: nil, expected_start_month: nil, expected_end_month: nil, selected_year: nil, available_years: nil)
+  def initialize(account, start_month: nil, end_month: nil, expected_start_month: nil, expected_end_month: nil, selected_year: nil, available_years: nil, due_month: nil)
     raise ArgumentError, "account is required" if account.nil?
 
     @account = account
@@ -102,6 +107,7 @@ class AccountStatement::Coverage
     @end_month = (end_month || @expected_end_month).to_date.beginning_of_month
     @selected_year = selected_year
     @available_years = available_years || self.class.years_for(account)
+    @due_month = due_month
   end
 
   def months
@@ -138,6 +144,8 @@ class AccountStatement::Coverage
         "covered"
       elsif ambiguous_statements.any?
         "ambiguous"
+      elsif month == due_month
+        "due"
       else
         "missing"
       end

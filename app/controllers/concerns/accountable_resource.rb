@@ -246,7 +246,7 @@ module AccountableResource
         :name, :balance, :subtype, :currency, :accountable_type, :return_to,
         :opening_balance_date,
         :institution_name, :institution_domain, :notes, :exclude_from_reports,
-        :enable_category_matcher, :cost_basis_method, :logo,
+        :enable_category_matcher, :cost_basis_method, :logo, :monthly_statement,
         accountable_attributes: self.class.permitted_accountable_attributes
       )
     end

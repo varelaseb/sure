@@ -1,0 +1,18 @@
+<%# locals: (account:, direction: nil) %>
+
+<% if direction == "edit" %>
+  <div class="flex items-center gap-2 text-sm" data-testid="monthly-statement">
+    <span class="text-secondary"><%= t("account_statements.account_tab.monthly_statement") %></span>
+    <span class="font-medium text-primary"><%= account.monthly_statement? ? t("account_statements.account_tab.monthly_on") : t("account_statements.account_tab.monthly_off") %></span>
+    <%= render DS::Link.new(text: t("account_statements.account_tab.monthly_change"), href: edit_account_path(account, due_direction: "edit"), variant: :default, frame: :modal) %>
+  </div>
+<% else %>
+  <%= form_with url: account_monthly_statement_path(account), method: :patch, scope: :account,
+                class: "flex items-center gap-2",
+                data: { controller: "auto-submit-form", testid: "monthly-statement" } do %>
+    <label for="<%= dom_id(account, :monthly_statement) %>" class="text-sm text-primary cursor-pointer"><%= t("account_statements.account_tab.monthly_statement") %></label>
+    <%= render DS::Toggle.new(id: dom_id(account, :monthly_statement), name: "account[monthly_statement]",
+                              checked: account.monthly_statement?,
+                              data: { auto_submit_form_target: "auto" }) %>
+  <% end %>
+<% end %>

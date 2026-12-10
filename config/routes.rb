@@ -772,6 +772,11 @@ Rails.application.routes.draw do
     end
 
     resource :sharing, only: [ :show, :update ], controller: "account_sharings"
+    resource :monthly_statement, only: :update, module: :accounts
+  end
+
+  namespace :account_statements do
+    resource :statement_day, only: :update
   end
 
   resources :account_statements, only: %i[index show create update destroy] do
