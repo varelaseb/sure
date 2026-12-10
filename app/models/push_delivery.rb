@@ -199,7 +199,7 @@ class PushDelivery < ApplicationRecord
     if insight
       insight.notification_version == insight_version && insight.notifies?(subscription.user)
     elsif daily_notification
-      subscription.user.preview_features_enabled? && daily_notification.created_at > DailyNotification::SEND_WINDOW.ago
+      subscription.user.preview_features_enabled? && daily_notification.delivered? && daily_notification.delivered_at > DailyNotification::SEND_WINDOW.ago
     else
       # Diagnostic test sends expire quickly.
       subscription.user.preview_features_enabled? && created_at > TEST_SEND_WINDOW.ago

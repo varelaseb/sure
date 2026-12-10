@@ -182,26 +182,86 @@ class DailyNotificationTest < ActiveJob::TestCase
     assert_equal 2, sent.map { |notification| notification.payload[:tag] }.uniq.size, "each shows on its own"
   end
 
-  test "a purchase at 3 am that takes a category way over is told at 8 am" do
+  test "a purchase at 3 am that takes a category way over is held, and goes at 8 am though it was refunded since" do
+    purchase = nil
     at(TUESDAY, 3) do
       budget_with(@category => 100)
-      create_transaction(account: @checking, category: @category, amount: 150, date: Date.current)
-      assert_empty send_due
+      purchase = create_transaction(account: @checking, category: @category, amount: 150, date: Date.current)
+      held(sole_written(send_due, "way_over"))
     end
-    at(TUESDAY, 7, 45) { assert_empty send_due }
+    at(TUESDAY, 7, 45) do
+      purchase.destroy!
+      assert_empty other_than_pace(send_due)
+      held(@user.daily_notifications.find_by!(kind: "way_over"))
+    end
     at(TUESDAY, 8) do
-      assert_equal [ "way_over" ], other_than_pace(send_due)
-      assert_equal Time.current, @user.daily_notifications.find_by!(kind: "way_over").created_at
+      assert_empty other_than_pace(send_due), "written at 3 am, not again"
+      notification = delivered(@user.daily_notifications.find_by!(kind: "way_over"))
+      assert_equal Time.current, notification.delivered_at
     end
   end
 
-  test "nothing goes from 10 pm" do
+  test "a trigger from 10 pm is held until 8 am the next day" do
     at(TUESDAY, 21, 45) do
       budget_with(@category => 100)
       assert_empty send_due
-      create_transaction(account: @checking, category: @category, amount: 150, date: Date.current)
+      create_transaction(account: @checking, category: @category, amount: 150, date: TUESDAY)
     end
-    at(TUESDAY, 22) { assert_empty send_due }
+    at(TUESDAY, 22) { held(sole_written(send_due, "way_over")) }
+    at(TUESDAY + 1, 7, 45) { held(@user.daily_notifications.find_by!(kind: "way_over")) }
+    at(TUESDAY + 1, 8) do
+      assert_empty other_than_pace(send_due)
+      delivered(@user.daily_notifications.find_by!(kind: "way_over"))
+    end
+  end
+
+  test "a move off pace at night is told at 8 am though the month moved on to a better off verdict since" do
+    budget = rest = nil
+    at(TUESDAY, 6) do
+      budget = budget_with(@category => 400)
+      RecordPaceVerdictsJob.perform_now
+      assert_not_includes send_due.map(&:kind), "off_pace", "on pace"
+    end
+    at(TUESDAY, 6, 5) do
+      spend(130)
+      rest = spend(170)
+      RecordPaceVerdictsJob.perform_now
+    end
+    at(TUESDAY, 6, 15) { assert_equal "slow_down", held(sole_written(send_due, "off_pace")).item["verdict"] }
+    at(TUESDAY, 7, 5) do
+      rest.destroy!
+      RecordPaceVerdictsJob.perform_now
+    end
+    at(TUESDAY, 7, 15) { assert_not_includes send_due.map(&:kind), "off_pace", "Ease off is better than Slow down" }
+    at(TUESDAY, 8) do
+      send_due
+      assert_equal "slow_down", delivered(@user.daily_notifications.find_by!(kind: "off_pace")).item["verdict"]
+    end
+    assert_equal %w[on_pace slow_down ease_off], budget.pace_verdicts.for_month.order(:created_at).pluck(:verdict)
+  end
+
+  test "a category that catches up and falls behind again at night is told again at 8 am" do
+    groceries = @family.categories.create!(name: "Groceries test", color: "#202020", lucide_icon: "circle")
+    purchase = nil
+    at(TUESDAY, 11) do
+      budget_with(@category => 100, groceries => 1000)
+      purchase = spend(80)
+      sole_sent(send_due, "category_off_pace")
+    end
+    at(TUESDAY, 22, 30) do
+      purchase.destroy!
+      assert_not_includes send_due.map(&:kind), "category_off_pace", "caught up"
+    end
+    at(TUESDAY, 23, 30) do
+      spend(80, date: TUESDAY - 1)
+      held(sole_written(send_due, "category_off_pace"))
+    end
+    at(TUESDAY + 1, 8) do
+      send_due
+      told = @user.daily_notifications.where(kind: "category_off_pace").order(:created_at)
+      assert_equal 2, told.size
+      told.each { |notification| delivered(notification) }
+    end
   end
 
   test "morning and night follow the phone's time zone" do
@@ -368,6 +428,41 @@ class DailyNotificationTest < ActiveJob::TestCase
     end
   end
 
+  test "a notification worded at night goes in the assistant's words at 8 am" do
+    use_ai_routes
+    stub_ai(:notification_advice, returns: {
+      lines: [ { kind: "category_off_pace", text: "Dining is behind its pace: eat in this week" } ]
+    })
+    notification = nil
+    at(TUESDAY, 23) do
+      dining_behind_pace
+      notification = send_due.sole
+      perform_enqueued_jobs(only: [ Ai::GenerationJob, DeliverDailyNotificationJob ])
+      held(notification)
+    end
+    at(TUESDAY + 1, 8) do
+      send_due
+      assert_equal "Dining is behind its pace: eat in this week", delivered(notification).payload[:title]
+    end
+  end
+
+  test "a notification still waiting for its words at 10 pm is held until 8 am" do
+    use_ai_routes
+    notification = nil
+    at(TUESDAY, 21, 58) do
+      dining_behind_pace
+      notification = waiting_for_words(send_due.sole)
+    end
+    at(TUESDAY, 22, 3) do
+      perform_enqueued_jobs(only: DeliverDailyNotificationJob)
+      held(notification)
+    end
+    at(TUESDAY + 1, 8) do
+      send_due
+      delivered(notification)
+    end
+  end
+
   test "when the assistant does not answer in time, Off pace goes in Sure's plain words" do
     use_ai_routes
     at(TUESDAY, 11) do
@@ -449,6 +544,25 @@ class DailyNotificationTest < ActiveJob::TestCase
     # The one notification of `kind` sent, delivered to the phone.
     def sole_sent(notifications, kind)
       notification = notifications.select { |notification| notification.kind == kind }.sole
+      assert notification.delivered?
+      assert_equal [ @subscription.id ], notification.push_deliveries.map(&:subscription_id)
+      notification
+    end
+
+    def sole_written(notifications, kind)
+      notifications.select { |notification| notification.kind == kind }.sole
+    end
+
+    # Written at night: kept, sent to no phone yet.
+    def held(notification)
+      notification.reload
+      assert_not notification.delivered?, "expected it held for the morning"
+      assert_empty notification.push_deliveries
+      notification
+    end
+
+    def delivered(notification)
+      notification.reload
       assert notification.delivered?
       assert_equal [ @subscription.id ], notification.push_deliveries.map(&:subscription_id)
       notification

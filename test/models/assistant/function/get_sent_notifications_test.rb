@@ -43,6 +43,12 @@ class Assistant::Function::GetSentNotificationsTest < ActiveSupport::TestCase
     assert_equal({ kind: "statements_to_upload", words: "Statements ready to upload: Checking", names: [ "Checking" ] }, sent.except(:sent_at, :week_starting))
   end
 
+  test "leaves out a notification the night still holds" do
+    told(Date.current, "kind" => "way_over", "ids" => [ "c1" ], "names" => [ "Dining" ], "path" => "/budgets/x").update!(delivered_at: nil)
+
+    assert_empty @function.call({})[:notifications]
+  end
+
   test "reads only the user's own records" do
     told(Date.current, "kind" => "way_over", "ids" => [ "c1" ], "names" => [ "Dining" ], "path" => "/budgets/x")
 
@@ -51,6 +57,6 @@ class Assistant::Function::GetSentNotificationsTest < ActiveSupport::TestCase
 
   private
     def told(sent_on, item)
-      @user.daily_notifications.create!(sent_on: sent_on, time_zone: "America/New_York", kind: item["kind"], item: item)
+      @user.daily_notifications.create!(sent_on: sent_on, time_zone: "America/New_York", kind: item["kind"], item: item, delivered_at: Time.current)
     end
 end

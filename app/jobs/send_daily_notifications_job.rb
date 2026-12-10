@@ -1,6 +1,7 @@
 # Runs every quarter hour, so each notification goes soon after its trigger
-# fires, and a day trigger on the run in its morning hour, in the phone's
-# time zone (DailyNotification.send_due!).
+# fires, a day trigger on the run in its morning hour, and what the night
+# held on the first run from 8 am, in the phone's time zone
+# (DailyNotification.send_due!).
 class SendDailyNotificationsJob < ApplicationJob
   queue_as :scheduled
 

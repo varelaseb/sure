@@ -9,7 +9,7 @@ class DeliverInsightNotificationJobWebPushTest < ActiveJob::TestCase
     enable_web_push_preview(@user)
     @subscription = register_web_push(user: @user)
     @notification = @user.daily_notifications.create!(
-      sent_on: Date.current, time_zone: "UTC", kind: "payment_due",
+      sent_on: Date.current, time_zone: "UTC", kind: "payment_due", delivered_at: Time.current,
       item: { "kind" => "payment_due", "bills" => [ { "name" => "Rent", "short_account" => nil } ], "path" => "/bills" }
     )
     WebPush::Client.stubs(:configured?).returns(true)

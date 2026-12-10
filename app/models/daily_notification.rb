@@ -6,11 +6,11 @@ class DailyNotification < ApplicationRecord
   belongs_to :user
   has_many :push_deliveries, dependent: :destroy
 
-  # Day triggers fire in this hour, and night holds every trigger until it,
-  # in the phone's time zone (#when-morning, #when-night).
+  # Day triggers fire in this hour, and night holds every notification until
+  # it, in the phone's time zone (#when-morning, #when-night).
   MORNING_HOUR = 8
   NIGHT_HOUR = 22
-  # A notification still undelivered this long after it was written is stale.
+  # A push still unsent this long after its notification went is stale.
   SEND_WINDOW = 2.hours
 
   # The set table: another feature adds its notification by adding its row here.
@@ -32,19 +32,27 @@ class DailyNotification < ApplicationRecord
   scope :unsettled, -> { where(settled_at: nil) }
 
   class << self
-    # Sends a notification for each trigger that has fired, unless it is
-    # night in the phone's time zone. Returns the notifications written.
+    # Writes a notification for each trigger that has fired, night or day, so
+    # each row settles what it told as it goes. At night each one is held;
+    # the first run from 8 am sends what the night held. Returns the
+    # notifications written.
     def send_due!(user, now: Time.current)
       return [] unless user.active? && user.preview_features_enabled? && WebPushSubscription.channel_ready?
       return [] if user.web_push_subscriptions.includes(:session, :user).none?(&:eligible?)
 
       zone = time_zone_for(user)
       local = now.in_time_zone(zone)
-      return [] if local.hour >= NIGHT_HOUR || local.hour < MORNING_HOUR
 
       with_lock_for(user) do
-        Time.use_zone(zone) { ROWS.flat_map { |row| fire(row, user, local, zone) } }
+        Time.use_zone(zone) do
+          deliver_held(user, local) unless night?(local)
+          ROWS.flat_map { |row| fire(row, user, local, zone) }
+        end
       end || []
+    end
+
+    def night?(local)
+      local.hour >= NIGHT_HOUR || local.hour < MORNING_HOUR
     end
 
     # The phone's time zone as it was when it last opened Sure: the zone its
@@ -72,6 +80,13 @@ class DailyNotification < ApplicationRecord
         end
       end
 
+      # What the night held: written at night, or by day and still waiting
+      # for its words when night came.
+      def deliver_held(user, local)
+        morning = local.change(hour: MORNING_HOUR)
+        user.daily_notifications.where(delivered_at: nil, created_at: (morning - 1.day)...morning).order(:created_at).each(&:deliver!)
+      end
+
       # Two runs for one user at once would each send what the other sends.
       def with_lock_for(user)
         key = Zlib.crc32("daily_notification:#{user.id}")
@@ -86,8 +101,11 @@ class DailyNotification < ApplicationRecord
   end
 
   # Sends it to each of the user's phones that can still receive it; once
-  # only, whether the assistant worded it, failed, or ran out of time.
+  # only, whether the assistant worded it, failed, or ran out of time. At
+  # night it is held for the morning's DailyNotification.send_due!.
   def deliver!
+    return if self.class.night?(Time.current.in_time_zone(time_zone))
+
     with_lock do
       next if delivered?
 
