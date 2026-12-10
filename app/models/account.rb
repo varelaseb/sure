@@ -83,6 +83,14 @@ class Account < ApplicationRecord
     balance_money + scheduled_entries_total_money
   end
 
+  # What ExchangeRate.sure_rate takes about an amount converted for the
+  # figures this account materializes (balances, holdings), each of which
+  # reaches the family's figures in its currency, so a leg into another
+  # currency stays market (docs/specs/currency-conversion.spec.html#where-once).
+  def conversion_terms
+    { owed: liability?, family_currency: family.currency }
+  end
+
   enum :classification, { asset: "asset", liability: "liability" }, validate: { allow_nil: true }
   # Which lots a sale consumes: pro rata (the default) or oldest first.
   enum :cost_basis_method, { average: "average", fifo: "fifo" }, prefix: :cost_basis, validate: true
@@ -1062,7 +1070,7 @@ class Account < ApplicationRecord
 
       custom_rate = entry.entryable.exchange_rate if entry.entryable.respond_to?(:exchange_rate)
       converted = begin
-        entry.amount_money.exchange_to(currency, date: entry.date, custom_rate: custom_rate).amount
+        entry.amount_money.exchange_to(currency, date: entry.date, custom_rate: custom_rate, **conversion_terms).amount
       rescue Money::ConversionError
         return nil
       end

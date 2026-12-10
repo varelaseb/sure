@@ -1,7 +1,7 @@
 require "test_helper"
 require "ostruct"
 
-# docs/specs/currency-conversion.spec.html#formula-rule
+# docs/specs/currency-conversion.spec.html#formula
 class ExchangeRate::SureRateTest < ActiveSupport::TestCase
   include ProviderTestHelper
 
@@ -12,18 +12,30 @@ class ExchangeRate::SureRateTest < ActiveSupport::TestCase
     ExchangeRate.stubs(:provider).returns(nil)
   end
 
-  test "between CAD and COP, either direction, Sure's rate is market divided by 1.1" do
+  test "every pair converts an owned amount at market divided by 1.1" do
     assert_equal CAD_COP / BigDecimal("1.1"), ExchangeRate.sure_rate(CAD_COP, from: "CAD", to: "COP")
     assert_equal COP_CAD / BigDecimal("1.1"), ExchangeRate.sure_rate(COP_CAD, from: "COP", to: "CAD")
-  end
-
-  test "every other pair converts at market" do
-    assert_equal BigDecimal("1.37"), ExchangeRate.sure_rate(BigDecimal("1.37"), from: "USD", to: "CAD")
-    assert_equal BigDecimal("4100"), ExchangeRate.sure_rate(BigDecimal("4100"), from: "USD", to: "COP")
+    assert_equal BigDecimal("1.37") / BigDecimal("1.1"), ExchangeRate.sure_rate(BigDecimal("1.37"), from: "USD", to: "CAD")
     assert_equal 1, ExchangeRate.sure_rate(1, from: "CAD", to: "CAD")
     assert_nil ExchangeRate.sure_rate(nil, from: "CAD", to: "COP")
   end
 
+  test "an owed amount converts at market divided by 0.9" do
+    assert_in_delta 452.29, ExchangeRate.sure_rate(COP_CAD, from: "COP", to: "CAD", owed: true) * 1_000_000, 0.005
+  end
+
+  # docs/specs/currency-conversion.spec.html#where-transfer
+  test "money paid into a debt converts at market times 0.9" do
+    assert_equal CAD_COP * BigDecimal("0.9"), ExchangeRate.sure_rate(CAD_COP, from: "CAD", to: "COP", debt_payment: true)
+  end
+
+  # docs/specs/currency-conversion.spec.html#where-once
+  test "a leg into a currency other than the family's stays market" do
+    assert_equal CAD_COP, ExchangeRate.sure_rate(CAD_COP, from: "CAD", to: "COP", family_currency: "USD"), "into COP, then on into USD"
+    assert_equal CAD_COP / BigDecimal("1.1"), ExchangeRate.sure_rate(CAD_COP, from: "CAD", to: "COP", family_currency: "COP")
+  end
+
+  # docs/specs/currency-conversion.spec.html#where-stored-market
   test "rates_for and find_stored_rate read Sure's rate while the stored row stays market" do
     ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: CAD_COP)
     ExchangeRate.create!(from_currency: "USD", to_currency: "COP", date: Date.current, rate: 4100)
@@ -31,7 +43,8 @@ class ExchangeRate::SureRateTest < ActiveSupport::TestCase
     rates = ExchangeRate.rates_for(%w[CAD USD], to: "COP")
 
     assert_in_delta 2233.3091, rates["CAD"], 0.0001
-    assert_equal 4100, rates["USD"]
+    assert_in_delta 4100 / 1.1, rates["USD"], 0.0001
+    assert_in_delta 2729.6, ExchangeRate.rates_for(%w[CAD], to: "COP", owed: true)["CAD"], 0.0001
     assert_in_delta 2233.3091, ExchangeRate.find_stored_rate(from: "CAD", to: "COP").rate, 0.0001
     assert_equal CAD_COP, ExchangeRate.find_by!(from_currency: "CAD", to_currency: "COP").rate
   end
@@ -47,38 +60,39 @@ class ExchangeRate::SureRateTest < ActiveSupport::TestCase
 
     assert_in_delta 370.05, (rate.rate * 1_000_000).round(2), 0.001
     assert_equal COP_CAD, ExchangeRate.find_by!(from_currency: "COP", to_currency: "CAD").rate
-    assert_in_delta 370.05, (ExchangeRate.find_or_fetch_rate(from: "COP", to: "CAD").rate * 1_000_000).round(2), 0.001
+    assert_in_delta 452.29, (ExchangeRate.find_or_fetch_rate(from: "COP", to: "CAD", owed: true).rate * 1_000_000).round(2), 0.001
   end
 
-  test "Money#exchange_to converts CAD to COP at Sure's rate but keeps a typed rate" do
+  # docs/specs/currency-conversion.spec.html#where-given-rate
+  test "Money#exchange_to converts at Sure's rate but keeps a typed rate" do
     ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: CAD_COP)
 
     assert_in_delta 2233.31, Money.new(1, "CAD").exchange_to("COP").amount, 0.005
+    assert_in_delta 2729.60, Money.new(1, "CAD").exchange_to("COP", owed: true).amount, 0.005
     assert_equal 2400, Money.new(1, "CAD").exchange_to("COP", custom_rate: 2400).amount
   end
 
-  test "the SQL lookups agree with the Ruby ones" do
+  test "the SQL lookups agree with the Ruby ones, owed carried per row" do
     ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: CAD_COP)
-    ExchangeRate.create!(from_currency: "USD", to_currency: "COP", date: Date.current, rate: 4100)
 
-    sql = ->(from) { ExchangeRate.connection.select_value("SELECT #{ExchangeRate.rate_sql(from: "'#{from}'", to: "'COP'", on: "CURRENT_DATE")}").to_d }
-    entry_sql = ->(from) { ExchangeRate.connection.select_value("SELECT #{Portfolio::DailyReturns.entry_rate_lookup("'#{from}'", "CURRENT_DATE", to: "'COP'")}").to_d }
+    sql = ->(from, owed) { ExchangeRate.connection.select_value("SELECT #{ExchangeRate.rate_sql(from: "'#{from}'", to: "'COP'", on: "CURRENT_DATE", owed: owed)}").to_d }
+    entry_sql = ->(from) { ExchangeRate.connection.select_value("SELECT #{Portfolio::DailyReturns.entry_rate_lookup("'#{from}'", "CURRENT_DATE", to: "'COP'", family_currency: "'COP'")}").to_d }
 
-    assert_in_delta ExchangeRate.rates_for([ "CAD" ], to: "COP")["CAD"], sql.call("CAD"), 1e-9
+    assert_in_delta ExchangeRate.rates_for([ "CAD" ], to: "COP")["CAD"], sql.call("CAD", false), 1e-9
+    assert_in_delta ExchangeRate.rates_for([ "CAD" ], to: "COP", owed: true)["CAD"], sql.call("CAD", true), 1e-9
+    assert_in_delta ExchangeRate.rates_for([ "CAD" ], to: "COP", owed: true)["CAD"], sql.call("CAD", "1 = 1"), 1e-9
+    assert_in_delta ExchangeRate.rates_for([ "CAD" ], to: "COP")["CAD"], sql.call("CAD", "1 = 0"), 1e-9
     assert_in_delta ExchangeRate.rates_for([ "CAD" ], to: "COP")["CAD"], entry_sql.call("CAD"), 1e-9
-    assert_equal 4100, sql.call("USD")
-    assert_equal 4100, entry_sql.call("USD")
-    assert_equal 1, sql.call("COP")
+    assert_equal 1, sql.call("COP", true)
   end
 
   test "stored_rates_on reads each pair and date at Sure's rate, within a lookback when given" do
     day = Date.current
     ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: day - 2, rate: CAD_COP)
-    ExchangeRate.create!(from_currency: "USD", to_currency: "COP", date: day, rate: 4100)
-    wanted = [ [ "CAD", "COP", day ], [ "USD", "COP", day ], [ "CAD", "COP", day - 2 ] ]
+    wanted = [ [ "CAD", "COP", day ], [ "CAD", "COP", day - 2 ] ]
 
     exact = ExchangeRate.stored_rates_on(wanted)
-    assert_equal({ [ "USD", "COP", day ] => 4100, [ "CAD", "COP", day - 2 ] => CAD_COP / BigDecimal("1.1") }, exact)
+    assert_equal({ [ "CAD", "COP", day - 2 ] => CAD_COP / BigDecimal("1.1") }, exact)
 
     within = ExchangeRate.stored_rates_on(wanted, lookback: 5)
     assert_equal CAD_COP / BigDecimal("1.1"), within[[ "CAD", "COP", day ]]
@@ -88,7 +102,7 @@ class ExchangeRate::SureRateTest < ActiveSupport::TestCase
   test "a disposal's proceeds convert at Sure's rate" do
     ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: CAD_COP)
     trade = Trade.new(currency: "CAD")
-    trade.stubs(:entry).returns(OpenStruct.new(date: Date.current))
+    trade.stubs(:entry).returns(OpenStruct.new(date: Date.current, account: OpenStruct.new(family: OpenStruct.new(currency: "COP"))))
 
     assert_in_delta CAD_COP / BigDecimal("1.1"), trade.send(:exchange_rate_on_entry_date, "CAD", "COP"), 1e-9
   end

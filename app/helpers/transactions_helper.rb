@@ -453,10 +453,11 @@ module TransactionsHelper
   # transaction implies, so only a positive quote converted to `currency`
   # carries data-price-cents. Without a rate the quote is still shown, under its own
   # currency. The securities share one rate lookup per quote currency and day.
-  def convert_to_trade_security_options(securities, currency)
+  # `terms` are the account's (Account#conversion_terms).
+  def convert_to_trade_security_options(securities, currency, **terms)
     rates = {}
     securities.map do |security|
-      price = security.current_price_in(currency, rates: rates)
+      price = security.current_price_in(currency, rates: rates, **terms)
       shown_price = price || security.current_price
       label = security.ticker.to_s.dup
       label << " (#{format_money(shown_price)})" if shown_price

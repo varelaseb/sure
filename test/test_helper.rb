@@ -103,6 +103,13 @@ module ActiveSupport
     include AiTestHelper
 
     # Add more helper methods to be used by all tests here...
+
+    # The market rate to store so an owned amount converts at `rate`, Sure's
+    # rate (docs/specs/currency-conversion.spec.html#formula-owned).
+    def market_rate_for(rate)
+      rate.to_d * ExchangeRate::OWNED_DIVISOR
+    end
+
     def sign_in(user)
       post sessions_path, params: { email: user.email, password: user_password_test }
       Current.session = user.sessions.order(:created_at).last

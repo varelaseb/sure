@@ -64,7 +64,7 @@ class IncomeStatement::CashFlowTest < ActiveSupport::TestCase
 
   test "reports FX-converted values without rounding to currency minor units" do
     eur = @family.accounts.create!(name: "EUR", currency: "EUR", balance: 0, accountable: Depository.new)
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @month, rate: "1.2345")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @month, rate: market_rate_for("1.2345"))
     create_transaction(account: eur, currency: "EUR", amount: 10, date: @month)
     assert_equal "12.345", summary[:spending]
     assert_equal "12.345", summary[:spending_comparison][:current_total]

@@ -242,7 +242,7 @@ class SharesightAccount::ProcessorTest < ActiveSupport::TestCase
 
   test "brokerage in a third currency is converted at Sure's rate for the day" do
     ExchangeRate.where(from_currency: "GBP", to_currency: "USD").delete_all
-    ExchangeRate.create!(from_currency: "GBP", to_currency: "USD", date: Date.new(2025, 6, 2), rate: 1.25)
+    ExchangeRate.create!(from_currency: "GBP", to_currency: "USD", date: Date.new(2025, 6, 2), rate: market_rate_for(1.25))
     gbp_fee = TRADES[1].merge("id" => 111, "brokerage" => 10.0, "brokerage_currency_code" => "GBP")
     @sharesight_account.update!(raw_trades_payload: TRADES + [ gbp_fee ])
 

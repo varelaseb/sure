@@ -327,7 +327,7 @@ class KrakenItemsControllerTest < ActionDispatch::IntegrationTest
     get setup_accounts_kraken_item_url(@second_item)
 
     assert_response :success
-    assert_includes @response.body, "€900.00"
+    assert_includes @response.body, "€818.18", "at Sure's rate, 0.9 / 1.1"
     assert_includes @response.body, "EUR"
   end
 

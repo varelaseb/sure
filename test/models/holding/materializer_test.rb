@@ -495,7 +495,7 @@ class Holding::MaterializerTest < ActiveSupport::TestCase
 
   test "carry-forward converts provider cost_basis currency when provider and calculated currencies differ" do
     snap_date = 2.days.ago.to_date
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: snap_date, rate: 1.2)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: snap_date, rate: market_rate_for(1.2))
 
     coinstats_item = @family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     coinstats_account = coinstats_item.coinstats_accounts.create!(name: "Brokerage", currency: "EUR")

@@ -427,7 +427,7 @@ class Balance::ForwardCalculatorTest < ActiveSupport::TestCase
         { type: "transaction", date: 1.day.ago.to_date, amount: -500, currency: "EUR" } # €500 * 1.2 = $600
       ],
       exchange_rates: [
-        { date: 1.day.ago.to_date, from: "EUR", to: "USD", rate: 1.2 }
+        { date: 1.day.ago.to_date, from: "EUR", to: "USD", rate: market_rate_for(1.2) }
       ]
     )
 
@@ -993,8 +993,8 @@ class Balance::ForwardCalculatorTest < ActiveSupport::TestCase
     # $700 balance computed with rate 1.0, and never corrected it).
     corrected = result.find { |b| b.date == 2.days.ago.to_date }
     assert corrected
-    assert_equal 800, corrected.balance,
-      "Balance should reflect the corrected EUR→USD rate (€500 * 1.2 = $600, not $500)"
+    assert_in_delta 100 + 100 + 600 / 1.1, corrected.balance, 0.001,
+      "Balance should reflect the corrected EUR→USD rate (€500 * 1.2 / 1.1, Sure's rate)"
   end
 
   test "falls back to full recalculation for foreign accounts (account currency != family currency)" do

@@ -474,7 +474,7 @@ class Holding::Materializer
       cost_basis = split_adjusted_cost_basis(cost_basis, holding.security_id, snap_date, holding.date)
       return cost_basis if snap_currency == holding.currency
 
-      Money.new(cost_basis, snap_currency).exchange_to(holding.currency, date: snap_date).amount
+      Money.new(cost_basis, snap_currency).exchange_to(holding.currency, date: snap_date, **account.conversion_terms).amount
     rescue Money::ConversionError
       nil
     end

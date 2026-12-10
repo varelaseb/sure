@@ -254,7 +254,7 @@ class Portfolio::IncomeBySecurityTest < ActiveSupport::TestCase
 
   # The same conversion the bars use: the previous day's rate. The rate on
   # the payment day and every later day is different, so converting at either
-  # reads 20 rather than 15.
+  # reads 20 / 1.1 rather than 15 / 1.1 (Sure's rate, ExchangeRate.sure_rate).
   test "a foreign currency dividend is converted exactly as the daily rows convert it" do
     eur = create_portfolio_account(family: @family, currency: "EUR")
     income_trade account: eur, date: @mar, amount: 10, security: @aapl
@@ -267,8 +267,8 @@ class Portfolio::IncomeBySecurityTest < ActiveSupport::TestCase
     returns = Portfolio::DailyReturns.new(account_ids: [ eur.id ], currency: "USD", period: period)
     by_security = Portfolio::IncomeBySecurity.new(amounts: returns.income_by_security, total: Portfolio::Income.new(returns).total)
 
-    assert_equal BigDecimal(15), by_security.amount_for(@aapl.id)
-    assert_equal BigDecimal(15), by_security.total
+    assert_in_delta BigDecimal(15) / 1.1, by_security.amount_for(@aapl.id), 0.001
+    assert_in_delta BigDecimal(15) / 1.1, by_security.total, 0.001
   end
 
   # A money amount in a currency with no rate cannot be converted and is
@@ -365,7 +365,7 @@ class Portfolio::IncomeBySecurityTest < ActiveSupport::TestCase
   # one query and not the other, and the partition stops adding up.
   #
   # Every shape at once, in two currencies: 30 + 12.5 + 7 attributed in USD,
-  # 10 EUR attributed at the previous day's 1.5 (15), 5 unattributed, and a fee
+  # 10 EUR attributed at the previous day's 1.5 at Sure's rate (15 / 1.1), 5 unattributed, and a fee
   # on a security that is neither.
   test "attributed and unattributed income partition the daily rows' total" do
     income_trade account: @account, date: @mar, amount: 30, security: @aapl
@@ -388,7 +388,7 @@ class Portfolio::IncomeBySecurityTest < ActiveSupport::TestCase
     attributed = returns.income_by_security.values.sum(BigDecimal(0))
     unattributed = BigDecimal(5)
 
-    assert_equal BigDecimal("69.5"), rows_total, "the fixture's own arithmetic"
+    assert_in_delta BigDecimal("54.5") + BigDecimal(15) / 1.1, rows_total, 0.001, "the fixture's own arithmetic"
     assert_equal rows_total, attributed + unattributed,
                  "the two reads of the same entries must partition the same total"
 

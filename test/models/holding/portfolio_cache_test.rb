@@ -411,7 +411,7 @@ class Holding::PortfolioCacheTest < ActiveSupport::TestCase
 
     cache = Holding::PortfolioCache.new(@account, use_holdings: true)
 
-    assert_equal 60, cache.get_price(@security.id, 1.day.ago.to_date).price, "the provider's 120 CAD, not the calculated 80 USD"
+    assert_in_delta 60 / 1.1, cache.get_price(@security.id, 1.day.ago.to_date).price, 0.001, "the provider's 120 CAD, not the calculated 80 USD"
   end
 
   # The reverse calculator prices today from holdings alone.

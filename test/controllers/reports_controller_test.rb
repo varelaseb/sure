@@ -104,7 +104,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
                                        currency: "EUR", accountable: Investment.new)
     security = Security.create!(ticker: "EUX#{SecureRandom.hex(3)}", name: "Euro Listed")
 
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: date, rate: 1.5)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: date, rate: 1.65) # Sure's rate 1.5
     account.holdings.create!(security: security, date: date, qty: 5, price: 150,
                              amount: BigDecimal(750), currency: "EUR", cost_basis: 100)
     create_trade(security, account: account, qty: -2, date: date, price: 150, currency: "EUR")
@@ -134,7 +134,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     # The fixtures already hold EUR->GBP for today and yesterday, so on the 1st
     # and 2nd of a month a fresh row for its first day breaks uniqueness.
     ExchangeRate.find_or_initialize_by(from_currency: "EUR", to_currency: "GBP", date: date).update!(rate: 0.8)
-    ExchangeRate.create!(from_currency: "GBP", to_currency: "USD", date: date, rate: 1.25)
+    ExchangeRate.create!(from_currency: "GBP", to_currency: "USD", date: date, rate: market_rate_for(1.25))
     account.holdings.create!(security: security, date: date, qty: 5, price: 150,
                              amount: BigDecimal(750), currency: "GBP", cost_basis: 100)
     create_trade(security, account: account, qty: -2, date: date, price: 150, currency: "EUR")
@@ -240,7 +240,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/#{Regexp.escape(I18n.t("reports.investment_performance.no_data"))}/, line.text)
     assert_no_match(/\$250,000\.00/, line.text, "the yen gain re-labelled as dollars")
 
-    ExchangeRate.create!(from_currency: "JPY", to_currency: "USD", date: Date.current, rate: 0.0067)
+    ExchangeRate.create!(from_currency: "JPY", to_currency: "USD", date: Date.current, rate: 0.00737) # Sure's rate 0.0067
     get reports_path
     line = css_select("div.pl-2").find { |div| div.text.include?(security.ticker) }
     assert_match(/\$1,675\.00/, line.text, "250,000 JPY at 0.0067")
@@ -1513,7 +1513,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
   test "the activity breakdown converts at a stored rate older than five days" do
     category = @family.categories.create!(name: "Yen Rent", color: "#111111")
     jpy = @family.accounts.create!(owner: @user, name: "Tokyo", balance: 0, currency: "JPY", accountable: Depository.new)
-    ExchangeRate.create!(from_currency: "JPY", to_currency: "USD", date: 30.days.ago.to_date, rate: 0.0067)
+    ExchangeRate.create!(from_currency: "JPY", to_currency: "USD", date: 30.days.ago.to_date, rate: 0.00737) # Sure's rate 0.0067
     create_transaction(account: jpy, name: "Rent", amount: 10_000, currency: "JPY", category: category)
 
     get reports_path(period_type: :monthly)
@@ -2428,7 +2428,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
   test "biggest expenses ranks a foreign-currency expense by its converted amount" do
     eur = @family.accounts.create!(owner: @user, name: "Paris", balance: 0, currency: "EUR", accountable: Depository.new)
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: BIGGEST_MONTH + 2, rate: 2)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: BIGGEST_MONTH + 2, rate: 2.2) # Sure's rate 2
     create_transaction(name: "Rent", amount: 900, date: BIGGEST_MONTH + 1)
     create_transaction(account: eur, name: "Paris hotel", amount: 600, currency: "EUR", date: BIGGEST_MONTH + 2)
 

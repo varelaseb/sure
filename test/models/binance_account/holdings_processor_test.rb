@@ -31,7 +31,7 @@ class BinanceAccount::HoldingsProcessorTest < ActiveSupport::TestCase
 
   test "converts holding amount to family currency when exact rate exists" do
     ExchangeRate.create!(from_currency: "USD", to_currency: "EUR",
-                         date: Date.current, rate: 0.92)
+                         date: Date.current, rate: market_rate_for(0.92))
 
     Security.find_or_create_by!(ticker: "CRYPTO:BTC") do |s|
       s.name = "BTC"
