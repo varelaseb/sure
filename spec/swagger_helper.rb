@@ -217,6 +217,25 @@ RSpec.configure do |config|
               meta: { '$ref' => '#/components/schemas/Pagination' }
             }
           },
+          AccountStatementToUpload: {
+            type: :object,
+            required: %w[account month ready_on],
+            properties: {
+              account: { '$ref' => '#/components/schemas/AccountStatementAccount' },
+              month: { type: :string, pattern: '^\d{4}-\d{2}$', description: 'Month the statement covers (YYYY-MM)' },
+              ready_on: { type: :string, format: :date, description: 'Statement day the month became ready to upload' }
+            }
+          },
+          AccountStatementToUploadCollection: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/AccountStatementToUpload' }
+              }
+            }
+          },
           FamilyExportFile: {
             type: :object,
             required: %w[attached],
