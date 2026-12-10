@@ -13,7 +13,7 @@
 <header data-anchor="header">
 <h1 data-anchor="title">Sure nudges the phone at most once a day</h1>
 <nav data-anchor="breadcrumbs">docs / specs / spending-notifications.spec.html</nav>
-<p data-anchor="context">Owns which notifications Sure installed on a phone's Home Screen sends about spending, bills, statements, and savings, when it sends them, and where each opens.</p>
+<p data-anchor="context">Owns which notifications Sure installed on a phone's Home Screen sends about spending, pace, bills, statements, and savings, when it sends them, and where each opens.</p>
 <p data-anchor="rule">At most one notification goes a day, at the send hour: it leads with the most urgent thing to tell and lists the rest.</p>
 <p data-anchor="non-goals">No notification goes for each purchase, a big purchase, or income. Sure turns notifications on only when the owner presses to allow them in Preferences, never on opening.</p>
 <p data-anchor="deploy">Deploy: notifications need Sure's push keys on sure-app's web and worker processes; the deploy makes them once and keeps them, as it keeps the app's other secrets (<a href="./box-deploy.spec.html">box deploy</a>).</p>
@@ -31,6 +31,8 @@
 <tbody>
 <tr data-anchor="set-way-over"><td>Way over</td><td>A budget category's spending this month reaches one and a half times its budget; once a month for each category</td><td>Which category</td><td>The month's budget</td></tr>
 <tr data-anchor="set-payment"><td>Payment due</td><td>A bill is due the next day</td><td>Which bills, and which one an account is short for</td><td>Bills</td></tr>
+<tr data-anchor="set-off-pace"><td>Off pace</td><td>The month's <a href="./spending-pace.spec.html#verdict-table">pace</a> reads Ease off, Slow down, or Over budget; at most once a week</td><td>The verdict, and for Slow down how many weeks behind</td><td>Home</td></tr>
+<tr data-anchor="set-category-pace"><td>Categories off pace</td><td>A budget category is behind <a href="./spending-pace.spec.html#pace-category">its own pace</a>; at most once a week</td><td>Which categories are behind</td><td>The month's budget</td></tr>
 <tr data-anchor="set-statements"><td>Statements to upload</td><td>Every day from the family's statement day until each account on monthly statements has last month's statement in</td><td>Which accounts' statements are ready to upload</td><td>Statements</td></tr>
 <tr data-anchor="set-savings"><td>Behind on savings</td><td>A goal turns Behind; once, until it is back on track</td><td>Which goal</td><td>The goal</td></tr>
 <tr data-anchor="set-recap"><td>Weekly recap</td><td>Monday</td><td>How many budget categories are over and how many under for the month so far, naming the ones over</td><td>The month's budget</td></tr>
@@ -62,6 +64,7 @@
 <section data-spec-section="user-stories" data-anchor="user-stories">
 <h2>User stories</h2>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-way-over">As the family's owner, I hear the same day when I have gone way over on a budget, so I stop.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-off-pace">As the family's owner, I hear when my month or a category falls behind its weekly pace, and only then, so I slow down in time.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-payment">As the family's owner, I am reminded the day before a payment is due, and told if an account is short for it.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-savings">As the family's owner with a savings goal, I hear when I fall behind on it.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-recap">As the family's owner, I get a Monday recap of which budgets are over and under.</p>
@@ -74,6 +77,9 @@
 <p data-acceptance-criterion data-anchor="acceptance-way-over" data-story="story-way-over"><span data-acceptance-scenario>Given a family owner with notifications on and a budget category whose spending this month reached one and a half times its budget that morning (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Way over notification naming that category, with no amount.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-way-over-opens" data-story="story-way-over"><span data-acceptance-scenario>Given a family owner with a Way over notification on the phone (a fixture must be added to provide it), When the owner presses it,</span> <span data-acceptance-observable>Then Sure opens on the month's budget.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-payment" data-story="story-payment"><span data-acceptance-scenario>Given a family owner with notifications on, a bill due the next day, and an account short for it (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Payment due notification naming the bill and that the account is short for it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-off-pace" data-story="story-off-pace"><span data-acceptance-scenario>Given a family owner with notifications on, the month's pace Slow down, and no Off pace notification this week (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows an Off pace notification saying Slow down and how many weeks behind, with no amount.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-off-pace-weekly" data-story="story-off-pace"><span data-acceptance-scenario>Given a family owner with notifications on, the month's pace still Slow down, an Off pace notification sent two days before, and nothing else to tell (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then no notification goes that day.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-category-pace" data-story="story-off-pace"><span data-acceptance-scenario>Given a family owner with notifications on, the month on pace, and one budget category behind its own pace (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Categories off pace notification naming that category.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-savings" data-story="story-savings"><span data-acceptance-scenario>Given a family owner with notifications on and a goal that turned Behind since the last send hour (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Behind on savings notification naming the goal.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-recap" data-story="story-recap"><span data-acceptance-scenario>Given a family owner with notifications on, a month's budget with categories over and under, and nothing else to tell on a Monday (a fixture must be added to provide it), When Monday's send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Weekly recap with how many categories are over and under, naming the ones over.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-one-a-day" data-story="story-quiet"><span data-acceptance-scenario>Given a family owner with notifications on, a budget category way over, and a bill due the next day on the same day (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows one notification, leading with Way over and listing Payment due under it.</span></p>
@@ -86,7 +92,7 @@
 <p data-modular-boundary data-anchor="boundary-notifications">
   <span data-boundary-responsibility>Spending notifications own what each notification tells, the one notification a day and its order, the send hour and its eight-week trial, and where each notification opens.</span>
   <span data-boundary-seam>The caller-facing seam is the notification on the phone and the page it opens, Preferences, where the owner allows them, and the set table, where another feature adds a row.</span>
-  <span data-boundary-dependency>Direction is self-contained: notifications read budgets, recurring bills, monthly statements, and goals, and send through Sure's browser push; none of them depends on it.</span>
+  <span data-boundary-dependency>Direction is self-contained: notifications read budgets, the spending pace, recurring bills, monthly statements, and goals, and send through Sure's browser push; none of them depends on it.</span>
   <span data-boundary-scope>Observable scope: the phone's notifications and the pages they open, the month's budget, Bills, Statements, a goal, and Preferences; no other page. Monthly statements sends its row through this set.</span>
 </p>
 </section>
