@@ -37,8 +37,8 @@
 <tbody>
 <tr data-anchor="plan-income"><td>Income and when it lands, such as each paycheque, a contract invoice, or an expected bonus</td><td>Declared income, each on the day it clears, a one-off as one occurrence; the paycheck plan reads it</td></tr>
 <tr data-anchor="plan-fixed"><td>Fixed costs, such as rent, support to a relative, classes, or a studio</td><td>Bills, each with its day and, when it stops, its end</td></tr>
-<tr data-anchor="plan-payments"><td>Each planned debt payment, such as a card minimum, a payoff, a monthly repayment, or a lump from a bonus, and so which debt is paid first, when, and how much</td><td>A bill paying that debt's account, one-off or repeating</td></tr>
-<tr data-anchor="plan-payoff-date"><td>When a debt is paid off</td><td>The last bill paying that debt's account; goals hold savings targets only</td></tr>
+<tr data-anchor="plan-payments"><td>Each planned debt payment, such as a card minimum, a payoff, a monthly repayment, or a lump from a bonus, and so when and how much each debt is paid</td><td>A bill paying that debt's account, one-off or repeating</td></tr>
+<tr data-anchor="plan-payoff-date"><td>When a debt should be paid off, and which debt comes first</td><td>A <a href="./goals.spec.html#debt-goal">debt goal</a> on that debt's account with its target month, in the <a href="./goals.spec.html#goal-order">goals' order</a>; the bills paying it give the month it is paid off in</td></tr>
 <tr data-anchor="plan-envelopes"><td>Spending envelopes by category and month</td><td>Budgets, each month's by category</td></tr>
 <tr data-anchor="plan-debts"><td>What is owed, its currency, its rate and terms</td><td>The debt's account: its balance, and its rate and terms as the app holds them</td></tr>
 <tr data-anchor="plan-savings"><td>A savings target by a date</td><td>A goal</td></tr>
@@ -49,7 +49,7 @@
 </tbody>
 </table>
 </div>
-<p data-anchor="plan-prompt">Sure's default prompt states this split plainly: Strategy holds principles only; which debt is paid first, when, and how much are bills on the debt accounts, never memory; a dated task with no money goes to Other.</p>
+<p data-anchor="plan-prompt">Sure's default prompt states this split plainly: Strategy holds principles only; when and how much each debt is paid are bills on the debt accounts, and which debt comes first is the goals' order, never memory; a dated task with no money goes to Other.</p>
 <p data-anchor="plan-reads">The assistant can read every row of this table and change each part the user can change on its page.</p>
 </div>
 
