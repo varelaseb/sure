@@ -42,7 +42,7 @@ class Assistant::Responder
               "Assistant exceeded the tool-call limit of #{max_tool_call_iterations} for one response"
       end
 
-      function_tool_calls = function_tool_caller.fulfill_requests(response.function_requests)
+      function_tool_calls = function_tool_caller.fulfill_requests(response.function_requests, message: message)
       function_results = function_tool_calls.map(&:to_result)
       # Tag each result with its round (see .group_by_round) and the turn that made it, for a
       # provider that sends that turn back as it came.

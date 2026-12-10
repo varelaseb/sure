@@ -8,9 +8,12 @@ class Assistant::FunctionToolCaller
     @functions = functions
   end
 
-  def fulfill_requests(function_requests)
+  # message: the chat message that asked, named on each change line the call logs.
+  def fulfill_requests(function_requests, message: nil)
     function_requests.map do |function_request|
-      result = execute(function_request)
+      result = Assistant::ChangeLog.record(message: message, tool: function_request.function_name) do
+        execute(function_request)
+      end
 
       ToolCall::Function.from_function_request(function_request, result)
     end
