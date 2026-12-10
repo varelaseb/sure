@@ -1,0 +1,33 @@
+<%= render DS::Table.new(rows: months, inset: true, class: "@container", label: t("goals.show_debt.month_by_month"), row_class: ->(month) { row_class(month) }) do |table| %>
+  <% table.with_column(t("goals.show_debt.table.month"), row_header: true) do |month| %>
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span><%= month_name(month) %></span>
+      <% if target?(month) %>
+        <%= render DS::Pill.new(label: t("goals.show_debt.table.target"), tone: :warning, style: :outline, marker: false, icon: "flag", size: :sm) %>
+      <% end %>
+      <% if month.paid_off? %>
+        <%= render DS::Pill.new(label: t("goals.show_debt.table.paid_off"), tone: :success, style: :outline, marker: false, icon: "circle-check-big", size: :sm) %>
+      <% end %>
+    </div>
+    <div class="@md:hidden mt-0.5 text-xs font-normal text-secondary tabular-nums privacy-sensitive">
+      <p><%= t("goals.show_debt.table.payment_and_interest", payment: money(month.payments), interest: money(month.interest)) %></p>
+      <% if month.rolled_over.positive? %>
+        <p class="flex flex-wrap items-center gap-2">
+          <%= t("goals.show_debt.table.rolled_over_amount", amount: money(month.rolled_over)) %>
+          <%= render DS::Pill.new(label: t("goals.show_debt.table.planned"), tone: :neutral, style: :soft, marker: false, size: :sm) %>
+        </p>
+      <% end %>
+    </div>
+  <% end %>
+  <% table.with_column(t("goals.show_debt.table.payment"), numeric: true, hide_below: :md, class: "privacy-sensitive") { |month| money(month.payments) } %>
+  <% table.with_column(t("goals.show_debt.table.interest"), numeric: true, hide_below: :md, class: "privacy-sensitive") { |month| money(month.interest) } %>
+  <% table.with_column(t("goals.show_debt.table.rolled_over"), numeric: true, hide_below: :md, class: "privacy-sensitive") do |month| %>
+    <% if month.rolled_over.positive? %>
+      <span class="inline-flex items-center gap-2">
+        <%= money(month.rolled_over) %>
+        <%= render DS::Pill.new(label: t("goals.show_debt.table.planned"), tone: :neutral, style: :soft, marker: false, size: :sm) %>
+      </span>
+    <% end %>
+  <% end %>
+  <% table.with_column(t("goals.show_debt.table.owed_end"), numeric: true, class: "font-medium privacy-sensitive") { |month| money(month.owed_end) } %>
+<% end %>

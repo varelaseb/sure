@@ -257,6 +257,61 @@ en:
       empty:
         heading: No deposits yet
         body: Make a transfer into your linked account. Sure will catch it on the next sync. Or update your manual account balance.
+    show_debt:
+      to_zero_by: "To %{zero} by %{month}"
+      owed: Owed
+      in_family_currency: "≈ %{amount}"
+      progress_aria: "%{percent}% paid down"
+      paid_down_html: "%{amount} paid down"
+      percent: "%{percent}%"
+      started_at: Started at
+      paid_off_in: Paid off in
+      target: Target
+      not_within_horizon: Not within 5 years
+      month_by_month: Month by month
+      status:
+        on_track: On track
+        behind: Behind
+        paid_off: Paid off
+        before_target:
+          one: "Paid off in %{month}, 1 month before %{target}"
+          other: "Paid off in %{month}, %{count} months before %{target}"
+        after_target:
+          one: "Paid off in %{month}, 1 month after %{target}"
+          other: "Paid off in %{month}, %{count} months after %{target}"
+        in_month: "Paid off in %{month}"
+        no_plan: No payment plan reaches zero
+        add_bill: Add a bill paying it
+        paid_off_on: "Paid off on %{date}"
+      chart:
+        heading: Projection
+        legend_bills: Bills
+        legend_rolled_over: With rolled over
+        legend_target: Target
+        target: Target
+        aria_label: "%{name} owed at each month end until it is paid off"
+        aria_label_target: "%{name} owed at each month end until it is paid off, %{target} marked as the target"
+      extra:
+        label: Extra a month
+        value_html: "%{amount} %{a_month}"
+        a_month: a month
+        paid_off: Paid off
+        months_sooner:
+          one: 1 month sooner
+          other: "%{count} months sooner"
+        interest_saved: Interest saved
+        of_interest: "of %{amount}"
+      table:
+        month: Month
+        payment: Payment
+        interest: Interest
+        rolled_over: Rolled over
+        owed_end: Owed at month end
+        target: Target
+        paid_off: Paid off
+        planned: Planned
+        payment_and_interest: "Payment %{payment} · Interest %{interest}"
+        rolled_over_amount: "Rolled over %{amount}"
     errors:
       not_found: This goal couldn't be found. It may have been deleted.
     states:
