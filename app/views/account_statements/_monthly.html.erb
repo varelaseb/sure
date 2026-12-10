@@ -1,24 +1,17 @@
-<%# locals: (due_list:, direction: nil) %>
-<% rows = due_list.rows %>
+<%# locals: (to_upload:) %>
 
 <section class="rounded-xl bg-container-inset space-y-1 p-1" data-testid="monthly-statements">
-  <div class="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-secondary uppercase">
-    <p><%= t(".title") %></p>
-    <% if rows.any? %>
-      <span class="text-subdued">&middot;</span>
-      <p><%= t(".due_count", count: rows.size) %></p>
-    <% end %>
-  </div>
+  <p class="px-4 py-2 text-xs font-medium text-secondary uppercase"><%= t(".title") %></p>
 
   <div class="bg-container rounded-lg shadow-border-xs divide-y divide-subdued">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
-      <%= styled_form_with url: account_statements_statement_day_path(due_direction: direction),
+      <%= styled_form_with url: account_statements_statement_day_path,
                            scope: :statement_day,
                            method: :patch do |form| %>
         <div class="flex items-center gap-2" data-testid="statement-day">
           <div class="w-28">
             <%= form.number_field :day,
-                                  value: due_list.statement_day,
+                                  value: to_upload.statement_day,
                                   min: Family::StatementDay::DAYS.min,
                                   max: Family::StatementDay::DAYS.max,
                                   inputmode: "numeric",
@@ -27,47 +20,17 @@
           <%= render DS::Button.new(text: t(".save"), variant: :secondary, type: :submit) %>
         </div>
       <% end %>
-      <p class="text-sm text-secondary">
-        <% if due_list.statement_day %>
-          <%= t(".statement_day_set", day: due_list.statement_day.ordinalize) %>
+      <p class="text-sm text-secondary" data-testid="statement-day-summary">
+        <% if to_upload.statement_day %>
+          <%= t(".statement_day_set", day: to_upload.statement_day.ordinalize) %>
         <% else %>
           <%= t(".statement_day_unset") %>
         <% end %>
       </p>
     </div>
 
-    <% if due_list.statement_day %>
-      <% if due_list.monthly_accounts.none? %>
-        <p class="px-4 py-3 text-sm text-secondary"><%= t(".no_accounts") %></p>
-      <% elsif rows.any? %>
-        <% if direction == "banner" %>
-          <%= render DS::Disclosure.new(variant: :inline, body_class: nil, data: { testid: "due-statements" }) do |disclosure| %>
-            <% disclosure.with_summary_content do %>
-              <div class="flex items-center justify-between gap-3 px-4 py-3">
-                <span class="flex items-center gap-2 text-sm font-medium text-primary">
-                  <%= icon("calendar-clock", size: "sm", color: "warning") %>
-                  <%= t(".banner", count: rows.size, month: l(rows.first.month, format: "%B")) %>
-                </span>
-                <%= icon("chevron-down", size: "sm", class: "[details[open]>summary_&]:rotate-180 motion-safe:transition-transform motion-safe:duration-150") %>
-              </div>
-            <% end %>
-            <%= render "account_statements/due_rows", rows: rows %>
-          <% end %>
-        <% else %>
-          <div data-testid="due-statements">
-            <%= render "account_statements/due_rows", rows: rows %>
-          </div>
-        <% end %>
-      <% elsif (coming_on = due_list.coming_on) %>
-        <p class="px-4 py-3 text-sm text-secondary" data-testid="statements-coming">
-          <%= t(".coming", month: l(coming_on.prev_month, format: "%B"), date: l(coming_on, format: "%b %-d")) %>
-        </p>
-      <% else %>
-        <p class="flex items-center gap-2 px-4 py-3 text-sm text-secondary" data-testid="statements-all-in">
-          <%= icon("circle-check", size: "sm", color: "success") %>
-          <%= t(".all_in") %>
-        </p>
-      <% end %>
+    <% if to_upload.monthly_accounts.none? %>
+      <p class="px-4 py-3 text-sm text-secondary" data-testid="monthly-statements-none"><%= t(".no_accounts") %></p>
     <% end %>
   </div>
 </section>

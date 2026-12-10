@@ -572,8 +572,7 @@ class AccountsController < ApplicationController
     def build_statement_tab_data
       return unless statement_tab_active?
 
-      due_month = AccountStatement::DueList.new(Current.family, accounts: [ @account ]).due_month_for(@account)
-      @statement_coverage = AccountStatement::Coverage.for_year(@account, params[:statement_year], due_month:)
+      @statement_coverage = AccountStatement::Coverage.for_year(@account, params[:statement_year])
       @account_statements = @account.account_statements.with_attached_original_file.by_period.to_a
       @statement_reconciliation_statuses = AccountStatement.reconciliation_statuses_for(@account_statements, account: @account)
       permission = @account.permission_for(Current.user)

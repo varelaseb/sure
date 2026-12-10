@@ -29,7 +29,7 @@
 
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 bg-container rounded-lg shadow-border-xs p-3">
       <% coverage.months.each do |month| %>
-        <div class="rounded-lg ring px-3 py-2 <%= account_statement_coverage_classes(month.status) %>"<% if month.due? %> data-testid="coverage-due"<% end %>>
+        <div class="rounded-lg ring px-3 py-2 <%= account_statement_coverage_classes(month.status) %>">
           <p class="text-xs font-medium"><%= account_statement_coverage_label(month) %></p>
           <p class="text-xs capitalize"><%= t("account_statements.coverage.status.#{month.status}") %></p>
         </div>
@@ -38,7 +38,7 @@
 
     <% if can_manage_statements %>
       <div class="flex px-4 py-3 lg:justify-end">
-        <%= render "accounts/show/monthly_statement", account: account, direction: params[:due_direction].presence_in(%w[edit]) %>
+        <%= render "accounts/show/monthly_statement", account: account %>
       </div>
     <% end %>
   </div>

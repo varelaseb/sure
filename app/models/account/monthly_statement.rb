@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Whether an account is on the family's monthly statements
-# (AccountStatement::DueList). Prototype storage: a key in locked_attributes.
+# (AccountStatement::ToUpload). Prototype storage: a key in locked_attributes.
 module Account::MonthlyStatement
   KEY = "monthly_statement"
 

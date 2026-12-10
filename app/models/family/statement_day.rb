@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # The day of each month by which every bank has made last month's statement
-# available (AccountStatement::DueList). Prototype storage: a dynamic Setting.
+# available (AccountStatement::ToUpload). Prototype storage: a dynamic Setting.
 module Family::StatementDay
   DAYS = (1..31)
 
