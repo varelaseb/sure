@@ -1,0 +1,115 @@
+<%# A debt goal's page (goals spec #goals-debt-detail): the debt's figures, its
+    payoff projection month by month to Paid off in with the target month
+    marked, and an extra amount a month to try (#goals-extra). %>
+<% debt = @goal.debt_account.accountable %>
+<% projection = @goal.payoff_projection unless @goal.debt_status == :paid_off %>
+<div class="space-y-4 pb-6 lg:pb-12">
+  <header class="flex items-start gap-3 sm:gap-4">
+    <div class="hidden sm:block">
+      <%= render Goals::AvatarComponent.new(goal: @goal, size: "xl") %>
+    </div>
+    <div class="min-w-0 flex-1">
+      <h1 class="text-2xl font-semibold text-primary break-words"><%= @goal.name %></h1>
+      <p class="text-sm text-secondary mt-1 tabular-nums privacy-sensitive">
+        <%= safe_join(
+              [
+                (t(".to_zero_by", zero: Money.new(0, @goal.currency).format(precision: 0), month: debt_goal_month(@goal.target_month)) if @goal.target_month),
+                debt_goal_rate(debt)
+              ].compact,
+              " #{t("shared.dot_separator")} "
+            ) %>
+      </p>
+    </div>
+    <div class="shrink-0">
+      <%= render DS::Menu.new do |menu| %>
+        <% menu.with_item(variant: "link", text: t("goals.show.edit"), icon: "pencil", href: edit_goal_path(@goal), data: { turbo_frame: :modal }) %>
+        <% if @goal.may_pause? %>
+          <% menu.with_item(variant: "button", text: t("goals.show.pause"), icon: "pause", href: pause_goal_path(@goal), method: :patch) %>
+        <% end %>
+        <% if @goal.may_resume? %>
+          <% menu.with_item(variant: "button", text: t("goals.show.resume"), icon: "play", href: resume_goal_path(@goal), method: :patch) %>
+        <% end %>
+        <% if @goal.may_archive? %>
+          <% menu.with_item(
+               variant: "button", text: t("goals.show.archive"), icon: "archive",
+               href: archive_goal_path(@goal), method: :patch,
+               confirm: CustomConfirm.new(
+                 title: t("goals.show.confirm_archive_title"),
+                 body: t("goals.show.confirm_archive_body"),
+                 btn_text: t("goals.show.confirm_archive_cta")
+               )
+             ) %>
+        <% end %>
+        <% if @goal.may_unarchive? %>
+          <% menu.with_item(variant: "button", text: t("goals.show.unarchive"), icon: "archive-restore", href: unarchive_goal_path(@goal), method: :patch) %>
+        <% end %>
+        <% menu.with_item(
+             variant: "button", text: t("goals.show.delete"), icon: "trash-2",
+             href: goal_path(@goal), method: :delete, destructive: true,
+             confirm: @goal.deletion_confirm
+           ) %>
+      <% end %>
+    </div>
+  </header>
+
+  <%= render "goals/currency_warning", goal: @goal %>
+  <%= render "goals/debt_status_callout", goal: @goal %>
+
+  <section class="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-3">
+    <%= render DS::Card.new(class: "flex flex-col gap-4 p-5") do %>
+      <div>
+        <p class="text-xs font-medium uppercase text-secondary"><%= t(".owed") %></p>
+        <p class="text-3xl font-medium text-primary tabular-nums privacy-sensitive mt-1"><%= @goal.debt_owed_money.format(precision: 0) %></p>
+        <% in_family_currency = debt_goal_in_family_currency(@goal.debt_owed_money) if @goal.currency != Current.family.currency %>
+        <% if in_family_currency %>
+          <p class="text-xs text-subdued tabular-nums privacy-sensitive"><%= t(".in_family_currency", amount: in_family_currency) %></p>
+        <% end %>
+        <% percent = (@goal.debt_progress * 100).floor %>
+        <%= render DS::ProgressBar.new(percent: percent, label: t(".progress_aria", percent: percent),
+                                       tone: @goal.debt_status == :behind ? :warning : :success, class: "mt-3") %>
+        <div class="flex justify-between gap-3 mt-2 text-xs text-secondary tabular-nums">
+          <span class="privacy-sensitive"><%= t(".paid_down_html", amount: tag.strong(@goal.debt_paid_down_money.format(precision: 0), class: "font-medium text-primary")) %></span>
+          <span><%= t(".percent", percent: percent) %></span>
+        </div>
+      </div>
+      <dl class="flex flex-col gap-2 pt-3 border-t border-tertiary text-sm tabular-nums">
+        <div class="flex justify-between gap-3">
+          <dt class="text-secondary"><%= t(".started_at") %></dt>
+          <dd class="font-medium text-primary privacy-sensitive"><%= @goal.debt_started_money.format(precision: 0) %></dd>
+        </div>
+        <% unless @goal.debt_status == :paid_off %>
+          <div class="flex justify-between gap-3">
+            <dt class="text-secondary"><%= t(".paid_off_in") %></dt>
+            <dd class="font-medium <%= @goal.debt_status == :behind ? "text-warning" : "text-primary" %>">
+              <%= @goal.paid_off_in ? debt_goal_month(@goal.paid_off_in) : t(".not_within_horizon") %>
+            </dd>
+          </div>
+        <% end %>
+        <% if @goal.target_month %>
+          <div class="flex justify-between gap-3">
+            <dt class="text-secondary"><%= t(".target") %></dt>
+            <dd class="font-medium text-primary"><%= debt_goal_month(@goal.target_month) %></dd>
+          </div>
+        <% end %>
+      </dl>
+    <% end %>
+
+    <% if projection&.months.present? %>
+      <%= render Goals::DebtProjectionChartComponent.new(goal: @goal, projection: projection) %>
+    <% end %>
+  </section>
+
+  <% if projection&.months.present? %>
+    <%= render "goals/debt_extra", goal: @goal, trial: @trial %>
+
+    <%= render DS::Disclosure.new(title: t(".month_by_month"), open: true, variant: :card, body_class: "mt-3") do |disclosure| %>
+      <% disclosure.with_summary_content do %>
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-xs font-medium uppercase text-secondary"><%= t(".month_by_month") %></h2>
+          <%= icon "chevron-down", size: "sm", class: "[details[open]>summary_&]:rotate-180 motion-safe:transition-transform motion-safe:duration-150" %>
+        </div>
+      <% end %>
+      <%= render Goals::DebtProjectionTableComponent.new(goal: @goal, projection: projection) %>
+    <% end %>
+  <% end %>
+</div>

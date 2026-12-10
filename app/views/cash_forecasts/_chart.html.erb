@@ -1,7 +1,6 @@
 <%# locals: (forecast:) %>
 
-<div id="cash-forecast-chart"
-     class="relative w-full h-72 lg:h-64"
+<div class="space-y-3"
      data-controller="cash-forecast-chart"
      data-cash-forecast-chart-data-value="<%= cash_forecast_chart_data(forecast).to_json %>"
      data-cash-forecast-chart-credit-value="<%= forecast.credit.amount.to_f %>"
@@ -10,4 +9,18 @@
      data-cash-forecast-chart-money-in-label-value="<%= t("cash_forecasts.months.money_in") %>"
      data-cash-forecast-chart-money-out-label-value="<%= t("cash_forecasts.months.money_out") %>"
      data-cash-forecast-chart-cash-at-end-label-value="<%= t("cash_forecasts.months.cash_at_end") %>">
+  <div id="cash-forecast-chart" class="relative w-full h-72 lg:h-64" data-cash-forecast-chart-target="canvas"></div>
+
+  <% milestones = forecast.milestones.all.group_by(&:finished_in) %>
+  <% if milestones.any? %>
+    <%# Where the chart has no room to name a month's goals over its bar. %>
+    <ul id="cash-forecast-milestone-keys" class="flex flex-col gap-1 text-xs text-secondary [&_strong]:font-medium [&_strong]:text-primary" data-cash-forecast-chart-target="keys" hidden>
+      <% milestones.each do |month, finishing| %>
+        <li class="inline-flex items-center gap-1.5">
+          <%= icon "flag", size: "xs", color: "success" %>
+          <span><%= t("cash_forecasts.milestones.key_html", month: l(month, format: "%b"), names: finishing.map { |milestone| milestone.goal.name }.to_sentence) %></span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
 </div>

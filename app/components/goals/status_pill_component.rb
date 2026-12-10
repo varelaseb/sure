@@ -9,6 +9,7 @@ class Goals::StatusPillComponent < ApplicationComponent
     behind:         { tone: :amber, icon: "triangle-alert" },
     reached:        { tone: :green, icon: "star" },
     completed:      { tone: :green, icon: "circle-check-big" },
+    paid_off:       { tone: :green, icon: "circle-check-big" },
     no_target_date: { tone: :gray,  icon: "infinity" },
     # No measurable pace: neither on track nor behind, so neutral, with a
     # question mark rather than the open-ended goal's infinity.
@@ -26,7 +27,10 @@ class Goals::StatusPillComponent < ApplicationComponent
     @goal = goal
   end
 
+  # A paid-off debt reads Paid off, in the order or among completed goals.
   def status_key
+    return :paid_off if @goal.debt? && @goal.debt_status == :paid_off && !@goal.archived?
+
     @goal.display_status
   end
 

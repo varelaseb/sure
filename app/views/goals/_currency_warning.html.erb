@@ -1,8 +1,9 @@
 <%# locals: (goal:) %>
 <% if goal.currency_conversion_incomplete? %>
   <% missing = goal.missing_exchange_rate_currencies %>
-  <%= render DS::Alert.new(variant: "warning", title: t("goals.currency_warning.title")) do %>
-    <p><%= t("goals.currency_warning.body", count: missing.size, from: missing.to_a.to_sentence, to: goal.currency) %></p>
+  <% scope = goal.debt? ? "goals.currency_warning.debt" : "goals.currency_warning" %>
+  <%= render DS::Alert.new(variant: "warning", title: t("#{scope}.title")) do %>
+    <p><%= t("#{scope}.body", count: missing.size, from: missing.to_a.to_sentence, to: goal.currency) %></p>
     <%# Rates come from the exchange rate provider; only a self-hosted admin can change it. %>
     <% if self_hosted? && Current.user&.admin? %>
       <div class="mt-2">
