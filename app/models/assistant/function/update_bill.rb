@@ -3,8 +3,9 @@ class Assistant::Function::UpdateBill < Assistant::Function
 
   # UI-parity only: exactly the fields the edit dialog exposes, its end
   # conditions (an installment's payment count, a subscription's cancelled
-  # date) and every cadence its picker offers included. No income or
-  # transfer flips (they change sign and shape semantics), no currency.
+  # date) and every cadence its picker offers included, plus the account a
+  # bill pays into, which makes it a transfer. No income flips (they change
+  # sign), no currency.
   EDITABLE_BILL_TYPES = %w[bill subscription installment other].freeze
   FREQUENCIES = RecurringTransaction::FrequencyPreset::PRESETS + [ RecurringTransaction::FrequencyPreset::INTERVAL ]
 
@@ -23,6 +24,9 @@ class Assistant::Function::UpdateBill < Assistant::Function
           figure, so a rent raise never restates last month's unpaid rent.
         - account_name / category_name must exactly match names from get_accounts /
           get_categories. Pass category_name "Uncategorized" to clear the category.
+        - destination_account_name sets the account the bill pays into, such as a loan
+          or card, making it a transfer from its account: each payment lowers that
+          balance. A planned debt payment is such a bill on the debt's account.
         - Changing the schedule (frequency / due day) pins it: automatic detection
           will respect it as the user's intent from then on. A one-off (frequency
           once) moves to another date with due_on. To move one payment of a
@@ -50,6 +54,7 @@ class Assistant::Function::UpdateBill < Assistant::Function
         name: { type: "string" },
         amount: { type: "number", minimum: 0.01, description: "New positive magnitude; applies forward only." },
         account_name: { type: "string", description: "Exact account name from get_accounts." },
+        destination_account_name: { type: "string", description: "Exact name of the account this bill pays into, from get_accounts. The bill needs an account it is paid from." },
         category_name: { type: "string", description: "Exact category name, or \"Uncategorized\" to clear." },
         bill_type: { type: "string", enum: EDITABLE_BILL_TYPES },
         status: { type: "string", enum: %w[active paused] },
@@ -88,7 +93,7 @@ class Assistant::Function::UpdateBill < Assistant::Function
 
     # Each step returns an error hash or nil; the first error aborts the call
     # before anything is saved.
-    %i[apply_simple_fields apply_bill_type apply_amount apply_account
+    %i[apply_simple_fields apply_bill_type apply_amount apply_account apply_destination_account
        apply_category apply_status apply_schedule apply_installment_count].each do |step|
       if (error = send(step, series, params, changed))
         return error
@@ -179,28 +184,32 @@ class Assistant::Function::UpdateBill < Assistant::Function
       nil
     end
 
-    # Writable, not merely visible: attaching a series to an account changes
-    # what that account's owners see, so a read-only share is not a
-    # destination (same contract as the edit dialog's account resolution).
     def apply_account(series, params, changed)
       return nil unless params.key?("account_name")
 
-      matches = Account.writable_by(user).where(name: params["account_name"]).limit(2).to_a
-      if matches.empty?
-        return {
-          error: "No account named #{params["account_name"].inspect} that you can add bills to",
-          hint: "Call get_accounts and retry once with the exact name of a writable account."
-        }
-      end
-      if matches.size > 1
-        return {
-          error: "More than one account is named #{params["account_name"].inspect}",
-          hint: "Ask the user which one they mean; this tool cannot pick between namesakes."
-        }
+      account, error = resolve_writable_account(params["account_name"])
+      return error if error
+
+      series.account = account
+      changed << "account"
+      nil
+    end
+
+    # A destination is what makes a bill a transfer (the model derives its
+    # kind from it), so a plain bill given one becomes a payment into that
+    # account. Income pays into nothing.
+    def apply_destination_account(series, params, changed)
+      return nil unless params.key?("destination_account_name")
+
+      if series.typed_income?
+        return { error: "#{series.display_name} is income and cannot pay into an account", hint: "Do not retry; create a bill for the payment instead." }
       end
 
-      series.account = matches.first
-      changed << "account"
+      destination, error = resolve_writable_account(params["destination_account_name"])
+      return error if error
+
+      series.destination_account = destination
+      changed << "destination_account"
       nil
     end
 

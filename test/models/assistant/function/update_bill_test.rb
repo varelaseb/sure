@@ -17,6 +17,25 @@ class Assistant::Function::UpdateBillTest < ActiveSupport::TestCase
       "a raw assignment would have flipped the paycheck into a bill")
   end
 
+  test "a destination turns a plain bill into a payment into that account" do
+    series = create_series(name: "Extra payment", amount: 300)
+
+    result = call_tool(series.id, "destination_account_name" => accounts(:loan).name)
+
+    assert result[:updated], result.inspect
+    series.reload
+    assert_equal accounts(:loan), series.destination_account
+    assert series.typed_transfer?
+    assert_includes @family.recurring_transactions.payable, series
+  end
+
+  test "income cannot pay into an account" do
+    income = create_series(name: "Paycheck", amount: -1200, bill_type: "income")
+
+    assert call_tool(income.id, "destination_account_name" => accounts(:loan).name)[:error].present?
+    assert_nil income.reload.destination_account_id
+  end
+
   test "a non-numeric amount is refused with a hint, not raised" do
     series = create_series(name: "Gym", amount: 40)
 

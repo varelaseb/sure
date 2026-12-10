@@ -135,6 +135,28 @@ module Assistant::Function::BillsSupport
       }
     end
 
+    # Writable, not merely visible: attaching a bill to an account, as the
+    # account it is paid from or the one it pays, changes what that account's
+    # owners see, so a read-only share is not one (same contract as the edit
+    # dialog's account resolution). Namesakes are refused rather than picked
+    # between: a financial write is the wrong place to guess.
+    def resolve_writable_account(name)
+      matches = Account.writable_by(user).where(name: name).limit(2).to_a
+      return [ matches.first, nil ] if matches.size == 1
+
+      if matches.empty?
+        [ nil, {
+          error: "No account named #{name.inspect} that you can add bills to",
+          hint: "Call get_accounts and retry once with the exact name of a writable account."
+        } ]
+      else
+        [ nil, {
+          error: "More than one account is named #{name.inspect}",
+          hint: "Ask the user which one they mean; this tool cannot pick between namesakes."
+        } ]
+      end
+    end
+
     def account_ref(account)
       return nil if account.nil?
 

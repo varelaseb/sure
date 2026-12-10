@@ -15,11 +15,13 @@ class Assistant::Function::CreateBill < Assistant::Function
           app derives the sign. Never pass a negative amount.
         - account_name must exactly match a name returned by get_accounts. Omit it to
           create the bill without an account.
+        - destination_account_name makes the bill a transfer from account_name into
+          that account, such as a payment to a loan or card: each payment lowers its
+          balance. A planned debt payment is such a bill on the debt's account.
         - category_name must exactly match a name returned by get_categories.
         - first_due_on seeds the schedule: its day of month (or weekday for weekly
           cadences) becomes the recurring due day. frequency "once" is a single
           occurrence on first_due_on and does not repeat.
-        - Transfers between accounts cannot be created here.
 
         Confirm the details with the user before calling this.
       INSTRUCTIONS
@@ -48,6 +50,7 @@ class Assistant::Function::CreateBill < Assistant::Function
           description: "Kind of obligation (ignored for income)."
         },
         account_name: { type: "string", description: "Exact account name from get_accounts." },
+        destination_account_name: { type: "string", description: "Exact name of the account this bill pays into, from get_accounts. Needs account_name." },
         category_name: { type: "string", description: "Exact category name from get_categories." },
         autopay: { type: "boolean" },
         payment_url: { type: "string", description: "Where this bill gets paid." },
@@ -70,6 +73,9 @@ class Assistant::Function::CreateBill < Assistant::Function
     account, account_error = resolve_account(params["account_name"])
     return account_error if account_error
 
+    destination, destination_error = resolve_destination(params["destination_account_name"], account:, is_income:)
+    return destination_error if destination_error
+
     category, category_error = resolve_category(params["category_name"])
     return category_error if category_error
 
@@ -86,6 +92,7 @@ class Assistant::Function::CreateBill < Assistant::Function
         frequency_preset: frequency,
         is_income: is_income,
         account_id: account&.id,
+        destination_account_id: destination&.id,
         payment_url: params["payment_url"],
         autopay: autopay,
         notes: params["notes"],
@@ -134,27 +141,24 @@ class Assistant::Function::CreateBill < Assistant::Function
       } ]
     end
 
-    # Writable, not merely visible: attaching a bill to an account changes
-    # what that account's owners see, so a read-only share is not a
-    # destination. Namesakes are refused rather than picked between: a
-    # financial write is the wrong place to guess.
     def resolve_account(name)
       return [ nil, nil ] if name.blank?
 
-      matches = Account.writable_by(user).where(name: name).limit(2).to_a
-      return [ matches.first, nil ] if matches.size == 1
+      resolve_writable_account(name)
+    end
 
-      if matches.empty?
-        [ nil, {
-          error: "No account named #{name.inspect} that you can add bills to",
-          hint: "Call get_accounts and retry once with the exact name of a writable account."
-        } ]
-      else
-        [ nil, {
-          error: "More than one account is named #{name.inspect}",
-          hint: "Ask the user which one they mean; this tool cannot pick between namesakes."
-        } ]
+    # A transfer needs the account it is paid from, and income pays nothing.
+    def resolve_destination(name, account:, is_income:)
+      return [ nil, nil ] if name.blank?
+
+      if is_income
+        return [ nil, { error: "Income cannot pay into an account", hint: "Drop destination_account_name, or is_income." } ]
       end
+      if account.nil?
+        return [ nil, { error: "A bill paying into an account needs the account it is paid from", hint: "Pass account_name too." } ]
+      end
+
+      resolve_writable_account(name)
     end
 
     # Category namesakes cannot exist: names are unique per family
