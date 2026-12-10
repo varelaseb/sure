@@ -1,0 +1,7 @@
+<% content_for :page_header do %>
+  <header class="mb-4 lg:mb-6">
+    <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t("UI.pace_card.label", month: l(@budget.start_date, format: "%B")) %></h1>
+  </header>
+<% end %>
+
+<%= render UI::PaceScreen.new(breakdown: @breakdown) %>

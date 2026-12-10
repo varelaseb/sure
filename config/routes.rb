@@ -501,6 +501,10 @@ Rails.application.routes.draw do
 
   resource :cash_forecast, only: :show
 
+  resource :pace, only: :show do
+    get :budget_first, path: "budget-first"
+  end
+
   # Family-wide investment hub, built on the Reports section framework.
   resource :portfolio, only: :show do
     patch :update_preferences
