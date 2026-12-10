@@ -55,13 +55,17 @@ A release:
 2. Build, on sure-dev: `sure-box:<commit>` from the commit's tree
    (`git archive`) as the build context, under the box lock, so sure-dev keeps
    the build cache. Output goes to `build-<commit>.log`. A failure is `FAILED`
-   and sure-app is not touched.
+   and sure-app is not touched. After each build the cache is capped at 8 GB
+   (`docker builder prune --max-used-space`), which keeps the warm gem and
+   asset layers (about 3.5 GB after two builds) and drops older ones.
 3. Copy: the deploy tooling goes to sure-app (`~/sure/tooling`) over SSH as
    `deploy`, with the key `~/.ssh/sure-app-deploy`; then `docker save` of the
    image streams over the same SSH into `docker load` there (`app-load`). No
    registry and no other credential take part. An SSH drop during the copy is
-   `NOT DEPLOYED YET`; a failed load is `FAILED`, and sure-dev drops that
-   image.
+   `NOT DEPLOYED YET`; a failed load is `FAILED`, logged as sure-app's
+   `app-load` failure even when it ended `docker save` early, and sure-dev
+   drops that image. `app-init` drops any build cache on sure-app, which builds
+   nothing.
 4. Start the idle web slot, `web-a` on `127.0.0.1:3301` or `web-b` on
    `127.0.0.1:3302`; its entrypoint migrates the database. Wait up to 300 s for
    `/up`. On failure the slot goes, the commit is logged as `FAILED`, and the

@@ -141,6 +141,9 @@ build() {
   if ! git -C "$REPO" archive "$sha" | heavy docker build --progress=plain -t "sure-box:$sha" - > "$out" 2>&1; then
     failed "$sha" "image build on sure-dev failed, see $out; sure-app untouched"; return
   fi
+  # Two builds leave about 3.5 GB of cache; 8 GB keeps the warm gem and asset layers of the newest
+  # builds with room for a Gemfile change, and drops older layers before they fill the disk.
+  docker builder prune -f --max-used-space 8GB >/dev/null 2>&1 || true
   log "$sha built on sure-dev in $((SECONDS - t0))s"
 }
 
@@ -149,10 +152,13 @@ copy() {
   local sha=$1 t0=$SECONDS st mb
   mb=$(( $(docker image inspect -f '{{.Size}}' "sure-box:$sha") / 1000000 ))
   { docker save "sure-box:$sha" | app "$APP_TOOL app-load $sha"; st=("${PIPESTATUS[@]}"); } || true
-  # An ssh drop is checked first, since it also ends docker save on a broken pipe.
+  # sure-app's side is checked first: an ssh drop or a load that ends early also ends docker save
+  # on a broken pipe, so save's exit counts only once the load succeeded.
   if [ "${st[1]}" -eq 255 ]; then unreached "$sha" "copy to sure-app"; return; fi
+  if [ "${st[1]}" -ne 0 ]; then
+    failed "$sha" "app-load exited ${st[1]} on sure-app (docker save exited ${st[0]}), see sure-app ~/sure/build.log"; return
+  fi
   if [ "${st[0]}" -ne 0 ]; then failed "$sha" "docker save on sure-dev exited ${st[0]}"; return; fi
-  if [ "${st[1]}" -ne 0 ]; then failed "$sha" "app-load exited ${st[1]} on sure-app, see sure-app ~/sure/build.log"; return; fi
   log "$sha copied to sure-app in $((SECONDS - t0))s (image ${mb} MB)"
 }
 
@@ -300,6 +306,8 @@ EOF
   push_keys
   cp "$TOOLING/config/box-deploy/Caddyfile" "$HOME_APP/caddy/Caddyfile"
   touch "$SLOTS" "$HOME_APP/build.log"
+  # sure-app builds nothing, so it keeps no build cache; a no-op once the old one is gone.
+  docker builder prune -af >/dev/null 2>&1 || true
 }
 
 # Sure's push keys: a P-256 pair in URL-safe Base64, the raw private scalar and the uncompressed

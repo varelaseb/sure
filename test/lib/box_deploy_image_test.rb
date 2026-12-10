@@ -27,14 +27,14 @@ class BoxDeployImageTest < ActiveSupport::TestCase
       case "$1 $2" in
         "build "*) cat > "#{@dir}/context.tar"; [ ! -f "#{@dir}/build-fail" ] ;;
         "image inspect") echo 350000000 ;;
-        "save "*) echo IMAGE ;;
+        "save "*) if [ -f "#{@dir}/load-early" ]; then yes IMAGE; else echo IMAGE; fi ;;
       esac
     SH
     stub "ssh", <<~SH
       for cmd; do :; done
       echo "$cmd" >> "#{@dir}/ssh"
       case $cmd in
-        *app-load*) cat > "#{@dir}/loaded"; [ -f "#{@dir}/load-exit" ] && exit "$(cat "#{@dir}/load-exit")" ;;
+        *app-load*) [ -f "#{@dir}/load-early" ] && exit 1; cat >"#{@dir}/loaded"; [ -f "#{@dir}/load-exit" ] && exit "$(cat "#{@dir}/load-exit")" ;;
         *app-deploy*) echo "#{@sha} start: starting web-a from the image built on sure-dev"; echo "#{@sha} DEPLOYED in 5s" ;;
         *) cat > /dev/null ;;
       esac
@@ -88,6 +88,22 @@ class BoxDeployImageTest < ActiveSupport::TestCase
     assert_match(/#{@sha} FAILED: app-load exited 1 on sure-app/, log)
     assert_equal "failed", outcome
     assert_includes docker, "image rm sure-box:#{@sha}"
+  end
+
+  test "a load that fails on sure-app before reading the image blames sure-app, not docker save" do
+    FileUtils.touch(File.join(@dir, "load-early"))
+
+    deploy
+
+    assert_match(/#{@sha} FAILED: app-load exited 1 on sure-app \(docker save exited 141\)/, log)
+    assert_no_match(/FAILED: docker save on sure-dev/, log)
+    assert_equal "failed", outcome
+  end
+
+  test "a build caps sure-dev's build cache, keeping the warm layers" do
+    deploy
+
+    assert_operator docker.index("builder prune -f --max-used-space 8GB"), :>, docker.index { |c| c.start_with?("build ") }
   end
 
   private
