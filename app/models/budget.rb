@@ -500,14 +500,11 @@ class Budget < ApplicationRecord
     bill_line_keys.sum { |key| [ bills_paid_for(key), actual_spending_for(key) ].min }
   end
 
-  # What this period's open bills still expect, in the budget's currency. An
-  # obligation with no rate is left out, as BudgetCategory#bills_reserved does.
+  # What this period's open bills still expect that the budget counts, in the
+  # budget's currency, line by line over the lines bills_paid counts
+  # (BudgetCategory#bills_due_within_budget).
   def bills_due
-    open_bill_occurrences_by_category_id.values.flatten.sum do |occurrence|
-      occurrence.remaining_spending_money.exchange_to(currency).amount
-    rescue Money::ConversionError
-      0
-    end
+    (budget_categories.reject(&:subcategory?) + [ uncategorized_budget_category ]).sum(&:bills_due_within_budget)
   end
 
   # =============================================================================

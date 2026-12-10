@@ -39,6 +39,33 @@ class Budget::SpendingPaceTest < ActiveSupport::TestCase
     end
   end
 
+  test "bills still due count only up to what their line's budget leaves" do
+    travel_to TODAY do
+      treats = @family.categories.create!(name: "Pace treats", color: "#303030", lucide_icon: "circle", parent: @food)
+      @budget.budget_categories.create!(category: treats, budgeted_spending: 0, currency: "USD")
+      # The whole budget is allocated, so an uncategorized bill has no line to come out of.
+      uncategorized = @family.recurring_transactions.create!(
+        name: "Unplanned", account: @account, amount: 5_000, currency: "USD", bill_type: "bill",
+        expected_day_of_month: 20, anchor_date: Date.current, last_occurrence_date: Date.current,
+        next_expected_date: Date.current, status: "active", manual: true
+      )
+      uncategorized.recurring_occurrences.destroy_all
+      expect_bill(uncategorized, due_on: TODAY.change(day: 20))
+      expect_bill(create_bill(category: @home, amount: 2_000, name: "Big", account: @account), due_on: TODAY.change(day: 25))
+      expect_bill(create_bill(category: treats, amount: 100, name: "Box", account: @account), due_on: TODAY.change(day: 25))
+      spend(@food, 3 => 200)
+
+      budget = Budget.find(@budget.id)
+      food = budget.budget_categories.find { |bc| bc.category_id == @food.id }
+      home = budget.budget_categories.find { |bc| bc.category_id == @home.id }
+
+      assert_equal 1_300, food.pace.flexible_budget, "a subcategory's bill comes out of its parent's line"
+      assert_equal 0, home.pace.flexible_budget, "a line's bills count up to its budget"
+      assert_equal 1_300, budget.pace.flexible_budget
+      assert_equal "on_pace", budget.pace.verdict
+    end
+  end
+
   test "spending past this week's allowance reads behind" do
     travel_to TODAY.change(day: 9) do
       # A week's share is 700; week one spends its 600, week two one and a half shares past it.

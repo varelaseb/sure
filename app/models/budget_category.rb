@@ -389,13 +389,28 @@ class BudgetCategory < ApplicationRecord
     return @pace if defined?(@pace)
     return @pace = nil if category_id.nil? || inherits_parent_budget? || self[:budgeted_spending].to_d <= 0
 
-    bills_due = ([ self ] + subcategories).sum { |bc| bc.bills_reserved.amount }
     @pace = Budget::Pace.new(
-      flexible_budget: self[:budgeted_spending] - [ bills_paid, actual_spending ].min - bills_due,
+      flexible_budget: self[:budgeted_spending] - bills_paid_within_spending - bills_due_within_budget,
       start_date: budget.start_date,
       end_date: budget.end_date,
       spent_through: ->(date) { budget.spending_outside_bills_through(date, budget_category: self) }
     )
+  end
+
+  # The part of bills_paid that actual_spending counts: a line's refunds can
+  # bring its spending below its bills.
+  def bills_paid_within_spending
+    [ bills_paid, actual_spending ].min
+  end
+
+  # The bills still due that this line's budget counts: its own and its
+  # subcategories', up to what its budget leaves after the bills it paid. A
+  # bill past that, or on a line with nothing budgeted, such as an
+  # uncategorized bill when the whole budget is allocated, is spending the
+  # budget never planned, and counts only once paid, as bills_paid.
+  def bills_due_within_budget
+    due = ([ self ] + subcategories).sum { |bc| bc.bills_reserved.amount }
+    [ due, [ self[:budgeted_spending].to_d - bills_paid_within_spending, 0 ].max ].min
   end
 
   # Close to the limit for spending outside bills. Fixed charges that land
