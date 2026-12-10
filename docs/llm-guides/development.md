@@ -99,7 +99,10 @@ email previews. Use Docker/devcontainers where useful for consistent environment
 Run these checks locally before **every** PR. All required checks must pass before
 PR creation; the full suite is also required to be green before pushing.
 
-1. `bin/rails test` — the full Minitest suite is always required.
+1. `bin/rails test` — the full Minitest suite is always required. On sure-dev, run
+   it on the final candidate as `bin/box-deploy suite` from its worktree, so its
+   merge deploys with no second run; see
+   [box deploy](../hosting/box-deploy.md#a-lanes-final-candidate).
 2. `DISABLE_PARALLELIZATION=true bin/rails test:system` — required when system tests
    are applicable to the change; keep system-test additions focused on critical flows.
 3. `bin/rubocop -f github -a` — Ruby lint with safe autocorrection.
