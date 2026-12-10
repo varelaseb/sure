@@ -3,6 +3,7 @@ require "application_system_test_case"
 # Home's cards on a desktop and on a phone (docs/specs/home.spec.html#desktop-layout).
 class HomeCardsTest < ApplicationSystemTestCase
   CARDS = %w[pace-card home-review home-goal home-income].freeze
+  CARD_GAP = 16 # xl:gap-4
 
   setup do
     @user = users(:family_admin)
@@ -38,9 +39,20 @@ class HomeCardsTest < ApplicationSystemTestCase
     assert_in_delta review["left"], goal["left"], 1
     assert_operator review["bottom"], :<=, goal["top"]
 
-    income = box("home-income")
-    assert_in_delta pace["left"], income["left"], 1, "the next income is not in the pace card's column"
-    assert_operator pace["bottom"], :<=, income["top"], "the next income is not under the pace card"
+    assert_income_under_pace
+  end
+
+  # The columns stack apart, so a taller right column leaves no gap under the pace card.
+  test "on a desktop with no goal the next income sits right under the pace card" do
+    @user.family.goals.destroy_all
+    page.driver.browser.manage.window.resize_to(1440, 900)
+    visit root_path
+
+    pace, review, no_goal = %w[pace-card home-review home-no-goal].map { |id| box(id) }
+    assert_operator pace["right"], :<=, review["left"], "the cards are in one column"
+    assert_in_delta review["left"], no_goal["left"], 1
+    assert_operator review["bottom"], :<=, no_goal["top"]
+    assert_income_under_pace
   end
 
   test "on a phone Home shows its cards in one column, the pace card first" do
@@ -55,6 +67,12 @@ class HomeCardsTest < ApplicationSystemTestCase
   end
 
   private
+    def assert_income_under_pace
+      pace, income = box("pace-card"), box("home-income")
+      assert_in_delta pace["left"], income["left"], 1, "the next income is not in the pace card's column"
+      assert_in_delta pace["bottom"] + CARD_GAP, income["top"], 1, "the next income is not right under the pace card"
+    end
+
     def box(testid)
       assert_selector "[data-testid=#{testid}]"
       page.evaluate_script(%(document.querySelector("[data-testid=#{testid}]").getBoundingClientRect().toJSON()))
