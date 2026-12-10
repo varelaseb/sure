@@ -242,7 +242,7 @@ class Budget < ApplicationRecord
   end
 
   # The accounts this panel covers, cash_accounts plus the credit cards and
-  # loans scoped the same way: a bill counts only when all its accounts are here.
+  # loans scoped the same way, which a bill's payment may pay down.
   def bill_accounts
     for_reader(family_cash_accounts.or(family.accounts.visible.where(accountable_type: %w[CreditCard Loan])))
   end
@@ -305,7 +305,7 @@ class Budget < ApplicationRecord
       else
         _, period_end = Budget.period_for(Date.current, family: family)
 
-        bills = paycheck_planner.bills_due_before_next_payday(through: period_end, within: bill_accounts)
+        bills = paycheck_planner.bills_due_before_next_payday(through: period_end, paid_from: cash_accounts, within: bill_accounts)
         # A bill naming no account is no one member's to pay.
         bills = bills.select { |occurrence| occurrence.recurring_transaction.attributes.values_at("account_id", "destination_account_id", "debt_account_id").any? } if user_id.present?
 
