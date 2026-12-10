@@ -1519,6 +1519,89 @@ class LoansControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an owner records a line of credit's available credit and its page shows it" do
+    line = @account
+    line.loan.update!(subtype: "line_of_credit")
+    assert_nil line.loan.available_credit
+
+    get account_path(line)
+    assert_equal [ "Unknown" ], card_values("Available Credit")
+
+    get edit_loan_path(line)
+    assert_response :success
+    assert_select "#loan-available-credit-field #{available_credit_input}" do |inputs|
+      assert_nil inputs.first["value"]
+    end
+
+    patch loan_path(line), params: { account: { accountable_attributes: { available_credit: "6000" } } }
+    assert_redirected_to account_path(line)
+    assert_equal 6000, line.loan.reload.available_credit
+
+    get account_path(line)
+    assert_equal [ format_money(Money.new(6000, line.currency)) ], card_values("Available Credit")
+  end
+
+  test "a line of credit's available credit cannot be negative" do
+    line = @account
+    line.loan.update!(subtype: "line_of_credit")
+
+    patch loan_path(line), params: { account: { accountable_attributes: { available_credit: "-1" } } }
+
+    assert_response :unprocessable_entity
+    assert_nil line.loan.reload.available_credit
+  end
+
+  test "only a line of credit records available credit" do
+    [ nil, *(Loan::SUBTYPES.keys - [ "line_of_credit" ]) ].each do |subtype|
+      @account.loan.update!(subtype: subtype)
+
+      get edit_loan_path(@account)
+      assert_select available_credit_input, count: 0, message: "form for #{subtype.inspect}"
+
+      get account_path(@account)
+      assert_empty card_values("Available Credit"), "page for #{subtype.inspect}"
+    end
+  end
+
+  test "the edit form saves the loan's interest settings and its overview shows them" do
+    get edit_loan_path(@account)
+    assert_response :success
+    assert_select "[data-testid=debt-interest-fields]" do
+      assert_select "select[name='account[accountable_attributes][rate_stated_as]']"
+      assert_select "select[name='account[accountable_attributes][interest_day]']"
+      assert_select "select[name='account[accountable_attributes][interest_paid]']"
+    end
+
+    patch loan_path(@account), params: { account: { accountable_attributes: {
+      id: @account.accountable_id, interest_rate: "29.27", rate_stated_as: "ea", interest_day: "14", interest_paid: "monthly"
+    } } }
+
+    assert_redirected_to @account
+    loan = @account.reload.loan
+    assert_equal BigDecimal("29.27"), loan.interest_rate
+    assert_equal "ea", loan.rate_stated_as
+    assert_equal 14, loan.interest_day
+    assert_equal "monthly", loan.interest_paid
+
+    travel_to Date.new(2026, 12, 9) do
+      get account_path(@account, tab: "overview")
+
+      assert_response :success
+      assert_select "[data-testid=interest-summary-rate]", text: /29\.27% EA/
+      assert_select "[data-testid=interest-summary-next-day]", text: /#{Regexp.escape(I18n.l(Date.new(2026, 12, 14), format: :long))}/
+      assert_select "[data-testid=interest-summary-amount]", text: /#{Regexp.escape(format_money(loan.monthly_interest(@account.balance_money)))}/
+    end
+  end
+
+  test "interest paid without an interest day is refused" do
+    patch loan_path(@account), params: { account: { accountable_attributes: {
+      id: @account.accountable_id, interest_day: "", interest_paid: "added"
+    } } }
+
+    assert_response :unprocessable_entity
+    assert_nil @account.reload.loan.interest_paid
+  end
+
   private
     # The query of every period link in the chart card's picker.
     def period_link_queries
@@ -1572,6 +1655,10 @@ class LoansControllerTest < ActionDispatch::IntegrationTest
         date: start_date, name: "Opening balance", amount: @account.balance, currency: @account.currency,
         entryable: Valuation.new(kind: "opening_anchor")
       )
+    end
+
+    def available_credit_input
+      "input[name='account[accountable_attributes][available_credit]']"
     end
 
     # The figure under every summary card titled exactly `title`, in page order.

@@ -1,6 +1,8 @@
 require "csv"
 
 class Assistant::Function::ImportBankStatement < Assistant::Function
+  self.changes_data = true
+
   self.ai_feature = :extract_pdf
 
   class << self

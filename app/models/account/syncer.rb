@@ -21,6 +21,8 @@ class Account::Syncer
   def perform_post_sync
     account.family.auto_match_transfers!(account: account)
     restate_if_cost_basis_method_changed
+    # Every change to a balance ends in a sync, which leaves it here.
+    account.accountable.refresh_interest_bill if account.accountable.is_a?(DebtInterest)
   end
 
   private

@@ -32,6 +32,12 @@ class DS::DisclosureTest < ViewComponent::TestCase
     assert_no_selector "details[data-controller]"
   end
 
+  test "summary_id names the summary, not the details" do
+    render_inline(DS::Disclosure.new(title: "More", id: "panel", summary_id: "panel-toggle")) { "body text" }
+
+    assert_selector "details#panel > summary#panel-toggle"
+  end
+
   test "forwards data attributes and a summary_class override" do
     render_inline(DS::Disclosure.new(
       summary_class: "custom-summary",

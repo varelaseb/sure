@@ -429,6 +429,7 @@ Rails.application.routes.draw do
     end
     resource :payment, only: :show
     resource :security, only: :show
+    resource :memory, only: %i[show update]
     resources :webauthn_credentials, only: %i[create destroy] do
       post :options, on: :collection
     end
@@ -500,6 +501,8 @@ Rails.application.routes.draw do
 
   # Hub page fronting budgets + goals under a single "Plan" nav entry.
   resource :plan, only: :show
+
+  resource :cash_forecast, only: :show
 
   # Family-wide investment hub, built on the Reports section framework.
   resource :portfolio, only: :show do

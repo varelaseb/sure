@@ -27,6 +27,7 @@ en:
       recurring_transactions_label: Recurring
       rules_label: Rules
       mcp_label: MCP
+      memory_label: Memory
       security_label: Security
       self_hosting_label: Self-Hosting
       sso_providers_label: SSO Providers

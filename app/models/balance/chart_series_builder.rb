@@ -368,7 +368,7 @@ class Balance::ChartSeriesBuilder
           LIMIT 1
         ) last_bal ON TRUE
         LEFT JOIN LATERAL (
-          SELECT #{ExchangeRate.rate_sql(from: "accounts.currency", to: ":target_currency", on: "d.date")} AS rate
+          SELECT #{ExchangeRate.rate_sql(from: "accounts.currency", to: ":target_currency", on: "d.date", owed: ExchangeRate.owed_sql)} AS rate
         ) er ON TRUE
         GROUP BY d.date
         ORDER BY d.date

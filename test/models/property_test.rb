@@ -162,6 +162,6 @@ class PropertyTest < ActiveSupport::TestCase
     end
 
     def store_rate(from, to, date, rate)
-      ExchangeRate.create!(from_currency: from, to_currency: to, date: date, rate: rate)
+      ExchangeRate.create!(from_currency: from, to_currency: to, date: date, rate: market_rate_for(rate))
     end
 end

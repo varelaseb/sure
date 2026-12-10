@@ -3,7 +3,6 @@ uk:
     edit:
       edit: Редагувати %{account}
     form:
-      interest_rate: Процентна ставка
       interest_rate_placeholder: '5.25'
       initial_balance: Початковий баланс позики
       rate_type: Тип ставки

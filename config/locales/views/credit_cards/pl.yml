@@ -6,7 +6,6 @@ pl:
     form:
       annual_fee: Opłata roczna
       annual_fee_placeholder: '99'
-      apr: RRSO
       apr_placeholder: '15.99'
       available_credit: Dostępny limit kredytowy
       available_credit_placeholder: '10000'

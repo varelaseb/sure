@@ -4,7 +4,6 @@ hu:
     edit:
       edit: '%{account} szerkesztése'
     form:
-      interest_rate: Kamatláb
       interest_rate_placeholder: '5.25'
       initial_balance: Eredeti hitelösszeg
       rate_type: Kamat típusa

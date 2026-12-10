@@ -2703,6 +2703,16 @@ class RecurringTransactionTest < ActiveSupport::TestCase
     assert_includes @family.recurring_transactions.obligations(%w[CreditCard Loan]), into_card
   end
 
+  test "payable counts a payment into any liability, an other liability included" do
+    into_debt = create_transfer_series("IOU payment", accounts(:other_liability))
+    into_asset = create_transfer_series("To savings", accounts(:other_asset))
+
+    payable = @family.recurring_transactions.payable
+
+    assert_includes payable, into_debt
+    assert_not_includes payable, into_asset
+  end
+
   test "within_accounts keeps series whose every endpoint is in the given accounts" do
     shared = accounts(:depository)
     private_account = accounts(:connected)

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-chrome" content="Sure">
+<meta name="mockup-design-source" content="app/assets/tailwind/sure-design-system/_generated.css@02ca68271 app/assets/tailwind/sure-design-system/components.css@4f14bc785">
+<title>Memory - mockup</title>
+<style>
+  @font-face { font-family: 'Geist'; src: url('./geist.woff2') format('woff2-variations'); font-weight: 100 900; }
+  [data-mockup-frame] {
+    --color-white: #ffffff;
+    --color-black: #0B0B0B;
+    --color-gray-25: #FAFAFA;
+    --color-gray-50: #F7F7F7;
+    --color-gray-100: #F0F0F0;
+    --color-gray-200: #E7E7E7;
+    --color-gray-400: #9E9E9E;
+    --color-gray-500: #737373;
+    --color-gray-900: #171717;
+    --color-blue-600: #1570EF;
+    --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: var(--color-gray-25); color: var(--color-gray-900); font: 14px/1.5 var(--font-sans);
+    box-sizing: border-box; padding: 24px;
+  }
+  [data-mockup-frame] * { box-sizing: border-box; }
+  [data-mockup-frame="desktop"] { width: 1440px; display: grid; grid-template-columns: 240px 1fr; gap: 32px; }
+  [data-mockup-frame="phone"] { width: 390px; padding: 16px; }
+  .mm-nav { display: flex; flex-direction: column; gap: 2px; }
+  .mm-nav h3 { font-size: 12px; font-weight: 500; color: var(--color-gray-500); margin: 16px 8px 4px; text-transform: uppercase; }
+  .mm-nav a { padding: 6px 8px; border-radius: 8px; color: var(--color-gray-900); text-decoration: none; }
+  .mm-nav a[aria-current] { background: var(--color-gray-100); font-weight: 500; }
+  .mm-main { max-width: 720px; }
+  .mm-main h1 { font-size: 24px; font-weight: 500; margin: 0 0 4px; }
+  .mm-lead { color: var(--color-gray-500); margin: 0 0 20px; }
+  .mm-card { background: var(--color-white); border: 1px solid var(--color-gray-200); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .mm-card h2 { font-size: 16px; font-weight: 500; margin: 0 0 2px; }
+  .mm-card p { color: var(--color-gray-500); margin: 0 0 12px; }
+  .mm-card textarea { width: 100%; min-height: 132px; border: 1px solid var(--color-gray-200); border-radius: 8px; padding: 10px 12px; font: inherit; color: var(--color-gray-900); background: var(--color-white); resize: vertical; }
+  .mm-card textarea:focus-visible, .mm-btn:focus-visible, .mm-nav a:focus-visible, .mm-link:focus-visible { outline: 2px solid var(--color-blue-600); outline-offset: 2px; }
+  .mm-text { white-space: pre-wrap; margin: 0; color: var(--color-gray-900); }
+  .mm-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+  .mm-actions { display: flex; justify-content: flex-end; }
+  .mm-btn { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 0; background: var(--color-gray-900); color: var(--color-white); font: inherit; font-weight: 500; cursor: pointer; }
+  .mm-btn:hover { background: var(--color-black); }
+  .mm-btn:active { background: var(--color-gray-900); }
+  .mm-link { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--color-gray-200); background: var(--color-white); color: var(--color-gray-900); font: inherit; cursor: pointer; }
+  .mm-link:hover { background: var(--color-gray-50); }
+  .mm-link:active { background: var(--color-gray-100); }
+  .mm-back { display: inline-block; color: var(--color-gray-500); margin-bottom: 12px; }
+</style>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+
+<section data-mockup-frame="desktop" data-anchor="desktop" data-illustrates="memory-page">
+  <nav class="mm-nav" data-anchor="desktop-nav">
+    <h3>General</h3>
+    <a href="#">Accounts</a><a href="#">Preferences</a><a href="#">Profile Info</a><a href="#" aria-current="page">Memory</a><a href="#">Security</a>
+    <h3>Transactions</h3>
+    <a href="#">Categories</a><a href="#">Tags</a><a href="#">Rules</a>
+  </nav>
+  <main class="mm-main">
+    <h1>Memory</h1>
+    <p class="mm-lead">What your assistant remembers about you. Only you see it.</p>
+    <form>
+      <div class="mm-card" data-anchor="desktop-strategy" data-illustrates="memory-what memory-write">
+        <h2>Strategy</h2>
+        <p>How you want your money handled.</p>
+        <textarea aria-label="Strategy">Pay order: the family loan first, then the credit cards, highest rate first, then the car loan.
+Every month ends positive on salary alone; a slightly red month is fine only if cash on hand covers it.
+Bonuses and variable pay go to debt and taxes, never everyday spending.
+Flag any budget running ahead of pace.</textarea>
+      </div>
+      <div class="mm-card" data-anchor="desktop-other" data-illustrates="memory-what">
+        <h2>Other</h2>
+        <p>Anything else you asked it to remember.</p>
+        <textarea aria-label="Other">File the tax return by the end of April, even if the balance waits.</textarea>
+      </div>
+      <div class="mm-actions"><button type="button" class="mm-btn" data-anchor="desktop-save" data-illustrates="memory-page">Save</button></div>
+    </form>
+  </main>
+</section>
+
+<section data-mockup-frame="phone" data-anchor="phone" data-illustrates="memory-page">
+  <a href="#" class="mm-back">Settings</a>
+  <h1 style="font-size: 20px; margin: 0 0 4px;">Memory</h1>
+  <p class="mm-lead">What your assistant remembers about you. Only you see it.</p>
+  <form>
+    <div class="mm-card" data-anchor="phone-strategy" data-illustrates="memory-what memory-write">
+      <h2>Strategy</h2>
+      <p>How you want your money handled.</p>
+      <textarea aria-label="Strategy" style="min-height: 220px;">Pay order: the family loan first, then the credit cards, highest rate first, then the car loan.
+Every month ends positive on salary alone; a slightly red month is fine only if cash on hand covers it.
+Bonuses and variable pay go to debt and taxes, never everyday spending.
+Flag any budget running ahead of pace.</textarea>
+    </div>
+    <div class="mm-card" data-anchor="phone-other" data-illustrates="memory-what">
+      <h2>Other</h2>
+      <p>Anything else you asked it to remember.</p>
+      <textarea aria-label="Other">File the tax return by the end of April, even if the balance waits.</textarea>
+    </div>
+    <div class="mm-actions"><button type="button" class="mm-btn" data-anchor="phone-save" data-illustrates="memory-page" style="width: 100%;">Save</button></div>
+  </form>
+</section>
+
+<section data-mockup-frame="desktop" data-direction="cards" data-anchor="cards-desktop" data-illustrates="memory-page">
+  <nav class="mm-nav" data-anchor="cards-desktop-nav">
+    <h3>General</h3>
+    <a href="#">Accounts</a><a href="#">Preferences</a><a href="#">Profile Info</a><a href="#" aria-current="page">Memory</a><a href="#">Security</a>
+  </nav>
+  <main class="mm-main">
+    <h1>Memory</h1>
+    <p class="mm-lead">What your assistant remembers about you. Only you see it.</p>
+    <div class="mm-card" data-anchor="cards-desktop-strategy" data-illustrates="memory-what">
+      <div class="mm-head"><div><h2>Strategy</h2><p>How you want your money handled.</p></div><button type="button" class="mm-link">Edit</button></div>
+      <p class="mm-text">Pay order: the family loan first, then the credit cards, highest rate first, then the car loan.
+Every month ends positive on salary alone.
+Bonuses and variable pay go to debt and taxes.
+Flag any budget running ahead of pace.</p>
+    </div>
+    <div class="mm-card" data-anchor="cards-desktop-other" data-illustrates="memory-what">
+      <div class="mm-head"><div><h2>Other</h2><p>Anything else you asked it to remember.</p></div><button type="button" class="mm-link">Edit</button></div>
+      <p class="mm-text">File the tax return by the end of April, even if the balance waits.</p>
+    </div>
+  </main>
+</section>
+
+<section data-mockup-frame="phone" data-direction="cards" data-anchor="cards-phone" data-illustrates="memory-page">
+  <a href="#" class="mm-back">Settings</a>
+  <h1 style="font-size: 20px; margin: 0 0 4px;">Memory</h1>
+  <p class="mm-lead">What your assistant remembers about you. Only you see it.</p>
+  <div class="mm-card" data-anchor="cards-phone-strategy" data-illustrates="memory-what">
+    <div class="mm-head"><div><h2>Strategy</h2><p>How you want your money handled.</p></div><button type="button" class="mm-link">Edit</button></div>
+    <p class="mm-text">Pay order: the family loan first, then the credit cards, highest rate first, then the car loan.
+Every month ends positive on salary alone.
+Bonuses and variable pay go to debt and taxes.
+Flag any budget running ahead of pace.</p>
+  </div>
+  <div class="mm-card" data-anchor="cards-phone-other" data-illustrates="memory-what">
+    <div class="mm-head"><div><h2>Other</h2><p>Anything else you asked it to remember.</p></div><button type="button" class="mm-link">Edit</button></div>
+    <p class="mm-text">File the tax return by the end of April, even if the balance waits.</p>
+  </div>
+</section>
+
+<ul data-mockup-directions data-anchor="directions">
+  <li data-direction="fields" data-gives-up="Both documents stay in edit fields, so the page reads less like a finished summary." data-pick="Fixing what the assistant got wrong is one tap into the text and one Save, with no mode to enter.">Edit in place</li>
+  <li data-direction="cards" data-gives-up="Each fix takes an extra Edit press before typing.">Read, then Edit</li>
+</ul>
+
+</body>
+</html>

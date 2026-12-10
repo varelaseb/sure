@@ -5,7 +5,6 @@ fr:
       edit: Modifier %{account}
     form:
       initial_balance: Solde initial du prêt
-      interest_rate: Taux d'intérêt
       interest_rate_placeholder: '5,25'
       none: Aucun
       rate_type: Type de taux

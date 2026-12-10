@@ -1,4 +1,6 @@
 class Assistant::Function::GetValuations < Assistant::Function
+  self.changes_data = false
+
   class << self
     def default_page_size
       50

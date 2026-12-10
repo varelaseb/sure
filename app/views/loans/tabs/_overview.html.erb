@@ -4,6 +4,12 @@
     where it has one (the account page passes the same date to the Schedule
     tab). %>
 <% today = as_of %>
+<% interest_settings = account.loan.interest_settings? %>
+
+<%# A loan with interest settings states its rate in the Interest summary. %>
+<% if interest_settings %>
+  <%= render "debt_interest/summary", account: account, as_of: today %>
+<% end %>
 
 <div class="grid grid-cols-3 gap-2">
   <%= summary_card title: t(".original_principal") do %>
@@ -14,17 +20,25 @@
     <%= format_money account.balance_money %>
   <% end %>
 
+  <% if account.loan.line_of_credit? %>
+    <%= summary_card title: t(".available_credit") do %>
+      <span id="loan-available-credit"><%= account.loan.available_credit_money ? format_money(account.loan.available_credit_money) : t(".unknown") %></span>
+    <% end %>
+  <% end %>
+
   <%# The rate in force today, not the one the loan was written at. On a
       variable loan with a recorded change the Schedule tab beside this card
       re-amortises at that change; quoting `interest_rate` here showed the
       origination rate next to a schedule that no longer used it. For a fixed
       loan, or before any change applies, this is the column unchanged. %>
-  <%= summary_card title: t(".interest_rate") do %>
-    <% current_rate = account.loan.current_variable_rate(today) %>
-    <% if current_rate.present? %>
-      <%= number_to_percentage(current_rate, precision: 3) %>
-    <% else %>
-      <%= t(".unknown") %>
+  <% unless interest_settings %>
+    <%= summary_card title: t(".interest_rate") do %>
+      <% current_rate = account.loan.current_variable_rate(today) %>
+      <% if current_rate.present? %>
+        <%= number_to_percentage(current_rate, precision: 3) %>
+      <% else %>
+        <%= t(".unknown") %>
+      <% end %>
     <% end %>
   <% end %>
 

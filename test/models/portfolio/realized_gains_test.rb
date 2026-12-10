@@ -70,8 +70,8 @@ class Portfolio::RealizedGainsTest < ActiveSupport::TestCase
     account = create_account(currency: "EUR")
     holding_snapshot account: account, date: @march, cost_basis: 100
     sell_trade account: account, date: @march, qty: 2, price: 150
-    set_rate from: "EUR", to: "USD", date: @march, rate: 1.5
-    set_rate from: "EUR", to: "USD", date: Date.current, rate: 3.0
+    set_rate from: "EUR", to: "USD", date: @march, rate: market_rate_for(1.5)
+    set_rate from: "EUR", to: "USD", date: Date.current, rate: market_rate_for(3.0)
 
     gains = build_gains(account)
 
@@ -86,8 +86,8 @@ class Portfolio::RealizedGainsTest < ActiveSupport::TestCase
     account = create_account(currency: "EUR")
     holding_snapshot account: account, date: @march, cost_basis: 100
     sell_trade account: account, date: @march, qty: 2, price: 150
-    set_rate from: "EUR", to: "USD", date: @march - 3, rate: 2.0
-    set_rate from: "EUR", to: "USD", date: @march - 1, rate: 1.5
+    set_rate from: "EUR", to: "USD", date: @march - 3, rate: market_rate_for(2.0)
+    set_rate from: "EUR", to: "USD", date: @march - 1, rate: market_rate_for(1.5)
 
     gains = build_gains(account)
 
@@ -103,7 +103,7 @@ class Portfolio::RealizedGainsTest < ActiveSupport::TestCase
     inside = create_account(currency: "EUR")
     holding_snapshot account: inside, date: @march, cost_basis: 100
     sell_trade account: inside, date: @march, qty: 2, price: 150
-    set_rate from: "EUR", to: "USD", date: @march - lookback, rate: 1.5
+    set_rate from: "EUR", to: "USD", date: @march - lookback, rate: market_rate_for(1.5)
 
     assert_equal BigDecimal(150), build_gains(inside).net
 
@@ -193,7 +193,7 @@ class Portfolio::RealizedGainsTest < ActiveSupport::TestCase
   test "a disposal priced in another currency is measured in its basis currency" do
     holding_snapshot account: @account, date: @march, cost_basis: 100
     sell_trade account: @account, date: @march, qty: 2, price: 150, currency: "EUR"
-    set_rate from: "EUR", to: "USD", date: @march, rate: 1.5
+    set_rate from: "EUR", to: "USD", date: @march, rate: market_rate_for(1.5)
 
     assert_equal BigDecimal(250), realized.net
   end
@@ -216,9 +216,9 @@ class Portfolio::RealizedGainsTest < ActiveSupport::TestCase
   test "a gain converts from the currency its basis is carried in" do
     holding_snapshot account: @account, date: @march, cost_basis: 100, currency: "EUR"
     sell_trade account: @account, date: @march, qty: 2, price: 150, currency: "GBP"
-    set_rate from: "GBP", to: "EUR", date: @march, rate: 1.2
-    set_rate from: "EUR", to: "USD", date: @march, rate: 1.5
-    set_rate from: "GBP", to: "USD", date: @march, rate: 2.0
+    set_rate from: "GBP", to: "EUR", date: @march, rate: 1.2 # into the basis currency, converted again: market
+    set_rate from: "EUR", to: "USD", date: @march, rate: market_rate_for(1.5)
+    set_rate from: "GBP", to: "USD", date: @march, rate: market_rate_for(2.0)
 
     assert_equal BigDecimal(240), realized.net
   end

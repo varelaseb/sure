@@ -11,6 +11,8 @@ class RecurringTransaction < ApplicationRecord
   belongs_to :family
   belongs_to :account, optional: true
   belongs_to :destination_account, optional: true, class_name: "Account"
+  # The loan or card whose monthly interest this bill is (DebtInterest::Bill).
+  belongs_to :debt_account, optional: true, class_name: "Account"
   belongs_to :merchant, optional: true
   belongs_to :category, optional: true
   belongs_to :replaced_by, optional: true, class_name: "RecurringTransaction"
@@ -252,7 +254,7 @@ class RecurringTransaction < ApplicationRecord
   def accounts_belong_to_family
     return if family_id.blank?
 
-    { account: account, destination_account: destination_account }.each do |attribute, record|
+    { account: account, destination_account: destination_account, debt_account: debt_account }.each do |attribute, record|
       next if record.blank? || record.family_id == family_id
 
       errors.add(attribute, :wrong_family)
@@ -536,20 +538,21 @@ class RecurringTransaction < ApplicationRecord
 
   # Everything the Bills page owes an answer for: expense bills and
   # subscriptions, PLUS recurring transfers into liability accounts -- a
-  # credit-card or loan payment is a real obligation with a real due date,
-  # even though it is a transfer and not spending. (It stays excluded from
-  # any budget/category math for exactly that reason.)
-  scope :payable, -> { active.obligations(%w[CreditCard Loan]) }
+  # credit-card, loan or other debt payment is a real obligation with a real
+  # due date, even though it is a transfer and not spending. (It stays
+  # excluded from any budget/category math for exactly that reason.)
+  scope :payable, -> { active.obligations }
 
   # Outflows owed to someone, whatever the series' status: expense series and
-  # recurring transfers into accounts of the given `debt_types`.
-  scope :obligations, ->(debt_types) {
+  # recurring transfers into accounts of the given `debt_types`, by default
+  # every liability.
+  scope :obligations, ->(debt_types = nil) {
+    debts = debt_types ? Account.where(accountable_type: debt_types) : Account.liabilities
     # Correlated to the row rather than a free-standing id list: the bare
     # subquery scanned every account in the installation on every call, and
     # the destination must belong to the series' own family.
-    debt_destination = Account.where(accountable_type: debt_types)
-                              .where("accounts.id = recurring_transactions.destination_account_id")
-                              .where("accounts.family_id = recurring_transactions.family_id")
+    debt_destination = debts.where("accounts.id = recurring_transactions.destination_account_id")
+                            .where("accounts.family_id = recurring_transactions.family_id")
 
     where("recurring_transactions.amount > 0")
       .merge(where(destination_account_id: nil).or(where(debt_destination.arel.exists)))
@@ -680,17 +683,20 @@ class RecurringTransaction < ApplicationRecord
     #     scoping survive), AND
     #   * its destination_account_id is also in `accounts` OR null (so a
     #     recurring transfer never leaks into the list of a user without
-    #     access to BOTH endpoints).
+    #     access to BOTH endpoints), AND
+    #   * its debt_account_id is also in `accounts` OR null (a debt's Interest
+    #     bill shows only to those who can see the debt).
     #
     # Written as one raw SQL predicate on purpose. ActiveRecord's
     # `merge` replaces an existing hash predicate on the same column instead of
     # AND-ing it, so a hash-style `where(destination_account_id: ...)` here would
     # silently wipe out a caller's own destination filter when composed through
     # `.merge(RecurringTransaction.accessible_by(user))`.
-    # Both endpoints (ignoring NULLs) must be inside the set, so the
+    # Every account it names (ignoring NULLs) must be inside the set, so the
     # set is evaluated once instead of once per column.
     where(
-      "array_remove(ARRAY[recurring_transactions.account_id, recurring_transactions.destination_account_id], NULL) <@ ARRAY(?)",
+      "array_remove(ARRAY[recurring_transactions.account_id, recurring_transactions.destination_account_id, " \
+      "recurring_transactions.debt_account_id], NULL) <@ ARRAY(?)",
       accounts.select(:id)
     )
   }

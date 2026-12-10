@@ -1,5 +1,8 @@
 class Loan < ApplicationRecord
   include Accountable
+  include DebtInterest
+
+  yearly_rate_from :interest_rate
 
   SUBTYPES = {
     "mortgage" => { short: "Mortgage", long: "Mortgage" },
@@ -39,6 +42,9 @@ class Loan < ApplicationRecord
   # same loan against 5,000.
   validates :down_payment, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
 
+  # What a line of credit can still draw, recorded as a credit card's is.
+  validates :available_credit, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+
   validates :insurance_rate, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   # The form's "None" option submits an empty string, which means no type
   # recorded (read as decreasing). Stored as NULL: the column's check
@@ -46,6 +52,14 @@ class Loan < ApplicationRecord
   # the rejection from a validation error to a database error.
   normalizes :insurance_rate_type, with: ->(value) { value.presence }
   validates :insurance_rate_type, inclusion: { in: Loan::Insurance::RATE_TYPES }, allow_nil: true
+
+  def line_of_credit?
+    subtype == "line_of_credit"
+  end
+
+  def available_credit_money
+    available_credit ? Money.new(available_credit, account.currency) : nil
+  end
 
   # How much was borrowed for every unit the borrower put in. Nil without a
   # down payment recorded: a loan with no deposit is not infinitely leveraged,
@@ -150,7 +164,11 @@ class Loan < ApplicationRecord
   # implementation of that lookup, RateResolver's, so the Overview tab and the
   # schedule cannot disagree about which rate a date carries.
   def current_variable_rate(as_of = Date.current)
-    RateResolver.for(self).accrual_rate_for(as_of)
+    RateResolver.for(self).stated_rate_for(as_of)
+  end
+
+  def yearly_rate_on(date)
+    current_variable_rate(date)
   end
 
   # Account updates can save their nested loan, and loan saves touch the account.
@@ -415,7 +433,7 @@ class Loan < ApplicationRecord
   # The columns AmortizationSchedule.for reads from the loan itself. Assigning
   # any of them drops the memoised schedule, as reload does, so a read after the
   # change answers with the new terms rather than the ones it was built from.
-  SCHEDULE_INPUTS = %i[interest_rate term_months rate_type start_date variable_rate_schedule day_count_convention].freeze
+  SCHEDULE_INPUTS = %i[interest_rate rate_stated_as term_months rate_type start_date variable_rate_schedule day_count_convention].freeze
 
   validates :day_count_convention, inclusion: { in: DAY_COUNT_CONVENTIONS }
 

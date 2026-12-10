@@ -1,4 +1,6 @@
 class Assistant::Function::GetIncomeStatement < Assistant::Function
+  self.changes_data = false
+
   include ActiveSupport::NumberHelper
 
   class << self

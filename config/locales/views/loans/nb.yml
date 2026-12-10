@@ -4,7 +4,6 @@ nb:
     edit:
       edit: Rediger %{account}
     form:
-      interest_rate: Rente
       interest_rate_placeholder: '5.25'
       initial_balance: Opprinnelig lånebeløp
       rate_type: Rentetype

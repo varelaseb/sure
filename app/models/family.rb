@@ -185,6 +185,10 @@ class Family < ApplicationRecord
   before_validation :normalize_currency
   before_validation :normalize_enabled_currencies!
   after_create_commit :add_classifier_rules
+  # Which leg of a conversion takes the disadvantage depends on the family
+  # currency (Account#conversion_terms), so balances materialized under the
+  # old one are rebuilt.
+  after_update_commit -> { ExchangeRate::BalanceRefresh.resync_converted(family: self) }, if: :saved_change_to_currency?
 
   def primary_currency_code
     self.class.normalize_currency_code(currency) || "USD"

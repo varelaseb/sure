@@ -77,7 +77,7 @@ class Assistant::Function::GetHoldingsTest < ActiveSupport::TestCase
 
   test "get_holdings converts other currencies to the family currency before ordering and totaling" do
     account, account_provider = linked_account
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.5)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.5))
     euro_security = Security.create!(ticker: "EURX", name: "Euro Security")
     dollar_security = Security.create!(ticker: "USDX", name: "Dollar Security")
 
@@ -120,7 +120,7 @@ class Assistant::Function::GetHoldingsTest < ActiveSupport::TestCase
   end
 
   test "get_holdings converts accounts in different currencies to the family currency" do
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.5)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.5))
     euro_account = investment_account("Euro Brokerage", currency: "EUR")
     dollar_account = investment_account("Dollar Brokerage", currency: "USD")
     euro_account.holdings.create!(security: securities(:aapl), date: Date.current, qty: 5, price: 200, amount: 1000, currency: "EUR")

@@ -1,0 +1,13 @@
+<% content_for :page_header do %>
+  <header class="mb-6">
+    <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t(".title") %></h1>
+  </header>
+<% end %>
+
+<div class="space-y-4 pb-6 lg:pb-12">
+  <% if @forecast.available? %>
+    <%= render "cash_forecasts/forecast", forecast: @forecast %>
+  <% else %>
+    <%= render "cash_forecasts/no_cash" %>
+  <% end %>
+</div>

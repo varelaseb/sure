@@ -21,7 +21,7 @@ class HoldingTest < ActiveSupport::TestCase
   end
 
   test "calculates portfolio weight after converting foreign-currency holdings" do
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.5)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.5))
 
     foreign_security = Security.create!(ticker: "ASML", name: "ASML")
     foreign_holding = @account.holdings.create!(
@@ -103,7 +103,7 @@ class HoldingTest < ActiveSupport::TestCase
 
   test "calculates average cost basis from another currency" do
     [ 1.day.ago.to_date, Date.current ].each do |date|
-      ExchangeRate.create!(from_currency: "CAD", to_currency: "USD", date: date, rate: 1)
+      ExchangeRate.create!(from_currency: "CAD", to_currency: "USD", date: date, rate: market_rate_for(1))
     end
 
     create_trade(@amzn.security, account: @account, qty: 10, price: 212.00, date: 1.day.ago.to_date, currency: "CAD")
@@ -478,7 +478,7 @@ class HoldingTest < ActiveSupport::TestCase
 
     assert_equal 13, holdings.size
     # (100 + 10 / 10) CAD at 0.70: the first day's basis is converted in USD
-    assert_equal BigDecimal("70.7"), holdings.first.cost_basis
+    assert_in_delta BigDecimal("70.7") / 1.1, holdings.first.cost_basis, 0.001
     assert holdings.all? { |holding| holding.cost_basis.present? }, "every compared day needs a calculated basis"
     holdings.each do |holding|
       assert_equal holding.cost_basis, holding.send(:calculate_avg_cost)&.amount, holding.date.to_s
@@ -500,7 +500,7 @@ class HoldingTest < ActiveSupport::TestCase
     Holding::Materializer.new(account, strategy: :forward).materialize_holdings
     holding = account.holdings.find_by!(security: security, date: 3.days.ago.to_date)
 
-    assert_equal BigDecimal("70"), holding.cost_basis
+    assert_in_delta BigDecimal("70") / 1.1, holding.cost_basis, 0.001
     assert_nil holding.send(:calculate_avg_cost)
   end
 

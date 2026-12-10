@@ -57,7 +57,7 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
 
     converted_entry = converted_entries.first
     assert_equal "USD", converted_entry.currency
-    assert_equal 120.0, converted_entry.amount  # 100 * 1.2 = 120
+    assert_in_delta 120 / 1.1, converted_entry.amount, 0.0001  # 100 * 1.2 / 1.1
   end
 
   test "uses custom exchange rate from trade when present" do
@@ -176,9 +176,9 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
     # Check converted amounts
     # Sort amounts to check regardless of order
     amounts = converted_entries.map(&:amount).sort
-    assert_in_delta 63.5, amounts[0], 0.01   # 50 GBP * 1.27
+    assert_in_delta 63.5 / 1.1, amounts[0], 0.01   # 50 GBP * 1.27 / 1.1
     assert_in_delta 75.0, amounts[1], 0.01   # 75 USD * 1.0
-    assert_in_delta 120.0, amounts[2], 0.01  # 100 EUR * 1.2
+    assert_in_delta 120 / 1.1, amounts[2], 0.01  # 100 EUR * 1.2 / 1.1
   end
 
   test "excludes an entry with no available exchange rate instead of failing the whole account" do
@@ -321,7 +321,7 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
     security = Security.create!(ticker: "TST", name: "Test")
     @account.holdings.create!(security: security, date: Date.current, qty: 1, price: 100, amount: 100, currency: "EUR")
 
-    assert_equal 150.0, Balance::SyncCache.new(@account).get_holdings_value(Date.current)
+    assert_in_delta 150 / 1.1, Balance::SyncCache.new(@account).get_holdings_value(Date.current), 1e-9
   end
 
   test "falls back to 1:1 conversion rate when exchange rate is missing for a foreign currency holding" do
@@ -404,7 +404,7 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
     sync_cache = Balance::SyncCache.new(@account)
 
     assert_no_difference "DebugLogEntry.count" do
-      assert_equal 150.0, sync_cache.get_holdings_value(Date.current)
+      assert_in_delta 150 / 1.1, sync_cache.get_holdings_value(Date.current), 1e-9
     end
 
     assert_equal 0, sync_cache.unconvertible_holding_count
@@ -480,5 +480,22 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
     assert_empty sync_cache.get_entries(3.days.ago.to_date)
     assert_nil sync_cache.get_valuation(3.days.ago.to_date)
     assert_equal [ "Inside" ], sync_cache.get_entries(1.day.ago.to_date).map(&:name)
+  end
+
+  # docs/specs/currency-conversion.spec.html#where-once
+  test "a foreign entry converts at Sure's rate into a family-currency account, at market into any other" do
+    ExchangeRate.stubs(:provider).returns(nil)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.1)
+    card = @family.accounts.create!(name: "Card", accountable: CreditCard.new, currency: "USD", balance: 0)
+    gbp = @family.accounts.create!(name: "GBP", accountable: Depository.new, currency: "GBP", balance: 0)
+    [ @account, card, gbp ].each do |account|
+      account.entries.create!(date: Date.current, name: "EUR", amount: 100, currency: "EUR", entryable: Transaction.new)
+    end
+
+    amount = ->(account) { Balance::SyncCache.new(account).send(:converted_entries).first.amount }
+
+    assert_in_delta 100, amount.call(@account), 0.0001, "owned: market / 1.1"
+    assert_in_delta 110 / 0.9, amount.call(card), 0.0001, "owed: market / 0.9"
+    assert_in_delta 109.86, amount.call(gbp), 0.0001, "GBP figures convert again into USD"
   end
 end

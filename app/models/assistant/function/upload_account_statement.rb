@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Assistant::Function::UploadAccountStatement < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::StatementVaultSupport
 
   class << self

@@ -171,7 +171,7 @@ class OnchainWalletAccount::Processor
     def convert(amount, from:, date:)
       return amount if from.to_s.upcase == currency.to_s.upcase
 
-      rate = ExchangeRate.find_or_fetch_rate(from: from, to: currency, date: date)
+      rate = ExchangeRate.find_or_fetch_rate(from: from, to: currency, date: date, **account.conversion_terms)
       return nil if rate.nil?
 
       amount * rate.rate.to_d

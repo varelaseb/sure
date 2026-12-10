@@ -1,4 +1,6 @@
 class Assistant::Function::GetBills < Assistant::Function
+  self.changes_data = false
+
   include Assistant::Function::BillsSupport
 
   MAX_RESULTS = 100

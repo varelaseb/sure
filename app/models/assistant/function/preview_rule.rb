@@ -4,6 +4,8 @@
 # saved rule or an unsaved definition. For a saved rule it also issues the
 # preview_token apply_rule requires.
 class Assistant::Function::PreviewRule < Assistant::Function
+  self.changes_data = false
+
   include Assistant::Function::RuleSupport
 
   class << self

@@ -6,7 +6,6 @@ de:
     form:
       annual_fee: Jahresgebühr
       annual_fee_placeholder: '99'
-      apr: Effektiver Jahreszins
       apr_placeholder: '15,99'
       available_credit: Verfügbarer Kreditrahmen
       available_credit_placeholder: '10000'

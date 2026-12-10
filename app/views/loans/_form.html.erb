@@ -13,6 +13,23 @@
 
     <%= render "shared/ruler", classes: "my-4" %>
 
+    <% if account.loan.line_of_credit? %>
+      <div id="loan-available-credit-field" class="flex items-center gap-2 mb-2">
+        <%= loan_form.money_field :available_credit,
+                                 label: t("loans.form.available_credit"),
+                                 placeholder: t("loans.form.available_credit_placeholder"),
+                                 currency_value_override: account.currency,
+                                 default_currency: Current.family.currency,
+                                 min: 0 %>
+      </div>
+    <% end %>
+
+    <%= render "debt_interest/fields", form: loan_form,
+               rate_placeholder: t("loans.form.interest_rate_placeholder"),
+               rate_step: 0.005 %>
+
+    <%= render "shared/ruler", classes: "my-4" %>
+
     <div class="space-y-2"
          data-controller="loan-rate-changes"
          data-loan-rate-changes-fixed-type-value="<%= Loan::FIXED_RATE_TYPE %>">
@@ -24,11 +41,6 @@
       </div>
 
       <div class="flex items-center gap-2">
-        <%= loan_form.number_field :interest_rate,
-                                 label: t("loans.form.interest_rate"),
-                                 placeholder: t("loans.form.interest_rate_placeholder"),
-                                 min: 0,
-                                 step: 0.005 %>
         <%# A provider can write a rate type the form never offers ("arm"); it
             stays in the list so saving the form keeps it rather than silently
             replacing it with the first option. %>

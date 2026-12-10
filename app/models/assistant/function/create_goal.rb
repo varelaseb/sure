@@ -1,4 +1,6 @@
 class Assistant::Function::CreateGoal < Assistant::Function
+  self.changes_data = true
+
   class << self
     def name
       "create_goal"

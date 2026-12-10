@@ -61,7 +61,7 @@ class HoldingsControllerTest < ActionDispatch::IntegrationTest
     get holding_path(@holding)
 
     price = css_select("##{dom_id(@holding, :current_market_price)}").text.squish
-    assert_includes price, Money.new(220, @holding.currency).format
+    assert_includes price, Money.new(200, @holding.currency).format, "at Sure's rate, 1.1 / 1.1"
     assert_includes price, "(#{Money.new(200, "EUR").format})"
   end
 

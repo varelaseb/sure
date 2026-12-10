@@ -1,6 +1,12 @@
 require "test_helper"
 
 class Assistant::FunctionTest < ActiveSupport::TestCase
+  test "every registered tool declares whether it changes data" do
+    undeclared = (Assistant.function_classes | Assistant::PREVIEW_FUNCTION_CLASSES).reject { |fn| fn.changes_data.in?([ true, false ]) }
+
+    assert_empty undeclared.map(&:name)
+  end
+
   class EmptyEnumFunction < Assistant::Function
     class << self
       def name

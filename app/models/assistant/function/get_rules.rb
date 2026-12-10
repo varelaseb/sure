@@ -4,6 +4,8 @@
 # condition and action with ids resolved to names, whether the rule is active,
 # and its latest run.
 class Assistant::Function::GetRules < Assistant::Function
+  self.changes_data = false
+
   include Assistant::Function::RuleSupport
 
   class << self

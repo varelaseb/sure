@@ -1,4 +1,6 @@
 class Assistant::Function::GetRecurringTransactions < Assistant::Function
+  self.changes_data = false
+
   MAX_RESULTS = 200
 
   class << self

@@ -146,7 +146,7 @@ class IncomeStatement::AccountSankey
         .includes(outflow_transaction: :entry, inflow_transaction: :entry)
         .filter_map do |transfer|
           outflow = transfer.outflow_transaction.entry
-          amount = outflow.amount_money.abs.exchange_to(currency, date: outflow.date).amount.to_d
+          amount = outflow.amount_money.abs.exchange_to(currency, date: outflow.date, owed: outflow.account.liability?).amount.to_d
           [ outflow.account_id, transfer.inflow_transaction.entry.account_id, amount ]
         rescue Money::ConversionError
           nil

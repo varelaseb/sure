@@ -1,10 +1,15 @@
 class Assistant::Function::UpdateBill < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::BillsSupport
 
-  # UI-parity only: exactly the fields the edit dialog exposes. No income or
-  # transfer flips (they change sign and shape semantics), no end-condition
-  # juggling, no currency.
-  EDITABLE_BILL_TYPES = %w[bill subscription installment].freeze
+  # UI-parity only: exactly the fields the edit dialog exposes, its end
+  # conditions (an installment's payment count, a subscription's cancelled
+  # date) and every cadence its picker offers included, plus the account a
+  # bill pays into, which makes it a transfer. No income flips (they change
+  # sign), no currency.
+  EDITABLE_BILL_TYPES = %w[bill subscription installment other].freeze
+  FREQUENCIES = RecurringTransaction::FrequencyPreset::PRESETS + [ RecurringTransaction::FrequencyPreset::INTERVAL ]
 
   class << self
     def name
@@ -21,10 +26,18 @@ class Assistant::Function::UpdateBill < Assistant::Function
           figure, so a rent raise never restates last month's unpaid rent.
         - account_name / category_name must exactly match names from get_accounts /
           get_categories. Pass category_name "Uncategorized" to clear the category.
+        - destination_account_name sets the account the bill pays into, such as a loan
+          or card, making it a transfer from its account: each payment lowers that
+          balance. A planned debt payment is such a bill on the debt's account.
         - Changing the schedule (frequency / due day) pins it: automatic detection
-          will respect it as the user's intent from then on.
+          will respect it as the user's intent from then on. A one-off (frequency
+          once) moves to another date with due_on. To move one payment of a
+          repeating bill, use update_bill_payment.
         - status "paused" sets the bill aside (no new occurrences); "active" resumes it.
-        - bill_type can move between bill, subscription and installment only.
+        - frequency interval repeats every `interval` weeks, months or years
+          (interval_unit weekly / monthly / yearly).
+        - installment_count ends an installment plan after that many payments.
+        - bill_type can move between bill, subscription, installment and other only.
 
         Confirm the change with the user before calling this.
       INSTRUCTIONS
@@ -43,15 +56,22 @@ class Assistant::Function::UpdateBill < Assistant::Function
         name: { type: "string" },
         amount: { type: "number", minimum: 0.01, description: "New positive magnitude; applies forward only." },
         account_name: { type: "string", description: "Exact account name from get_accounts." },
+        destination_account_name: { type: "string", description: "Exact name of the account this bill pays into, from get_accounts. The bill needs an account it is paid from." },
         category_name: { type: "string", description: "Exact category name, or \"Uncategorized\" to clear." },
         bill_type: { type: "string", enum: EDITABLE_BILL_TYPES },
         status: { type: "string", enum: %w[active paused] },
         frequency: {
           type: "string",
-          enum: RecurringTransaction::FrequencyPreset::PRESETS,
-          description: "New cadence. once is a single occurrence on the bill's current due date. Combine other cadences with due_day_of_month / weekday / month_of_year as needed."
+          enum: FREQUENCIES,
+          description: "New cadence. once is a single occurrence on due_on, else on the bill's next due date. Combine other cadences with due_day_of_month / second_due_day_of_month / weekday / month_of_year as needed."
         },
+        interval: { type: "integer", minimum: 1, maximum: RecurringTransaction::FrequencyPreset::MAX_INTERVAL, description: "frequency interval only: repeat every N units." },
+        interval_unit: { type: "string", enum: RecurringTransaction::FrequencyPreset::INTERVAL_UNITS, description: "frequency interval only." },
+        installment_count: { type: "integer", minimum: 2, description: "installment only: total number of payments." },
+        cancelled_on: { type: "string", description: "subscription only: date it was cancelled, YYYY-MM-DD, for reference; pause it to stop payments. Empty string clears it." },
         due_day_of_month: { type: "integer", minimum: 1, maximum: 31 },
+        second_due_day_of_month: { type: "integer", minimum: 1, maximum: 31, description: "semimonthly only: the second day." },
+        due_on: { type: "string", description: "once only: the payment's date, YYYY-MM-DD." },
         weekday: { type: "integer", minimum: 0, maximum: 6, description: "0 = Sunday." },
         month_of_year: { type: "integer", minimum: 1, maximum: 12 },
         autopay: { type: "boolean" },
@@ -75,8 +95,8 @@ class Assistant::Function::UpdateBill < Assistant::Function
 
     # Each step returns an error hash or nil; the first error aborts the call
     # before anything is saved.
-    %i[apply_simple_fields apply_bill_type apply_amount apply_account
-       apply_category apply_status apply_schedule].each do |step|
+    %i[apply_simple_fields apply_bill_type apply_amount apply_account apply_destination_account
+       apply_category apply_status apply_schedule apply_installment_count].each do |step|
       if (error = send(step, series, params, changed))
         return error
       end
@@ -96,14 +116,15 @@ class Assistant::Function::UpdateBill < Assistant::Function
   private
     def apply_simple_fields(series, params, changed)
       { "name" => :name, "autopay" => :autopay, "payment_url" => :payment_url,
-        "notes" => :notes, "bank_reference" => :bank_reference, "reference_only" => :reference_only, "renews_on" => :renews_on, "trial_ends_on" => :trial_ends_on }.each do |key, attribute|
+        "notes" => :notes, "bank_reference" => :bank_reference, "reference_only" => :reference_only, "renews_on" => :renews_on, "trial_ends_on" => :trial_ends_on,
+        "cancelled_on" => :cancelled_on }.each do |key, attribute|
         next unless params.key?(key)
 
         value = params[key]
 
         # AR silently casts an unparseable date string to nil, which would
         # read back as "cleared" instead of "rejected". A blank still clears.
-        if %w[renews_on trial_ends_on].include?(key) && value.present?
+        if %w[renews_on trial_ends_on cancelled_on].include?(key) && value.present?
           begin
             value = Date.parse(value.to_s)
           rescue Date::Error
@@ -165,28 +186,32 @@ class Assistant::Function::UpdateBill < Assistant::Function
       nil
     end
 
-    # Writable, not merely visible: attaching a series to an account changes
-    # what that account's owners see, so a read-only share is not a
-    # destination (same contract as the edit dialog's account resolution).
     def apply_account(series, params, changed)
       return nil unless params.key?("account_name")
 
-      matches = Account.writable_by(user).where(name: params["account_name"]).limit(2).to_a
-      if matches.empty?
-        return {
-          error: "No account named #{params["account_name"].inspect} that you can add bills to",
-          hint: "Call get_accounts and retry once with the exact name of a writable account."
-        }
-      end
-      if matches.size > 1
-        return {
-          error: "More than one account is named #{params["account_name"].inspect}",
-          hint: "Ask the user which one they mean; this tool cannot pick between namesakes."
-        }
+      account, error = resolve_writable_account(params["account_name"])
+      return error if error
+
+      series.account = account
+      changed << "account"
+      nil
+    end
+
+    # A destination is what makes a bill a transfer (the model derives its
+    # kind from it), so a plain bill given one becomes a payment into that
+    # account. Income pays into nothing.
+    def apply_destination_account(series, params, changed)
+      return nil unless params.key?("destination_account_name")
+
+      if series.typed_income?
+        return { error: "#{series.display_name} is income and cannot pay into an account", hint: "Do not retry; create a bill for the payment instead." }
       end
 
-      series.account = matches.first
-      changed << "account"
+      destination, error = resolve_writable_account(params["destination_account_name"])
+      return error if error
+
+      series.destination_account = destination
+      changed << "destination_account"
       nil
     end
 
@@ -236,9 +261,30 @@ class Assistant::Function::UpdateBill < Assistant::Function
     # An AI-applied cadence is user intent by proxy: pin it so detection
     # cannot quietly move it back, exactly as the edit dialog does.
     def apply_schedule(series, params, changed)
-      companions = %w[due_day_of_month weekday month_of_year].select { |key| params.key?(key) }
+      companions = %w[due_day_of_month second_due_day_of_month weekday month_of_year due_on interval interval_unit].select { |key| params.key?(key) }
 
-      unless params.key?("frequency")
+      once = RecurringTransaction::FrequencyPreset::ONCE
+      due_on = nil
+      if params.key?("due_on")
+        due_on = begin
+          Date.iso8601(params["due_on"].to_s)
+        rescue Date::Error
+          return { error: "due_on is not a valid date", hint: "Use YYYY-MM-DD." }
+        end
+      end
+
+      # A one-off's date is its whole schedule, so due_on alone moves it.
+      frequency = params["frequency"]
+      frequency ||= once if due_on && RecurringTransaction::FrequencyPreset.detect(series).key == once
+
+      if due_on && frequency.present? && frequency != once
+        return {
+          error: "due_on applies to frequency once only",
+          hint: "Use due_day_of_month or weekday for a repeating bill, or update_bill_payment to move one payment."
+        }
+      end
+
+      if frequency.nil?
         # Day details without a cadence would be silently dropped; a financial
         # write is the wrong place to guess which cadence they belong to.
         if companions.any?
@@ -252,19 +298,27 @@ class Assistant::Function::UpdateBill < Assistant::Function
 
       # Same contract as create_bill: an unrecognized cadence is rejected, not
       # guessed around, and the other edits in this call are not saved with it.
-      unless params["frequency"].to_s.presence_in(RecurringTransaction::FrequencyPreset::PRESETS)
+      unless frequency.to_s.presence_in(FREQUENCIES)
         return {
-          error: "#{params["frequency"]} is not a frequency this app recognizes",
-          hint: "Use one of: #{RecurringTransaction::FrequencyPreset::PRESETS.join(', ')}."
+          error: "#{frequency} is not a frequency this app recognizes",
+          hint: "Use one of: #{FREQUENCIES.join(', ')}."
         }
+      end
+
+      if frequency == RecurringTransaction::FrequencyPreset::INTERVAL && !(params.key?("interval") && params.key?("interval_unit"))
+        return { error: "frequency interval needs interval and interval_unit", hint: "e.g. interval 3, interval_unit monthly." }
       end
 
       applied = RecurringTransaction::FrequencyPreset.apply(
         series,
-        preset: params["frequency"],
+        preset: frequency,
         day_of_month: params["due_day_of_month"],
+        second_day_of_month: params["second_due_day_of_month"],
         weekday: params["weekday"],
-        month_of_year: params["month_of_year"]
+        month_of_year: params["month_of_year"],
+        interval: params["interval"],
+        interval_unit: params["interval_unit"],
+        once_on: due_on
       )
 
       # A refused cadence (a paid one-off's date, say) is reported, not saved
@@ -280,6 +334,27 @@ class Assistant::Function::UpdateBill < Assistant::Function
         series.pin_schedule
         changed << "schedule"
       end
+      nil
+    end
+
+    # The edit dialog's installment count: an installment plan ends after that
+    # many payments (RecurringTransactionsController#update sets the same).
+    def apply_installment_count(series, params, changed)
+      return nil unless params.key?("installment_count")
+
+      unless series.typed_installment?
+        return { error: "installment_count applies to installment plans only", hint: "Pass bill_type installment with it." }
+      end
+
+      count = Integer(params["installment_count"].to_s, exception: false)
+      if count.nil? || count < 2
+        return { error: "installment_count must be a whole number of at least 2", hint: "Pass the plan's total number of payments." }
+      end
+
+      series.end_after_count = count
+      series.end_mode = "after_count"
+      series.anchor_date ||= series.last_occurrence_date
+      changed << "installment_count"
       nil
     end
 end

@@ -1,4 +1,6 @@
 class Assistant::Function::CreateCategory < Assistant::Function
+  self.changes_data = true
+
   class << self
     def name
       "create_category"

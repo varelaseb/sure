@@ -57,8 +57,10 @@ class ExchangeRate::BalanceRefresh
   # Syncs, from the first date it does, every account whose balances convert
   # `from` into its currency `to`: for a change to how Sure converts the pair
   # (ExchangeRate.sure_rate), which every such balance was materialized before.
-  def self.resync_converted(from:, to:)
-    new([]).resync_converted(from, to)
+  # Without `from` or `to`, every currency on that side; with `family`, only
+  # its accounts.
+  def self.resync_converted(from: nil, to: nil, family: nil)
+    new([]).resync_converted(from, to, family)
   end
 
   def initialize(rates)
@@ -69,15 +71,24 @@ class ExchangeRate::BalanceRefresh
     refresh_accounts(earliest_dates)
   end
 
-  def resync_converted(from, to)
+  def resync_converted(from, to, family)
     sql = <<~SQL
       SELECT converted.account_id, MIN(converted.date)
       FROM (#{converted_sql}) converted
       JOIN accounts ON accounts.id = converted.account_id AND accounts.currency = :to
+      WHERE CAST(:family_id AS uuid) IS NULL OR accounts.family_id = CAST(:family_id AS uuid)
       GROUP BY converted.account_id
     SQL
 
-    refresh_accounts(select_dates(sql, from: from, to: to, first_date: Date.new(1, 1, 1), last_date: Date.new(9999, 12, 31)).to_h)
+    accounts = family ? family.accounts : Account.all
+    pairs = (from ? [ from ] : converted_currencies).product(to ? [ to ] : accounts.distinct.pluck(:currency))
+
+    dates = pairs.reject { |f, t| f == t }.each_with_object({}) do |(f, t), earliest|
+      select_dates(sql, from: f, to: t, family_id: family&.id, first_date: Date.new(1, 1, 1), last_date: Date.new(9999, 12, 31)).each do |account_id, date|
+        earliest[account_id] = [ earliest[account_id], date ].compact.min
+      end
+    end
+    refresh_accounts(dates)
   end
 
   private
@@ -166,6 +177,11 @@ class ExchangeRate::BalanceRefresh
         WHERE trades.currency = :from AND trades.qty <> 0
           AND entries.date BETWEEN :first_date AND LEAST(:last_date, CAST(:today AS date))
       SQL
+    end
+
+    # Every currency #converted_sql can convert from.
+    def converted_currencies
+      [ Entry, Holding, Security::Price, Trade ].flat_map { |model| model.distinct.pluck(:currency) }.compact.uniq
     end
 
     # [account_id, date] rows of `sql`, two columns, with `binds`.

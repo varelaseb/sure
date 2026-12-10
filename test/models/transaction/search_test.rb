@@ -431,7 +431,7 @@ class Transaction::SearchTest < ActiveSupport::TestCase
     ExchangeRate.create!(
       from_currency: "EUR",
       to_currency: "USD",
-      rate: 1.1,
+      rate: market_rate_for(1.1),
       date: eur_entry.date
     )
 
@@ -529,7 +529,7 @@ class Transaction::SearchTest < ActiveSupport::TestCase
 
     before = Transaction::Search.new(@family, filters: {}).totals.expense_money
 
-    ExchangeRate.create!(from_currency: "KRW", to_currency: "USD", date: Date.current, rate: 0.00075)
+    ExchangeRate.create!(from_currency: "KRW", to_currency: "USD", date: Date.current, rate: market_rate_for(0.00075))
     after = Transaction::Search.new(@family.reload, filters: {}).totals.expense_money
 
     assert_equal Money.new(97.5, "USD"), after - before, "the KRW expense at its new rate"
