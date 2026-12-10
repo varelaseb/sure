@@ -180,7 +180,7 @@ class PdfImportCurrencyPartsTest < ActiveSupport::TestCase
 
   private
     def card(name, currency, balance)
-      @family.accounts.create!(name:, balance:, currency:, owner: users(:statements_owner), monthly_statement: true,
+      @family.accounts.create!(name:, balance:, currency:, owner: users(:statements_owner), statement_cadence: "monthly",
                                accountable: CreditCard.new(available_credit: 1_000))
     end
 

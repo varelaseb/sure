@@ -169,9 +169,9 @@ class Assistant::Function::CreateGoal < Assistant::Function
       target_amount_formatted: goal.target_amount_money.format,
       currency: goal.currency,
       target_date: goal.target_date&.iso8601,
-      url: absolute_url_for(goal),
+      url: Assistant::PageLink.record(goal),
       linked_account_names: matched.map(&:name),
-      message: "Created goal '#{goal.name}' (target #{goal.target_amount_money.format}). View it at #{absolute_url_for(goal)}."
+      message: "Created goal '#{goal.name}' (target #{goal.target_amount_money.format}). View it at #{Assistant::PageLink.record(goal)}."
     }
   rescue ActiveRecord::RecordInvalid => e
     error("validation_failed", e.record.errors.full_messages.join("; "))
@@ -200,7 +200,7 @@ class Assistant::Function::CreateGoal < Assistant::Function
         owed_formatted: goal.debt_owed_money.format,
         target_month: goal.target_month.strftime("%Y-%m"),
         place: place && place + 1,
-        url: absolute_url_for(goal)
+        url: Assistant::PageLink.record(goal)
       }.compact
     rescue ActiveRecord::RecordInvalid => e
       error("validation_failed", e.record.errors.full_messages.join("; "))
@@ -228,19 +228,6 @@ class Assistant::Function::CreateGoal < Assistant::Function
       Date.strptime(value.to_s[0, 7], "%Y-%m")
     rescue Date::Error
       nil
-    end
-
-    # Build an absolute URL for the new goal so chat clients (which render
-    # outside the request that produced the goal) can link directly. Falls
-    # back to the relative path when no host is configured (e.g. self-hosted
-    # in a job without ENV).
-    def absolute_url_for(goal)
-      host_opts = Rails.application.config.action_mailer.default_url_options || {}
-      if host_opts[:host].present?
-        Rails.application.routes.url_helpers.goal_url(goal, host_opts)
-      else
-        Rails.application.routes.url_helpers.goal_path(goal)
-      end
     end
 
     def parse_decimal(value)

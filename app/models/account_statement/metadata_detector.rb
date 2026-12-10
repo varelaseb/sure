@@ -4,11 +4,19 @@ require "csv"
 require "stringio"
 
 class AccountStatement::MetadataDetector
-  DATE_PATTERNS = [
-    /(?<![a-z0-9])\d{4}[-_\.]\d{1,2}[-_\.]\d{1,2}(?![a-z0-9])/,
-    /(?<![a-z0-9])\d{1,2}[-_\.]\d{1,2}[-_\.]\d{4}(?![a-z0-9])/,
-    /(?<![a-z0-9])\d{8}(?![a-z0-9])/
-  ].freeze
+  # One pattern read left to right, so a date's digits are never read again as
+  # part of another: in "2026-10-01_2026-10-29", "10-01_2026" is no date.
+  DATE_PATTERN = /
+    (?<![a-z0-9])
+    (?:
+      (?<ymd>\d{4}[-_\.]\d{1,2}[-_\.]\d{1,2})
+      |
+      (?<dmy>\d{1,2}[-_\.]\d{1,2}[-_\.]\d{4})
+      |
+      (?<compact>\d{8})
+    )
+    (?![a-z0-9])
+  /ix.freeze
 
   MONTH_PATTERN = /
     (?<![a-z0-9])
@@ -37,7 +45,61 @@ class AccountStatement::MetadataDetector
   MAX_CSV_SAMPLE_BYTES = 256
   MAX_PDF_METADATA_PAGES = 2
 
+  # month is set when the name gives a single month.
+  FilenamePeriod = Data.define(:first, :last, :month)
+
   attr_reader :statement, :content
+
+  class << self
+    # A file name's period: two full dates give it as they are, each read as
+    # year, month and day; else its year and month give that month, never
+    # another date the name carries, such as the day it was received; else
+    # its one full date gives that date's month.
+    def filename_period(filename)
+      basename = File.basename(filename.to_s, ".*")
+      dates = basename.to_enum(:scan, DATE_PATTERN).filter_map { parse_date(Regexp.last_match) }.uniq.sort
+      return FilenamePeriod.new(first: dates.first, last: dates.last, month: nil) if dates.size >= 2
+
+      month = parse_month(basename.gsub(DATE_PATTERN, " ")) || dates.first&.beginning_of_month
+      FilenamePeriod.new(first: month.beginning_of_month, last: month.end_of_month, month:) if month
+    end
+
+    def reasonable_date?(date)
+      Import.reasonable_date_range.cover?(date)
+    end
+
+    private
+      def parse_date(match)
+        date = if match[:ymd]
+          Date.strptime(match[:ymd].tr("_.", "--"), "%Y-%m-%d")
+        elsif match[:compact]
+          Date.strptime(match[:compact], "%Y%m%d")
+        else
+          Date.parse(match[:dmy].tr("_", "-"))
+        end
+
+        reasonable_date?(date) ? date : nil
+      rescue Date::Error, ArgumentError
+        nil
+      end
+
+      def parse_month(basename)
+        match = basename.match(MONTH_PATTERN)
+        return nil unless match
+
+        year = (match[:year_first] || match[:year_second]).to_i
+        month = if match[:month_first]
+          match[:month_first].to_i
+        else
+          Date::ABBR_MONTHNAMES.index(match[:month_name][0, 3].capitalize)
+        end
+
+        date = Date.new(year, month, 1)
+        reasonable_date?(date) ? date : nil
+      rescue Date::Error, NoMethodError
+        nil
+      end
+  end
 
   def initialize(statement, content:)
     @statement = statement
@@ -54,7 +116,7 @@ class AccountStatement::MetadataDetector
       metadata_sources << "pdf_text"
     end
 
-    if detect_from_filename
+    if detect_from_filename(output)
       metadata_sources << "filename"
     end
 
@@ -81,7 +143,9 @@ class AccountStatement::MetadataDetector
 
   private
 
-    def detect_from_filename
+    # A month period is kept in output as that month, which AccountStatement
+    # widens to the calendar quarter holding it on a quarterly account.
+    def detect_from_filename(output)
       basename = File.basename(statement.filename.to_s, ".*")
       return false if basename.blank?
 
@@ -92,23 +156,9 @@ class AccountStatement::MetadataDetector
         detected = true
       end
 
-      dates = DATE_PATTERNS.flat_map { |pattern| basename.scan(pattern) }
-                           .map { |match| Array(match).first }
-                           .filter_map { |value| parse_date(value) }
-                           .uniq
-                           .sort
-
-      if dates.size >= 2
-        statement.period_start_on ||= dates.first
-        statement.period_end_on ||= dates.last
-        detected = true
-      elsif dates.size == 1
-        statement.period_start_on ||= dates.first.beginning_of_month
-        statement.period_end_on ||= dates.first.end_of_month
-        detected = true
-      elsif (month_date = parse_month_from_filename(basename))
-        statement.period_start_on ||= month_date.beginning_of_month
-        statement.period_end_on ||= month_date.end_of_month
+      if (period = self.class.filename_period(statement.filename))
+        whole = assign_filename_period(period.first, period.last)
+        output["filename_month"] = period.month.strftime("%Y-%m") if whole && period.month
         detected = true
       end
 
@@ -239,17 +289,13 @@ class AccountStatement::MetadataDetector
       hint
     end
 
-    def parse_date(value)
-      text = value.to_s.tr("_", "-")
-      date = if text.match?(/\A\d{8}\z/)
-        Date.strptime(text, "%Y%m%d")
-      else
-        Date.parse(text)
-      end
-
-      AccountStatement::MetadataDetector.reasonable_date?(date) ? date : nil
-    rescue Date::Error, ArgumentError
-      nil
+    # Fills only what the document's own text left blank; true when the name
+    # gave the whole period.
+    def assign_filename_period(first, last)
+      whole = statement.period_start_on.nil? && statement.period_end_on.nil?
+      statement.period_start_on ||= first
+      statement.period_end_on ||= last
+      whole
     end
 
     def parse_date_with_format(value, format)
@@ -257,26 +303,5 @@ class AccountStatement::MetadataDetector
       AccountStatement::MetadataDetector.reasonable_date?(date) ? date : nil
     rescue Date::Error, ArgumentError
       nil
-    end
-
-    def parse_month_from_filename(basename)
-      match = basename.match(MONTH_PATTERN)
-      return nil unless match
-
-      year = (match[:year_first] || match[:year_second]).to_i
-      month = if match[:month_first]
-        match[:month_first].to_i
-      else
-        Date::ABBR_MONTHNAMES.index(match[:month_name][0, 3].capitalize)
-      end
-
-      date = Date.new(year, month, 1)
-      AccountStatement::MetadataDetector.reasonable_date?(date) ? date : nil
-    rescue Date::Error, NoMethodError
-      nil
-    end
-
-    def self.reasonable_date?(date)
-      Import.reasonable_date_range.cover?(date)
     end
 end

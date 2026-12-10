@@ -93,7 +93,11 @@ class AiAgreementTest < ActionDispatch::IntegrationTest
       enhance_shown = response.body.include?(enhance_family_merchants_path)
 
       get new_import_path
-      document_upload_shown = css_select("form[data-turbo-frame=_top][data-controller~=auto-submit-form] input[type=file][data-auto-submit-form-target=auto]").size > 1
+      # One entry takes both: documents for search, and PDFs for PDF import.
+      document_form = css_select("input[name='import[type]'][value=DocumentImport]").first&.parent
+      document_accept = document_form ? document_form.css("input[type=file]").first["accept"].to_s.split(",") : []
+      document_upload_shown = (document_accept - [ ".pdf" ]).any?
+      pdf_import_shown = document_accept.include?(".pdf") && css_select("select[name='import[read_as]']").any?
 
       offered = Rule::Registry::TransactionResource.new(Rule.new(family: @family, resource_type: "transaction")).action_executors.map(&:key)
       tools = Assistant.function_classes(@user)
@@ -104,6 +108,7 @@ class AiAgreementTest < ActionDispatch::IntegrationTest
         categorize_rule_action: [ :categorize, offered.include?("auto_categorize") ],
         detect_merchants_rule_action: [ :detect_merchants, offered.include?("auto_detect_merchants") ],
         document_upload: [ :embed, document_upload_shown ],
+        pdf_import: [ :extract_pdf, pdf_import_shown ],
         mcp_import_bank_statement: [ :extract_pdf, tools.include?(Assistant::Function::ImportBankStatement) ],
         uncategorized_categorize_diagnostic: [ :categorize, diagnostic[:llm_routes][:categorize] ],
         uncategorized_diagnostic: [ :detect_merchants, diagnostic[:llm_routes][:detect_merchants] ],

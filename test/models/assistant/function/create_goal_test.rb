@@ -36,7 +36,7 @@ class Assistant::Function::CreateGoalTest < ActiveSupport::TestCase
 
       assert result[:success]
       assert_match(/Vacation/, result[:message])
-      assert result[:url].present?
+      assert_equal "/goals/#{result[:goal_id]}", URI(result[:url]).path
       assert_equal "USD", result[:currency]
     end
   end

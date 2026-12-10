@@ -41,7 +41,7 @@ class AccountStatements::StatementDaysControllerTest < ActionDispatch::Integrati
     get account_statements_url
     assert_select "[data-testid=monthly-statements-none]"
 
-    accounts(:cop_savings).update!(monthly_statement: true)
+    accounts(:cop_savings).update!(statement_cadence: "monthly")
     get account_statements_url
     assert_select "[data-testid=monthly-statements-none]", count: 0
   end

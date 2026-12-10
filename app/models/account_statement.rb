@@ -38,7 +38,8 @@ class AccountStatement < ApplicationRecord
   # A statement in more than one currency, as a card with a peso and a dollar side, is uploaded
   # once. Each part in another currency than its account's is a statement of its own, on the
   # family's account in that currency and sharing its file, so that account's month is in and
-  # reconciles in its own currency (PdfImport files the parts).
+  # reconciles in its own currency. Linking a statement files its part on the account's other
+  # side with no balances; PdfImport files the parts with the balances it reads.
   belongs_to :source_statement, class_name: "AccountStatement", optional: true, inverse_of: :currency_parts
   has_many :currency_parts, class_name: "AccountStatement", foreign_key: :source_statement_id, inverse_of: :source_statement, dependent: :destroy
 
@@ -54,6 +55,7 @@ class AccountStatement < ApplicationRecord
   # attribute so every writer is covered, and goes when the statement does.
   after_create_commit :index_in_vector_store_later
   after_save :note_account_link_change
+  after_save :file_sibling_part, if: -> { saved_change_to_account_id? && source_statement_id.nil? }
   after_commit :sync_vector_store_document_account!, if: :account_link_changed?
   after_destroy_commit :remove_vector_store_document
 
@@ -67,6 +69,7 @@ class AccountStatement < ApplicationRecord
   before_validation :normalize_currency
   before_validation :sync_review_status
   before_validation :note_edited_balances
+  before_validation :follow_filename_period, if: -> { new_record? || will_save_change_to_account_id? }
   before_validation :derive_detected_balances
 
   validates :filename, :content_type, :checksum, presence: true
@@ -325,6 +328,48 @@ class AccountStatement < ApplicationRecord
     self.suggested_account = match&.account
     self.match_confidence = match&.confidence
     clear_invalid_suggested_account
+  end
+
+  # The account's other side in another currency, which this statement covers too, as a card's
+  # dollar account beside its peso account. Only a card statement has one, as nothing in a
+  # statement with no balances shows another currency. Its bank is the one the file names, else
+  # the account's institution, else the account's name without its currency.
+  def currency_sibling
+    return unless account&.credit_card?
+
+    banks = [ institution_name_hint, account.institution_name, account.name.to_s.gsub(/\(?\b#{Regexp.escape(account.currency.to_s)}\b\)?/i, " ") ]
+    banks.lazy.filter_map { Account::CurrencySibling.find(account, bank: _1, last4: account_last4_hint) }.first
+  end
+
+  # The period the file name gives on this statement's account, or nil when it gives none.
+  def filename_period
+    period = MetadataDetector.filename_period(filename)
+    return if period.nil?
+    return period.first..period.last if period.month.nil? || account.nil?
+
+    account.statement_period_holding(period.month)
+  end
+
+  # Re-reads the period the file name gave on this statement's account, unless someone edited it,
+  # and gives its parts the same period.
+  def follow_filename_period!
+    follow_filename_period
+    return unless period_start_on_changed? || period_end_on_changed?
+
+    transaction do
+      save!
+      currency_parts.each { _1.update!(period_start_on:, period_end_on:) }
+    end
+  end
+
+  # Files this statement's part on the account's other side, with no balances, so the month is
+  # in for both; a part on any other account goes.
+  def file_sibling_part
+    sibling = currency_sibling
+    (sibling ? currency_parts.where.not(account_id: sibling.id) : currency_parts).destroy_all
+    return if sibling.nil? || currency_parts.exists?(account_id: sibling.id)
+
+    file_currency_part!(account: sibling, currency: sibling.currency, opening_balance: nil, closing_balance: nil)
   end
 
   def covered_months
@@ -597,6 +642,25 @@ class AccountStatement < ApplicationRecord
       changed = @account_link_changed
       @account_link_changed = false
       changed.present?
+    end
+
+    # A period the file name gave as one month is the account's statement period holding it, the
+    # whole calendar quarter on an account each quarter, until someone edits it.
+    def follow_filename_period
+      month = filename_month
+      return if month.nil?
+      return unless (period_start_on..period_end_on).in?([ month.all_month, month.all_quarter ])
+
+      period = account ? account.statement_period_holding(month) : month.all_month
+      self.period_start_on = period.begin
+      self.period_end_on = period.end
+    end
+
+    def filename_month
+      value = sanitized_parser_output.to_h["filename_month"]
+      Date.strptime(value, "%Y-%m") if value.present?
+    rescue Date::Error
+      nil
     end
 
     def index_in_vector_store_later

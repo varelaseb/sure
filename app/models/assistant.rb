@@ -115,6 +115,7 @@ module Assistant
         Function::UpdateAccount,
         Function::DisableAccount,
         Function::GetExchangeRate,
+        Function::GetPageLink,
         Function::UnmatchTransfer,
         Function::UpdateTransfer,
         Function::GetTags,

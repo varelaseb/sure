@@ -652,6 +652,6 @@ class DailyNotificationTest < ActiveJob::TestCase
 
     def statements_ready_from(day)
       @family.update!(statement_day: day)
-      @checking.update!(monthly_statement: true)
+      @checking.update!(statement_cadence: "monthly")
     end
 end
