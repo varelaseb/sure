@@ -5,10 +5,16 @@
     different cycles on two tabs. %>
 <% today = as_of %>
 <% card = account.credit_card %>
+<% interest_settings = card.interest_settings? %>
+
+<%# A card with interest settings states its rate in the Interest summary. %>
+<% if interest_settings %>
+  <%= render "debt_interest/summary", account: account, as_of: today %>
+<% end %>
 
 <% if (summary = card.statement_summary(as_of: today, viewer: Current.user)) %>
   <% due_for_last_balance = summary.due_date.present? && summary.due_date == summary.last_due_date %>
-  <% show_apr = card.apr.present? %>
+  <% show_apr = card.apr.present? && !interest_settings %>
   <% summary_grid_class = show_apr ? "grid grid-cols-1 gap-2 sm:grid-cols-2 @3xl:grid-cols-3" : "grid grid-cols-1 gap-2 sm:grid-cols-2" %>
 
   <div class="@container">

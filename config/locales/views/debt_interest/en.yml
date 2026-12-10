@@ -1,0 +1,29 @@
+---
+en:
+  debt_interest:
+    stated_as:
+      apr: A year (APR)
+      ea: Effective a year (EA)
+    paid:
+      monthly: Paid each month
+      added: Added to the balance
+      bank: In the bank's records
+    fields:
+      title: Interest
+      yearly_rate: Yearly rate
+      stated_as: Stated as
+      interest_day: Interest day
+      paid: Interest is
+    summary:
+      title: Interest
+      rate: Rate
+      rate_apr: "%{rate} APR"
+      rate_ea: "%{rate} EA"
+      paid: Interest is
+      next_interest_day: Next interest day
+      amount:
+        monthly: Interest due
+        added: Interest added
+        bank: Estimated interest
+    added_interest:
+      name: Interest

@@ -1519,6 +1519,45 @@ class LoansControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the edit form saves the loan's interest settings and its overview shows them" do
+    get edit_loan_path(@account)
+    assert_response :success
+    assert_select "[data-testid=debt-interest-fields]" do
+      assert_select "select[name='account[accountable_attributes][rate_stated_as]']"
+      assert_select "select[name='account[accountable_attributes][interest_day]']"
+      assert_select "select[name='account[accountable_attributes][interest_paid]']"
+    end
+
+    patch loan_path(@account), params: { account: { accountable_attributes: {
+      id: @account.accountable_id, interest_rate: "29.27", rate_stated_as: "ea", interest_day: "14", interest_paid: "monthly"
+    } } }
+
+    assert_redirected_to @account
+    loan = @account.reload.loan
+    assert_equal BigDecimal("29.27"), loan.interest_rate
+    assert_equal "ea", loan.rate_stated_as
+    assert_equal 14, loan.interest_day
+    assert_equal "monthly", loan.interest_paid
+
+    travel_to Date.new(2026, 12, 9) do
+      get account_path(@account, tab: "overview")
+
+      assert_response :success
+      assert_select "[data-testid=interest-summary-rate]", text: /29\.27% EA/
+      assert_select "[data-testid=interest-summary-next-day]", text: /#{Regexp.escape(I18n.l(Date.new(2026, 12, 14), format: :long))}/
+      assert_select "[data-testid=interest-summary-amount]", text: /#{Regexp.escape(format_money(loan.monthly_interest(@account.balance_money)))}/
+    end
+  end
+
+  test "interest paid without an interest day is refused" do
+    patch loan_path(@account), params: { account: { accountable_attributes: {
+      id: @account.accountable_id, interest_day: "", interest_paid: "added"
+    } } }
+
+    assert_response :unprocessable_entity
+    assert_nil @account.reload.loan.interest_paid
+  end
+
   private
     # The query of every period link in the chart card's picker.
     def period_link_queries

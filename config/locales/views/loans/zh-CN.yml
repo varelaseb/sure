@@ -5,7 +5,6 @@ zh-CN:
       edit: 编辑%{account}
       stale_rate_schedule: 此表单已过期。请重新加载贷款页面后再次编辑，本次修改未保存。
     form:
-      interest_rate: 利率
       interest_rate_placeholder: '5.25'
       initial_balance: 原始贷款余额
       day_count_convention: 计息基准

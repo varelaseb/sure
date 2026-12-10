@@ -5,7 +5,6 @@ pl:
       edit: Edytuj %{account}
     form:
       initial_balance: Początkowe saldo pożyczki
-      interest_rate: Oprocentowanie
       interest_rate_placeholder: '5.25'
       none: Brak
       rate_type: Typ oprocentowania

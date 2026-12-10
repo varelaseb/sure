@@ -4,7 +4,6 @@ es:
     edit:
       edit: Editar %{account}
     form:
-      interest_rate: Tasa de interés
       interest_rate_placeholder: '5.25'
       initial_balance: Saldo original del préstamo
       day_count_convention: Base de cálculo de intereses

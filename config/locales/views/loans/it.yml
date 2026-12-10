@@ -4,7 +4,6 @@ it:
     edit:
       edit: Modifica %{account}
     form:
-      interest_rate: Tasso di interesse
       interest_rate_placeholder: '5.25'
       initial_balance: Capitale originale del prestito
       rate_type: Tipo di tasso

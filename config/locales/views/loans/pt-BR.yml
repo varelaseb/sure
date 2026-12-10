@@ -5,7 +5,6 @@ pt-BR:
       edit: Editar %{account}
       stale_rate_schedule: Este formulário está desatualizado. Recarregue o empréstimo e aplique suas alterações novamente. Nada foi salvo.
     form:
-      interest_rate: Taxa de juros
       interest_rate_placeholder: '5,25'
       initial_balance: Saldo original do empréstimo
       day_count_convention: Base de cálculo dos juros
