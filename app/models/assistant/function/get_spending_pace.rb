@@ -1,6 +1,8 @@
 class Assistant::Function::GetSpendingPace < Assistant::Function
   include Assistant::Function::MonthResolvable
 
+  self.changes_data = false
+
   MAX_PRIOR_MONTHS = 11
 
   class << self
