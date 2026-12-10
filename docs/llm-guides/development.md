@@ -5,8 +5,8 @@
 Use the Ruby version in [`.ruby-version`](../../.ruby-version) and dependencies in
 [`Gemfile`](../../Gemfile) / [`package.json`](../../package.json).
 [CONTRIBUTING.md](../../CONTRIBUTING.md) describes local and devcontainer setup.
-Start environment configuration from [`.env.local.example`](../../.env.local.example)
-and [`.env.test.example`](../../.env.test.example); never commit secrets or local credentials.
+Start environment configuration from [`.env.local.example`](../../.env.local.example);
+never commit secrets or local credentials.
 
 These are command references, not permission to start servers, restart the app,
 edit credentials or automatically migrate a database. Run setup/database operations
@@ -83,14 +83,20 @@ databases. No step starts an app server. Run them in order from the clone's root
    sudo systemctl restart postgresql
    ```
 
-6. Environment files, pointing both at the local socket. `.env.test` holds only that
-   line, as CI sets nothing else: the provider settings `.env.test.example` lists,
-   even blank, change what the tests read.
+6. `DB_HOST`, pointing Rails at the local socket, in the box's environment, never
+   an env file, so every worktree and shell gets it: the systemd user manager's
+   environment, for services it starts (its `environment.d` file read at the
+   manager's start, so also set in the running manager), and the top of
+   `~/.bashrc`, above its interactive guard, for every shell (`~/.profile`
+   sources `~/.bashrc`). dotenv never overrides a variable already set. Write no
+   `.env.test`: the provider settings `.env.test.example` lists, even blank,
+   change what the tests read. Open a new shell after.
 
    ```sh
-   [ -f .env.local ] || cp .env.local.example .env.local
-   grep -q '^DB_HOST=' .env.local || echo 'DB_HOST=/var/run/postgresql' >> .env.local
-   grep -q '^DB_HOST=' .env.test 2>/dev/null || echo 'DB_HOST=/var/run/postgresql' >> .env.test
+   mkdir -p ~/.config/environment.d
+   echo 'DB_HOST=/var/run/postgresql' > ~/.config/environment.d/50-sure-db-host.conf
+   systemctl --user set-environment DB_HOST=/var/run/postgresql
+   grep -q 'DB_HOST=' ~/.bashrc || sed -i '1i export DB_HOST=/var/run/postgresql' ~/.bashrc
    ```
 
 7. `bin/setup`: gems, npm packages, design tokens, and the development and test
@@ -102,15 +108,14 @@ carry: `env -u ANTHROPIC_BASE_URL bin/rails test`.
 
 ### A fresh worktree on a set-up box
 
-A new worktree of a box set up as above lacks the gitignored `.env.test` and
-built stylesheet, which controller tests render. From its root, with no
-`bin/setup`, which restarts the app:
+A new worktree of a box set up as above lacks the gitignored built stylesheet,
+which controller tests render. From its root, with no `bin/setup`, which
+restarts the app:
 
-1. `.env.test`: its line from step 6.
-2. `bundle install`.
-3. `bin/rails tailwindcss:build`. The design tokens it reads are committed, so
+1. `bundle install`.
+2. `bin/rails tailwindcss:build`. The design tokens it reads are committed, so
    it needs no npm packages; `npm install` only for Biome (pre-PR step 5).
-4. A test database of its own when another worktree's suite may run meanwhile,
+3. A test database of its own when another worktree's suite may run meanwhile,
    any name such as `sure_<branch>_test`, then pass the same `POSTGRES_DB` to
    `bin/rails test`:
 
