@@ -71,7 +71,7 @@ class InvestmentStatement
 
     # An earlier journal can first acquire a price in this period. The daily
     # returns query handles that carry, in-scope pairs, splits and dated FX.
-    flows = Portfolio::DailyReturns.new(account_ids: totals_account_ids, currency: family.currency, period: period)
+    flows = Portfolio::DailyReturns.new(account_ids: totals_account_ids, currency: family.currency, period: period, value: self.value)
     cash + Money.new(flows.net_security_transfers, family.currency)
   end
 
@@ -643,7 +643,8 @@ class InvestmentStatement
       account_ids: historical_scope.account_ids,
       period: period,
       user: user,
-      active_until_dates: historical_scope.active_until_dates
+      active_until_dates: historical_scope.active_until_dates,
+      value: self.value
     )
   end
 

@@ -50,14 +50,15 @@ class Portfolio::Performance
   # return is shown to.
   CHAIN_PRECISION = 20
 
-  attr_reader :family, :period, :user, :active_until_dates
+  attr_reader :family, :period, :user, :active_until_dates, :value
 
-  def initialize(family:, account_ids:, period:, user: nil, active_until_dates: {})
+  def initialize(family:, account_ids:, period:, user: nil, active_until_dates: {}, value: nil)
     @family = family
     @requested_account_ids = Array(account_ids).compact.map(&:to_s)
     @period = period
     @user = user
     @active_until_dates = active_until_dates || {}
+    @value = (value || ExchangeRate.primary_value_of(user)).to_sym
   end
 
   # The requested ids that belong to the family, and only those. Neither
@@ -216,7 +217,7 @@ class Portfolio::Performance
   def cache_key
     @cache_key ||= family.build_cache_key(
       [
-        "portfolio_performance", CACHE_VERSION, ExchangeRate.conversion_cache_key(:conservative), user&.id, family.currency,
+        "portfolio_performance", CACHE_VERSION, ExchangeRate.conversion_cache_key(value), user&.id, family.currency,
         Digest::SHA256.hexdigest(
           [
             account_ids.sort.join(","),
@@ -318,7 +319,8 @@ class Portfolio::Performance
         account_ids: account_ids,
         currency: family.currency,
         period: period,
-        active_until_dates: active_until_dates
+        active_until_dates: active_until_dates,
+        value: value
       )
     end
 

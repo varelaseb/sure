@@ -200,7 +200,8 @@ class Balance::ChartSeriesBuilder
             account_ids: account_ids,
             currency: currency,
             period: Period.custom(start_date: start_date, end_date: through),
-            active_until_dates: account_active_until_dates
+            active_until_dates: account_active_until_dates,
+            value: @value
           ).rows
         end
       end
