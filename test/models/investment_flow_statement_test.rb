@@ -230,8 +230,8 @@ class InvestmentFlowStatementTest < ActiveSupport::TestCase
     @family.update!(currency: "GBP")
     period = Period.custom(start_date: Date.new(2026, 3, 1), end_date: Date.new(2026, 3, 31))
 
-    ExchangeRate.create!(from_currency: "USD", to_currency: "GBP", date: Date.new(2026, 3, 5), rate: 0.8)
-    ExchangeRate.create!(from_currency: "SEK", to_currency: "GBP", date: Date.new(2026, 3, 1), rate: 0.075)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "GBP", date: Date.new(2026, 3, 5), rate: market_rate_for(0.8))
+    ExchangeRate.create!(from_currency: "SEK", to_currency: "GBP", date: Date.new(2026, 3, 1), rate: market_rate_for(0.075))
 
     create_flow(label: "Contribution", amount: -100, date: Date.new(2026, 3, 5), currency: "GBP")
     create_flow(label: "Contribution", amount: -100, date: Date.new(2026, 3, 5), currency: "USD")

@@ -492,7 +492,7 @@ class GoalsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to goal_path(@goal)
     assert_equal [ eur_account.id ], @goal.reload.goal_accounts.pluck(:account_id)
     assert_equal "USD", @goal.currency
-    assert_equal 120, Goal.find(@goal.id).current_balance
+    assert_in_delta 120 / 1.1, Goal.find(@goal.id).current_balance, 0.001
   end
 
   test "create with mixed currencies uses the currency shown for the target" do
@@ -541,7 +541,7 @@ class GoalsControllerTest < ActionDispatch::IntegrationTest
     post consume_goal_url(@goal), params: { transaction_id: entry.entryable_id }
 
     assert_redirected_to goal_path(@goal)
-    assert_equal 200, @goal.reload.consumed_amount
+    assert_in_delta 200 / 1.1, @goal.reload.consumed_amount, 0.001
     assert_equal 400, @goal.goal_accounts.find_by!(account: eur).allocated_amount
     assert_equal @goal.id, entry.entryable.reload.extra.dig("goal", "consumed_goal_id")
   end

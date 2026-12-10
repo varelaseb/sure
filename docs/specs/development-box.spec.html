@@ -16,8 +16,8 @@
 <p data-anchor="context">Owns how a developer, or an agent working for one, brings Sure up on a Linux box and proves it with the full test suite, which on a box is the Minitest suite; system tests are not part of it.
 The box runs Sure's own dependencies, Ruby, Node, PostgreSQL, and Redis, as the <a href="../llm-guides/development.md" data-anchor="context-dev-guide">development guide</a> names them; <a href="../../AGENTS.md" data-anchor="context-agents">AGENTS.md</a> is where a reader finds how.</p>
 <p data-anchor="context-no-server">Setting up a box prepares it and never leaves an app server running: starting Sure stays an explicit request, as AGENTS.md already states.</p>
-<p data-anchor="context-merge-gate">GitHub Actions stays off on the fork, and nothing runs the full suite before a merge: a pull request merges once its review is clear.
-The full suite runs on main before each deploy, so a failing merge deploys nothing; that is the <a href="box-deploy.spec.html" data-anchor="context-box-deploy">box deploy</a>'s.</p>
+<p data-anchor="context-merge-gate">GitHub Actions stays off on the fork, and no suite gates a merge: a pull request merges once its review is clear.
+The full suite has passed on each merged commit's files before it deploys, on a lane's final candidate or on main, so a failing merge deploys nothing; that is the <a href="box-deploy.spec.html" data-anchor="context-box-deploy">box deploy</a>'s.</p>
 </header>
 
 <section data-spec-section="user-stories" data-anchor="user-stories">

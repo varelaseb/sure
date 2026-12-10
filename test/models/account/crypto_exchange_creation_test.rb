@@ -44,7 +44,7 @@ class Account::CryptoExchangeCreationTest < ActiveSupport::TestCase
     account = Account.create_from_kraken_account(kraken_account(current_balance: 1_000, currency: "USD"))
 
     assert_equal "EUR", account.currency
-    assert_equal 900, account.balance
+    assert_in_delta 900 / 1.1, account.balance, 0.001
   end
 
   test "a Binance exchange account is created in the family currency" do
@@ -54,7 +54,7 @@ class Account::CryptoExchangeCreationTest < ActiveSupport::TestCase
     account = Account.create_from_binance_account(binance_account(current_balance: 2_000, currency: "USD"))
 
     assert_equal "EUR", account.currency
-    assert_equal 1_800, account.balance
+    assert_in_delta 1_800 / 1.1, account.balance, 0.001
   end
 
   test "a CoinSpot exchange account is created in the family currency" do
@@ -64,7 +64,7 @@ class Account::CryptoExchangeCreationTest < ActiveSupport::TestCase
     account = Account.create_from_coinspot_account(coinspot_account(current_balance: 1_000, currency: "AUD"))
 
     assert_equal "USD", account.currency
-    assert_equal 650, account.balance
+    assert_in_delta 650 / 1.1, account.balance, 0.001
   end
 
   # Relabelling 1,000 USD as 1,000 EUR would be wrong by the whole rate. The

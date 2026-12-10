@@ -22,7 +22,7 @@ class ExchangeRate::BalanceRefreshTest < ActiveSupport::TestCase
       ExchangeRate::BalanceRefresh.schedule([ { from: "EUR", to: "USD", date: @date, stored_at: Time.current } ])
     end
 
-    assert_equal before + 110, closing_balance(@account), "the 100 EUR deposit is now in the balance at 1.1"
+    assert_equal before + 100, closing_balance(@account), "the 100 EUR deposit is now in the balance at Sure's rate, 1.1 / 1.1"
   end
 
   test "an account whose entry converts at a changed rate is synced from that entry's date" do
@@ -80,7 +80,7 @@ class ExchangeRate::BalanceRefreshTest < ActiveSupport::TestCase
     perform_enqueued_jobs
 
     assert_equal [ @date + 1.day ], @account.syncs.pluck(:window_start_date), "one refresh syncs the entry's account from its date"
-    assert_equal before + 110, closing_balance(@account), "the 100 EUR deposit is now in the balance at 1.1"
+    assert_equal before + 100, closing_balance(@account), "the 100 EUR deposit is now in the balance at Sure's rate, 1.1 / 1.1"
   end
 
   # Several pairs at once: the account syncs from the earliest date any of

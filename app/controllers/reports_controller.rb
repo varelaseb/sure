@@ -638,14 +638,15 @@ class ReportsController < ApplicationController
     # than counted at 1. No provider is called.
     def report_amount_converter(family_currency)
       rates = {}
-      rate_query = "SELECT #{ExchangeRate.rate_sql(from: ':from', to: ':to', on: 'CAST(:on AS date)')}"
+      rate_query = "SELECT #{ExchangeRate.rate_sql(from: ':from', to: ':to', on: 'CAST(:on AS date)', owed: 'CAST(:owed AS boolean)')}"
       lambda do |entry|
         amount = entry.amount.abs
         next amount if entry.currency == family_currency
 
-        key = [ entry.date, entry.currency ]
+        owed = entry.account.liability?
+        key = [ entry.date, entry.currency, owed ]
         unless rates.key?(key)
-          sql = ExchangeRate.sanitize_sql_array([ rate_query, { from: entry.currency, to: family_currency, on: entry.date } ])
+          sql = ExchangeRate.sanitize_sql_array([ rate_query, { from: entry.currency, to: family_currency, on: entry.date, owed: owed } ])
           value = ExchangeRate.connection.select_value(sql)
           rates[key] = value && BigDecimal(value.to_s)
         end

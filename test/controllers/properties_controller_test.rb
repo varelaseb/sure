@@ -1082,8 +1082,8 @@ class PropertiesControllerTest < ActionDispatch::IntegrationTest
   test "overview shows the trend in the family currency for a foreign-currency property" do
     purchase_date = 2.years.ago.to_date
     foreign_property_with_value(purchase_date: purchase_date)
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: purchase_date, rate: 1.0)
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.9)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: purchase_date, rate: market_rate_for(1.0))
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: market_rate_for(0.9))
 
     get account_path(@account, tab: "overview")
 
@@ -1098,8 +1098,8 @@ class PropertiesControllerTest < ActionDispatch::IntegrationTest
   test "overview shows an infinite family-currency trend from a zero purchase value" do
     purchase_date = 2.years.ago.to_date
     foreign_property_with_value(purchase_date: purchase_date, purchase_amount: 0)
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: purchase_date, rate: 1.0)
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.9)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: purchase_date, rate: market_rate_for(1.0))
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: market_rate_for(0.9))
 
     get account_path(@account, tab: "overview")
 
@@ -1244,7 +1244,7 @@ class PropertiesControllerTest < ActionDispatch::IntegrationTest
     create_cost(pyg_account, 8_000_000, tag, currency: "PYG")
     # The pairs sync stores: each account's currency into the family's, and the inverse.
     [ [ "USD", purchase_date, 1.0 ], [ "USD", Date.current, 0.9 ], [ "PYG", purchase_date, 0.000125 ] ].each do |currency, date, rate|
-      ExchangeRate.create!(from_currency: currency, to_currency: "EUR", date: date, rate: rate)
+      ExchangeRate.create!(from_currency: currency, to_currency: "EUR", date: date, rate: market_rate_for(rate))
       ExchangeRate.create!(from_currency: "EUR", to_currency: currency, date: date, rate: 1 / rate.to_d)
     end
     ExchangeRate.stubs(:provider).returns(nil)

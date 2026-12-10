@@ -64,8 +64,8 @@ class Property::CostTagTest < ActiveSupport::TestCase
   test "converts a cost in another currency at the stored rate on its own date" do
     eur_account = @family.accounts.create!(name: "Euro bank", balance: 0, currency: "EUR", owner: @admin, accountable: Depository.new)
     create_transaction(account: eur_account, amount: 1_000, currency: "EUR", date: @purchase_date, tags: [ @tag ])
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @purchase_date, rate: 1.2)
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.5)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @purchase_date, rate: market_rate_for(1.2))
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.5))
 
     assert_equal Money.new(1_200, "USD"), @property.purchase_costs_for(@admin)
     assert_equal Money.new(501_200, "USD"), @property.cost_basis_for(@admin)
@@ -104,7 +104,7 @@ class Property::CostTagTest < ActiveSupport::TestCase
     # Sync stores each account's currency into the family currency and the
     # inverse, never a pair between two other currencies (PYG->USD).
     [ [ "USD", @purchase_date, 0.92 ], [ "USD", Date.current, 0.9 ], [ "PYG", @purchase_date, 0.000125 ] ].each do |currency, date, rate|
-      ExchangeRate.create!(from_currency: currency, to_currency: "EUR", date: date, rate: rate)
+      ExchangeRate.create!(from_currency: currency, to_currency: "EUR", date: date, rate: market_rate_for(rate))
       ExchangeRate.create!(from_currency: "EUR", to_currency: currency, date: date, rate: 1 / rate.to_d)
     end
     ExchangeRate.expects(:provider).never
@@ -122,7 +122,7 @@ class Property::CostTagTest < ActiveSupport::TestCase
 
   test "the cost basis is unavailable without a stored rate for the property's currency" do
     @family.update!(currency: "EUR")
-    ExchangeRate.create!(from_currency: "GBP", to_currency: "EUR", date: Date.current, rate: 1.2)
+    ExchangeRate.create!(from_currency: "GBP", to_currency: "EUR", date: Date.current, rate: market_rate_for(1.2))
     ExchangeRate.expects(:provider).never
 
     assert_equal Money.new(0, "EUR"), @property.purchase_costs_for(@admin)
@@ -210,9 +210,9 @@ class Property::CostTagTest < ActiveSupport::TestCase
       date = @purchase_date + i
       create_transaction(account: eur, amount: 10, currency: "EUR", date: date, tags: [ @tag ])
       create_transaction(account: accounts(:depository), amount: 10, currency: "USD", date: date, tags: [ @tag ])
-      ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: date, rate: 0.9)
+      ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: date, rate: market_rate_for(0.9))
     end
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.9)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: market_rate_for(0.9))
     @property.reload
 
     rate_queries = 0

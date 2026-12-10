@@ -40,7 +40,7 @@ class UI::Account::ChartTest < ViewComponent::TestCase
     component = UI::Account::Chart.new(account: @account, view: "gains")
 
     assert_equal "+€100.00", component.view_balance_display
-    assert_equal "+$110.00", component.converted_balance_display
+    assert_equal "+$100.00", component.converted_balance_display, "at Sure's rate, 1.1 / 1.1"
   end
 
   # A loan with a schedule takes the loan balance chart; every other

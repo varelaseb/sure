@@ -292,26 +292,27 @@ class IncomeStatementTest < ActiveSupport::TestCase
 
   test "monthly totals refresh when the family currency changes" do
     Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.9)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: market_rate_for(0.9))
     period = Period.current_month
     month = Date.current.beginning_of_month
 
     assert_equal 900, IncomeStatement.new(@family).monthly_income_expense_totals(period: period).fetch(month)[:expense]
     @family.update!(currency: "EUR")
-    assert_equal 810, IncomeStatement.new(@family).monthly_income_expense_totals(period: period).fetch(month)[:expense]
+    # 200 on checking at 0.9, 700 on the credit card owed, at 0.99 / 0.9.
+    assert_in_delta 180 + 770, IncomeStatement.new(@family).monthly_income_expense_totals(period: period).fetch(month)[:expense], 0.001
   end
 
   test "monthly totals refresh when an exchange rate changes" do
     Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
     @family.update!(currency: "EUR")
-    rate = ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.9)
+    rate = ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: market_rate_for(0.9))
     period = Period.current_month
     month = Date.current.beginning_of_month
 
-    assert_equal 810, IncomeStatement.new(@family).monthly_income_expense_totals(period: period).fetch(month)[:expense]
+    assert_in_delta 180 + 770, IncomeStatement.new(@family).monthly_income_expense_totals(period: period).fetch(month)[:expense], 0.001
     travel 1.second do
-      rate.update!(rate: 0.8)
-      assert_equal 720, IncomeStatement.new(@family).monthly_income_expense_totals(period: period).fetch(month)[:expense]
+      rate.update!(rate: market_rate_for(0.8))
+      assert_in_delta 160 + 700 * 0.88 / 0.9, IncomeStatement.new(@family).monthly_income_expense_totals(period: period).fetch(month)[:expense], 0.001
     end
   end
 

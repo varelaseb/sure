@@ -496,7 +496,7 @@ class BinanceAccount::Processor
       end
 
       # Fallback to internal app ExchangeRate provider (crucial for P2P fiat currencies like TZS, NGN)
-      fallback_rate = ExchangeRate.find_or_fetch_rate(from: quote_symbol, to: "USD", date: date || Date.current, cache: true)
+      fallback_rate = ExchangeRate.find_or_fetch_rate(from: quote_symbol, to: "USD", date: date || Date.current, cache: true, family_currency: target_currency)
       if fallback_rate.present?
         # Extract the numeric rate from the returned object (or use it directly if it's already a number)
         rate_val = fallback_rate.respond_to?(:rate) ? fallback_rate.rate : fallback_rate

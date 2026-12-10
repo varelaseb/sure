@@ -1,6 +1,7 @@
 # Verbatim copy of IncomeStatement::Totals as it existed on main before the
 # IncomeStatement::ScopedTransactionsQuery refactor (base commit 947fe832),
-# renamed so both implementations can run side by side.
+# renamed so both implementations can run side by side. Its rates read at
+# Sure's owned rate (ExchangeRate::OWNED_DIVISOR), as every lookup now does.
 # ScopedTransactionsQueryEquivalenceTest runs each refactored class and its
 # legacy counterpart over the same data and option matrix and asserts
 # identical results. Delete once the refactor is merged and trusted.
@@ -67,7 +68,7 @@ class LegacyIncomeStatementTotals
           c.id as category_id,
           c.parent_id as parent_category_id,
           CASE WHEN at.kind IN ('investment_contribution', 'loan_payment') THEN 'expense' WHEN ae.amount < 0 THEN 'income' ELSE 'expense' END as classification,
-          ABS(SUM(CASE WHEN at.kind IN ('investment_contribution', 'loan_payment') THEN ABS(ae.amount * COALESCE(er.rate, 1)) ELSE ae.amount * COALESCE(er.rate, 1) END)) as total,
+          ABS(SUM(CASE WHEN at.kind IN ('investment_contribution', 'loan_payment') THEN ABS(ae.amount * COALESCE(er.rate / #{ExchangeRate::OWNED_DIVISOR.to_s("F")}, 1)) ELSE ae.amount * COALESCE(er.rate / #{ExchangeRate::OWNED_DIVISOR.to_s("F")}, 1) END)) as total,
           COUNT(ae.id) as transactions_count,
           false as is_uncategorized_investment
         FROM (#{@transactions_scope.to_sql}) at
@@ -96,7 +97,7 @@ class LegacyIncomeStatementTotals
           c.id as category_id,
           c.parent_id as parent_category_id,
           CASE WHEN at.kind IN ('investment_contribution', 'loan_payment') THEN 'expense' WHEN ae.amount < 0 THEN 'income' ELSE 'expense' END as classification,
-          ABS(SUM(CASE WHEN at.kind IN ('investment_contribution', 'loan_payment') THEN ABS(ae.amount * COALESCE(er.rate, 1)) ELSE ae.amount * COALESCE(er.rate, 1) END)) as total,
+          ABS(SUM(CASE WHEN at.kind IN ('investment_contribution', 'loan_payment') THEN ABS(ae.amount * COALESCE(er.rate / #{ExchangeRate::OWNED_DIVISOR.to_s("F")}, 1)) ELSE ae.amount * COALESCE(er.rate / #{ExchangeRate::OWNED_DIVISOR.to_s("F")}, 1) END)) as total,
           COUNT(ae.id) as entry_count,
           false as is_uncategorized_investment
         FROM (#{@transactions_scope.to_sql}) at
