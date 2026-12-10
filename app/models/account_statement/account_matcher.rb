@@ -27,8 +27,10 @@ class AccountStatement::AccountMatcher
     # from a multi-account PDF) score against the same rules.
     #
     # `exclude_account_ids` lets a caller resolving several accounts out of one
-    # document avoid handing the same account to two different entries.
-    def best_match(family:, institution_hint: nil, account_name_hint: nil, account_last4_hint: nil, currency: nil, exclude_account_ids: [])
+    # document avoid handing the same account to two different entries, and
+    # `require_currency` keeps to accounts in `currency`, for a part of a
+    # statement that is in that currency.
+    def best_match(family:, institution_hint: nil, account_name_hint: nil, account_last4_hint: nil, currency: nil, exclude_account_ids: [], require_currency: false)
       return nil if family.blank?
 
       institution_hint = normalize_hint(institution_hint)
@@ -41,6 +43,7 @@ class AccountStatement::AccountMatcher
 
       candidates = family.accounts.visible.to_a.filter_map do |account|
         next if excluded.include?(account.id)
+        next if require_currency && account.currency != currency
 
         confidence = confidence_for(
           account,
