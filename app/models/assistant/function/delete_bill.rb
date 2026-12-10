@@ -15,8 +15,8 @@ class Assistant::Function::DeleteBill < Assistant::Function
     def description
       <<~INSTRUCTIONS
         Delete a bill, subscription or income schedule, with its payments.
-        No tool brings it back, so ask the user before calling this. To stop a
-        bill for now, use update_bill with status "paused" instead.
+        No tool brings it back. To stop a bill for now, use update_bill with
+        status "paused" instead.
       INSTRUCTIONS
     end
   end
