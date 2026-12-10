@@ -56,13 +56,13 @@ class ChatsTest < ApplicationSystemTestCase
         input = find("#chat-form textarea")
         input.send_keys("One")
         one_line = input.evaluate_script("this.clientHeight")
-        input.send_keys([ :shift, :enter ], "Two", [ :shift, :enter ], "Three")
+        input.send_keys(:enter, "Two", :enter, "Three")
         assert_equal "hidden", input.evaluate_script("getComputedStyle(this).overflowY")
         assert_equal input.evaluate_script("this.scrollHeight"), input.evaluate_script("this.clientHeight")
 
         three_lines = input.evaluate_script("this.clientHeight")
         assert_operator three_lines, :>, one_line, "the box grows with its lines rather than starting at the cap"
-        input.send_keys([ :shift, :enter ], "Four")
+        input.send_keys(:enter, "Four")
         assert_equal "auto", input.evaluate_script("getComputedStyle(this).overflowY")
         assert_equal three_lines, input.evaluate_script("this.clientHeight")
         assert_operator input.evaluate_script("this.scrollHeight"), :>, input.evaluate_script("this.clientHeight")
@@ -82,13 +82,13 @@ class ChatsTest < ApplicationSystemTestCase
         input.execute_script("this.style.lineHeight = '30px'")
         input.send_keys("One")
         one_line = input.evaluate_script("this.clientHeight")
-        input.send_keys([ :shift, :enter ], "Two", [ :shift, :enter ], "Three")
+        input.send_keys(:enter, "Two", :enter, "Three")
         assert_equal "hidden", input.evaluate_script("getComputedStyle(this).overflowY")
         assert_equal input.evaluate_script("this.scrollHeight"), input.evaluate_script("this.clientHeight")
 
         three_lines = input.evaluate_script("this.clientHeight")
         assert_operator three_lines, :>, one_line
-        input.send_keys([ :shift, :enter ], "Four")
+        input.send_keys(:enter, "Four")
         assert_equal three_lines, input.evaluate_script("this.clientHeight")
         assert_operator input.evaluate_script("this.scrollHeight"), :>, input.evaluate_script("this.clientHeight")
       end
@@ -105,15 +105,93 @@ class ChatsTest < ApplicationSystemTestCase
       within "#chat-container" do
         input = find("#chat-form textarea")
         input.execute_script("this.style.paddingTop = '20px'; this.style.paddingBottom = '20px'")
-        input.send_keys("One", [ :shift, :enter ], "Two", [ :shift, :enter ], "Three")
+        input.send_keys("One", :enter, "Two", :enter, "Three")
         assert_equal "hidden", input.evaluate_script("getComputedStyle(this).overflowY")
         assert_equal input.evaluate_script("this.scrollHeight"), input.evaluate_script("this.clientHeight")
 
         three_lines = input.evaluate_script("this.clientHeight")
-        input.send_keys([ :shift, :enter ], "Four")
+        input.send_keys(:enter, "Four")
         assert_equal three_lines, input.evaluate_script("this.clientHeight")
         assert_operator input.evaluate_script("this.scrollHeight"), :>, input.evaluate_script("this.clientHeight")
       end
+    end
+  end
+
+  test "on a computer, Enter and Shift+Enter start a new line and send nothing" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      chat = chats(:one)
+      @user.update!(ai_enabled: true, last_viewed_chat: chat)
+      Chat.any_instance.expects(:ask_assistant_later).never
+
+      visit root_url
+
+      within "#chat-container" do
+        input = find("#chat-form textarea")
+        input.send_keys("First line", :enter, "Second line", [ :shift, :enter ], "Third line")
+
+        assert_equal "First line\nSecond line\nThird line", input.value
+      end
+      assert_equal 1, chat.messages.where(type: "UserMessage").count
+    end
+  end
+
+  test "on a phone, the keyboard's Enter starts a new line and sends nothing" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      @user.update!(ai_enabled: true)
+      page.driver.browser.manage.window.resize_to(390, 844)
+      chat = chats(:one)
+      Chat.any_instance.expects(:ask_assistant_later).never
+
+      visit chat_path(chat)
+
+      input = find("#chat-form textarea")
+      input.send_keys("First line", :enter, "Second line")
+
+      assert_equal "First line\nSecond line", input.value
+      assert_equal 1, chat.messages.where(type: "UserMessage").count
+    end
+  end
+
+  { "Cmd+Enter" => :meta, "Ctrl+Enter" => :control }.each do |keys, modifier|
+    test "on a computer, #{keys} sends the composer's lines as one message" do
+      with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+        chat = chats(:one)
+        @user.update!(ai_enabled: true, last_viewed_chat: chat)
+        Chat.any_instance.expects(:ask_assistant_later).once
+
+        visit root_url
+
+        within "#chat-container" do
+          find("#chat-form textarea").send_keys("First line", :enter, "Second line", [ modifier, :enter ])
+
+          assert_text "First line"
+          assert_text "Second line"
+          assert_equal "", find("#chat-form textarea").value
+        end
+        assert_equal "First line\nSecond line", chat.messages.where(type: "UserMessage").order(:created_at).last.content
+      end
+    end
+  end
+
+  test "Ctrl+Enter in an empty composer sends nothing" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      chat = chats(:one)
+      @user.update!(ai_enabled: true, last_viewed_chat: chat)
+      Chat.any_instance.expects(:ask_assistant_later).once
+
+      visit root_url
+
+      within "#chat-container" do
+        input = find("#chat-form textarea")
+        input.send_keys([ :control, :enter ])
+        input.send_keys("  ", [ :control, :enter ])
+        input.set("Hello")
+        input.send_keys([ :control, :enter ])
+
+        assert_text "Hello"
+      end
+      assert_equal [ "Can you help me understand my spending habits?", "Hello" ],
+        chat.messages.where(type: "UserMessage").order(:created_at).pluck(:content)
     end
   end
 
