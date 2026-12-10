@@ -64,10 +64,10 @@ class Account < ApplicationRecord
   # projected total.
   #
   # The flows are loaded and converted once per instance (see
-  # #scheduled_entry_flows), so the chart tooltip and every projected date
+  # #scheduled_entry_flows), per value, so the chart tooltip and every projected date
   # group in the activity feed share one query and one FX pass.
-  def scheduled_entries_total_money(through_date: nil)
-    flows = scheduled_entry_flows
+  def scheduled_entries_total_money(through_date: nil, value: Current.primary_value)
+    flows = scheduled_entry_flows(value)
     flows = flows.select { |date, _| date <= through_date } if through_date
 
     Money.new(flows.sum { |_, amount| amount }, currency)
@@ -80,8 +80,15 @@ class Account < ApplicationRecord
     super
   end
 
-  def projected_balance_money
-    balance_money + scheduled_entries_total_money
+  # `value` is which of a converted amount's two values (ExchangeRate.sure_rate),
+  # the signed-in user's primary unless given.
+  def projected_balance_money(value = Current.primary_value)
+    balance_money_at(value) + scheduled_entries_total_money(value: value)
+  end
+
+  # projected_balance_money at each value, as DS::ValuePair takes it.
+  def projected_balance_values
+    ExchangeRate.at_each_value { |value| projected_balance_money(value) }
   end
 
   # What ExchangeRate.sure_rate takes about an amount converted for the
@@ -1055,15 +1062,15 @@ class Account < ApplicationRecord
   private
     # [date, signed amount in account currency] for each scheduled entry that
     # contributes to the projection.
-    def scheduled_entry_flows
-      @scheduled_entry_flows ||= if balance_type == :non_cash && accountable_type != "Loan"
+    def scheduled_entry_flows(value)
+      (@scheduled_entry_flows ||= {})[value.to_sym] ||= if balance_type == :non_cash && accountable_type != "Loan"
         []
       else
         entries.excluding_pending.excluding_split_parents
           .where(entryable_type: [ "Transaction", "Trade" ])
           .where("entries.date > ?", Date.current)
           .includes(:entryable)
-          .filter_map { |entry| (amount = convert_scheduled_entry_amount(entry)) && [ entry.date, amount ] }
+          .filter_map { |entry| (amount = convert_scheduled_entry_amount(entry, value)) && [ entry.date, amount ] }
       end
     end
 
@@ -1076,12 +1083,12 @@ class Account < ApplicationRecord
     # which drops the same entry outright once it materializes (see #1143) --
     # a projection that doesn't drop it would disagree with the balance it's
     # supposed to preview.
-    def convert_scheduled_entry_amount(entry)
+    def convert_scheduled_entry_amount(entry, value)
       return nil if entry.entryable_type == "Trade" && entry.entryable.qty.nonzero?
 
       custom_rate = entry.entryable.exchange_rate if entry.entryable.respond_to?(:exchange_rate)
       converted = begin
-        entry.amount_money.exchange_to(currency, date: entry.date, custom_rate: custom_rate, **conversion_terms).amount
+        entry.amount_money.exchange_to(currency, date: entry.date, custom_rate: custom_rate, **conversion_terms(value: value)).amount
       rescue Money::ConversionError
         return nil
       end

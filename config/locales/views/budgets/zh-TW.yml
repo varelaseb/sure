@@ -23,7 +23,7 @@ zh-TW:
       earned: 已賺得 %{amount}
       over: 超支 %{amount}
       left: 剩餘 %{amount}
-      spent: 已花費 %{amount}
+      spent_html: 已花費 %{amount}
     edit:
       setup_title: 設定您的預算
       setup_description: 在下方輸入您每月的收入與計畫支出，以完成預算設定。

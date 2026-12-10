@@ -254,7 +254,7 @@ de:
     pay_period:
       paycheck_on: "Zahltag am %{date}"
       before_next_paycheck: "Vor deinem nächsten Zahltag"
-      due_before_date: "%{amount} fällig vor dem %{date}"
+      due_before_date_html: "%{amount} fällig vor dem %{date}"
     paycheck:
       unconvertible:
         one: "1 Verpflichtung ist nicht enthalten, kein Wechselkurs verfügbar"

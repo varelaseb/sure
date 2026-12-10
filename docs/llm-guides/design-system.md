@@ -60,7 +60,8 @@ when the two agree.
 
 - `values:` is `{ conservative: Money, market: Money }`: a balance sheet
   group's `totals`, `BalanceSheet#net_worth_values`, or a `MarketValued`
-  column's `<column>_values`. Build one with `ExchangeRate.at_each_value`.
+  column's `<column>_values`. Build one with `ExchangeRate.at_each_value`, or
+  `IncomeStatement#at_each_value` for a figure an income statement works out.
 - `size: :sm` beside a `text-sm` figure, `:md` (default) beside a larger one.
   `primary_class:` styles the primary figure; `class:` the pair.
 - A chart plots the primary value alone; never draw a second line or label

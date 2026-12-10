@@ -82,7 +82,7 @@ ca:
       expected_income: Ingressos esperats
       left: "%{amount} restants"
       over: "%{amount} per sobre"
-      spent: "%{amount} gastats"
+      spent_html: "%{amount} gastats"
     copy_previous:
       already_initialized: Aquest pressupost ja s'ha configurat
       no_source: No s'ha trobat cap pressupost anterior per copiar

@@ -20,7 +20,7 @@ hu:
       earned: "%{amount} megkeresve"
       over: "%{amount} túllépve"
       left: "%{amount} maradt"
-      spent: "%{amount} elköltve"
+      spent_html: "%{amount} elköltve"
     edit:
       setup_title: "Állítsd be a költségvetésed"
       setup_description: "Add meg a havi bevételeidet és tervezett kiadásaidat a költségvetés beállításához."

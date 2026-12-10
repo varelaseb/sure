@@ -23,7 +23,7 @@ uk:
       earned: "%{amount} зароблено"
       over: "%{amount} понад"
       left: "%{amount} залишилось"
-      spent: "%{amount} витрачено"
+      spent_html: "%{amount} витрачено"
     edit:
       setup_title: "Налаштуйте свій бюджет"
       setup_description: "Введіть свої щомісячні доходи та заплановані витрати нижче, щоб налаштувати свій бюджет."

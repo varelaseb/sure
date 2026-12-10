@@ -5,20 +5,21 @@ class Goal::CurrencyConverter
     @rates = {}
   end
 
-  def convert(money, to:, date: Date.current)
+  # `value` is which of the amount's two values (ExchangeRate.sure_rate).
+  def convert(money, to:, date: Date.current, value: :conservative)
     to = Money::Currency.new(to).iso_code
     return Money.new(0, to) if money.zero?
 
-    money.exchange_to(to, date: date, custom_rate: rate_for(money.currency.iso_code, to, date))
+    money.exchange_to(to, date: date, custom_rate: rate_for(money.currency.iso_code, to, date, value))
   end
 
   private
-    def rate_for(from, to, date)
+    def rate_for(from, to, date, value)
       return 1.to_d if from == to
 
-      key = [ from, to, date ]
+      key = [ from, to, date, value.to_sym ]
       unless @rates.key?(key)
-        @rates[key] = ExchangeRate.find_or_fetch_rate(from: from, to: to, date: date)&.rate
+        @rates[key] = ExchangeRate.find_or_fetch_rate(from: from, to: to, date: date, value: value)&.rate
       end
       rate = @rates[key]
       unless rate&.positive?

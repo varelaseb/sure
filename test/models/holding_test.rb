@@ -161,6 +161,31 @@ class HoldingTest < ActiveSupport::TestCase
     assert_equal Money.new(BigDecimal("265")), @amzn.avg_cost
   end
 
+  # docs/specs/currency-conversion.spec.html#where-everywhere
+  test "a cost converted into the family currency keeps its market value, stored or worked out" do
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "USD", date: 1.day.ago.to_date, rate: market_rate_for(1))
+    create_trade(@amzn.security, account: @account, qty: 10, price: 200.00, date: 1.day.ago.to_date, currency: "CAD")
+
+    assert_equal Money.new(200, "USD"), @amzn.avg_cost(:conservative)
+    assert_equal Money.new(220, "USD"), @amzn.avg_cost(:market)
+
+    # A stored basis worked out from the trades is the conservative one.
+    @amzn.update!(cost_basis: 200, cost_basis_source: "calculated")
+    @amzn.reload
+    assert_equal({ conservative: Money.new(200, "USD"), market: Money.new(220, "USD") }, @amzn.avg_cost_values)
+
+    gains = @amzn.trend_values
+    assert_equal @amzn.amount_money - Money.new(15 * 200, "USD"), gains[:conservative]
+    assert_equal @amzn.amount_money - Money.new(15 * 220, "USD"), gains[:market]
+  end
+
+  test "a stored cost with nothing converted has one value" do
+    @amzn.update!(cost_basis: 200, cost_basis_source: "calculated")
+
+    values = @amzn.reload.avg_cost_values
+    assert_equal values[:conservative], values[:market]
+  end
+
   # Trade#exchange_rate= stores a number, but a rate written to `extra` directly
   # stays a string, and Trade and Money#exchange_to both accept it.
   test "the fallback converts a purchase at a rate it carries as a string" do

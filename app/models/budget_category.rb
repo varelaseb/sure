@@ -171,6 +171,11 @@ class BudgetCategory < ApplicationRecord
     budget.budget_category_actual_spending(self)
   end
 
+  # actual_spending at each value, as DS::ValuePair takes it.
+  def actual_spending_values
+    budget.budget_category_actual_spending_values(self)
+  end
+
   # The part of actual_spending that paid bills inside the budget period.
   # Unlike bills_reserved it counts a parent's subcategories, as
   # actual_spending does.
@@ -478,7 +483,7 @@ class BudgetCategory < ApplicationRecord
 
         total = occurrences.reduce(Money.new(0, currency)) do |sum, occurrence|
           begin
-            sum + occurrence.remaining_spending_money.exchange_to(currency)
+            sum + occurrence.remaining_spending_money.exchange_to(currency, value: budget.value)
           rescue Money::ConversionError
             unconvertible += 1
             sum

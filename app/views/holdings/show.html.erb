@@ -107,7 +107,7 @@
             <div class="flex items-center justify-between text-sm">
               <dt class="text-secondary"><%= t(".avg_cost_label") %></dt>
               <dd class="text-primary flex items-center gap-1">
-                <%= @holding.avg_cost ? format_money(@holding.avg_cost) : t(".unknown") %>
+                <%= @holding.avg_cost_values ? render(DS::ValuePair.new(values: @holding.avg_cost_values, size: :sm)) : t(".unknown") %>
                 <% if @holding.cost_basis_locked? %>
                   <%= icon "lock", size: "xs", class: "text-secondary" %>
                 <% end %>
@@ -133,8 +133,8 @@
           <div class="flex items-center justify-between text-sm">
             <dt class="text-secondary"><%= t(".book_value_label") %></dt>
             <dd class="text-primary">
-              <% book_value = @holding.avg_cost ? @holding.avg_cost * @holding.qty : nil %>
-              <%= book_value ? format_money(book_value) : t(".unknown") %>
+              <% book_values = @holding.avg_cost_values&.transform_values { |cost| cost * @holding.qty } %>
+              <%= book_values ? render(DS::ValuePair.new(values: book_values, size: :sm)) : t(".unknown") %>
             </dd>
           </div>
           <div id="<%= dom_id(@holding, :market_value) %>" class="flex items-center justify-between text-sm">

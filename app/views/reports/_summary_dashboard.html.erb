@@ -11,9 +11,7 @@
     </div>
 
     <div class="space-y-2">
-      <p class="text-2xl font-semibold text-primary whitespace-nowrap privacy-sensitive">
-        <%= metrics[:current_income].format %>
-      </p>
+      <%= render DS::ValuePair.new(values: metrics[:income_values], tag: :p, primary_class: "text-2xl font-semibold text-primary whitespace-nowrap", class: "privacy-sensitive") %>
 
       <% if metrics[:income_change] %>
         <div class="flex items-center gap-1.5 privacy-sensitive">
@@ -48,9 +46,7 @@
     </div>
 
     <div class="space-y-2">
-      <p class="text-2xl font-semibold text-primary whitespace-nowrap privacy-sensitive">
-        <%= metrics[:current_expenses].format %>
-      </p>
+      <%= render DS::ValuePair.new(values: metrics[:expenses_values], tag: :p, primary_class: "text-2xl font-semibold text-primary whitespace-nowrap", class: "privacy-sensitive") %>
 
       <% if metrics[:expense_change] %>
         <div class="flex items-center gap-1.5 privacy-sensitive">
@@ -85,9 +81,7 @@
     </div>
 
     <div class="space-y-2">
-      <p class="text-2xl font-semibold whitespace-nowrap privacy-sensitive <%= metrics[:net_savings] >= 0 ? "text-success" : "text-destructive" %>">
-        <%= metrics[:net_savings].format %>
-      </p>
+      <%= render DS::ValuePair.new(values: metrics[:net_savings_values], tag: :p, primary_class: class_names("text-2xl font-semibold whitespace-nowrap", metrics[:net_savings] >= 0 ? "text-success" : "text-destructive"), class: "privacy-sensitive") %>
 
       <p class="text-sm text-subdued">
         <%= t("reports.summary.income_minus_expenses") %>

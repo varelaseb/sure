@@ -40,7 +40,8 @@ class Account::ActivityFeedData
     def projected_balance_money_for(date)
       return nil unless date > Date.current
 
-      account.balance_money + account.scheduled_entries_total_money(through_date: date)
+      value = Current.primary_value
+      account.balance_money_at(value) + account.scheduled_entries_total_money(through_date: date, value: value)
     end
 
     def transfers_for_date(date)

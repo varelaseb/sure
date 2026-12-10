@@ -143,7 +143,7 @@ ca:
     pay_period:
       paycheck_on: Cobrament el %{date}
       before_next_paycheck: Abans del teu proper cobrament
-      due_before_date: '%{amount} vencen abans del %{date}'
+      due_before_date_html: '%{amount} vencen abans del %{date}'
     paycheck:
       unconvertible:
         one: '%{count} obligació de pagament no s''inclou perquè no hi ha tipus de canvi disponible'

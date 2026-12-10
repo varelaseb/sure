@@ -47,9 +47,7 @@
 
   <% if budget.initialized? %>
     <div class="flex items-baseline gap-2">
-      <span class="text-3xl font-medium text-primary tabular-nums privacy-sensitive">
-        <%= format_money(budget.actual_spending_money) %>
-      </span>
+      <%= render DS::ValuePair.new(values: budget.actual_spending_values, primary_class: "text-3xl font-medium text-primary tabular-nums", class: "privacy-sensitive") %>
       <span class="text-sm text-subdued privacy-sensitive">
         <%= t(".of_total", total: format_money(budget.budgeted_spending_money)) %>
       </span>
@@ -88,7 +86,7 @@
               <div class="h-full <%= bar_color %> rounded-full" style="inline-size: <%= budget_category.bar_width_percent %>%"></div>
             </div>
             <span class="shrink-0 text-xs tabular-nums text-primary privacy-sensitive">
-              <%= format_money(budget_category.actual_spending_money) %><span class="text-subdued">/<%= format_money(budget_category.budgeted_spending_money) %></span>
+              <%= render DS::ValuePair.new(values: budget_category.actual_spending_values, size: :sm) %><span class="text-subdued">/<%= format_money(budget_category.budgeted_spending_money) %></span>
             </span>
           </div>
         <% end %>

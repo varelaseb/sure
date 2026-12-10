@@ -26,7 +26,7 @@ zh-CN:
       earned: 已赚 %{amount}
       over: 超出 %{amount}
       left: 剩余 %{amount}
-      spent: 已花 %{amount}
+      spent_html: 已花 %{amount}
     edit:
       setup_title: 设置您的预算
       setup_description: 在下方输入您的月收入和计划支出以设置预算。

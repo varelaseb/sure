@@ -193,6 +193,29 @@ class BudgetTest < ActiveSupport::TestCase
     )
   end
 
+  # docs/specs/currency-conversion.spec.html#primary-shows-figure
+  test "spent keeps both values and the budget reads its viewer's primary" do
+    family = families(:dylan_family)
+    viewer = family.users.first
+    viewer.update!(converted_amounts: "market")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1))
+    travel = Category.create!(name: "Travel #{Time.now.to_f}", family: family, color: "#e74c3c")
+    Entry.create!(account: accounts(:depository), entryable: Transaction.create!(category: travel), date: Date.current,
+                  name: "Hotel", amount: 100, currency: "EUR")
+
+    budget = Budget.find_or_bootstrap(family, start_date: Date.current.beginning_of_month)
+    budget = Budget.find(budget.id).tap { |b| b.current_user = viewer }
+    budget.sync_budget_categories
+    line = budget.budget_categories.find_by(category: travel)
+
+    assert_equal :market, budget.value
+    assert_in_delta 110, budget.budget_category_actual_spending(line), 0.001
+    values = line.actual_spending_values
+    assert_equal Money.new(100, "USD"), values[:conservative]
+    assert_equal Money.new(110, "USD"), values[:market]
+    assert_equal budget.actual_spending_money, budget.actual_spending_values[:market]
+  end
+
   test "budget_category_actual_spending does not go below zero" do
     family = families(:dylan_family)
     budget = Budget.find_or_bootstrap(family, start_date: Date.current.beginning_of_month)

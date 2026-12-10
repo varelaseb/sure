@@ -6,9 +6,9 @@ class HoldingsController < ApplicationController
 
   def index
     @account = accessible_accounts.find(params[:account_id])
-    # Every row shows its average cost; load them together, not per row.
+    # Every row shows its average cost at each value; load them together, not per row.
     @current_holdings = @account.current_holdings.includes(:security).to_a
-    Holding.preload_avg_costs(@current_holdings)
+    ExchangeRate::VALUES.each { |value| Holding.preload_avg_costs(@current_holdings, value: value) }
     @trade_republic_categories = trade_republic_categories_for(@account)
   end
 

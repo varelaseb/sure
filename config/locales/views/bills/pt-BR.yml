@@ -150,7 +150,7 @@ pt-BR:
     pay_period:
       paycheck_on: Salário em %{date}
       before_next_paycheck: Antes do seu próximo salário
-      due_before_date: "%{amount} vencem antes de %{date}"
+      due_before_date_html: "%{amount} vencem antes de %{date}"
     paycheck:
       unconvertible:
         one: "%{count} compromisso não está incluído, sem taxa de câmbio disponível"

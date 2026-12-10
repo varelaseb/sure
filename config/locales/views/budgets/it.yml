@@ -23,7 +23,7 @@ it:
       earned: "%{amount} guadagnato"
       over: "%{amount} in eccesso"
       left: "%{amount} rimasto"
-      spent: "%{amount} speso"
+      spent_html: "%{amount} speso"
     edit:
       setup_title: "Configura il tuo budget"
       setup_description: "Inserisci le tue entrate mensili e le spese pianificate per configurare il budget."

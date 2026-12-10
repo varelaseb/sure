@@ -407,7 +407,7 @@ class BillsController < ApplicationController
 
       total = series_list.reduce(Money.new(0, target)) do |sum, series|
         begin
-          sum + value_of.call(series).exchange_to(target)
+          sum + value_of.call(series).exchange_to(target, value: Current.primary_value)
         rescue Money::ConversionError
           unconvertible += 1
           sum
@@ -670,7 +670,7 @@ class BillsController < ApplicationController
 
       total = occurrences.reduce(Money.new(0, target)) do |sum, occurrence|
         begin
-          sum + value_of.call(occurrence).exchange_to(target)
+          sum + value_of.call(occurrence).exchange_to(target, value: Current.primary_value)
         rescue Money::ConversionError
           unconvertible += 1
           sum

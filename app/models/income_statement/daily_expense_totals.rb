@@ -11,8 +11,10 @@ class IncomeStatement::DailyExpenseTotals
   # `by_category: true` splits each day's total by the transactions'
   # category_id (nil for uncategorized), so callers can narrow the series to
   # some categories without another query.
-  def initialize(family, transactions_scope:, date_range:, included_account_ids: nil, by_category: false)
+  # `value` is which of a converted amount's two values (ExchangeRate.sure_rate).
+  def initialize(family, transactions_scope:, date_range:, included_account_ids: nil, by_category: false, value: :conservative)
     @family = family
+    @value = value
     @transactions_scope = transactions_scope
     @date_range = date_range
     @included_account_ids = included_account_ids
@@ -54,7 +56,7 @@ class IncomeStatement::DailyExpenseTotals
             ae.date as day,
             #{category_column_sql("at.category_id as category_id")}
             #{classification_sql("at")} as classification,
-            ABS(COALESCE(SUM(#{converted_amount_sql("at")}), 0)) as total
+            ABS(COALESCE(SUM(#{converted_amount_sql("at", value: @value)}), 0)) as total
           FROM (#{@transactions_scope.to_sql}) at
           #{entries_join_sql("at")}
           #{accounts_join_sql}

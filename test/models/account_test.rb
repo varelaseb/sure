@@ -1083,6 +1083,20 @@ class AccountTest < ActiveSupport::TestCase
     assert_equal Money.new(4850, "USD"), @account.projected_balance_money
   end
 
+  # docs/specs/currency-conversion.spec.html#where-everywhere
+  test "a projected balance converting a scheduled entry keeps both values" do
+    ExchangeRate.stubs(:provider).returns(nil)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1))
+    create_transaction(account: @account, amount: 100, currency: "EUR", date: 2.days.from_now.to_date)
+
+    values = @account.projected_balance_values
+
+    assert_equal @account.balance_money - Money.new(100, "USD"), values[:conservative]
+    assert_equal @account.balance_money - Money.new(110, "USD"), values[:market]
+    Current.stubs(:primary_value).returns(:market)
+    assert_equal values[:market], @account.projected_balance_money
+  end
+
   test "projected_balance_money keeps the sign for a liability account (expense increases debt)" do
     credit_card = accounts(:credit_card)
     create_transaction(account: credit_card, amount: 200, date: 3.days.from_now.to_date) # expense, increases debt

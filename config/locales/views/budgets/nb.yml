@@ -26,7 +26,7 @@ nb:
       earned: '%{amount} tjent'
       over: '%{amount} over'
       left: '%{amount} igjen'
-      spent: '%{amount} brukt'
+      spent_html: '%{amount} brukt'
     edit:
       setup_title: Sett opp budsjettet ditt
       setup_description: Skriv inn månedlig inntekt og planlagt forbruk nedenfor for å sette opp budsjettet.

@@ -91,7 +91,7 @@ fr:
       expected_income: Revenu attendu
       left: "%{amount} restant"
       over: "%{amount} terminé"
-      spent: "%{amount} dépensé"
+      spent_html: "%{amount} dépensé"
     copy_previous:
       already_initialized: Ce budget a déjà été configuré
       no_source: Aucun budget précédent trouvé à copier

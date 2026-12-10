@@ -123,19 +123,17 @@
                   show_dot: false,
                   title: t("accounts.tax_treatment_descriptions.#{treatment}")
                 ) %>
-                <span class="text-sm font-semibold text-primary whitespace-nowrap privacy-sensitive">
-                  <%= format_money(data[:total_gain]) %>
-                </span>
+                <%= render DS::ValuePair.new(values: data[:total_gain_values], size: :sm, primary_class: "text-sm font-semibold text-primary whitespace-nowrap", class: "justify-end privacy-sensitive") %>
               </div>
 
               <div class="space-y-2 text-sm">
                 <div class="flex justify-between">
                   <span class="text-secondary"><%= t("reports.investment_performance.unrealized_gains") %></span>
-                  <span class="text-primary whitespace-nowrap privacy-sensitive"><%= format_money(data[:unrealized_gain]) %></span>
+                  <%= render DS::ValuePair.new(values: data[:unrealized_gain_values], size: :sm, primary_class: "text-primary whitespace-nowrap", class: "justify-end privacy-sensitive") %>
                 </div>
                 <div class="flex justify-between">
                   <span class="text-secondary"><%= t("reports.investment_performance.realized_gains") %></span>
-                  <span class="text-primary whitespace-nowrap privacy-sensitive"><%= format_money(data[:realized_gain]) %></span>
+                  <%= render DS::ValuePair.new(values: data[:realized_gain_values], size: :sm, primary_class: "text-primary whitespace-nowrap", class: "justify-end privacy-sensitive") %>
                 </div>
               </div>
 
