@@ -1,0 +1,21 @@
+<%# locals: (goal:) %>
+<%# A goal out of the order: paused, completed, or archived. A paid-off debt
+    names the day it reached zero and what it owed when the goal was set. %>
+<div class="relative flex items-center gap-3 px-4 py-3 hover:bg-container-hover transition-colors first:rounded-t-xl last:rounded-b-xl">
+  <%= render Goals::AvatarComponent.new(goal: goal, size: "md") %>
+  <div class="min-w-0 flex-1">
+    <p class="text-sm font-medium text-primary truncate">
+      <%= link_to goal.name, goal_path(goal), class: "before:absolute before:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-alpha-black-100" %>
+    </p>
+    <p class="text-xs text-secondary tabular-nums truncate privacy-sensitive">
+      <% if goal.debt? && goal.debt_status == :paid_off %>
+        <%= t("goals.closed_goal_row.paid_off", date: l(goal.paid_off_on || goal.debt_paid_off_on, format: :long), amount: goal.debt_started_money.format(precision: 0)) %>
+      <% elsif goal.debt? %>
+        <%= t("goals.closed_goal_row.owed", amount: goal.debt_owed_money.format(precision: 0)) %>
+      <% else %>
+        <%= t("goals.closed_goal_row.saved", amount: goal.progress_amount_money.format(precision: 0), target: goal.target_amount_money.format(precision: 0)) %>
+      <% end %>
+    </p>
+  </div>
+  <%= render Goals::StatusPillComponent.new(goal: goal) %>
+</div>

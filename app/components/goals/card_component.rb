@@ -1,122 +1,115 @@
+# A goal on the Goals page (goals spec #goals-list): its progress, what is
+# left, its status, and the month it finishes. In the order (`place`), it
+# carries its number on the road and the buttons that move it; the top goal is
+# drawn largest.
 class Goals::CardComponent < ApplicationComponent
-  def initialize(goal:, filterable: true)
+  QUARTER_MARKS = [ 25, 50, 75 ].freeze
+
+  def initialize(goal:, place: nil, top: false, can_move_up: false, can_move_down: false, celebrating_quarter: nil, moved: false)
     @goal = goal
-    @filterable = filterable
+    @place = place
+    @top = top
+    @can_move_up = can_move_up
+    @can_move_down = can_move_down
+    @celebrating_quarter = celebrating_quarter
+    @moved = moved
   end
 
-  attr_reader :goal, :filterable
+  attr_reader :goal, :place, :celebrating_quarter
+
+  def top? = @top
+  def ordered? = !place.nil?
+  def can_move_up? = @can_move_up
+  def can_move_down? = @can_move_down
+  def moved? = @moved
+
+  def debt?
+    goal.debt?
+  end
 
   def progress_percent
-    goal.progress_percent
+    debt? ? (goal.debt_progress * 100).floor.to_i : goal.progress_percent.to_i.clamp(0, 100)
   end
 
-  # Maps goal status to a DS::ProgressRing tone (the ring geometry/colors now
-  # live in that primitive — see #1899).
-  def ring_tone
-    case goal.status
-    when :reached, :on_track, :funded then :success
-    else goal.needs_attention? ? :warning : :neutral
-    end
+  def bar_tone_class
+    goal.needs_attention? ? "bg-warning" : "bg-success"
   end
 
-  def linked_accounts
-    @linked_accounts ||= goal.linked_accounts.to_a
+  def format_money(money)
+    money.format(precision: 0)
   end
 
-  # Open + unexpired pledges are preloaded on the index via the
-  # `.includes(:open_pledges, ...)` chain in GoalsController#index, so
-  # this is a hit on the in-memory association — no N+1.
-  def has_pending_pledge?
-    pending_pledges_count.positive?
+  def month_label(month)
+    I18n.l(month, format: "%b %Y")
   end
 
-  def pending_pledges_count
-    @pending_pledges_count ||= goal.open_pledges.size
-  end
-
-  def linked_accounts_count_label
-    I18n.t("goals.goal_card.accounts", count: linked_accounts.size)
-  end
-
-  # Single screen-reader sentence for the card's title <a> aria-label.
-  # Without this, the whole-card link would inherit every nested text node
-  # as its accessible name (>15 strings on a typical card).
-  def aria_label
-    status_text = I18n.t("goals.status.#{goal.display_status}")
-    progress_text = I18n.t("goals.goal_card.aria_progress",
-                           percent: progress_percent,
-                           target: goal.target_amount_money.format(precision: 0))
-    [ goal.name, status_text, progress_text ].join(", ")
-  end
-
-  def secondary_line
-    # nil when the status pill already carries it — the pill now sits on this
-    # same meta line, so "Completed Completed" / "Open Open" would read twice.
-    return nil if goal.completed? || goal.target_date.nil?
+  # Under the name, beside the status pill.
+  def meta_line
+    return debt_meta_line if debt?
+    return if goal.completed? || goal.target_date.nil?
 
     days = (goal.target_date - Date.current).to_i
-    if days >= 0
-      # Count only ("211 days left"); the full target date lives on the show
-      # page. Appending "· by <long date>" here overflowed the card's single
-      # line and truncated to a useless "211 d…".
-      I18n.t("goals.goal_card.days_left", count: days)
-    else
-      I18n.t("goals.goal_card.past_due")
+    days >= 0 ? t("goals.goal_card.days_left", count: days) : t("goals.goal_card.past_due")
+  end
+
+  # The month the goal finishes, at the card's right: [label, month, late?].
+  def finish
+    if debt?
+      return if goal.debt_status == :paid_off || goal.paid_off_in.nil?
+
+      [ t("goals.goal_card.paid_off_in"), month_label(goal.paid_off_in), goal.debt_status == :behind ]
+    elsif (month = goal.reached_in)
+      [ t("goals.goal_card.reached_in"), month_label(month), goal.target_date.present? && month > goal.target_date ]
     end
   end
 
-  def pace_line
-    # A reserve has no deadline, so `pace_money` has nothing to compare
-    # against — printing "saving X/mo" next to a floor the user is simply
-    # holding reads as progress toward something it is not.
-    return nil if goal.maintained?
-    return nil if goal.archived? || goal.paused? || goal.completed? || goal.status == :reached
-
-    target = goal.monthly_target_amount ? Money.new(goal.monthly_target_amount, goal.currency).format(precision: 0) : nil
-    # An unmeasured pace is not a pace of zero, so it is not printed as one.
-    unless goal.pace_measurable?
-      return target ? I18n.t("goals.goal_card.pace_unknown_with_target", target: target) : I18n.t("goals.goal_card.pace_unknown")
-    end
-
-    avg = goal.pace_money.format(precision: 0)
-    if target
-      I18n.t("goals.goal_card.pace_with_target", avg: avg, target: target)
-    else
-      I18n.t("goals.goal_card.pace_no_target", avg: avg)
-    end
+  # A debt goal no planned payment pays off, still owing.
+  def no_payment_plan?
+    debt? && goal.debt_status == :behind && goal.paid_off_in.nil?
   end
 
-  def footer_line
-    if goal.archived?
-      I18n.t("goals.goal_card.footer_archived")
-    elsif goal.paused?
-      I18n.t("goals.goal_card.footer_paused")
-    # A reserve has no deadline and no pace, so none of the one-off lines
-    # below apply: what it owes is the shortfall, and that is exactly
-    # remaining_amount.
-    elsif goal.maintained?
-      goal.status == :funded ?
-        I18n.t("goals.goal_card.footer_reserve_intact") :
-        I18n.t("goals.goal_card.footer_reserve_short", amount: goal.remaining_amount_money.format(precision: 0))
-    elsif goal.completed? || goal.status == :reached
-      I18n.t("goals.goal_card.footer_reached")
-    elsif goal.status == :behind && goal.monthly_target_amount
-      I18n.t("goals.goal_card.footer_catch_up", amount: goal.catch_up_delta_money.format(precision: 0))
-    elsif goal.status == :no_target_date
-      I18n.t("goals.goal_card.footer_no_deadline")
-    else
-      days = goal.last_matched_pledge_days_ago
-      if days.nil?
-        I18n.t("goals.goal_card.footer_no_pledges")
-      elsif days.zero?
-        I18n.t("goals.goal_card.footer_last_today")
+  def quarter_passed?(mark)
+    goal.debt_progress * 100 >= mark
+  end
+
+  def celebrating_mark
+    QUARTER_MARKS[celebrating_quarter - 1] if celebrating_quarter
+  end
+
+  def celebration_label
+    t("goals.goal_card.quarter_reached.q#{celebrating_quarter}", zero: format_money(Money.new(0, goal.currency)))
+  end
+
+  def progress_label
+    key = debt? ? "aria_paid_down" : "aria_saved"
+    t("goals.goal_card.#{key}", percent: progress_percent)
+  end
+
+  # Single screen-reader sentence for the card's whole-card link.
+  def aria_label
+    [ goal.name, Goals::StatusPillComponent.new(goal: goal).label, progress_label ].join(", ")
+  end
+
+  def avatar_size
+    top? ? "xl" : "lg"
+  end
+
+  private
+    def debt_meta_line
+      if goal.debt_status == :paid_off
+        day = goal.paid_off_on || goal.debt_paid_off_on
+        return t("goals.goal_card.paid_off_on", date: I18n.l(day, format: :long))
+      end
+      return t("goals.goal_card.no_payment_plan") if goal.paid_off_in.nil?
+
+      target = month_label(goal.target_month)
+      ahead = goal.months_ahead_of_target
+      if ahead.negative?
+        t("goals.goal_card.months_after_target", count: -ahead, target: target)
+      elsif ahead.positive?
+        t("goals.goal_card.target_months_ahead", count: ahead, target: target)
       else
-        I18n.t("goals.goal_card.footer_last_days", count: days)
+        t("goals.goal_card.target", target: target)
       end
     end
-  end
-
-  def footer_has_money?
-    (goal.status == :behind && goal.monthly_target_amount.present?) || goal.status == :depleted
-  end
 end

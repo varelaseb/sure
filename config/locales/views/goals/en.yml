@@ -17,63 +17,25 @@ en:
       title: Goals
       subtitle: Save toward what matters.
       new_goal: New goal
-      empty_filtered: No goals match.
       pending_pledges_callout: You have pending pledges. Sure will confirm them on the next sync.
-      kpi:
-        contributed_label: Contributed · last 30d
-        velocity_delta_up: "↑ %{percent}%% vs. prior 30d"
-        velocity_delta_down: "↓ %{percent}%% vs. prior 30d"
-        velocity_delta_flat: vs. prior 30d
-        velocity_delta_zero_base: First 30d of activity
-        needs_this_month_label: Needs this month
-        needs_this_month_sub:
-          one: 1 goal behind pace
-          other: "%{count} goals behind pace"
-        needs_this_month_zero_sub: No goals behind pace
-        on_track_label: Goals on track
-        on_track_value: "%{on_track} of %{total}"
-        on_track_sub_parts:
-          reached:
-            one: 1 reached
-            other: "%{count} reached"
-          behind:
-            one: 1 behind
-            other: "%{count} behind"
-          no_date:
-            one: 1 without a deadline
-            other: "%{count} without a deadline"
-          paused:
-            one: 1 paused
-            other: "%{count} paused"
-          pace_unknown:
-            one: 1 with pace unknown
-            other: "%{count} with pace unknown"
-        on_track_sub_all_good: All active goals on pace
-        on_track_all_caught_up: All caught up
-      goals_section:
-        heading: Goals
-        subtitle: Save toward what matters.
+      debt_free: "Debt-free %{month}"
+      months_away:
+        zero: this month
+        one: 1 month away
+        other: "%{count} months away"
+      no_debt_free: No payment plan reaches debt-free yet
+      debt_strategy:
+        label: "Debts: %{strategy}"
+        highest_rate: Highest rate first
+        my_order: My order
       ongoing_section:
         heading: Goals
+      paused_section:
+        heading: Paused
+      completed_section:
+        heading: Completed
       archived_section:
         heading: Archived
-      search:
-        placeholder: Search goals…
-        aria_label: Search goals
-        empty: No goals match.
-        empty_with_query: "No goals match \"%{query}\"."
-        empty_with_filter: No goals match this filter.
-        empty_with_both: "No goals match \"%{query}\" with this filter."
-        clear_search: Clear search
-        show_all: Show all
-      chips_aria: Filter goals by status
-      chips:
-        all: All
-        on_track: On track
-        behind: Behind
-        no_target_date: Open
-        paused: Paused
-        completed: Completed
     new:
       heading: New goal
       subtitle: Save toward something specific.
@@ -265,6 +227,7 @@ en:
       completed: Completed
       archived: Archived
     status:
+      paid_off: Paid off
       funded: Reserve intact
       depleted: Needs topping up
       on_track: On track
@@ -283,41 +246,45 @@ en:
       no_depository_accounts: You need at least one depository account (checking, savings, HSA, CD, money-market) before creating a goal.
       add_account: Add an account
     goal_card:
-      including_used: "Including %{amount} already used"
       partial_total: Some balances aren't counted (no exchange rate yet)
-      no_accounts: No linked accounts
-      n_accounts: "%{first} +%{count}"
-      left: left
-      aria_progress: "%{percent}% of %{target}"
-      accounts:
-        one: 1 account
-        other: "%{count} accounts"
-      no_target_date: Open
-      completed: Completed
       past_due: Past due
       days_left:
         one: 1 day left
         other: "%{count} days left"
-      pace_with_target: "%{avg}/mo · target %{target}/mo"
-      pace_no_target: "%{avg}/mo avg"
-      pace_unknown_with_target: "Pace unknown · target %{target}/mo"
-      pace_unknown: Pace unknown
-      footer_paused: Paused
-      footer_archived: Archived
-      footer_reserve_intact: Reserve intact
-      footer_reserve_short: "%{amount} to top up"
-      footer_reached: Goal reached
-      footer_catch_up: "Save %{amount}/mo to catch up"
-      footer_no_deadline: Open
-      pending_pledge: Pending pledge
-      pending_count:
-        one: 1 pending
-        other: "%{count} pending"
-      footer_no_pledges: No matched pledges yet
+      owed: owed
+      paid_down_html: "%{amount} paid down"
+      percent_of: "%{percent}% of %{amount}"
+      left_html: "%{amount} left"
+      percent: "%{percent}%"
+      aria_paid_down: "%{percent}% paid down"
+      aria_saved: "%{percent}% saved"
+      paid_off_in: Paid off in
+      reached_in: Reached in
+      target: "Target %{target}"
+      target_months_ahead:
+        one: "Target %{target} · 1 month ahead"
+        other: "Target %{target} · %{count} months ahead"
+      months_after_target:
+        one: "1 month after %{target}"
+        other: "%{count} months after %{target}"
+      no_payment_plan: No payment plan reaches zero
+      paid_off_on: "Paid off %{date}"
+      add_bill: Add a bill paying it
+      order: Order
+      move_up: Move up
+      move_down: Move down
       footer_last_today: Last pledge matched today
       footer_last_days:
         one: Last pledge matched 1 day ago
         other: "Last pledge matched %{count} days ago"
+      quarter_reached:
+        q1: "A quarter of the way to %{zero}"
+        q2: "Halfway to %{zero}"
+        q3: "Three quarters of the way to %{zero}"
+    closed_goal_row:
+      paid_off: "Paid off %{date} · %{amount}"
+      owed: "%{amount} owed"
+      saved: "%{amount} / %{target}"
     form:
       target_modes:
         fixed: A fixed amount

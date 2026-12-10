@@ -1281,6 +1281,16 @@ class Goal < ApplicationRecord
     status.in?(%i[behind depleted])
   end
 
+  # The month a savings goal's saved amount, growing at its pace, reaches its
+  # target (goals spec #projection-savings); nil when it has reached it, is a
+  # reserve or a debt goal, or has no pace that gets there.
+  def reached_in
+    return if debt? || maintained? || completed? || progress_percent >= 100
+    return unless pace_measurable? && pace.to_d.positive?
+
+    (Date.current >> (remaining_amount.to_d / pace.to_d).ceil.to_i).beginning_of_month
+  end
+
   def projection_summary
     return @projection_summary if defined?(@projection_summary)
 
@@ -1301,11 +1311,10 @@ class Goal < ApplicationRecord
         I18n.t("goals.show.projection.pace_unknown")
       elsif monthly_target_amount && pace.to_d < monthly_target_amount.to_d
         I18n.t("goals.show.projection.behind")
-      elsif pace.positive?
-        months = (remaining_amount.to_d / pace.to_d).ceil
+      elsif reached_in
         I18n.t(
           "goals.show.projection.on_track_html",
-          date: I18n.l(Date.current >> months.to_i, format: "%b %Y")
+          date: I18n.l(reached_in, format: "%b %Y")
         )
       else
         I18n.t("goals.show.projection.no_pace")
