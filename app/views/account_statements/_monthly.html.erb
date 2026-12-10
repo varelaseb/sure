@@ -14,18 +14,18 @@
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
       <%= styled_form_with url: account_statements_statement_day_path(due_direction: direction),
                            scope: :statement_day,
-                           method: :patch,
-                           class: "flex items-center gap-2",
-                           data: { testid: "statement-day" } do |form| %>
-        <div class="w-28">
-          <%= form.number_field :day,
-                                value: due_list.statement_day,
-                                min: Family::StatementDay::DAYS.min,
-                                max: Family::StatementDay::DAYS.max,
-                                inputmode: "numeric",
-                                label: t(".statement_day_label") %>
+                           method: :patch do |form| %>
+        <div class="flex items-center gap-2" data-testid="statement-day">
+          <div class="w-28">
+            <%= form.number_field :day,
+                                  value: due_list.statement_day,
+                                  min: Family::StatementDay::DAYS.min,
+                                  max: Family::StatementDay::DAYS.max,
+                                  inputmode: "numeric",
+                                  label: t(".statement_day_label") %>
+          </div>
+          <%= render DS::Button.new(text: t(".save"), variant: :secondary, type: :submit) %>
         </div>
-        <%= render DS::Button.new(text: t(".save"), variant: :secondary, type: :submit) %>
       <% end %>
       <p class="text-sm text-secondary">
         <% if due_list.statement_day %>
