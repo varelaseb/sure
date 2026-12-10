@@ -9,7 +9,7 @@ class Goals::FundingAccountsBreakdownComponent < ApplicationComponent
   attr_reader :goal
 
   def rows
-    @rows ||= goal.linked_accounts.sort_by { |a| -goal.account_backing(a).amount.to_d }.map do |account|
+    @rows ||= goal.listed_accounts.map do |account|
       totals = inflow_totals_for(account)
       backing = goal.account_backing(account).amount.to_d
       native = goal.account_native_backing(account)

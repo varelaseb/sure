@@ -6,7 +6,7 @@ class GoalMultiCurrencyTest < ApplicationSystemTestCase
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
     @usd = @user.family.accounts.create!(name: "Dollar reserve", accountable: Depository.new, currency: "USD", balance: 500)
     @eur = @user.family.accounts.create!(name: "Euro reserve", accountable: Depository.new, currency: "EUR", balance: 1_000)
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.2)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.2))
   end
 
   test "create a goal backed by mixed currencies and show the converted total" do
@@ -15,6 +15,7 @@ class GoalMultiCurrencyTest < ApplicationSystemTestCase
     click_link I18n.t("goals.index.new_goal")
 
     within "turbo-frame#modal" do
+      choose I18n.t("goals.new.kinds.savings.label")
       fill_in I18n.t("goals.form.fields.name"), with: "Travel reserve"
       fill_in I18n.t("goals.form.fields.target_amount"), with: "2000"
       check "goal_account_ids_#{@usd.id}"

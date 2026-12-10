@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-chrome" content="Sure">
+<meta name="mockup-design-source" content="app/assets/tailwind/sure-design-system/_generated.css@02ca68271 app/assets/tailwind/sure-design-system/components.css@4f14bc785">
+<title>Budget proposal chat - mockup</title>
+<style>
+  @font-face { font-family: 'Geist'; src: url('./geist.woff2') format('woff2-variations'); font-weight: 100 900; }
+  [data-mockup-frame] {
+    --color-white: #ffffff;
+    --color-black: #0B0B0B;
+    --color-gray-25: #FAFAFA;
+    --color-gray-50: #F7F7F7;
+    --color-gray-100: #F0F0F0;
+    --color-gray-200: #E7E7E7;
+    --color-gray-400: #9E9E9E;
+    --color-gray-500: #737373;
+    --color-gray-900: #171717;
+    --color-blue-600: #1570EF;
+    --color-green-700: #078C52;
+    --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: var(--color-gray-25); color: var(--color-gray-900); font: 14px/1.5 var(--font-sans);
+    box-sizing: border-box;
+  }
+  [data-mockup-frame] * { box-sizing: border-box; }
+  [data-mockup-frame="desktop"] { width: 1440px; display: grid; grid-template-columns: 240px 1fr 440px; min-height: 900px; }
+  [data-mockup-frame="phone"] { width: 390px; padding: 0 0 16px; }
+  .bp-nav { display: flex; flex-direction: column; gap: 2px; padding: 24px 16px; border-right: 1px solid var(--color-gray-200); }
+  .bp-nav a { padding: 6px 8px; border-radius: 8px; color: var(--color-gray-900); text-decoration: none; }
+  .bp-nav a[aria-current] { background: var(--color-gray-100); font-weight: 500; }
+  .bp-page { padding: 24px 32px; }
+  .bp-page h1 { font-size: 24px; font-weight: 500; margin: 0 0 4px; }
+  .bp-page p { color: var(--color-gray-500); margin: 0; }
+  .bp-panel { border-left: 1px solid var(--color-gray-200); background: var(--color-gray-50); display: flex; flex-direction: column; }
+  .bp-chatnav { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--color-white); border-bottom: 1px solid var(--color-gray-200); }
+  .bp-chatnav strong { font-weight: 500; }
+  .bp-chatnav span { color: var(--color-gray-500); font-size: 12px; }
+  .bp-messages { padding: 16px; display: flex; flex-direction: column; gap: 24px; flex: 1; }
+  .bp-msg { display: flex; gap: 12px; align-items: flex-start; }
+  .bp-avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--color-gray-900); color: var(--color-white); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .bp-prose { min-width: 0; }
+  .bp-prose p { margin: 0 0 8px; }
+  .bp-prose table { border-collapse: collapse; width: 100%; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+  .bp-prose th { text-align: left; font-weight: 500; color: var(--color-gray-500); font-size: 12px; padding: 4px 6px; border-bottom: 1px solid var(--color-gray-200); }
+  .bp-prose td { padding: 4px 6px; border-bottom: 1px solid var(--color-gray-100); }
+  .bp-prose td.num, .bp-prose th.num { text-align: right; }
+  .bp-prose ul { margin: 0 0 8px; padding-left: 18px; }
+  .bp-total td { font-weight: 500; border-bottom: 0; }
+  .bp-user { align-self: flex-end; background: var(--color-white); border: 1px solid var(--color-gray-200); border-radius: 12px; padding: 8px 12px; max-width: 80%; }
+  .bp-composer { margin: 16px; display: flex; gap: 8px; align-items: center; background: var(--color-white); border: 1px solid var(--color-gray-200); border-radius: 12px; padding: 6px 6px 6px 12px; }
+  .bp-composer input { flex: 1; border: 0; font: inherit; color: var(--color-gray-900); background: transparent; min-height: 32px; }
+  .bp-send { min-width: 44px; min-height: 44px; border-radius: 8px; border: 0; background: var(--color-gray-900); color: var(--color-white); font: inherit; cursor: pointer; }
+  .bp-send:hover { background: var(--color-black); }
+  .bp-send:active { background: var(--color-gray-900); }
+  .bp-send:focus-visible, .bp-composer input:focus-visible, .bp-nav a:focus-visible { outline: 2px solid var(--color-blue-600); outline-offset: 2px; }
+  .bp-phonebar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: var(--color-white); border-bottom: 1px solid var(--color-gray-200); }
+  .bp-phonebar a { color: var(--color-gray-500); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+</style>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+
+<section data-mockup-frame="desktop" data-anchor="desktop" data-illustrates="approve-chat">
+  <nav class="bp-nav" data-anchor="desktop-nav">
+    <a href="#">Home</a><a href="#">Transactions</a><a href="#" aria-current="page">Budgets</a><a href="#">Bills</a><a href="#">Goals</a>
+  </nav>
+  <main class="bp-page">
+    <h1>December 2026</h1>
+    <p>Budgets</p>
+  </main>
+  <aside class="bp-panel" data-anchor="desktop-chat">
+    <div class="bp-chatnav"><strong>January budget</strong><span>Today</span></div>
+    <div class="bp-messages">
+      <div class="bp-msg" data-anchor="desktop-proposal" data-illustrates="approve-chat stable-named fit-cut fit-within">
+        <div class="bp-avatar" aria-hidden="true">AI</div>
+        <div class="bp-prose">
+          <p>Here is January, from your last twelve months. Nothing changes until you say yes.</p>
+          <table>
+            <thead><tr><th>Category</th><th class="num">Usually</th><th class="num">January</th></tr></thead>
+            <tbody>
+              <tr><td>Groceries</td><td class="num">C$640</td><td class="num">C$640</td></tr>
+              <tr><td>Dining</td><td class="num">C$420</td><td class="num">C$300</td></tr>
+              <tr><td>Transport</td><td class="num">C$180</td><td class="num">C$180</td></tr>
+              <tr><td>Shopping</td><td class="num">C$260</td><td class="num">C$200</td></tr>
+              <tr><td>Travel</td><td class="num">C$90</td><td class="num">C$90</td></tr>
+              <tr><td>Bills</td><td class="num">C$2,310</td><td class="num">C$2,310</td></tr>
+              <tr class="bp-total"><td>Budgeted spending</td><td class="num"></td><td class="num">C$3,720</td></tr>
+              <tr class="bp-total"><td>Expected income</td><td class="num"></td><td class="num">C$3,750</td></tr>
+            </tbody>
+          </table>
+          <p>Set aside: August for Travel (the Bogotá trip) and March for Shopping (the move).</p>
+          <p>To fit your income I cut Dining by C$120 first, as your strategy says, then Shopping by C$60. That leaves C$30 for the family loan.</p>
+          <p>Say yes to set January's budget, or tell me what to change.</p>
+        </div>
+      </div>
+    </div>
+    <div class="bp-composer" data-anchor="desktop-composer" data-illustrates="approve-yes approve-change"><input aria-label="Ask anything" placeholder="Ask anything"><button type="button" class="bp-send" aria-label="Send">&#8593;</button></div>
+  </aside>
+</section>
+
+<section data-mockup-frame="phone" data-anchor="phone" data-illustrates="approve-chat">
+  <div class="bp-phonebar"><a href="#">Chats</a><strong>January budget</strong></div>
+  <div class="bp-messages">
+    <div class="bp-msg" data-anchor="phone-proposal" data-illustrates="approve-chat stable-named fit-cut fit-within">
+      <div class="bp-avatar" aria-hidden="true">AI</div>
+      <div class="bp-prose">
+        <p>Here is January, from your last twelve months. Nothing changes until you say yes.</p>
+        <table>
+          <thead><tr><th>Category</th><th class="num">Usually</th><th class="num">January</th></tr></thead>
+          <tbody>
+            <tr><td>Groceries</td><td class="num">C$640</td><td class="num">C$640</td></tr>
+            <tr><td>Dining</td><td class="num">C$420</td><td class="num">C$300</td></tr>
+            <tr><td>Transport</td><td class="num">C$180</td><td class="num">C$180</td></tr>
+            <tr><td>Shopping</td><td class="num">C$260</td><td class="num">C$200</td></tr>
+            <tr><td>Travel</td><td class="num">C$90</td><td class="num">C$90</td></tr>
+            <tr><td>Bills</td><td class="num">C$2,310</td><td class="num">C$2,310</td></tr>
+            <tr class="bp-total"><td>Budgeted spending</td><td class="num"></td><td class="num">C$3,720</td></tr>
+            <tr class="bp-total"><td>Expected income</td><td class="num"></td><td class="num">C$3,750</td></tr>
+          </tbody>
+        </table>
+        <p>Set aside: August for Travel (the Bogotá trip) and March for Shopping (the move).</p>
+        <p>To fit your income I cut Dining by C$120 first, as your strategy says, then Shopping by C$60. That leaves C$30 for the family loan.</p>
+        <p>Say yes to set January's budget, or tell me what to change.</p>
+      </div>
+    </div>
+  </div>
+  <div class="bp-composer" data-anchor="phone-composer" data-illustrates="approve-yes approve-change"><input aria-label="Ask anything" placeholder="Ask anything"><button type="button" class="bp-send" aria-label="Send">&#8593;</button></div>
+</section>
+
+</body>
+</html>

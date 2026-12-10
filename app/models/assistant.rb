@@ -110,6 +110,7 @@ module Assistant
         Function::CreateGoal,
         Function::GetGoals,
         Function::UpdateGoal,
+        Function::UpdateGoalOrder,
         Function::SetOpeningBalance,
         Function::UpdateAccount,
         Function::DisableAccount,
@@ -137,6 +138,7 @@ module Assistant
         Function::GetTransferMatchCandidates,
         Function::MatchTransfer,
         Function::ReviewTransfer,
+        Function::GetBudgetProposal,
         Function::UpdateBudget,
         Function::UpdateMemory
       ]

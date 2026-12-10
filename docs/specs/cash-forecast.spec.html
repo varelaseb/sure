@@ -45,7 +45,7 @@
 <p data-modular-boundary data-anchor="boundary-forecast">
   <span data-boundary-responsibility>The cash forecast owns projecting the family's cash on hand month by month for the next 12 months, and its page.</span>
   <span data-boundary-seam>The caller-facing seam is the Cash forecast page, scoped to the signed-in user's family and the accounts that user can see.</span>
-  <span data-boundary-dependency>Direction is self-contained: the forecast reads accounts, recurring transactions and their bills, the income statement's typical month, credit cards' and lines of credit's available credit, and the exchange-rate lookups every converted figure uses; none of them depends on it.</span>
+  <span data-boundary-dependency>Direction is self-contained: the forecast reads accounts, recurring transactions and their bills, the income statement's typical month, credit cards' and lines of credit's available credit, each goal's finishing month, and the exchange-rate lookups every converted figure uses; none of them depends on it.</span>
   <span data-boundary-scope>Observable scope: the Cash forecast page, and a Line of Credit loan's available credit on its edit form and page; no other page, figure, or stored record changes.</span>
 </p>
 </section>
@@ -86,6 +86,7 @@
 <p data-anchor="month-credit">The family's credit to fall back on is the available credit today of every credit card and line of credit the user can see, as each one's account shows it, converted as cash is; one with no available credit recorded adds nothing.</p>
 <p data-anchor="month-credit-lines">A loan of the Line of Credit type, such as a mortgage line of credit, records its available credit as a credit card does: the owner enters it on the loan, and the loan's page shows it.</p>
 <p data-anchor="month-collapse">The list of months collapses to its heading and opens again at the owner's press; it opens expanded on every visit.</p>
+<p data-anchor="month-goals">A month in which a goal finishes names it on its row and on the chart, as <a href="./goals.spec.html#forecast-milestones">goals</a> states; it changes no cash figure.</p>
 </figure>
 
 </article>

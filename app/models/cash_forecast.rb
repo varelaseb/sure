@@ -62,6 +62,13 @@ class CashForecast
     end
   end
 
+  # The goals finishing in the forecast's months (CashForecast::Milestones).
+  def milestones
+    @milestones ||= CashForecast::Milestones.new(
+      family, from: months.first.starts_on, through: months.last.starts_on, currency: currency, today: today
+    )
+  end
+
   def lowest_month
     months.min_by { |month| month.cash_at_end.amount }
   end
@@ -162,51 +169,19 @@ class CashForecast
       due_by_month(outflow_series).fetch(starts_on, 0.to_d)
     end
 
-    # Each series' amounts still to come, by the first day of the month they
-    # fall due in. A materialized occurrence speaks for its date: paid or
-    # skipped ones are gone, a partly paid one counts what remains, a snoozed
-    # one moves, an overdue one snoozed into the year included; an overdue one
-    # not snoozed is left out, as the balance cannot tell whether it was paid.
+    # Each series' amounts still to come (RecurringTransaction::Dues), by the
+    # first day of the month they fall due in.
     def due_by_month(list)
       @due_by_month ||= {}
       @due_by_month[list.map(&:id)] ||= list.each_with_object(Hash.new(0.to_d)) do |series, totals|
-        rows = occurrences_by_series.fetch(series.id, {}).dup
-        dues = series.schedule.occurrence_pairs_between(today, horizon_end).map do |pair|
-          occurrence = rows.delete(pair.original_due_on)
-          occurrence ? occurrence_due(occurrence) : [ pair.due_on, series.amount.abs ]
-        end
-        dues += rows.values.map { |occurrence| occurrence_due(occurrence) }
-
-        dues.compact.each do |due_on, amount|
-          next if due_on < today || due_on > horizon_end
-
-          totals[due_on.beginning_of_month] += convert(amount, series.currency)
+        dues.for_series(series).each do |due|
+          totals[due.due_on.beginning_of_month] += convert(due.amount, series.currency)
         end
       end
     end
 
-    # What is left of an open occurrence. An income series' expected amount is
-    # negative, as its series' is, while its payments are positive.
-    def occurrence_due(occurrence)
-      return unless occurrence.scheduled?
-
-      remaining = occurrence.resolved_expected_amount.abs - occurrence.confirmed_allocated
-      [ occurrence.effective_due_on, [ remaining, 0 ].max ]
-    end
-
-    # The occurrence rows of this year's dates, and any earlier one still open
-    # and snoozed into the year.
-    def occurrences_by_series
-      @occurrences_by_series ||= begin
-        rows = RecurringOccurrence.where(recurring_transaction_id: series.map(&:id))
-          .where(original_due_on: today.beginning_of_month..horizon_end)
-          .or(RecurringOccurrence.where(recurring_transaction_id: series.map(&:id)).open_status
-            .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} BETWEEN ? AND ?", today, horizon_end))
-          .includes(:recurring_transaction)
-          .to_a
-        RecurringOccurrence.preload_confirmed_allocated(rows)
-        rows.group_by(&:recurring_transaction_id).transform_values { |list| list.index_by(&:original_due_on) }
-      end
+    def dues
+      @dues ||= RecurringTransaction::Dues.new(series, from: today, through: horizon_end)
     end
 
     # The typical month's income and spending beyond what the recurring series

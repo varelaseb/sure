@@ -15,6 +15,7 @@ class GoalsFormTest < ApplicationSystemTestCase
 
   test "the required asterisk survives the label swap" do
     visit new_goal_path
+    choose I18n.t("goals.new.kinds.savings.label")
 
     # This first check is the one that bites: `refresh()` runs on connect, so a
     # swap that replaced the label's children has already wiped the asterisk by

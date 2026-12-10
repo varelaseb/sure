@@ -25,6 +25,15 @@ en:
       out_of_credit: Out of credit
       in: In %{amount}
       out: Out %{amount}
+    milestones:
+      paid_off: "%{name} paid off"
+      reached: "%{name} reached"
+      up_next_html: "Up next: <strong>%{name}</strong>"
+      up_next_moves_html: "Up next: <strong>%{name}</strong> · %{amount} a month moves to it"
+      key_html: "%{month} · <strong>%{names}</strong>"
+      payments_left_out:
+        one: "No %{currencies} exchange rate is available yet, so %{currencies} payments are left out of when debt goals are paid off."
+        other: "No exchange rates for %{currencies} are available yet, so those payments are left out of when debt goals are paid off."
     no_cash:
       title: The forecast needs a checking or savings account
       add: Add account
