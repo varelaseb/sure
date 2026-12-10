@@ -21,6 +21,7 @@
 #   bin/box-deploy deploy <commit> [<repo>]  build on sure-dev, copy to and switch on sure-app, no suite
 #   bin/box-deploy owner <email>          create the owner account on sure-app
 #   bin/box-deploy status                 commit serving on sure-app, and the log's tail
+# Run by watch from the script it checked out: watched <commit>.
 # On sure-app, run by the above over SSH: app-init, app-load <commit>, app-deploy <commit>,
 # app-owner <email>, app-status.
 set -euo pipefail
@@ -292,13 +293,23 @@ watch() {
   git -C "$REPO" fetch --quiet origin main
   sha=$(git -C "$REPO" rev-parse origin/main)
   case $(outcome "$sha") in ''|suite-passed|unreached) ;; *) final=1 ;; esac
-  # Deploy tooling follows main once main carries it.
+  # Deploy tooling follows main once main carries it. Bash has already read this script, so the
+  # rest of the run is handed to the script just checked out, never mixing two tooling versions;
+  # it inherits fd 9, so deploy.lock stays held throughout, and takes clone.lock as this run does.
   if [ -z "$final" ] && git -C "$REPO" cat-file -e "$sha:compose.box.yml" 2>/dev/null; then
     git -C "$REPO" checkout --quiet --detach "$sha"
+    clone_unlock
+    exec "$REPO/bin/box-deploy" watched "$sha"
   fi
   clone_unlock
   box_units
   [ -n "$final" ] || release "$sha"
+}
+
+# The run after watch's checkout, under the lock watch holds.
+watched() {
+  box_units
+  release "$1"
 }
 
 # The box's units follow the tooling clone: each watcher run installs those the clone carries when
@@ -511,6 +522,8 @@ app_status() {
 cmd=${1:-}; shift || true
 case $cmd in
   watch) init lock; watch "$@" ;;
+  # deploy.lock comes held on fd 9 from watch; reopening it would drop it.
+  watched) init; watched "$@" ;;
   suite)
     [ $# -gt 0 ] || set -- HEAD "$(git rev-parse --show-toplevel)"
     init; resolve "$@"; suite "$SHA" ;;
