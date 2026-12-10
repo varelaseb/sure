@@ -6,7 +6,9 @@ passes on sure-dev. Behavior and acceptance:
 [box deploy spec](../specs/box-deploy.spec.html). It extends the
 [Docker self-hosting path](docker.md): `compose.box.yml` is layered over
 `compose.example.yml`, and each image is built on sure-app from the
-repository's own `Dockerfile`. No GitHub Actions takes part.
+repository's own `Dockerfile`. No GitHub Actions takes part. The
+[box statement check](box-statements.md) runs beside it, from the same
+tooling clone.
 
 ## Where to look
 
@@ -85,7 +87,12 @@ the merged tree differs and its suite runs before the deploy.
 sure-app, under `~deploy/sure` (mode 0700), and nowhere else: `.env` (0600)
 holds `SECRET_KEY_BASE`, the database password and the Active Record
 encryption keys, made once on first deploy and kept so sessions and encrypted
-data survive; `owner-password` (0600) holds the owner's email and generated
+data survive, and Sure's push keys (`WEB_PUSH_VAPID_PUBLIC_KEY`,
+`WEB_PUSH_VAPID_PRIVATE_KEY`, see [push notifications](push-notifications.md)),
+added by `app-init` on the first deploy that lacks them and kept so browsers'
+push subscriptions keep working (`compose.box.yml` passes them to the web
+slots and the worker, with `WEB_PUSH_VAPID_SUBJECT` set to
+`https://<address>`); `owner-password` (0600) holds the owner's email and generated
 password; `slots.env` records each slot's commit and the live slot. Data lives
 in the Compose project `sure`'s volumes (`sure_postgres-data`,
 `sure_app-storage`, `sure_redis-data`), certificates in `sure_caddy-data`.
@@ -116,4 +123,7 @@ sudo systemctl enable --now sure-box-deploy.timer
 ```
 
 The first run clones the tooling; before `main` carries `compose.box.yml`,
-check that clone out at a commit that does.
+check that clone out at a commit that does. Each run then installs the
+[box statement check](box-statements.md#installing)'s units from that clone,
+so they need no step here; the watcher runs as `admin`, which installs them by
+`sudo -n`.

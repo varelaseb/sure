@@ -7,3 +7,9 @@ dylan_family:
 inactive_trial:
   name: Inactive Trial Family
   created_at: <%= 90.days.ago %>
+
+# A COP family with no statement day and no account on the monthly statements.
+statements_family:
+  name: The Restrepo Family
+  currency: COP
+  country: CO

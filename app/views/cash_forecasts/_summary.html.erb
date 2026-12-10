@@ -1,0 +1,35 @@
+<%# locals: (forecast:) %>
+<% lowest = forecast.lowest_month %>
+<% short = forecast.first_short_month %>
+<% out_of_credit = forecast.first_out_of_credit_month %>
+
+<div id="cash-forecast-summary" class="bg-container rounded-xl shadow-border-xs p-4 grid gap-4 md:grid-cols-2">
+  <div class="space-y-1">
+    <p class="text-xs font-medium uppercase text-secondary"><%= t("cash_forecasts.summary.today") %></p>
+    <p class="text-3xl font-medium text-primary leading-tight privacy-sensitive"><%= format_money(forecast.cash_on_hand) %></p>
+    <p class="text-sm text-secondary"><%= t("cash_forecasts.summary.counts", currency: forecast.currency) %></p>
+    <% if forecast.credit.positive? %>
+      <p class="text-sm text-secondary privacy-sensitive"><%= t("cash_forecasts.summary.credit", amount: format_money(forecast.credit)) %></p>
+    <% end %>
+  </div>
+
+  <div class="space-y-1 md:border-l md:border-subdued md:pl-4">
+    <p class="text-xs font-medium uppercase text-secondary"><%= t("cash_forecasts.summary.lowest") %></p>
+    <p class="text-3xl font-medium leading-tight privacy-sensitive <%= lowest.out_of_credit? ? "text-destructive" : "text-primary" %>">
+      <%= format_money(lowest.cash_at_end) %>
+    </p>
+    <p class="text-sm text-secondary">
+      <%= t("cash_forecasts.summary.at_end_of", month: l(lowest.starts_on, format: "%B %Y")) %>
+    </p>
+    <% if short || out_of_credit %>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <% if short && (out_of_credit.nil? || short.index < out_of_credit.index) %>
+          <%= render DS::Pill.new(label: t("cash_forecasts.summary.runs_short", month: l(short.starts_on, format: "%B")), tone: :warning, marker: false, size: :md) %>
+        <% end %>
+        <% if out_of_credit %>
+          <%= render DS::Pill.new(label: t("cash_forecasts.summary.out_of_credit", month: l(out_of_credit.starts_on, format: "%B")), tone: :destructive, style: :filled, marker: false, size: :md, icon: "circle-alert") %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</div>

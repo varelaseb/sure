@@ -13,6 +13,13 @@ class DS::CardTest < ViewComponent::TestCase
     assert_selector "section.bg-container.items-center"
   end
 
+  test "drops the padding when flush" do
+    render_inline(DS::Card.new(flush: true)) { "Panel body" }
+
+    assert_selector "section.bg-container.rounded-xl"
+    assert_no_selector "section.p-5"
+  end
+
   test "forwards non-class options to the section tag" do
     render_inline(DS::Card.new(id: "budget-card")) { "Panel body" }
 

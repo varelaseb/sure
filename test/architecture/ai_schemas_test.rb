@@ -10,7 +10,8 @@ class AiSchemasTest < ActiveSupport::TestCase
     Ai::Generations::EnhanceMerchants => -> { new(merchants: [ { id: "m1", name: "Shop" } ], family: nil) },
     Ai::Generations::SuggestBillSetup => -> { new(charges: [], categories: [], family: nil) },
     Ai::Generations::ReadPdf => -> { new(units: [], file: DocumentFile.new(""), family: nil) },
-    Ai::Generations::ExtractBankStatement => -> { new(units: [], file: DocumentFile.new(""), family: nil) }
+    Ai::Generations::ExtractBankStatement => -> { new(units: [], file: DocumentFile.new(""), family: nil) },
+    Ai::Generations::WordNotification => -> { new(rows: [ { kind: "off_pace" } ], strategy: "", other: "", goals: [], bills: [], chat_messages: [], family: nil, user: nil) }
   }.freeze
 
   test "every generation has a sample here" do

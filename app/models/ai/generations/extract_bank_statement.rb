@@ -57,6 +57,16 @@ class Ai::Generations::ExtractBankStatement < Ai::Generation
       },
       opening_balance: NULLABLE_NUMBER,
       closing_balance: NULLABLE_NUMBER,
+      other_currencies: {
+        type: "array",
+        description: "Each part of the statement in a currency other than `currency`, with that part's own balances; empty for a statement in one currency.",
+        items: {
+          type: "object",
+          properties: { currency: { type: "string" }, opening_balance: NULLABLE_NUMBER, closing_balance: NULLABLE_NUMBER },
+          required: %w[currency opening_balance closing_balance],
+          additionalProperties: false
+        }
+      },
       transactions: {
         type: "array",
         items: {
@@ -65,15 +75,16 @@ class Ai::Generations::ExtractBankStatement < Ai::Generation
             date: { type: "string", description: "YYYY-MM-DD, or --MM-DD when the part given shows no year" },
             description: { type: "string" },
             amount: { type: "number", description: "Negative for money out, positive for money in." },
+            currency: { type: %w[string null], description: "The currency of the statement part this row is in, for a statement in more than one currency; null otherwise." },
             reference: NULLABLE_STRING,
             category: NULLABLE_STRING
           },
-          required: %w[date description amount reference category],
+          required: %w[date description amount currency reference category],
           additionalProperties: false
         }
       }
     },
-    required: %w[bank_name account_holder account_number currency statement_period opening_balance closing_balance transactions],
+    required: %w[bank_name account_holder account_number currency statement_period opening_balance closing_balance other_currencies transactions],
     additionalProperties: false
   }.freeze)
 
@@ -131,8 +142,18 @@ class Ai::Generations::ExtractBankStatement < Ai::Generation
     {
       bank_name: first.(:bank_name), account_holder: first.(:account_holder), account_number: first.(:account_number),
       currency: first.(:currency), opening_balance: first.(:opening_balance), closing_balance: last.(:closing_balance),
-      statement_period: period, transactions: kept
+      other_currencies: merge_other_currencies(values), statement_period: period, transactions: kept
     }
+  end
+
+  # Each other currency's part across batches, as the main part's balances merge: its first
+  # opening balance and its last closing one.
+  def merge_other_currencies(values)
+    parts = values.flat_map { Array(_1[:other_currencies]) }.select { _1[:currency].present? }
+    parts.group_by { _1[:currency].to_s.upcase }.map do |currency, seen|
+      { currency:, opening_balance: seen.lazy.map { _1[:opening_balance] }.find(&:present?),
+        closing_balance: seen.reverse.lazy.map { _1[:closing_balance] }.find(&:present?) }
+    end
   end
 
   # The cut row can carry its year on one side only ("2026-01-05" and "--01-05"), so dates
@@ -151,10 +172,16 @@ class Ai::Generations::ExtractBankStatement < Ai::Generation
     invalid_date = dated.any? { _1[:date].nil? }
     opening = balances[:opening_balance] || value[:opening_balance]
     closing = balances[:closing_balance] || value[:closing_balance]
+    parts = currency_parts(value)
+    adds_up = ->(rows_in, from, to) { (from.to_d + rows_in.sum { _1[:amount].to_d }).round(2) == to.to_d.round(2) }
+    # Each currency's part reconciles with its own balances; a part with none isn't checked.
+    others_reconcile = parts.except(nil).all? { |_, part| part.values_at(:opening_balance, :closing_balance).any?(&:nil?) || adds_up.(part[:rows], part[:opening_balance], part[:closing_balance]) }
     reconciles = if rows.any? { _1[:amount].nil? }
       false
     elsif !(opening.nil? || closing.nil?)
-      rows.any? && (opening.to_d + rows.sum { _1[:amount].to_d }).round(2) == closing.to_d.round(2)
+      rows.any? && adds_up.(parts[nil][:rows], opening, closing) && others_reconcile
+    elsif !others_reconcile
+      false
     end
     # Whitespace goes, so "1 February" reads as "1february", except between two digits, where it
     # keeps the numbers apart: "120.00 -100.00" is two amounts, neither of them 20.00.
@@ -167,22 +194,43 @@ class Ai::Generations::ExtractBankStatement < Ai::Generation
                dates_anchored: invalid_date ? 0.0 : (dated.count { date_anchored?(_1, dates, text) } / dated.size.to_f).round(2))
   end
 
-  # The value in the shape PdfImport#extracted_data holds.
+  # The value in the shape PdfImport#extracted_data holds. A row carries its currency only when it
+  # is in one of the other currencies' parts.
   def self.statement(value)
     period = value[:statement_period]
+    others = currency_parts(value).except(nil)
     {
       transactions: transactions(value).map do |row|
-        { date: normal_date(row[:date], period:), amount: row[:amount]&.to_f, name: row[:description], category: row[:category], notes: row[:reference] }
+        currency = other_currency(row, others.keys)
+        { date: normal_date(row[:date], period:), amount: row[:amount]&.to_f, name: row[:description], category: row[:category], notes: row[:reference],
+          **(currency ? { currency: } : {}) }
       end,
       period: { start_date: normal_date(value.dig(:statement_period, :start_date)), end_date: normal_date(value.dig(:statement_period, :end_date)) },
       account_holder: value[:account_holder], account_number: value[:account_number], bank_name: value[:bank_name],
-      currency: value[:currency], opening_balance: value[:opening_balance], closing_balance: value[:closing_balance]
+      currency: value[:currency], opening_balance: value[:opening_balance], closing_balance: value[:closing_balance],
+      other_currencies: others.map { |currency, part| { currency:, opening_balance: part[:opening_balance], closing_balance: part[:closing_balance] } }
     }
   end
 
   # The rows, without zero-amount lines ("Balance brought forward"), which aren't transactions.
   # A row with no amount stays, so the checks see it.
   def self.transactions(value) = Array(value[:transactions]).reject { _1[:amount]&.zero? }
+
+  # The rows by the statement part they're in: nil for the part in the statement's own currency,
+  # and each other currency's part with its balances. A row naming no other part's currency is
+  # in the statement's own part.
+  def self.currency_parts(value)
+    main = value[:currency].to_s.upcase
+    others = Array(value[:other_currencies]).filter_map do |part|
+      currency = part[:currency].to_s.upcase
+      [ currency, { opening_balance: part[:opening_balance], closing_balance: part[:closing_balance], rows: [] } ] if currency.present? && currency != main
+    end.to_h
+    parts = { nil => { rows: [] } }.merge(others)
+    transactions(value).each { |row| parts[other_currency(row, others.keys)][:rows] << row }
+    parts
+  end
+
+  def self.other_currency(row, others) = row[:currency].to_s.upcase.presence_in(others)
 
   class << self
     # A batch can print "1 February" or "02/01" without the year, and the prompt asks for --MM-DD

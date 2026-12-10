@@ -9,7 +9,9 @@
 #                                         outcome is kept in outcome-<commit>: its suite runs at most
 #                                         once; SUITE FAILED, DEPLOYED and FAILED are final; only a
 #                                         deploy whose ssh to sure-app failed (exit 255), before or
-#                                         during it, is tried again, deploy alone
+#                                         during it, is tried again, deploy alone. Each run without
+#                                         arguments also installs the box statement check's units
+#                                         from the tooling clone when they changed or are not enabled
 #   bin/box-deploy suite [<commit> [<repo>]]   full suite on a clean checkout of <commit> (default:
 #                                         the current checkout's HEAD, fetched from it), on its own
 #                                         test database (sure_deploy_test), apart from a developer's;
@@ -183,14 +185,36 @@ release() {
 watch() {
   if [ $# -gt 0 ]; then local sha; sha=$(resolve "$@"); release "$sha"; return; fi
   git -C "$REPO" fetch --quiet origin main
-  local sha
+  local sha final=
   sha=$(git -C "$REPO" rev-parse origin/main)
-  case $(outcome "$sha") in ''|suite-passed|unreached) ;; *) return 0 ;; esac
+  case $(outcome "$sha") in ''|suite-passed|unreached) ;; *) final=1 ;; esac
   # Deploy tooling follows main once main carries it.
-  if git -C "$REPO" cat-file -e "$sha:compose.box.yml" 2>/dev/null; then
+  if [ -z "$final" ] && git -C "$REPO" cat-file -e "$sha:compose.box.yml" 2>/dev/null; then
     git -C "$REPO" checkout --quiet --detach "$sha"
   fi
-  release "$sha"
+  statement_units
+  [ -n "$final" ] || release "$sha"
+}
+
+# The box statement check's units follow the tooling clone: each watcher run installs them when
+# they differ from what systemd has or their timer is not enabled, so merging them is enough.
+SYSTEMD_DIR=${SURE_SYSTEMD_DIR:-/etc/systemd/system}
+STATEMENT_UNITS=(sure-box-statements.service sure-box-statements.timer)
+statement_units() {
+  local src=$REPO/config/box-deploy unit current=1 head failed=$STATE/statement-units-failed
+  [ -f "$src/${STATEMENT_UNITS[1]}" ] || return 0
+  for unit in "${STATEMENT_UNITS[@]}"; do cmp -s "$src/$unit" "$SYSTEMD_DIR/$unit" || current=; done
+  if [ -n "$current" ] && systemctl is-enabled --quiet "${STATEMENT_UNITS[1]}" 2>/dev/null; then return 0; fi
+  head=$(git -C "$REPO" rev-parse --short HEAD)
+  if sudo -n install -m 644 "${STATEMENT_UNITS[@]/#/$src/}" "$SYSTEMD_DIR/" &&
+    sudo -n systemctl daemon-reload && sudo -n systemctl enable --now "${STATEMENT_UNITS[1]}"; then
+    rm -f "$failed"
+    log "statement check units installed from $head and their timer enabled"
+  elif [ "$(cat "$failed" 2>/dev/null)" != "$head" ]; then
+    # Logged once per tooling commit, not on every run.
+    echo "$head" > "$failed"
+    log "STATEMENT CHECK NOT INSTALLED from $head: sudo -n could not install its units; install them by hand, see docs/hosting/box-statements.md"
+  fi
 }
 
 status() {
@@ -233,9 +257,32 @@ OPENAI_ACCESS_TOKEN=
 EOF
 )
   fi
+  push_keys
   cp "$TOOLING/config/box-deploy/Caddyfile" "$HOME_APP/caddy/Caddyfile"
   touch "$SLOTS" "$HOME_APP/build.log"
 }
+
+# Sure's push keys: a P-256 pair in URL-safe Base64, the raw private scalar and the uncompressed
+# public point. Added to .env once and kept, since browsers' push subscriptions are bound to it.
+push_keys() {
+  local env=$HOME_APP/.env have hex
+  have=$(command grep -c '^WEB_PUSH_VAPID_P\(UBLIC\|RIVATE\)_KEY=' "$env" || true)
+  case $have in
+    2) return 0 ;;
+    0) ;;
+    *) echo "push keys: $env holds one of WEB_PUSH_VAPID_PUBLIC_KEY and WEB_PUSH_VAPID_PRIVATE_KEY without the other" >&2; return 1 ;;
+  esac
+  # SEC1 DER of a P-256 key: 30 77 02 01 01 04 20 <32-byte private> ... 03 42 00 <65-byte public>.
+  hex=$(openssl ecparam -name prime256v1 -genkey -noout -outform DER | od -An -v -tx1 | tr -d ' \n')
+  if [ ${#hex} -ne 242 ] || [ "${hex:0:14}" != 30770201010420 ] || [ "${hex:112:2}" != 04 ]; then
+    echo "push keys: openssl gave an unexpected P-256 key encoding" >&2
+    return 1
+  fi
+  (umask 077 && printf 'WEB_PUSH_VAPID_PUBLIC_KEY=%s\nWEB_PUSH_VAPID_PRIVATE_KEY=%s\n' \
+    "$(b64url "${hex:112:130}")" "$(b64url "${hex:14:64}")" >> "$env")
+}
+
+b64url() { printf '%b' "$(sed 's/../\\x&/g' <<<"$1")" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
 
 https_up() {
   local deadline=$((SECONDS + 90))
