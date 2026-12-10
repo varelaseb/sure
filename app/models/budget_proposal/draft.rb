@@ -74,11 +74,11 @@ class BudgetProposal::Draft
   end
 
   # The records of notifications sent in the months read (#reads): what Sure warned about each
-  # month, each line with how many times it was told.
+  # month, each line with how many times it was told. Only those delivered count.
   def notifications_sent
     return [] if months.empty?
 
-    user.daily_notifications.where(sent_on: months.first.start_date..months.last.reader.end_date).order(:sent_on)
+    user.daily_notifications.where(sent_on: months.first.start_date..months.last.reader.end_date).where.not(delivered_at: nil).order(:sent_on)
       .group_by { |notification| Budget.period_for(notification.sent_on, family: family).first }
       .map { |month_start, notifications| { month: month_start.strftime(MONTH_FORMAT), told: notifications.map { |notification| notification.row.line(notification.item) }.tally } }
   end

@@ -76,7 +76,7 @@ class BudgetProposal < ApplicationRecord
   end
 
   # The Budget proposal notification, to each of the owner's phones that allowed
-  # notifications (#approve). Sent on its own, never with the daily notification.
+  # notifications (#approve). Sent on its own.
   def deliver!
     return unless drafted? && WebPushSubscription.channel_ready?
 

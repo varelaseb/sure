@@ -118,7 +118,7 @@ class BudgetProposalTest < ActiveJob::TestCase
       verdict: "slow_down", behind: 80, weeks_behind: 2, currency: "USD")
     2.times do |day|
       @user.daily_notifications.create!(sent_on: Date.new(2026, 8, 18 + day), time_zone: "UTC", kind: "off_pace",
-        item: { "kind" => "off_pace", "verdict" => "ease_off", "weeks_behind" => 1, "path" => "/" })
+        item: { "kind" => "off_pace", "verdict" => "ease_off", "weeks_behind" => 1, "path" => "/" }, delivered_at: Time.current)
     end
     requests = stub_ai(:budget_proposal, returns: NO_CHOICES)
 
@@ -130,6 +130,19 @@ class BudgetProposalTest < ActiveJob::TestCase
     result = Assistant::Function::GetBudgetProposal.new(@user).call({})
     assert_includes result[:pace_records].to_json, pace.to_json
     assert_equal [ told ].to_json, result[:notifications_sent].to_json
+  end
+
+  test "the draft counts only the notifications delivered" do
+    twelve_months
+    [ Time.current, nil ].each_with_index do |delivered_at, day|
+      @user.daily_notifications.create!(sent_on: Date.new(2026, 8, 18 + day), time_zone: "UTC", kind: "off_pace",
+        item: { "kind" => "off_pace", "verdict" => "ease_off", "weeks_behind" => 1, "path" => "/" }, delivered_at: delivered_at)
+    end
+    stub_ai(:budget_proposal, returns: NO_CHOICES)
+
+    draft!
+    told = { month: "2026-08", told: { "Off pace: Ease off" => 1 } }
+    assert_equal [ told ].to_json, Assistant::Function::GetBudgetProposal.new(@user).call({})[:notifications_sent].to_json
   end
 
   test "the Budget proposal notification goes only while the owner has preview features on" do
