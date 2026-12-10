@@ -64,6 +64,10 @@ document.addEventListener("turbo:load", ({ detail: { url } }) => {
   }
 });
 
+// The line along the top shows the moment a page is asked for, not after
+// Turbo's default half second, so a press shows at once (navigation spec #bar-press).
+Turbo.config.drive.progressBarDelay = 0;
+
 Turbo.StreamActions.redirect = function () {
   // Use "replace" to avoid adding form submission to browser history
   Turbo.visit(this.target, { action: "replace" });
