@@ -28,7 +28,7 @@
   </div>
 <% end %>
 
-<%= settings_section title: t(".dashboard_title"), subtitle: t(".dashboard_subtitle") do %>
+<%= settings_section title: t(".accounts_title"), subtitle: t(".accounts_subtitle") do %>
   <div>
     <%= styled_form_with model: @user, url: settings_appearance_path, method: :patch,
           class: "p-3",
@@ -41,23 +41,10 @@
     <%= form_with url: settings_appearance_path, method: :patch,
           class: "p-3 space-y-4",
           data: { controller: "auto-submit-form" } do |f| %>
-      <div class="flex cursor-pointer items-center gap-4 justify-between">
-        <div class="text-sm space-y-1">
-          <p class="text-primary font-medium"><%= t(".dashboard_two_column_title") %></p>
-          <p class="text-secondary"><%= t(".dashboard_two_column_description") %></p>
-        </div>
-        <%= render DS::Toggle.new(
-              id: "user_dashboard_two_column",
-              name: "user[dashboard_two_column]",
-              checked: @user.dashboard_two_column?,
-              data: { auto_submit_form_target: "auto" }
-        ) %>
-      </div>
-
-      <div class="border-t border-primary pt-4">
+      <div>
         <div class="text-sm space-y-1 mb-3">
-          <p class="text-primary font-medium"><%= t(".dashboard_account_groups_title") %></p>
-          <p class="text-secondary"><%= t(".dashboard_account_groups_description") %></p>
+          <p class="text-primary font-medium"><%= t(".account_groups_title") %></p>
+          <p class="text-secondary"><%= t(".account_groups_description") %></p>
         </div>
         <div class="grid gap-2 sm:grid-cols-2">
           <% selected = @user.always_expanded_account_groups %>

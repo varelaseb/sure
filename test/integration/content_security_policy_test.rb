@@ -161,7 +161,7 @@ class ContentSecurityPolicyTest < ActionDispatch::IntegrationTest
 
   test "allows the self-hosted feedback survey's PostHog hosts without POSTHOG_KEY" do
     user = users(:family_admin)
-    user.update!(preferences: user.preferences.merge("preview_features_enabled" => true, "cashflow_preview_enabled" => true))
+    user.update!(preferences: user.preferences.merge("preview_features_enabled" => true))
     sign_in user
     config = Rails.configuration.x.posthog
     config.stubs(:api_key).returns(nil)
@@ -171,7 +171,6 @@ class ContentSecurityPolicyTest < ActionDispatch::IntegrationTest
 
     with_self_hosting do
       get root_path
-      assert_select "#cashflow-preview[data-sankey-preview-feedback-host-value='https://us.i.posthog.com']"
       [ "script-src", "connect-src" ].each do |directive|
         assert_includes csp_directive(directive), "https://us.i.posthog.com"
         assert_includes csp_directive(directive), "https://us-assets.i.posthog.com"
@@ -179,7 +178,6 @@ class ContentSecurityPolicyTest < ActionDispatch::IntegrationTest
 
       config.stubs(:feedback_enabled).returns(false)
       get root_path
-      assert_select "#cashflow-preview[data-sankey-preview-feedback-host-value='']"
       assert_not_includes response.headers["Content-Security-Policy"], "posthog.com"
     end
   end

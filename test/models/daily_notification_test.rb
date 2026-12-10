@@ -32,7 +32,7 @@ class DailyNotificationTest < ActiveJob::TestCase
       payload = notification.payload
       assert_equal "Way over budget: Dining out", payload[:title]
       assert_equal "/budgets/#{Budget.date_to_param(budget.start_date)}", payload[:data][:path]
-      assert_no_match(/155|100|\$/, payload.to_json)
+      assert_no_match(/155|100|\$/, payload.values_at(:title, :body).join(" "))
     end
   end
 

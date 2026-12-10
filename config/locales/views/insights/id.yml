@@ -31,11 +31,6 @@ id:
         %{facts}
 
         Apa penyebabnya, dan adakah tindakan yang sebaiknya saya ambil?
-    feed:
-      view_all: Lihat semua wawasan
-      header: Terbaru
-      header_new: Baru
-      acknowledge_aria: "Mengerti: %{title}"
     types:
       spending_anomaly: Pengeluaran
       cash_flow_warning: Arus kas

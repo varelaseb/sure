@@ -19,11 +19,6 @@ ca:
       acknowledge: Entesos
       acknowledge_title: Amaga-ho fins que canviïn les xifres
       new: Nova
-    feed:
-      view_all: Veure totes les observacions
-      header: Més recents
-      header_new: Noves
-      acknowledge_aria: 'Entesos: %{title}'
     types:
       spending_anomaly: Despesa
       cash_flow_warning: Flux de caixa
