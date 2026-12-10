@@ -28,11 +28,6 @@ class GoalsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Goals/i, response.body)
   end
 
-  test "index honors state filter" do
-    get goals_url(state: "paused")
-    assert_response :success
-  end
-
   test "show renders the goal" do
     get goal_url(@goal)
     assert_response :success
@@ -642,41 +637,6 @@ class GoalsControllerTest < ActionDispatch::IntegrationTest
     assert_nil txn.reload.extra.dig("goal", "pledge_id")
   end
 
-  test "index KPI swaps to 'All caught up' when every tracked goal is reached" do
-    family = users(:family_admin).family
-    family.goals.destroy_all
-    # Real reached state: target $1 against the depository fixture's
-    # $5000 balance. Stubbing :status hides whether the controller
-    # actually reads the right method on each goal.
-    build_goal(family, "Wedding", target_amount: 1, target_date: 1.year.from_now)
-
-    get goals_url
-    assert_response :success
-    assert_match(/All caught up/i, response.body)
-    assert_match(/1\s*reached/i, response.body)
-  end
-
-  test "index KPI 'on track' denominator excludes no-target-date goals" do
-    family = users(:family_admin).family
-    family.goals.destroy_all
-    # One trackable goal (has target_date) + one open-ended (no target_date).
-    # The trackable one should be the only thing in the denominator;
-    # open-ended goals can't be off pace because they have no required pace.
-    house = build_goal(family, "House", target_amount: 1_000_000, target_date: 1.year.from_now)
-    # An account with no history at all has no measurable pace, and a goal
-    # without one leaves the fraction too. A deposit long ago gives it a
-    # measured pace of zero, which keeps it trackable (and behind).
-    create_transaction(account: house.linked_accounts.first, amount: -100, date: 200.days.ago.to_date)
-    build_goal(family, "Emergency", target_amount: 1_000_000, target_date: nil)
-
-    get goals_url
-    assert_response :success
-    # Expect "0 of 1" — the open-ended goal stays out of the fraction
-    # even though it's active.
-    assert_match(/0\s*of\s*1/i, response.body)
-    assert_match(/without a deadline/i, response.body)
-  end
-
   # The form reads its ticks from a separate local, not from the built links,
   # so a failed create rendered every account unchecked while the amounts the
   # user typed survived — an error telling them to enter an amount, on a form
@@ -801,28 +761,6 @@ class GoalsControllerTest < ActionDispatch::IntegrationTest
     assert_match I18n.t("goals.show.celebration.heading_reserve"), response.body
     assert_no_match(/#{Regexp.escape(I18n.t("goals.show.celebration.close_cta"))}/, response.body)
     assert_no_match(/#{Regexp.escape(I18n.t("goals.show.celebration.archive_cta"))}/, response.body)
-  end
-
-  # A reserve has no deadline and no pace benchmark, so it can never land in
-  # the on-track numerator. Leaving it in the denominator made a family with
-  # one reserve read "0 of 1 on track" for a goal working exactly as intended.
-  test "a reserve stays out of the on-track denominator" do
-    @user.family.goals.where.not(state: "archived").find_each(&:archive!)
-    account = Account.create!(
-      family: @user.family, accountable: Depository.new,
-      name: "Reserve Pot", currency: @user.family.currency, balance: 1_000
-    )
-    @user.family.goals.create!(
-      name: "Precaution", target_amount: 6_000, currency: @user.family.currency, kind: "maintained"
-    ) { |g| g.goal_accounts.build(account: account) }
-
-    get goals_url
-
-    assert_response :success
-    # The tile prints "<on track> of <tracked total>". The reserve must not
-    # appear in the denominator: before this, the page read "0 of 1".
-    assert_no_match(/0 of 1/, response.body)
-    assert_match(/0 of 0/, response.body)
   end
 
   # A brand-new reserve is depleted with a zero balance, which used to match the
@@ -1186,70 +1124,6 @@ class GoalsControllerTest < ActionDispatch::IntegrationTest
     assert goal.current_balance.to_d.positive?, "the goal is backed, just not for this reader"
     assert_empty css_select("a[href='#{consume_goal_path(goal)}']"),
       "a spend was still offered against money the reader cannot see"
-  end
-
-  # A goal whose pace cannot be measured has no benchmark to be on track or
-  # behind against, so it belongs in neither the fraction nor the behind count
-  # -- the same treatment an open-ended goal gets.
-  test "an unmeasurable goal is not counted against the on-track tile" do
-    @goal.pause! # the fixture goal links an account with no history at all
-
-    paid = unclaimed_account("Paid Pot")
-    create_transaction(account: paid, amount: -3_000, date: 10.days.ago.to_date) # 1,000/mo
-    @user.family.goals.create!(
-      name: "On track", target_amount: 1_500, target_date: 300.days.from_now.to_date, currency: "USD"
-    ) { |g| g.goal_accounts.build(account: paid) }
-
-    anchored = unclaimed_account("Anchored Pot")
-    create_valuation(account: anchored, amount: 1_000, date: 30.days.ago.to_date, kind: "opening_anchor")
-    unknown = @user.family.goals.create!(
-      name: "Unknown", target_amount: 5_000, target_date: 300.days.from_now.to_date, currency: "USD"
-    ) { |g| g.goal_accounts.build(account: anchored) }
-
-    get goals_url
-
-    assert_response :success
-    assert_select "p", text: I18n.t("goals.index.kpi.on_track_value", on_track: 1, total: 1)
-    assert_select "p", text: I18n.t("goals.index.kpi.needs_this_month_zero_sub")
-    assert_no_match I18n.t("goals.index.kpi.on_track_sub_parts.behind", count: 1), response.body
-    assert_equal :pace_unknown, unknown.status
-    # Left out of the fraction, but not hidden: the tile must not call every
-    # goal on pace while one of them cannot be measured.
-    assert_select "p", text: /#{Regexp.escape(I18n.t("goals.index.kpi.on_track_sub_parts.pace_unknown", count: 1))}/
-    assert_no_match I18n.t("goals.index.kpi.on_track_sub_all_good"), response.body
-  end
-
-  test "a family whose only dated goal is unmeasurable is not told every goal is on pace" do
-    # Destroyed rather than paused: a paused goal at its target still counts as
-    # reached, which takes the tile to its "All caught up" branch instead.
-    @goal.destroy!
-    anchored = unclaimed_account("Anchored Pot")
-    create_valuation(account: anchored, amount: 1_000, date: 30.days.ago.to_date, kind: "opening_anchor")
-    @user.family.goals.create!(
-      name: "Unknown", target_amount: 5_000, target_date: 300.days.from_now.to_date, currency: "USD"
-    ) { |g| g.goal_accounts.build(account: anchored) }
-
-    get goals_url
-
-    assert_response :success
-    assert_select "p", text: /#{Regexp.escape(I18n.t("goals.index.kpi.on_track_sub_parts.pace_unknown", count: 1))}/
-    assert_no_match I18n.t("goals.index.kpi.on_track_sub_all_good"), response.body
-  end
-
-  test "a family with every tracked goal reached still hears about an unmeasurable one" do
-    @user.family.goals.where.not(id: @goal.id).destroy_all
-    @goal.update!(target_amount: 1) # reached against the depository balance
-    anchored = unclaimed_account("Anchored Pot")
-    create_valuation(account: anchored, amount: 1_000, date: 30.days.ago.to_date, kind: "opening_anchor")
-    @user.family.goals.create!(
-      name: "Unknown", target_amount: 5_000, target_date: 300.days.from_now.to_date, currency: "USD"
-    ) { |g| g.goal_accounts.build(account: anchored) }
-
-    get goals_url
-
-    assert_response :success
-    assert_select "p", text: I18n.t("goals.index.kpi.on_track_all_caught_up")
-    assert_select "p", text: /#{Regexp.escape(I18n.t("goals.index.kpi.on_track_sub_parts.pace_unknown", count: 1))}/
   end
 
   private

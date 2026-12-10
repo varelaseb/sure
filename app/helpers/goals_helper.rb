@@ -61,6 +61,15 @@ module GoalsHelper
     goal.convert_money(Money.new(1, account.currency), to: currency).amount.nonzero?
   end
 
+  # The debts a new debt goal can pay down, grouped Loans then Credit cards.
+  def debt_account_options(accounts, selected)
+    groups = accounts.group_by(&:accountable_type).sort_by { |type, _| Goal::Debt::DEBT_ACCOUNT_TYPES.index(type) }
+    grouped_options_for_select(
+      groups.map { |type, listed| [ t("goals.debt_form.groups.#{type.underscore}"), listed.map { |account| [ account.name, account.id ] } ] },
+      selected
+    )
+  end
+
   private
     def other_goal_rows(account, pooled, current_goal)
       (pooled[account.id] || [])

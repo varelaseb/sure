@@ -59,6 +59,11 @@ class Goal::Order
     move(goal, 1)
   end
 
+  # Whether moving the goal one place (-1 up, 1 down) changes the order.
+  def movable?(goal, step)
+    !swap_index(goal, step).nil?
+  end
+
   # The month's rate of a debt goal's debt, as a fraction; nil without one.
   def self.monthly_rate_for(goal)
     debt = goal.debt_account&.accountable
@@ -72,18 +77,27 @@ class Goal::Order
     # passes only savings goals: its place among debt goals follows its rate.
     # Returns whether the order changed.
     def move(goal, step)
+      index = goals.index { |listed| listed.id == goal.id }
+      other = swap_index(goal, step)
+      return false if other.nil?
+
       list = goals.dup
-      index = list.index { |listed| listed.id == goal.id }
-      return false if index.nil?
-
-      other = index + step
-      return false unless other.between?(0, list.size - 1)
-      return false if highest_rate? && list[index].debt? && list[other].debt?
-
       list[index], list[other] = list[other], list[index]
       Goal.transaction { persist!(list) }
       reset!
       true
+    end
+
+    # The place the goal would swap into, or nil when the move changes nothing.
+    def swap_index(goal, step)
+      index = goals.index { |listed| listed.id == goal.id }
+      return if index.nil?
+
+      other = index + step
+      return unless other.between?(0, goals.size - 1)
+      return if highest_rate? && goals[index].debt? && goals[other].debt?
+
+      other
     end
 
     # A save, so the assistant's change log (Assistant::ChangeLog) sees a move.

@@ -22,6 +22,7 @@
     </div>
     <div class="shrink-0">
       <%= render DS::Menu.new do |menu| %>
+        <% menu.with_item(variant: "link", text: t("goals.show.edit"), icon: "pencil", href: edit_goal_path(@goal), data: { turbo_frame: :modal }) %>
         <% if @goal.may_pause? %>
           <% menu.with_item(variant: "button", text: t("goals.show.pause"), icon: "pause", href: pause_goal_path(@goal), method: :patch) %>
         <% end %>

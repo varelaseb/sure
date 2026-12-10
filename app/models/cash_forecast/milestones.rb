@@ -60,16 +60,8 @@ class CashForecast::Milestones
 
     def finished_in
       @finished_in ||= order.to_h do |goal|
-        [ goal.id, goal.debt? ? plan.projection_for(goal).paid_off_in : savings_reached_in(goal) ]
+        [ goal.id, goal.debt? ? plan.projection_for(goal).paid_off_in : goal.reached_in ]
       end
-    end
-
-    # A reserve holds a level and never finishes; a goal already reached
-    # finished before the forecast.
-    def savings_reached_in(goal)
-      return if goal.maintained?
-
-      goal.reached_at_pace_on&.beginning_of_month
     end
 
     def order

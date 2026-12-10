@@ -877,7 +877,9 @@ class Goal < ApplicationRecord
   def progress_percent
     return @progress_percent if defined?(@progress_percent)
 
-    @progress_percent = if completed?
+    @progress_percent = if debt?
+      (debt_progress * 100).floor.to_i
+    elsif completed?
       100
     elsif target_amount.to_d.zero?
       0
@@ -1277,6 +1279,15 @@ class Goal < ApplicationRecord
   # spelling the pair out and one of them had already fallen behind.
   def needs_attention?
     status.in?(%i[behind depleted])
+  end
+
+  # The month a savings goal's saved amount, growing at its pace, reaches its
+  # target (goals spec #projection-savings); nil when it has reached it, is a
+  # reserve or a debt goal, or has no pace that gets there.
+  def reached_in
+    return if debt? || maintained? || completed?
+
+    reached_at_pace_on&.beginning_of_month
   end
 
   def projection_summary

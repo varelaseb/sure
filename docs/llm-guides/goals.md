@@ -8,9 +8,15 @@ the gotchas worth knowing before you touch the code.
 
 ```text
 GoalsController#index
-  → @active_goals = Family.goals.includes(:open_pledges, linked_accounts: :account_providers)
-  → KPI strip + per-goal cards (Goals::CardComponent)
+  → Goal::Order.new(family).goals → the road: active goals in order, top goal first
+    and largest (Goals::CardComponent), each with its move up / down buttons
+  → Goal::PayoffPlan.new(family) shared by every debt goal → debt-free month in the header
+  → uncelebrated quarters celebrated once (Goal#celebrate_quarter!)
+  → paused / completed / archived goals as rows below (goals/_closed_goal_row)
   → pending-pledges callout if any goal has an open pledge
+
+GoalsController#move / #debt_strategy
+  → Goal::Order#move_up / #move_down / #debt_strategy=, then back to the index
 
 GoalsController#show
   → @goal.open_pledges.reverse_chronological → pending-pledge banners
@@ -47,7 +53,6 @@ Model layer:
 - `app/models/goal_pledge.rb` — pledge, match policy, lifecycle.
 - `app/models/goal_pledge/reconciler.rb` — entry-to-pledge resolver, called from the import adapters and, through `run_after_commit`, from in-app transfer deposits.
 - `app/models/account.rb` — `#manual?` instance method (mirrors the `Account.manual` scope) drives pledge kind detection.
-- `app/models/family.rb` — `#savings_inflow_velocity` powers the KPI strip.
 
 Controllers / routes:
 
@@ -63,7 +68,7 @@ Views:
 
 View components:
 
-- `app/components/goals/card_component.{rb,html.erb}` — goal card on the index.
+- `app/components/goals/card_component.{rb,html.erb}` — goal card on the index road.
 - `app/components/goals/funding_accounts_breakdown_component.{rb,html.erb}` — per-account widget on show.
 - `app/components/goals/avatar_component.{rb,html.erb}` — colored letter/icon avatar.
 - `app/components/goals/account_stack_component.{rb,html.erb}` — overlapping account avatars on the card.
@@ -75,7 +80,7 @@ Stimulus controllers:
 - `app/javascript/controllers/goal_stepper_controller.js` — two-step create modal.
 - `app/javascript/controllers/goal_pledge_preview_controller.js` — live amount-impact preview + helper-text toggle.
 - `app/javascript/controllers/goal_projection_chart_controller.js` — D3 projection chart on show.
-- `app/javascript/controllers/goals_filter_controller.js` — index filter chips + search, with URL state.
+- `app/javascript/controllers/goal_card_motion_controller.js` — a moved card's flash and a quarter's celebration.
 
 Schema / migrations:
 
@@ -335,14 +340,11 @@ state means touching:
    states.
 3. `Goals::StatusPillComponent::VARIANTS` to add the chip styling
    (classes + icon).
-4. `Goals::CardComponent#footer_line` if the footer copy depends.
-5. `GoalsController#kpi_payload` if the KPI strip counts it, and
-   `tracked_total` if it has no pace benchmark.
-6. `Goal::ACTIVE_DISPLAY_STATUS_RANK`, or it sorts below funded reserves.
-7. `config/locales/views/goals/en.yml` under `goals.status.*` for the
-   pill label, plus chip and subtitle keys if the new status filters
-   on the index.
-8. `Goal#status_callout_context` if the show page should explain it.
+4. `Goals::CardComponent#meta_line` if the card's meta copy depends.
+5. `Goal::ACTIVE_DISPLAY_STATUS_RANK`, or it sorts below funded reserves.
+6. `config/locales/views/goals/en.yml` under `goals.status.*` for the
+   pill label.
+7. `Goal#status_callout_context` if the show page should explain it.
 9. `Goals::StatusPillComponent#status_key` and the goal-filter Stimulus
    controller (`data-status="..."` on chips) if the new status filters.
 

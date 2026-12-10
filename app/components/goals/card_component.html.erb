@@ -1,13 +1,16 @@
-<div class="group relative bg-container rounded-xl shadow-border-xs hover:bg-container-hover transition-colors p-6 <%= "opacity-75" if goal.paused? || goal.archived? %>"
-     <% if filterable %> data-goals-filter-target="card"<% end %>
-     data-goal-name="<%= goal.name %>"
-     data-goal-status="<%= goal.display_status %>">
+<article id="<%= dom_id(goal, :card) %>"
+         class="<%= class_names("group relative flex flex-col bg-container rounded-xl shadow-border-xs hover:bg-container-hover transition-colors",
+                                top? ? "p-5 sm:p-8" : "p-4 sm:p-6",
+                                "opacity-75" => goal.paused? || goal.archived?) %>"
+         data-goal-name="<%= goal.name %>"
+         <% if moved? || celebrating_quarter %>
+           data-controller="goal-card-motion"
+           data-goal-card-motion-kind-value="<%= celebrating_quarter ? "quarter" : "moved" %>"
+         <% end %>>
   <div class="flex items-start gap-3">
-    <%= render Goals::AvatarComponent.new(goal: goal, size: "lg") %>
+    <%= render Goals::AvatarComponent.new(goal: goal, size: avatar_size) %>
     <div class="min-w-0 flex-1">
-      <%# Name owns its row at full width — the status pill moved to the meta
-          line below so it stops eating the title space on narrow cards. %>
-      <p class="text-base font-medium text-primary truncate">
+      <p class="<%= class_names("font-medium text-primary truncate", top? ? "text-xl" : "text-base") %>">
         <a href="<%= goal_path(goal) %>"
            aria-label="<%= aria_label %>"
            class="before:absolute before:inset-0 before:rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-alpha-black-100">
@@ -16,36 +19,66 @@
       </p>
       <div class="flex items-center gap-2 mt-0.5">
         <%= render Goals::StatusPillComponent.new(goal: goal) %>
-        <% if secondary_line.present? %>
-          <p class="min-w-0 text-xs text-subdued truncate"><%= secondary_line %></p>
+        <% if meta_line.present? %>
+          <p class="min-w-0 text-xs text-subdued truncate"><%= meta_line %></p>
         <% end %>
       </div>
     </div>
 
-    <%# shrink-0 keeps the ring at full size; the name block shrinks first. %>
-    <div class="shrink-0">
-      <%= render DS::ProgressRing.new(percent: progress_percent, tone: ring_tone) %>
-    </div>
+    <% if finish %>
+      <% label, month, late = finish %>
+      <div class="shrink-0 text-right">
+        <small class="block text-xs text-secondary"><%= label %></small>
+        <strong class="<%= class_names("block font-medium tabular-nums whitespace-nowrap", top? ? "text-2xl leading-tight" : "text-base", late ? "text-warning" : "text-primary") %>"><%= month %></strong>
+      </div>
+    <% end %>
   </div>
 
   <div class="mt-5">
-    <%# The figure the ring is drawn from, not the account balance: money still
-        held plus money already spent on the goal itself. Showing the balance
-        alone put a 100% ring beside "3,000 of 5,000". %>
-    <div class="flex items-baseline gap-1.5">
-      <span class="text-xl font-medium text-primary tabular-nums privacy-sensitive"><%= goal.progress_amount_money.format(precision: 0) %></span>
-      <span class="text-xs text-subdued tabular-nums privacy-sensitive">/ <%= goal.target_amount_money.format(precision: 0) %></span>
+    <div class="flex flex-wrap items-baseline gap-1.5">
+      <% if debt? %>
+        <span class="<%= class_names("font-medium text-primary tabular-nums privacy-sensitive", top? ? "text-2xl sm:text-3xl" : "text-xl") %>"><%= format_money(goal.debt_owed_money) %></span>
+        <span class="<%= class_names("text-subdued", top? ? "text-sm" : "text-xs") %>"><%= t("goals.goal_card.owed") %></span>
+        <% if celebrating_quarter %>
+          <span class="ml-auto self-center" data-goal-card-motion-target="pill">
+            <%= render DS::Pill.new(label: celebration_label, tone: :success, style: :soft, marker: false, icon: "party-popper") %>
+          </span>
+        <% end %>
+      <% else %>
+        <span class="<%= class_names("font-medium text-primary tabular-nums privacy-sensitive", top? ? "text-2xl sm:text-3xl" : "text-xl") %>"><%= format_money(goal.progress_amount_money) %></span>
+        <span class="<%= class_names("text-subdued tabular-nums privacy-sensitive", top? ? "text-sm" : "text-xs") %>">/ <%= format_money(goal.target_amount_money) %></span>
+      <% end %>
     </div>
-    <% if goal.any_consumption? %>
-      <%# "Including", not a second figure beside the first: the amount is part
-          of the total above, and a reader should not have to add anything. %>
-      <p class="text-xs text-subdued tabular-nums mt-1 privacy-sensitive">
-        <%= t("goals.goal_card.including_used", amount: goal.consumed_amount_money.format(precision: 0)) %>
-      </p>
-    <% end %>
-    <% if pace_line %>
-      <p class="text-xs text-subdued tabular-nums mt-1 privacy-sensitive"><%= pace_line %></p>
-    <% end %>
+
+    <div class="<%= class_names("relative", top? ? "mt-4" : "mt-3") %>">
+      <div class="<%= class_names("relative rounded-full bg-[var(--budget-unused-fill)] overflow-hidden", top? ? "h-2.5" : "h-2") %>"
+           role="progressbar"
+           aria-valuenow="<%= progress_percent %>" aria-valuemin="0" aria-valuemax="100"
+           aria-label="<%= progress_label %>">
+        <span class="<%= class_names("block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-1000 ease-out", bar_tone_class) %>"
+              style="width: <%= progress_percent %>%"></span>
+      </div>
+      <% if debt? %>
+        <% QUARTER_MARKS.each do |mark| %>
+          <%= tag.span class: class_names("absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
+                                          quarter_passed?(mark) ? "bg-success ring-2 ring-container" : "bg-container border-2 border-secondary"),
+                       style: "left: #{mark}%",
+                       aria: { hidden: true },
+                       data: { goal_card_motion_target: ("mark" if mark == celebrating_mark) } %>
+        <% end %>
+      <% end %>
+    </div>
+
+    <div class="<%= class_names("flex justify-between gap-3 mt-2 text-secondary tabular-nums", top? ? "text-sm" : "text-xs") %>">
+      <% if debt? %>
+        <span class="privacy-sensitive"><%= t("goals.goal_card.paid_down_html", amount: tag.strong(format_money(goal.debt_paid_down_money), class: "font-medium text-primary")) %></span>
+        <span class="privacy-sensitive"><%= t("goals.goal_card.percent_of", percent: progress_percent, amount: format_money(goal.debt_started_money)) %></span>
+      <% else %>
+        <span class="privacy-sensitive"><%= t("goals.goal_card.left_html", amount: tag.strong(format_money(goal.remaining_amount_money), class: "font-medium text-primary")) %></span>
+        <span><%= t("goals.goal_card.percent", percent: progress_percent) %></span>
+      <% end %>
+    </div>
+
     <%# A marker, not an alert: the full explanation lives on the goal page. %>
     <% if goal.currency_conversion_incomplete? %>
       <p class="mt-1 flex items-center gap-1 text-xs text-secondary">
@@ -54,16 +87,25 @@
     <% end %>
   </div>
 
-  <%# flex-wrap + gap so the account label and the footer line wrap onto
-      separate lines under a gap when cramped, instead of butting together
-      (the "1 accountcatch up" run-on at narrow card widths). %>
-  <div class="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-    <div class="flex items-center gap-2 min-w-0">
-      <%= render Goals::AccountStackComponent.new(accounts: linked_accounts, color_map: goal.account_color_map) %>
-      <span class="text-xs text-subdued whitespace-nowrap"><%= linked_accounts_count_label %></span>
+  <% if ordered? || no_payment_plan? %>
+    <div class="mt-auto pt-4 flex items-center justify-between gap-3">
+      <span class="relative z-10">
+        <% if no_payment_plan? %>
+          <%= render DS::Link.new(text: t("goals.goal_card.add_bill"), variant: "outline", size: "sm", icon: "plus",
+                                  href: new_recurring_transaction_path, frame: :modal) %>
+        <% end %>
+      </span>
+      <% if ordered? %>
+        <div class="relative z-10 inline-flex gap-1" role="group" aria-label="<%= t("goals.goal_card.order") %>">
+          <% { up: can_move_up?, down: can_move_down? }.each do |direction, enabled| %>
+            <%= render DS::Button.new(variant: "outline", size: "sm", icon: "arrow-#{direction}",
+                                      href: move_goal_path(goal, direction: direction), method: :patch,
+                                      disabled: !enabled, class: "disabled:opacity-40",
+                                      aria: { label: t("goals.goal_card.move_#{direction}") },
+                                      title: t("goals.goal_card.move_#{direction}")) %>
+          <% end %>
+        </div>
+      <% end %>
     </div>
-    <span class="text-xs text-subdued tabular-nums <%= "privacy-sensitive" if footer_has_money? %>">
-      <%= footer_line %><% if has_pending_pledge? %> · <%= t("goals.goal_card.pending_count", count: pending_pledges_count) %><% end %>
-    </span>
-  </div>
-</div>
+  <% end %>
+</article>
