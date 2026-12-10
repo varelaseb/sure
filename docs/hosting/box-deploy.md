@@ -145,6 +145,12 @@ them there by `sudo -n` (the watcher runs as `admin`), reloads systemd and
 enables that timer, logging `box units installed`. A change to the watcher's
 own timer reschedules it, and one to its service applies from its next run;
 the running one is not restarted. If `sudo -n` fails, the deploy log says
-`BOX UNITS NOT INSTALLED` once per tooling commit; then install them by hand
-as above, copying `config/box-deploy/sure-box-*.{service,timer}`. A merge
-that changes a unit needs no step by hand.
+`BOX UNITS NOT INSTALLED` once per tooling commit; then install them by hand:
+
+```sh
+sudo cp config/box-deploy/sure-box-*.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sure-box-deploy.timer sure-box-statements.timer
+```
+
+A merge that changes a unit needs no step by hand.
