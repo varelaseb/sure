@@ -1,30 +1,13 @@
 <%= render DS::Card.new(flush: true, class: "mb-6", data: { testid: "pace-card" }) do %>
   <% if pace %>
-    <%= link_to helpers.budget_path(budget), class: "block p-4 lg:p-5 rounded-xl hover:bg-container-inset active:bg-container-inset-hover transition-colors focus-ring", data: { testid: "pace-card-open" } do %>
+    <%= link_to helpers.pace_path, class: "block p-4 lg:p-5 rounded-xl hover:bg-container-inset active:bg-container-inset-hover transition-colors focus-ring", data: { testid: "pace-card-open" } do %>
       <div class="flex items-center justify-between text-sm font-medium text-secondary">
         <span><%= label %></span>
         <%= helpers.icon "chevron-right", size: "sm" %>
       </div>
 
-      <p class="mt-2 flex items-center gap-2 text-2xl font-medium text-primary" data-testid="pace-verdict">
-        <%= helpers.icon verdict_icon.first, size: "lg", color: verdict_icon.last %>
-        <span><%= verdict_word %></span>
-      </p>
-      <p class="mt-1 text-base text-secondary privacy-sensitive" data-testid="pace-line"><%= line %></p>
-
-      <div class="relative mt-4" role="img" aria-label="<%= t("UI.pace_card.bar_label", spent: spent_money, should_have_spent: should_have_spent_money, budget: flexible_budget_money) %>">
-        <div class="h-1.5 rounded-full bg-container-inset overflow-hidden">
-          <div class="h-full rounded-full <%= fill_class %>" style="width: <%= spent_percent %>%"></div>
-        </div>
-        <div class="absolute -top-1 -ml-px w-0.5 h-3.5 rounded-full bg-inverse" style="left: <%= mark_percent %>%" data-testid="pace-mark"></div>
-        <div class="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-secondary privacy-sensitive" aria-hidden="true">
-          <span><%= t("UI.pace_card.legend.spent_html", amount: strong(spent_money)) %></span>
-          <span class="inline-flex items-center gap-1.5">
-            <span class="w-0.5 h-2.5 rounded-full bg-inverse"></span>
-            <%= t("UI.pace_card.legend.pace_html", amount: strong(should_have_spent_money)) %>
-          </span>
-          <span><%= t("UI.pace_card.legend.budget_html", amount: strong(flexible_budget_money)) %></span>
-        </div>
+      <div class="mt-2">
+        <%= render UI::PaceCard::Summary.new(pace: pace, currency: budget.currency, end_date: budget.end_date) %>
       </div>
     <% end %>
 

@@ -33,6 +33,21 @@ en:
       cash_short: "Cash runs short %{date}"
       no_budget: "No budget for %{month}"
       set_budget: Set a budget
+    pace_screen:
+      behind:
+        title: Behind pace
+        none: No category is behind pace
+      category_row:
+        over_until: "%{verdict} until %{end_date}"
+        this_week: "%{amount} this week"
+      no_budget:
+        title: No budget
+        spent: "%{amount} spent"
+      on_pace:
+        title: "On pace · %{count}"
+        left_this_week: "%{amount} left this week"
+        left: "%{amount} left"
+      budget_link: "%{month} budget"
     account:
       activity_feed:
         toggle_selection_checkboxes: Toggle selection

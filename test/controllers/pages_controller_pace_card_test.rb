@@ -108,15 +108,15 @@ class PagesControllerPaceCardTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "pressing the card opens this month's budget" do
-    with_budget do |budget|
+  test "pressing the card opens the pace screen" do
+    with_budget do
       get root_path
       href = css_select("a[data-testid=pace-card-open]").first["href"]
-      assert_equal budget_path(budget), href
+      assert_equal pace_path, href
 
       get href
       assert_response :ok
-      assert_includes response.body, budget.name
+      assert_select "[data-testid=pace-screen-verdict] [data-testid=pace-verdict]", text: "On pace"
     end
   end
 
