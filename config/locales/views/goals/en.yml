@@ -353,6 +353,38 @@ en:
       paid_off: "Paid off %{date} · %{amount}"
       owed: "%{amount} owed"
       saved: "%{amount} / %{target}"
+    payoff_moment:
+      logo: Sure
+      owed: "%{amount} owed"
+      started_at: Started at
+      took: Took
+      took_months:
+        zero: Under a month
+        one: 1 month
+        other: "%{count} months"
+      no_more_interest: No more interest
+      a_month_suffix: " a month"
+      of_total: "of %{total}"
+      debts_cleared:
+        one: debt cleared
+        other: debts cleared
+      rung_paid_off: "Paid off %{month}"
+      rung_paid_off_in: "Paid off in %{month}"
+      rung_no_plan: No payment plan reaches zero
+      up_next: Up next
+      a_month: A month
+      planned: Planned
+      rolled_over: "%{own} + %{rolled} rolled over"
+      paid_off_in: Paid off in
+      months_sooner:
+        one: 1 month sooner
+        other: "%{count} months sooner"
+      debt_free: Debt-free
+      months_away:
+        one: month away
+        other: months away
+      this_month: This month
+      continue: Continue
     form:
       target_modes:
         fixed: A fixed amount

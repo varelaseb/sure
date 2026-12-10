@@ -525,6 +525,7 @@ Rails.application.routes.draw do
 
     member do
       patch :move
+      patch :celebrate_payoff
       patch :pause
       patch :resume
       patch :complete

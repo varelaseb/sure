@@ -12,6 +12,9 @@ GoalsController#index
     and largest (Goals::CardComponent), each with its move up / down buttons
   → Goal::PayoffPlan.new(family) shared by every debt goal → debt-free month in the header
   → uncelebrated quarters celebrated once (Goal#celebrate_quarter!)
+  → a debt goal paid off and not yet celebrated: Goal::PayoffMoment drawn full screen
+    (Goals::PayoffMomentComponent); the moment PATCHes #celebrate_payoff once on screen,
+    never the GET, so a Turbo hover prefetch of Goals cannot spend it
   → paused / completed / archived goals as rows below (goals/_closed_goal_row)
   → pending-pledges callout if any goal has an open pledge
 
@@ -74,6 +77,7 @@ View components:
 - `app/components/goals/account_stack_component.{rb,html.erb}` — overlapping account avatars on the card.
 - `app/components/goals/progress_ring_component.{rb,html.erb}` — show-page ring.
 - `app/components/goals/status_pill_component.{rb,html.erb}` — status chip.
+- `app/components/goals/payoff_moment_component.{rb,html.erb}` — the full-screen payoff moment on the index.
 
 Stimulus controllers:
 
@@ -81,6 +85,7 @@ Stimulus controllers:
 - `app/javascript/controllers/goal_pledge_preview_controller.js` — live amount-impact preview + helper-text toggle.
 - `app/javascript/controllers/goal_projection_chart_controller.js` — D3 projection chart on show.
 - `app/javascript/controllers/goal_card_motion_controller.js` — a moved card's flash and a quarter's celebration.
+- `app/javascript/controllers/goal_payoff_moment_controller.js` — opens the payoff moment, records it shown, plays its motion.
 
 Schema / migrations:
 
