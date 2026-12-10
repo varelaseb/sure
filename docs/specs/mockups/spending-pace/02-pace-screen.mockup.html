@@ -9,20 +9,14 @@
 <body>
 <ul data-mockup-regions>
   <li data-anchor="pace-screen-verdict" data-select="[data-testid=pace-screen-verdict]" data-illustrates="behind-lead acceptance-opens-budget">Month's verdict and bar</li>
-  <li data-anchor="pace-behind-list" data-select="[data-testid=pace-behind-list]" data-illustrates="behind-list behind-row behind-mark acceptance-behind-list acceptance-behind-over">Behind pace list</li>
-  <li data-anchor="pace-shared-row" data-select="[data-testid=pace-behind-list] [data-testid=pace-subcategories]" data-illustrates="behind-shared acceptance-behind-shared">A shared budget's subcategories</li>
-  <li data-anchor="pace-no-budget-row" data-select="[data-testid=pace-no-budget-row]" data-illustrates="behind-no-budget acceptance-no-budget-row">No budget row</li>
-  <li data-anchor="pace-on-pace-row" data-select="[data-testid=pace-on-pace-row]" data-illustrates="behind-on-pace acceptance-on-pace-fold">On pace row</li>
+  <li data-anchor="pace-category-list" data-select="[data-testid=pace-category-list]" data-illustrates="behind-list behind-row behind-mark acceptance-behind-list acceptance-behind-over acceptance-pace-screen-phone">Every category, by pace</li>
+  <li data-anchor="pace-shared-row" data-select="[data-testid=pace-category-list] [data-testid=pace-subcategories]" data-illustrates="behind-no-pace acceptance-behind-shared">A parent and its subcategories</li>
+  <li data-anchor="pace-no-budget-row" data-select="[data-testid=pace-category-list] [data-testid=pace-row-no-budget]" data-illustrates="behind-no-pace acceptance-no-budget-row">A category with no budget</li>
   <li data-anchor="pace-budget-link" data-select="[data-testid=pace-budget-link]" data-illustrates="behind-budget-link">Link to the month's budget</li>
 </ul>
 <ol data-mockup-steps>
-  <li data-step="behind" data-illustrates="behind-list acceptance-behind-list">The categories behind pace, most money behind first</li>
-  <li data-step="on-pace-open" data-illustrates="behind-on-pace acceptance-on-pace-fold">On pace opens its categories, each with what it has left this week<ul><li data-press="[data-testid=pace-on-pace-row] summary"></li></ul></li>
-  <li data-step="no-budget-open" data-illustrates="behind-no-budget acceptance-no-budget-row">No budget opens what each category with no budget spent<ul><li data-press="[data-testid=pace-no-budget-row] summary"></li></ul></li>
+  <li data-step="categories" data-illustrates="behind-list behind-mark acceptance-behind-list">Every category, the most spent first, red where behind its pace</li>
+  <li data-step="row-open" data-illustrates="behind-row-opens acceptance-behind-opens">Pressing a category opens the month's budget at it<ul><li data-press="[data-testid=pace-category-list] [data-testid=pace-row] a"></li></ul></li>
 </ol>
-<ul data-mockup-directions data-anchor="directions">
-  <li data-direction="pace-screen" data-gives-up="One more screen: planning the budget stays a tap away, behind the budget link." data-pick="The card asks why I am behind; a screen of its own puts that answer first, with no donut or plan above it.">Pace screen</li>
-  <li data-direction="budget-first" data-gives-up="The donut and the plan still share the page, so on a phone the list starts below the first screen's verdict." data-route="/pace/budget-first">Budget page, behind pace first</li>
-</ul>
 </body>
 </html>
