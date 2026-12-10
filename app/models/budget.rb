@@ -610,9 +610,9 @@ class Budget < ApplicationRecord
     budget_categories.filter_map { |bc| [ bc, bc.pace ] if bc.pace }.to_h
   end
 
-  # Spending outside bills from the period's start through `date`, for the
-  # whole budget or one line, which a budget proposal reads.
-  def spending_outside_bills_through(date, budget_category: nil)
+  # Spending outside bills from the period's start through `date` for one line,
+  # which a budget proposal reads.
+  def spending_outside_bills_through(date, budget_category:)
     spending_outside_through(:bills, date, budget_category)
   end
 
