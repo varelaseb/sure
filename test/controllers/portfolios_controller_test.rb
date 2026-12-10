@@ -824,9 +824,8 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", portfolio_path, count: 0
   end
 
-  # Portfolio is the only desktop-only entry, so every other item still
-  # reaches both bars: the mobile bar is the desktop rail without Portfolio,
-  # plus the mobile-only Assistant.
+  # The bars differ only by the desktop-only entries (Portfolio and Financial
+  # tasks) and the mobile-only Assistant; every other item reaches both.
   test "every other nav item still renders in both bars" do
     get root_path
     assert_response :success
@@ -834,9 +833,8 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     desktop = css_select("ul li a").map { |link| link["href"] }
     mobile = css_select("nav[data-viewport-target=bottomNav] a").map { |link| link["href"] }
 
-    assert_includes desktop, portfolio_path
-    assert_equal desktop - [ portfolio_path ], mobile - [ chats_path ]
-    assert_includes mobile, chats_path if @family.assistant_enabled?
+    assert_equal [ portfolio_path, financial_tasks_path ].sort, (desktop - mobile).sort
+    assert_equal (@family.assistant_enabled? ? [ chats_path ] : []), mobile - desktop
   end
 
   test "accounts grid links every countable investment account to its holdings tab and skips excluded shares" do
