@@ -1,6 +1,6 @@
 # A change in a budget's pace verdict, or a budget line's when category is
 # set (docs/specs/spending-pace.spec.html#pace-record). The assistant reads
-# these through Assistant::Function::GetPaceHistory.
+# these through Assistant::Function::GetSpendingPace.
 class PaceVerdict < ApplicationRecord
   include Monetizable
 

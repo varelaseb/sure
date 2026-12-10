@@ -383,15 +383,6 @@ class BudgetCategory < ApplicationRecord
     actual_spending.to_d.positive?
   end
 
-  # Close to the limit for spending outside bills. Fixed charges that land
-  # early fill the envelope without using anything up: a line whose gym fee
-  # and medical plan are its whole budget sits at 100% on day 5 with nothing
-  # left to watch. So the spending outside bills is measured against what the
-  # bills paid so far leave of the envelope. Without bills that is the plain
-  # share of the envelope spent. The percent check comes first only to skip
-  # the bills query for lines nowhere near the limit. For a subcategory
-  # sharing its parent's budget, available_to_spend is the shared pool, so the
-  # measure is approximate there.
   # This line's pace by the month's terms, over its own budget less its own
   # bills, paid and still due; nil for a line with no budget of its own.
   def pace
@@ -407,6 +398,15 @@ class BudgetCategory < ApplicationRecord
     )
   end
 
+  # Close to the limit for spending outside bills. Fixed charges that land
+  # early fill the envelope without using anything up: a line whose gym fee
+  # and medical plan are its whole budget sits at 100% on day 5 with nothing
+  # left to watch. So the spending outside bills is measured against what the
+  # bills paid so far leave of the envelope. Without bills that is the plain
+  # share of the envelope spent. The percent check comes first only to skip
+  # the bills query for lines nowhere near the limit. For a subcategory
+  # sharing its parent's budget, available_to_spend is the shared pool, so the
+  # measure is approximate there.
   def near_limit?
     !over_budget? && percent_of_budget_spent >= NEAR_LIMIT_PERCENT &&
       self.class.near_limit_outside_bills?(spent: actual_spending, bills_paid: bills_paid, available: available_to_spend)

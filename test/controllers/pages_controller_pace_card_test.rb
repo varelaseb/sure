@@ -23,6 +23,7 @@ class PagesControllerPaceCardTest < ActionDispatch::IntegrationTest
 
       assert_verdict "On pace"
       assert_select "[data-testid=pace-line]", text: "$380 left this week · $644/week to Mar 31"
+      assert_select "[data-testid=pace-line] strong", text: "$380"
       spent = css_percent("[data-testid=pace-card-open] .h-full")
       mark = css_percent("[data-testid=pace-mark]")
       assert_operator mark, :>, spent
@@ -46,6 +47,7 @@ class PagesControllerPaceCardTest < ActionDispatch::IntegrationTest
 
       assert_verdict "Ease off"
       assert_select "[data-testid=pace-line]", text: "$175 behind · $385/week left"
+      assert_select "[data-testid=pace-line] strong", text: "$175 behind"
     end
   end
 

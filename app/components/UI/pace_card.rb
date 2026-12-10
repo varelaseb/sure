@@ -51,24 +51,23 @@ class UI::PaceCard < ApplicationComponent
     FILL_CLASSES.fetch(verdict)
   end
 
-  # The line under the verdict as [lead, rest], the lead in bold (#verdict-table).
+  # The line under the verdict, its lead in bold: on pace, only the amount
+  # left this week (#verdict-table).
   def line
     case verdict
     when "on_pace"
       carried = pace.carried_from_last_week
-      [
-        t("UI.pace_card.on_pace.left", amount: money(pace.left_this_week)),
-        [
-          (t("UI.pace_card.on_pace.carried", amount: money(carried)) if carried.positive?),
-          t("UI.pace_card.on_pace.per_week", amount: money(pace.left_per_week), end_date: end_date)
-        ].compact.map { |part| " · #{part}" }.join
-      ]
+      safe_join([
+        t("UI.pace_card.on_pace.left_html", amount: strong(money(pace.left_this_week))),
+        (t("UI.pace_card.on_pace.carried", amount: money(carried)) if carried.positive?),
+        t("UI.pace_card.on_pace.per_week", amount: money(pace.left_per_week), end_date: end_date)
+      ].compact, " · ")
     when "ease_off"
-      [ t("UI.pace_card.ease_off.behind", amount: money(pace.behind)), " · #{t("UI.pace_card.per_week_left", amount: money(pace.left_per_week))}" ]
+      safe_join([ strong(t("UI.pace_card.ease_off.behind", amount: money(pace.behind))), t("UI.pace_card.per_week_left", amount: money(pace.left_per_week)) ], " · ")
     when "slow_down"
-      [ t("UI.pace_card.slow_down.behind", count: pace.weeks_behind), " · #{t("UI.pace_card.per_week_left", amount: money(pace.left_per_week))}" ]
+      safe_join([ strong(t("UI.pace_card.slow_down.behind", count: pace.weeks_behind)), t("UI.pace_card.per_week_left", amount: money(pace.left_per_week)) ], " · ")
     when "over_budget"
-      [ t("UI.pace_card.over_budget.over", amount: money(pace.over_by)), " #{t("UI.pace_card.over_budget.until", end_date: end_date)}" ]
+      safe_join([ strong(t("UI.pace_card.over_budget.over", amount: money(pace.over_by))), t("UI.pace_card.over_budget.until", end_date: end_date) ], " ")
     end
   end
 
@@ -101,6 +100,10 @@ class UI::PaceCard < ApplicationComponent
   end
 
   private
+    def strong(text)
+      tag.strong(text, class: "font-medium text-primary")
+    end
+
     def money(amount)
       Money.new(amount, budget.currency).format(precision: 0)
     end

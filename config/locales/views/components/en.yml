@@ -11,7 +11,7 @@ en:
         slow_down: Slow down
         over_budget: Over budget
       on_pace:
-        left: "%{amount} left this week"
+        left_html: "%{amount} left this week"
         carried: "last week took %{amount}"
         per_week: "%{amount}/week to %{end_date}"
       ease_off:
