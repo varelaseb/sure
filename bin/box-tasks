@@ -1,0 +1,222 @@
+#!/usr/bin/env bash
+# The box's task relay: takes each run the owner started by Do it from production Sure's API, sends
+# Aside its job through the box's browser-job route, and writes Aside's report back to the run.
+# Behavior: docs/specs/financial-tasks.spec.html#boundary-relay. See docs/hosting/box-tasks.md.
+#
+# On sure-dev:
+#   bin/box-tasks relay       one pass: write back each report in, then take each run to relay and
+#                             start its job, each in a process of its own, waiting on none
+#   bin/box-tasks send <id>   run by relay: send run <id>'s job, wait for Aside, write its report back
+set -euo pipefail
+export LC_ALL=C
+
+STATE=${SURE_DEPLOY_HOME:-$HOME/.local/share/sure-deploy}
+LOG=$STATE/tasks.log
+KEY_FILE=${SURE_TASKS_KEY_FILE:-$STATE/tasks-api-key}
+# One folder per run taken and not yet written back: run.json (the run as Sure gave it), job, pid,
+# and once Aside has ended, answer and exit (the route's exit, or "lost").
+RUNS=$STATE/task-runs
+KEY_ALERTED=$STATE/tasks-key-alerted
+BASE_URL=${SURE_TASKS_URL:-https://sure.50-116-46-9.sslip.io}
+ROUTE=${SURE_TASKS_ROUTE:-${XDG_STATE_HOME:-$HOME/.local/state}/octo-lite/browser-job}
+# The route's own bound, 12 hours, holds a job through an overnight sleep; tests set a shorter one.
+BOUND=${SURE_TASKS_BOUND:-}
+TODAY=$(date +%F)
+DOC=docs/hosting/box-tasks.md
+SELF=$(readlink -f "$0")
+
+TMP=
+trap '[ -z "$TMP" ] || rm -rf "$TMP"' EXIT
+
+. "$(dirname "$SELF")/../lib/box/common.sh"
+
+setup() {
+  install -d -m 700 "$STATE" "$RUNS"
+  touch "$LOG"
+  TMP=$(mktemp -d "$STATE/tasks.XXXXXX")
+}
+
+# Aside's job for one run (docs/specs/financial-tasks.spec.html#job-table), from its run.json.
+job() {
+  local run=$1 kind first payee amount currency due account
+  kind=$(jq -r '.kind.name' "$run")
+  first=$(jq -r '.first_run' "$run")
+  printf 'Sure financial task "%s", run %s, started by its owner from the Financial tasks page in Sure.\n\n' \
+    "$kind" "$(jq -r '.id' "$run")"
+
+  if jq -e '.bill' "$run" >/dev/null; then
+    IFS=$'\t' read -r payee amount currency due account < <(jq -r \
+      '.bill | [.payee, .amount, .currency, (.due_on // "not set"), (.account.name // "not named in Sure")] | @tsv' "$run")
+    printf 'The bill: pay %s %s %s, due %s, from the account %s.\n\n' "$payee" "$amount" "$currency" "$due" "$account"
+  else
+    printf 'This run pays no bill Sure names: do the task its name says.\n\n'
+  fi
+
+  if [ "$first" = true ]; then
+    printf '%s\n\n' "First run: this task kind has never run, so it has no script. Work the task out with the owner at his Mac, step by step, asking him at each step you cannot take alone. Then write its script as the Aside skill \"$kind\" in the Finance project, making that project if it does not exist: its steps, each sign-in by its password manager name, its waits, and the owner's touch points."
+  else
+    printf '%s\n\n' "This task kind has run before: its script is the Aside skill \"$kind\" in the Finance project. Follow it, noting each step that went differently, then rewrite the skill with what differed."
+  fi
+
+  cat <<'TEXT'
+Payments: before any step that moves money, show the owner a card on the Mac with that payment's amount, payee, and paying account, and wait for his approval of that one payment. Keep his answer as a decision you sign, and name it in your report. On a decline, move nothing and end the run stopped. No approval carries to another payment or run. The bank's own code on his phone stays the last step of every payment. Write this card into the script at each payment too, so every run asks for it.
+
+Secrets: name each password or code by where the owner keeps it, never its value, in the script and in your report.
+
+A step that fails, or differs in a way the script does not cover: stop and ask the owner on the Mac, and never guess at a step that moves money. Go on with his answer, else end the run stopped at that step. Ask every question of the owner on the Mac: this job comes from the box's task relay, which is no agent and answers nothing, so never end with a Question line.
+
+Report: just before your last line, put this run's report in a block fenced ```sure-report, holding one JSON object, each field a string unless shown otherwise:
+```sure-report
+{"summary": "<one line: what the run did>",
+ "steps": [<each step in order, one of>
+   {"kind": "step", "text": "<what you did and how it went>"},
+   {"kind": "wait", "text": "<what you waited on the owner for>", "minutes": <whole minutes, a number>},
+   {"kind": "payment", "text": "<what you paid>", "amount": "<decimal>", "currency": "<ISO code>", "payee": "<payee>", "account": "<paying account>", "approved_at": "<ISO 8601 time of his approval>", "decision": "<the decision you signed>"}],
+ "script_change": "<what changed in the script>",
+ "aside_url": "<https link to this task in Aside>",
+ "stopped_at": "<for a stopped run, the step it stopped at>",
+ "need": "<for a stopped run, what you need from the owner>"}
+```
+TEXT
+}
+
+# The body Sure's report write takes for a run whose job ended: the outcome by the route's exit,
+# Aside's sure-report block, and for a stopped run with no need named, why it ended.
+report_body() {
+  local dir=$1 ended answer block report why
+  ended=$(cat "$dir/exit")
+  answer=$dir/answer
+  case $ended in
+    75) jq -n '{outcome: "unreachable"}'; return ;;
+    lost)
+      jq -n '{outcome: "stopped", report: {
+        summary: "The box task relay lost this run before Aside reported",
+        stopped_at: "Sending the job to Aside",
+        need: "See how the task went in Aside, then press Do it again if it did not finish"}}'
+      return ;;
+  esac
+
+  block=$(awk '
+    /^[[:space:]]*```sure-report[[:space:]]*$/ { inside = 1; text = ""; next }
+    inside && /^[[:space:]]*```[[:space:]]*$/ { inside = 0; last = text; next }
+    inside { text = text $0 "\n" }
+    END { printf "%s", last }' "$answer")
+  report=$(jq -c 'if type == "object" then . else error("not an object") end' <<<"$block" 2>/dev/null) || true
+  [ -n "$report" ] || report='{}'
+  # The route ends a job not done on Aside's verdict, `Not done: <why>` or `Question: <question>`.
+  why=$(command grep -iE '^[*_` ]*(not done|question)[*_` ]*:' "$answer" | tail -n 1 | sed -E 's/^[^:]*:[[:space:]]*//; s/[*_`]+$//') || true
+  [ -n "$why" ] || why=$(awk 'NF { line = $0 } END { print line }' "$answer")
+
+  case $ended in
+    0) jq -n --argjson r "$report" '{outcome: "done", report: ($r | .summary //= "Aside reported the task done with no report")}' ;;
+    1) jq -n --argjson r "$report" --arg why "$why" '{outcome: "stopped", report: ($r | .need //= $why)}' ;;
+    *) jq -n --argjson r "$report" --arg why "The box's route to Aside failed (exit $ended): $why" \
+         '{outcome: "stopped", report: ($r | .need //= $why)}' ;;
+  esac
+}
+
+# Writes back the report of a run whose job ended; the run's folder goes once Sure has it.
+write_back() {
+  local id=$1 dir=$RUNS/$1 code ok=0
+  report_body "$dir" > "$TMP/body-$id"
+  code=$(api POST "financial_tasks/runs/$id/report" "$TMP/answer-$id" "$TMP/body-$id") || ok=$?
+  case $ok,$code in
+    0,2??) log "run $id: wrote back $(jq -r .outcome "$TMP/body-$id")" ;;
+    # Another writer got there first, so the run has its report.
+    0,409) log "run $id: already ended in Sure" ;;
+    0,*) log "run $id: writing its report back answered HTTP $code; the next pass tries again"; return 1 ;;
+    *) log "run $id: writing its report back failed (curl exit $ok); the next pass tries again"; return 1 ;;
+  esac
+  rm -rf "$dir"
+}
+
+send() {
+  local id=$1 dir=$RUNS/$1 ok=0
+  echo $$ > "$dir/pid"
+  setup
+  log "run $id: job sent to Aside"
+  "$ROUTE" ${BOUND:+--bound "$BOUND"} < "$dir/job" > "$dir/answer" 2> "$dir/route.err" || ok=$?
+  echo "$ok" > "$dir/exit.new"
+  mv "$dir/exit.new" "$dir/exit"
+  log "run $id: Aside's job ended, route exit $ok"
+  key_ready || { log "run $id: no readable key at $KEY_FILE; the next pass writes its report back"; return 1; }
+  write_back "$id"
+}
+
+# A taken run's folder: written back once its job ended; a job whose process is gone with no end
+# recorded, such as across a reboot, is lost; a folder whose take never landed goes.
+settle() {
+  local dir=$1 id pid
+  id=$(basename "$dir")
+  if [ ! -f "$dir/taken" ]; then rm -rf "$dir"; return 0; fi
+  # A job still running writes its own report back.
+  pid=$(cat "$dir/pid" 2>/dev/null) || true
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then return 0; fi
+  if [ ! -f "$dir/exit" ]; then
+    log "run $id: its job's process is gone with no end recorded; reporting it stopped"
+    echo lost > "$dir/exit"
+  fi
+  write_back "$id" || true
+}
+
+take() {
+  local id=$1 dir=$RUNS/$1 code ok=0
+  mkdir "$dir" 2>/dev/null || return 0
+  code=$(api POST "financial_tasks/runs/$id/take" "$TMP/take-$id") || ok=$?
+  case $ok,$code in
+    0,2??) ;;
+    0,409) log "run $id: already taken"; rm -rf "$dir"; return 0 ;;
+    *) log "run $id: taking it failed (HTTP $code, curl exit $ok); the next pass tries again"; rm -rf "$dir"; return 1 ;;
+  esac
+  touch "$dir/taken"
+  jq '.data' "$TMP/take-$id" > "$dir/run.json"
+  job "$dir/run.json" > "$dir/job"
+  setsid "$SELF" send "$id" < /dev/null >> "$LOG" 2>&1 &
+  echo $! > "$dir/pid"
+}
+
+relay() {
+  setup
+  # One pass at a time; a pass still running when the next is due lets that one go.
+  exec 8>"$STATE/tasks.lock"
+  flock -n 8 || return 0
+
+  local file pane
+  file=$(operator_file)
+  pane=$(operator_pane "$file")
+  if ! key_ready; then
+    no_key "no readable key at $KEY_FILE; make a read-write API key in Sure as its owner and put it there" \
+      "$pane" "Sure task relay" "$KEY_ALERTED" "$DOC"
+    return
+  fi
+
+  local dir
+  for dir in "$RUNS"/*/; do
+    [ -d "$dir" ] && settle "${dir%/}"
+  done
+
+  local code ok=0 ids id failed=0
+  code=$(api GET financial_tasks/runs/to_relay "$TMP/answer") || ok=$?
+  case $ok,$code in
+    0,2??) rm -f "$KEY_ALERTED" ;;
+    0,401 | 0,403)
+      no_key "Sure refused the key at $KEY_FILE (HTTP $code); make a new read-write API key in Sure as its owner and put it there" \
+        "$pane" "Sure task relay" "$KEY_ALERTED" "$DOC"
+      return ;;
+    0,*) log "reading runs to relay answered HTTP $code; the next pass reads again"; return 1 ;;
+    *) log "reading runs to relay failed (curl exit $ok); the next pass reads again"; return 1 ;;
+  esac
+  ids=$(jq -r '.data[].id' "$TMP/answer") || { log "Sure answered no runs list; the next pass reads again"; return 1; }
+  for id in $ids; do
+    # A run id names a folder, so only a UUID is taken.
+    [[ $id =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { log "skipped run id $id"; continue; }
+    take "$id" || failed=1
+  done
+  return "$failed"
+}
+
+case ${1:-} in
+  relay) relay ;;
+  send) [ -n "${2:-}" ] || exit 2; send "$2" ;;
+  *) sed -n '2,10p' "$0" >&2; exit 2 ;;
+esac

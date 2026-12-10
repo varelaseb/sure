@@ -2,10 +2,10 @@ require "test_helper"
 require "open3"
 
 # Drives bin/box-deploy watch on a main whose newest commit is already deployed, with sudo and
-# systemctl stubbed, to see it keep the box statement check's units installed.
+# systemctl stubbed, to see it keep the box statement check's and task relay's units installed.
 class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
   SCRIPT = Rails.root.join("bin/box-deploy").to_s
-  UNITS = %w[sure-box-statements.service sure-box-statements.timer].freeze
+  UNITS = %w[sure-box-statements.service sure-box-statements.timer sure-box-tasks.service sure-box-tasks.timer].freeze
 
   setup do
     @dir = Dir.mktmpdir("box-deploy-units")
@@ -35,13 +35,15 @@ class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
 
   teardown { FileUtils.remove_entry(@dir) if @dir }
 
-  test "a watcher run installs the statement check's units and enables its timer" do
+  test "a watcher run installs the statement check's and task relay's units and enables their timers" do
     watch
 
     UNITS.each { |unit| assert FileUtils.identical?(File.join(@origin, "config/box-deploy", unit), File.join(@systemd, unit)), unit }
     assert_includes systemctl, "daemon-reload"
     assert_includes systemctl, "enable --now sure-box-statements.timer"
+    assert_includes systemctl, "enable --now sure-box-tasks.timer"
     assert_includes log, "statement check units installed from"
+    assert_includes log, "task relay units installed from"
   end
 
   test "a run with the units current and the timer enabled changes nothing" do
@@ -71,6 +73,7 @@ class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
 
     assert status.success?
     assert_equal 1, log.scan("STATEMENT CHECK NOT INSTALLED").size
+    assert_equal 1, log.scan("TASK RELAY NOT INSTALLED").size
     assert_empty Dir.children(@systemd)
   end
 

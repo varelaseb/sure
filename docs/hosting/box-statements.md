@@ -1,8 +1,10 @@
 # Box statement check
 
-The box's daily statement check on sure-dev: it reads production Sure's
-statements to upload and messages the fleet operator of each. Behavior and
-acceptance: [monthly statements spec](../specs/monthly-statements.spec.html#routine).
+The box's daily check on sure-dev: it reads production Sure's statements to
+upload and bills coming due, and messages the fleet operator of each statement
+and of each bill to pay by hand that no task run was started for. Behavior and
+acceptance: [monthly statements spec](../specs/monthly-statements.spec.html#routine)
+and [financial tasks spec](../specs/financial-tasks.spec.html#boundary-remind).
 It runs as the [deploy watcher](box-deploy.md) does, from the same tooling
 clone and state folder.
 
@@ -27,6 +29,11 @@ from `~/.local/share/sure-deploy/repo`, which:
    shows, then every 7 days while it stays. Exit 69 from `herdr-say` counts as
    sent; another failure is sent again, 3 sends in all, then tried again the
    next day.
+3. Reads `GET /api/v1/financial_tasks/coming_due` with the same key, and for
+   each bill listed with no run started whose due date is at most 3 days
+   away, or past, sends the operator one message naming the bill, its amount,
+   and its due date, once per bill occurrence, sent as in step 2. A failed read
+   of either list leaves the other's reminders to go.
 
 ## Where to look
 
@@ -34,6 +41,7 @@ from `~/.local/share/sure-deploy/repo`, which:
 | --- | --- |
 | Reminders sent and failed reads | `~/.local/share/sure-deploy/statements.log` |
 | Day each listed statement was last reminded | `~/.local/share/sure-deploy/statements-reminded`: `<account id> <month> <day>`; a statement gone from the list drops out |
+| Bills reminded | `~/.local/share/sure-deploy/bills-reminded`: `<occurrence id> <due date>`; a bill gone from the list, paid, drops out |
 | Check runs | `journalctl -u sure-box-statements` |
 
 ## Installing
@@ -52,7 +60,8 @@ The one step by hand is the API key. Until it is in place, the check
 messages the operator once a day that it has none.
 
 1. The key, made on production only on the owner's go: signed in to Sure
-   as the owner, Settings, API keys, create a key with read access. Copy it
+   as the owner, Settings, API keys, create a key with read access. Bills
+   coming due are read only with a family admin's key, as the owner's is. Copy it
    once shown.
 2. On sure-dev, keep it outside the repository, readable only by `admin`:
 
@@ -72,7 +81,7 @@ watcher run installs them again. Then on sure-dev:
 sudo systemctl disable --now sure-box-statements.timer
 sudo rm /etc/systemd/system/sure-box-statements.{service,timer}
 sudo systemctl daemon-reload
-rm ~/.local/share/sure-deploy/statements-{api-key,reminded,key-alerted} ~/.local/share/sure-deploy/statements.log
+rm ~/.local/share/sure-deploy/statements-{api-key,reminded,key-alerted} ~/.local/share/sure-deploy/{bills-reminded,statements.log}
 ```
 
 Then revoke the key in Sure's Settings, API keys.
