@@ -1,6 +1,6 @@
 class GoalsController < ApplicationController
   before_action :require_preview_features!
-  before_action :set_goal, only: %i[show edit update destroy move pause resume complete archive unarchive reopen consume record_consumption]
+  before_action :set_goal, only: %i[show edit update destroy move celebrate_payoff pause resume complete archive unarchive reopen consume record_consumption]
 
   FUNDABLE_TYPES = Goal::FUNDABLE_ACCOUNT_TYPES
   rescue_from ActiveRecord::RecordNotFound, with: :goal_not_found
@@ -20,6 +20,7 @@ class GoalsController < ApplicationController
     @archived_goals = all_goals.select(&:archived?)
 
     @debt_free_in = @payoff_plan.debt_free_in if @ordered_goals.any?(&:debt?)
+    @payoff_moment = Goal::PayoffMoment.due(@ordered_goals, @payoff_plan)
     # Each quarter of the way to zero is celebrated on the first visit past it.
     @quarters_to_celebrate = @ordered_goals.select(&:debt?).each_with_object({}) do |goal, celebrating|
       next unless (quarter = goal.uncelebrated_quarter)
@@ -42,6 +43,13 @@ class GoalsController < ApplicationController
     moved = params[:direction] == "up" ? order.move_up(@goal) : order.move_down(@goal)
     flash[:moved_goal_id] = @goal.id if moved
     redirect_to goals_path, status: :see_other
+  end
+
+  # Records the payoff moment as shown (goals spec #payoff-moment); the moment
+  # calls it once it is on screen, so a prefetch of Goals never spends it.
+  def celebrate_payoff
+    @goal.celebrate_payoff!
+    head :no_content
   end
 
   # Sets the family's debt strategy (goals spec #debt-strategy).

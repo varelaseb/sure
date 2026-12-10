@@ -1,4 +1,8 @@
 <div class="space-y-8 pb-6 lg:pb-12">
+  <% if @payoff_moment %>
+    <%= render Goals::PayoffMomentComponent.new(moment: @payoff_moment) %>
+  <% end %>
+
   <header>
     <div class="flex items-center gap-2">
       <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>

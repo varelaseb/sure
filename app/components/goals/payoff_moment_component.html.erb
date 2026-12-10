@@ -1,0 +1,161 @@
+<%= tag.dialog id: "goals-payoff-moment",
+      class: "fixed inset-0 m-0 size-full max-w-none max-h-none p-0 overflow-x-hidden overflow-y-auto overscroll-contain text-primary bg-container bg-radial-[ellipse_at_32%_46%] from-success/14 to-transparent to-58% backdrop:bg-container",
+      aria: { modal: true, labelledby: "goals-payoff-moment-name" },
+      data: {
+        turbo_temporary: true,
+        controller: "goal-payoff-moment",
+        action: "cancel->goal-payoff-moment#continue keydown->goal-payoff-moment#trapFocus",
+        goal_payoff_moment_record_url_value: helpers.celebrate_payoff_goal_path(goal),
+        goal_payoff_moment_colors_value: CONFETTI_COLORS.to_json
+      } do %>
+  <div class="min-h-full flex flex-col px-4 pt-3 pb-6 lg:px-10 lg:py-8">
+    <%= image_tag "logomark-color.svg", alt: t("goals.payoff_moment.logo"), class: "size-9 mx-auto lg:mx-0 shrink-0" %>
+
+    <div class="flex-1 w-full max-w-[1180px] mx-auto mt-4 lg:mt-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_448px] items-center gap-4 lg:gap-16">
+      <section class="relative flex flex-col items-center text-center">
+        <div class="absolute left-1/2 top-15 lg:top-23 size-0 pointer-events-none z-10" aria-hidden="true" data-goal-payoff-moment-target="confetti"></div>
+
+        <div class="relative size-30 lg:size-46 shrink-0" aria-hidden="true" data-goal-payoff-moment-target="seal">
+          <span class="absolute inset-0 rounded-full bg-success/22 opacity-0" data-goal-payoff-moment-target="halo"></span>
+          <div class="relative size-full [&>div]:size-full [&_svg]:size-full" data-goal-payoff-moment-target="ring">
+            <%= render DS::ProgressRing.new(percent: 100, size: 168, stroke_width: 10, tone: :success, show_percent: false) %>
+          </div>
+          <span class="absolute inset-0 flex items-center justify-center text-success [&>svg]:size-13 lg:[&>svg]:size-18 [&>svg]:stroke-[2.5]" data-goal-payoff-moment-target="check">
+            <%= helpers.icon("check", size: "2xl", color: "current") %>
+          </span>
+        </div>
+
+        <h2 id="goals-payoff-moment-name" class="mt-4 lg:mt-6 text-xl lg:text-3xl font-semibold"><%= goal.name %></h2>
+        <p class="mt-2 text-6xl lg:text-7xl font-semibold tracking-tight tabular-nums privacy-sensitive">
+          <span class="sr-only"><%= t("goals.payoff_moment.owed", amount: money(zero_money)) %></span>
+          <%= reel(zero_reel_values, target: "zeroReel", box_class: "h-[1.1em]", item_class: "h-[1.1em] leading-[1.1]", align: "items-center") %>
+        </p>
+        <p class="mt-3 flex items-center justify-center gap-2 text-secondary">
+          <%= render Goals::StatusPillComponent.new(goal: goal) %>
+          <span class="tabular-nums"><%= I18n.l(moment.paid_off_on, format: :long) %></span>
+        </p>
+
+        <dl class="w-full lg:w-auto mt-5 lg:mt-8 pt-4 lg:pt-6 border-t border-tertiary grid grid-cols-3 gap-3 lg:flex lg:justify-center lg:gap-10 tabular-nums" id="goals-payoff-moment-took">
+          <div>
+            <dt class="text-xs text-secondary"><%= t("goals.payoff_moment.started_at") %></dt>
+            <dd class="mt-1 text-sm lg:text-xl font-medium privacy-sensitive"><%= money(moment.started_money) %></dd>
+          </div>
+          <div>
+            <dt class="text-xs text-secondary"><%= t("goals.payoff_moment.took") %></dt>
+            <dd class="mt-1 text-sm lg:text-xl font-medium"><%= took_label %></dd>
+          </div>
+          <% if (freed = moment.interest_freed) %>
+            <div>
+              <dt class="text-xs text-secondary"><%= t("goals.payoff_moment.no_more_interest") %></dt>
+              <dd class="mt-1 text-sm lg:text-xl font-medium privacy-sensitive">
+                <%= money(freed) %><small class="block lg:inline text-xs lg:text-xl font-normal lg:font-medium text-secondary lg:text-primary"><%= t("goals.payoff_moment.a_month_suffix") %></small>
+              </dd>
+            </div>
+          <% end %>
+        </dl>
+      </section>
+
+      <div class="flex flex-col gap-3 lg:gap-4">
+        <section class="p-4 lg:p-5 rounded-xl bg-container shadow-border-xs" id="goals-payoff-moment-ladder" data-goal-payoff-moment-target="ladder">
+          <p class="text-base text-secondary">
+            <strong class="text-xl font-semibold text-primary tabular-nums">
+              <span class="sr-only"><%= moment.cleared_count %></span><%= reel(count_reel_values, target: "countReel") %>
+              <%= t("goals.payoff_moment.of_total", total: moment.rungs.size) %>
+            </strong>
+            <%= t("goals.payoff_moment.debts_cleared", count: moment.rungs.size) %>
+          </p>
+          <ol class="flex flex-col gap-3 mt-4">
+            <% moment.rungs.each_with_index do |rung, index| %>
+              <li class="relative flex items-center gap-3" data-paid="<%= rung.paid? %>">
+                <% if index.positive? %>
+                  <span class="absolute left-3.25 bottom-7 w-0.5 h-3 origin-top <%= moment.rungs[index - 1].paid? ? "bg-success" : "bg-tertiary" %>"
+                        aria-hidden="true" <%= "data-goal-payoff-moment-target=connector" if moment.rungs[index - 1].goal.id == goal.id %>></span>
+                <% end %>
+                <span class="relative size-7 shrink-0 flex items-center justify-center rounded-full bg-container ring-2 ring-inset ring-[var(--budget-unused-fill)] text-xs font-semibold text-secondary tabular-nums">
+                  <%= rung.place %>
+                  <% if rung.paid? %>
+                    <span class="absolute inset-0 flex items-center justify-center rounded-full bg-success text-inverse"
+                          <%= "data-goal-payoff-moment-target=rungCheck" if rung.goal.id == goal.id %>>
+                      <%= helpers.icon("check", size: "sm", color: "current") %>
+                    </span>
+                  <% end %>
+                </span>
+                <div class="min-w-0">
+                  <p class="<%= class_names("font-medium truncate", "text-secondary line-through" => rung.paid?) %>"><%= rung.goal.name %></p>
+                  <p class="text-xs text-secondary tabular-nums"><%= rung_detail(rung) %></p>
+                </div>
+              </li>
+            <% end %>
+          </ol>
+        </section>
+
+        <% if unlock %>
+          <section class="p-4 lg:p-5 rounded-xl bg-container shadow-border-xs" id="goals-payoff-moment-unlock" data-goal-payoff-moment-target="unlock">
+            <div class="flex items-center gap-3">
+              <%= render Goals::AvatarComponent.new(goal: unlock.goal, size: "md") %>
+              <div class="min-w-0">
+                <p class="text-xs font-medium uppercase tracking-wide text-secondary"><%= t("goals.payoff_moment.up_next") %></p>
+                <p class="text-base font-medium truncate"><%= unlock.goal.name %></p>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mt-4 pt-4 border-t border-tertiary tabular-nums">
+              <div>
+                <small class="block text-xs text-secondary"><%= t("goals.payoff_moment.a_month") %></small>
+                <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-base lg:text-xl font-medium privacy-sensitive">
+                  <span class="sr-only"><%= money(unlock.payment) %></span><%= reel(payment_reel_values, target: "payReel") %>
+                  <%= render DS::Pill.new(label: t("goals.payoff_moment.planned"), tone: :gray, style: :soft, marker: false) %>
+                </p>
+                <% if unlock.rolled.positive? %>
+                  <p class="mt-1 text-xs text-secondary privacy-sensitive"><%= t("goals.payoff_moment.rolled_over", own: money(unlock.own), rolled: money(unlock.rolled)) %></p>
+                <% end %>
+              </div>
+              <div>
+                <small class="block text-xs text-secondary"><%= t("goals.payoff_moment.paid_off_in") %></small>
+                <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-base lg:text-xl font-medium">
+                  <% if show_was? %>
+                    <del class="basis-full text-sm text-subdued"><%= month(unlock.was) %></del>
+                  <% end %>
+                  <% if unlock.now %>
+                    <span class="inline-block" data-goal-payoff-moment-target="now"><%= month(unlock.now) %></span>
+                  <% else %>
+                    <span class="text-sm text-secondary"><%= t("goals.payoff_moment.rung_no_plan") %></span>
+                  <% end %>
+                </p>
+                <% if months_sooner %>
+                  <p class="mt-1 inline-flex" data-goal-payoff-moment-target="sooner">
+                    <%= render DS::Pill.new(label: t("goals.payoff_moment.months_sooner", count: months_sooner), tone: :green, style: :outline, marker: false) %>
+                  </p>
+                <% end %>
+              </div>
+            </div>
+          </section>
+        <% end %>
+
+        <section class="p-4 lg:p-5 rounded-xl button-bg-primary text-inverse flex items-center justify-between gap-4" id="goals-payoff-moment-countdown" data-goal-payoff-moment-target="countdown">
+          <div>
+            <p class="flex items-center gap-1 text-xs font-medium uppercase tracking-wide opacity-65">
+              <%= helpers.icon("flag", size: "xs", color: "current") %><%= t("goals.payoff_moment.debt_free") %>
+            </p>
+            <p class="mt-1 text-xl lg:text-2xl font-semibold tabular-nums">
+              <%= moment.debt_free_in ? month(moment.debt_free_in) : t("goals.index.no_debt_free") %>
+            </p>
+          </div>
+          <% if moment.debt_free_in %>
+            <p class="flex items-baseline gap-2 tabular-nums shrink-0">
+              <% if moment.months_to_debt_free.positive? %>
+                <strong class="inline-block text-5xl leading-none font-semibold" data-goal-payoff-moment-target="away"><%= moment.months_to_debt_free %></strong>
+                <span class="opacity-65"><%= t("goals.payoff_moment.months_away", count: moment.months_to_debt_free) %></span>
+              <% else %>
+                <strong class="inline-block text-xl font-semibold" data-goal-payoff-moment-target="away"><%= t("goals.payoff_moment.this_month") %></strong>
+              <% end %>
+            </p>
+          <% end %>
+        </section>
+
+        <%= render DS::Link.new(text: t("goals.payoff_moment.continue"), variant: "primary", size: :lg, href: helpers.goals_path,
+                                icon: "arrow-right", icon_position: :right, full_width: true,
+                                data: { action: "goal-payoff-moment#continue", goal_payoff_moment_target: "continue" }) %>
+      </div>
+    </div>
+  </div>
+<% end %>

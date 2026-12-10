@@ -94,6 +94,13 @@ class Goal::PayoffPlan
     end
   end
 
+  # `money` in `currency`; zero when no rate converts it.
+  def convert(money, currency)
+    converter.convert(money, to: currency)
+  rescue Money::ConversionError
+    Money.new(0, currency)
+  end
+
   private
     def first_month
       today.beginning_of_month
@@ -203,12 +210,6 @@ class Goal::PayoffPlan
 
     def dues
       @dues ||= RecurringTransaction::Dues.new(bills.values.flatten, from: today, through: last_day)
-    end
-
-    def convert(money, currency)
-      converter.convert(money, to: currency)
-    rescue Money::ConversionError
-      Money.new(0, currency)
     end
 
     def converter

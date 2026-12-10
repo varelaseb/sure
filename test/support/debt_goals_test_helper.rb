@@ -46,6 +46,24 @@ module DebtGoalsTestHelper
     )
   end
 
+  # A COP family's two loans in order, set 14 months ago, the first one's paid
+  # down to zero since: the payoff moment's case (goals spec
+  # #acceptance-paid-off).
+  def paid_off_first_of_two
+    debt_family.update!(currency: "COP")
+    first = create_loan(name: "Loan - Prestamo Juanca", owed: 40_000_000, currency: "COP", rate: 16.8)
+    second = create_loan(name: "Loan - Juanca", owed: 12_947_000, currency: "COP", rate: 12)
+    pay_monthly(first, 5_500_000)
+    pay_monthly(second, 900_000)
+    goals = [ first, second ].map do |loan|
+      create_debt_goal(loan, target: Date.current.advance(months: 6)).tap do |goal|
+        goal.update_columns(created_at: Date.current.advance(months: -14).to_time)
+      end
+    end
+    first.update!(balance: 0)
+    goals.each(&:reload)
+  end
+
   def ordered_names
     Goal::Order.new(debt_family.reload).goals.map(&:name)
   end
