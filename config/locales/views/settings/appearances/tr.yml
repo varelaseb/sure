@@ -5,10 +5,6 @@ tr:
       show:
         dashboard_subtitle: Panelin nasıl görüntüleneceğini özelleştirin
         dashboard_title: Panel
-        dashboard_two_column_description: Panel bileşenlerini büyük ekranlarda iki
-          sütun halinde görüntüleyin; her bileşenin başlığında genişlik ve yükseklik
-          kontrolleri bulunur. Kapalıyken bileşenler tek bir sütunda üst üste sıralanır.
-        dashboard_two_column_title: İki sütunlu düzen
         disable_modal_click_outside_description: Modalların dışına tıklandığında kapanmasını
           engeller. Kaydedilmemiş değişiklikleri yanlışlıkla kaybetmemek için kullanışlıdır.
         disable_modal_click_outside_title: Dışarı tıklandığında modalleri açık tut

@@ -38,13 +38,17 @@ end %>
     <%= link_to t("layouts.application.skip_to_main"), "#main",
         class: "sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-container focus:text-primary focus:shadow-border-xs" %>
 
-    <%# MOBILE - Top nav: the logo and the profile menu, no menu button %>
+    <%# MOBILE - Top nav: the logo, Insights, the privacy toggle and the profile menu, no menu button %>
     <nav class="lg:hidden flex justify-between items-center p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]" data-mobile-top-nav>
       <%= link_to home_path do %>
         <%= image_tag "logomark-color.svg", class: "w-9 h-9" %>
       <% end %>
 
-      <%= render "users/user_menu", user: Current.user, placement: "bottom-end", offset: 12, intro_mode: intro_mode %>
+      <div class="flex items-center gap-1">
+        <%= render "layouts/shared/insights_button" unless intro_mode %>
+        <%= render "layouts/shared/privacy_toggle" %>
+        <%= render "users/user_menu", user: Current.user, placement: "bottom-end", offset: 12, intro_mode: intro_mode %>
+      </div>
     </nav>
 
     <%# DESKTOP - Left navbar %>
@@ -142,16 +146,7 @@ end %>
           <div class="flex items-center gap-2">
             <%= render "layouts/shared/insights_button" %>
 
-            <button type="button"
-                    class="inline-flex items-center justify-center w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-lg text-secondary hover:text-primary hover:bg-container-inset-hover transition-colors focus-ring"
-                    data-action="click->privacy-mode#toggle"
-                    data-privacy-mode-target="toggle"
-                    title="<%= t("layouts.application.privacy_mode") %>"
-                    aria-label="<%= t("layouts.application.privacy_mode") %>"
-                    aria-pressed="false">
-              <%= icon("eye-off", size: "sm", data: { privacy_mode_target: "iconOff" }) %>
-              <%= icon("eye", size: "sm", class: "hidden", data: { privacy_mode_target: "iconOn" }) %>
-            </button>
+            <%= render "layouts/shared/privacy_toggle" %>
 
             <% if assistant_enabled %>
               <%= icon("panel-right", as_button: true, data: { action: "app-layout#toggleRightSidebar" }) %>

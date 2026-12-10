@@ -17,8 +17,6 @@ nl:
         transactions_subtitle: "Pas aan hoe transacties worden weergegeven"
         dashboard_title: "Dashboard"
         dashboard_subtitle: "Pas aan hoe het dashboard wordt weergegeven"
-        dashboard_two_column_title: "Indeling met twee kolommen"
-        dashboard_two_column_description: "Toon dashboardwidgets in twee kolommen op grote schermen, met instellingen voor breedte en hoogte in de kop van elke widget. Indien uitgeschakeld worden widgets in één kolom onder elkaar getoond."
         dashboard_account_groups_title: "Standaard uitgeklapt"
         dashboard_account_groups_description: "Deze accountsecties zijn standaard uitgeklapt op het dashboard en in de accountzijbalk. U kunt ze op elk moment handmatig inklappen."
         split_grouped_title: "Gesplitste transacties groeperen"

@@ -17,8 +17,6 @@ zh-CN:
         transactions_subtitle: 自定义交易的显示方式
         dashboard_title: 仪表盘
         dashboard_subtitle: 自定义仪表盘的显示方式
-        dashboard_two_column_title: 双栏布局
-        dashboard_two_column_description: 在大屏幕上以双列显示仪表盘组件，并在每个组件的标题中提供单独的宽度和高度控制。关闭后，组件将以单列堆叠显示。
         dashboard_account_groups_title: 默认展开
         dashboard_account_groups_description: 这些账户分组将在仪表盘和账户侧边栏中默认展开。您仍可随时手动折叠它们。
         split_grouped_title: 将拆分交易分组显示

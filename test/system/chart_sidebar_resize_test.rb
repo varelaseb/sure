@@ -24,7 +24,7 @@ class ChartSidebarResizeTest < ApplicationSystemTestCase
     page.execute_script(<<~JS)
       // The charts that redraw through SettledResize.
       window.__charts = Array.from(document.querySelectorAll("#main [data-controller]"))
-        .filter((el) => el.dataset.controller.split(" ").some((name) => ["time-series-chart", "bar-chart"].includes(name)));
+        .filter((el) => el.dataset.controller.split(" ").includes("time-series-chart"));
       window.__draws = window.__charts.map(() => 0);
       window.__widths = window.__charts.map((chart) => chart.querySelector("svg")?.parentElement.clientWidth);
       new MutationObserver((mutations) => mutations.forEach((m) => m.addedNodes.forEach((node) => {

@@ -53,7 +53,4 @@ pin "@floating-ui/utils", to: "@floating-ui--utils.js" # @0.2.12
 pin "@floating-ui/utils/dom", to: "@floating-ui--utils--dom.js" # @0.2.12
 pin "d3-array-src", to: "d3-array.js"
 pin "d3-shape-src", to: "d3-shape.js"
-
-
-
 pin "utils/dialog_click_outside", to: "utils/dialog_click_outside.mjs"

@@ -2,7 +2,7 @@ require "application_system_test_case"
 
 # Home's cards on a desktop and on a phone (docs/specs/home.spec.html#desktop-layout).
 class HomeCardsTest < ApplicationSystemTestCase
-  CARDS = %w[pace-card home-review home-goal].freeze
+  CARDS = %w[pace-card home-review home-goal home-income].freeze
 
   setup do
     @user = users(:family_admin)
@@ -11,6 +11,12 @@ class HomeCardsTest < ApplicationSystemTestCase
     family.budgets.find_or_create_by!(start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month) do |budget|
       budget.assign_attributes(budgeted_spending: 3_100, expected_income: 5_000, currency: "USD")
     end
+    payday = Date.current + 7
+    family.recurring_transactions.create!(
+      name: "Payroll", account: accounts(:depository), amount: -2_430, currency: "USD", bill_type: "income",
+      expected_day_of_month: payday.day, anchor_date: payday, last_occurrence_date: payday, next_expected_date: payday,
+      status: "active", manual: true
+    )
     sign_in @user
   end
 
@@ -31,6 +37,10 @@ class HomeCardsTest < ApplicationSystemTestCase
     assert_in_delta pace["top"], review["top"], 1, "the pace card does not lead"
     assert_in_delta review["left"], goal["left"], 1
     assert_operator review["bottom"], :<=, goal["top"]
+
+    income = box("home-income")
+    assert_in_delta pace["left"], income["left"], 1, "the next income is not in the pace card's column"
+    assert_operator pace["bottom"], :<=, income["top"], "the next income is not under the pace card"
   end
 
   test "on a phone Home shows its cards in one column, the pace card first" do

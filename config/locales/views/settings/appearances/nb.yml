@@ -17,8 +17,6 @@ nb:
         transactions_subtitle: "Tilpass hvordan transaksjoner vises"
         dashboard_title: "Oversikt"
         dashboard_subtitle: "Tilpass hvordan oversikten vises"
-        dashboard_two_column_title: "Oppsett med to kolonner"
-        dashboard_two_column_description: "Vis moduler på oversikten i to kolonner på store skjermer, med bredde- og høydekontroller i toppfeltet til hver modul. Når dette er av, stables modulene i én kolonne."
         dashboard_account_groups_title: "Vis utvidet som standard"
         dashboard_account_groups_description: "Disse kontoseksjonene vises utvidet på oversikten og i kontosidefeltet. Du kan fortsatt skjule dem manuelt når som helst."
         split_grouped_title: "Grupper oppdelte transaksjoner"

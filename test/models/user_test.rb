@@ -839,160 +839,21 @@ class UserTest < ActiveSupport::TestCase
     assert_not user.show_ai_sidebar?
   end
 
-  test "update_dashboard_preferences handles concurrent updates atomically" do
+  test "update_section_preferences keeps every collapse made at once" do
     @user.update!(preferences: {})
+    sections = %w[net_worth trends_insights transactions_breakdown investment_performance]
 
-    # Simulate concurrent updates from multiple requests
-    # Each thread collapses a different section simultaneously
-    threads = []
-    sections = %w[net_worth_chart outflows_donut cashflow_sankey balance_sheet]
-
-    sections.each_with_index do |section, index|
-      threads << Thread.new do
-        # Small staggered delays to increase chance of race conditions
+    sections.each_with_index.map do |section, index|
+      Thread.new do
         sleep(index * 0.01)
-
-        # Each thread loads its own instance and updates
-        user = User.find(@user.id)
-        user.update_dashboard_preferences({
-          "collapsed_sections" => { section => true }
-        })
+        User.find(@user.id).update_section_preferences("reports", collapsed: { section => true })
       end
-    end
+    end.each(&:join)
 
-    # Wait for all threads to complete
-    threads.each(&:join)
-
-    # Verify all updates persisted (no data loss from race conditions)
     @user.reload
     sections.each do |section|
-      assert @user.dashboard_section_collapsed?(section),
-        "Expected #{section} to be collapsed, but it was not. " \
-        "Preferences: #{@user.preferences.inspect}"
+      assert @user.section_collapsed?("reports", section), "#{section} lost: #{@user.preferences.inspect}"
     end
-
-    # Verify all sections are in the preferences hash
-    assert_equal sections.sort,
-      @user.preferences.dig("collapsed_sections")&.keys&.sort,
-      "Expected all sections to be in preferences"
-  end
-
-  test "update_dashboard_preferences merges nested hashes correctly" do
-    @user.update!(preferences: {})
-
-    # First update: collapse net_worth
-    @user.update_dashboard_preferences({
-      "collapsed_sections" => { "net_worth_chart" => true }
-    })
-    @user.reload
-
-    assert @user.dashboard_section_collapsed?("net_worth_chart")
-    assert_not @user.dashboard_section_collapsed?("outflows_donut")
-
-    # Second update: collapse outflows (should preserve net_worth)
-    @user.update_dashboard_preferences({
-      "collapsed_sections" => { "outflows_donut" => true }
-    })
-    @user.reload
-
-    assert @user.dashboard_section_collapsed?("net_worth_chart"),
-      "First collapsed section should still be collapsed"
-    assert @user.dashboard_section_collapsed?("outflows_donut"),
-      "Second collapsed section should be collapsed"
-  end
-
-  test "update_dashboard_preferences handles section_order updates" do
-    @user.update!(preferences: {})
-
-    # Set initial order
-    new_order = %w[outflows_donut net_worth_chart cashflow_sankey balance_sheet]
-    @user.update_dashboard_preferences({ "section_order" => new_order })
-    @user.reload
-
-    assert_equal new_order, @user.dashboard_section_order
-  end
-
-  test "update_dashboard_section_hidden hides and re-adds a section without touching other preferences" do
-    @user.update!(preferences: { "section_order" => %w[balance_sheet net_worth_chart] })
-    assert_equal [], @user.dashboard_hidden_sections
-
-    @user.update_dashboard_section_hidden("net_worth_chart", true)
-    @user.update_dashboard_section_hidden("net_worth_chart", true)
-    @user.update_dashboard_section_hidden("balance_sheet", true)
-    assert_equal %w[net_worth_chart balance_sheet], @user.reload.dashboard_hidden_sections
-
-    @user.update_dashboard_section_hidden("net_worth_chart", false)
-    assert_equal %w[balance_sheet], @user.reload.dashboard_hidden_sections
-    assert_equal %w[balance_sheet net_worth_chart], @user.dashboard_section_order
-  end
-
-  test "update_dashboard_preferences keeps a hidden section's place when the rest are reordered" do
-    @user.update!(preferences: {
-      "section_order" => %w[cashflow_sankey net_worth_chart balance_sheet outflows_donut],
-      "hidden_sections" => %w[net_worth_chart]
-    })
-
-    @user.update_dashboard_preferences({ "section_order" => %w[outflows_donut cashflow_sankey balance_sheet] })
-
-    assert_equal %w[outflows_donut cashflow_sankey net_worth_chart balance_sheet], @user.reload.dashboard_section_order
-  end
-
-  test "dashboard_section_height returns stored preset or nil" do
-    @user.update!(preferences: {})
-    assert_nil @user.dashboard_section_height("net_worth_chart")
-
-    @user.update_dashboard_preferences({
-      "dashboard_section_layout" => { "net_worth_chart" => { "height" => "tall" } }
-    })
-    @user.reload
-
-    assert_equal "tall", @user.dashboard_section_height("net_worth_chart")
-    assert_nil @user.dashboard_section_height("balance_sheet")
-  end
-
-  test "dashboard_section_width returns stored col_span or nil" do
-    @user.update!(preferences: {})
-    assert_nil @user.dashboard_section_width("cashflow_sankey")
-
-    @user.update_dashboard_preferences({
-      "dashboard_section_layout" => { "cashflow_sankey" => { "col_span" => "single" } }
-    })
-
-    assert_equal "single", @user.reload.dashboard_section_width("cashflow_sankey")
-  end
-
-  test "dashboard_section_layout merges width and height without clobbering" do
-    @user.update!(preferences: {})
-
-    @user.update_dashboard_preferences({
-      "dashboard_section_layout" => { "net_worth_chart" => { "height" => "tall" } }
-    })
-    @user.update_dashboard_preferences({
-      "dashboard_section_layout" => { "net_worth_chart" => { "col_span" => "full" } }
-    })
-    @user.reload
-
-    assert_equal "tall", @user.dashboard_section_height("net_worth_chart")
-    assert_equal "full", @user.dashboard_section_width("net_worth_chart")
-  end
-
-  test "handles empty preferences gracefully for dashboard methods" do
-    @user.update!(preferences: {})
-
-    # dashboard_section_collapsed? should return false when key is missing
-    assert_not @user.dashboard_section_collapsed?("net_worth_chart"),
-      "Should return false when collapsed_sections key is missing"
-
-    # dashboard_section_order should return default order when key is missing
-    assert_equal %w[insights_feed cashflow_sankey outflows_donut net_worth_chart balance_sheet],
-      @user.dashboard_section_order,
-      "Should return default order when section_order key is missing"
-
-    # update_dashboard_preferences should work with empty preferences
-    @user.update_dashboard_preferences({ "section_order" => %w[balance_sheet] })
-    @user.reload
-
-    assert_equal %w[balance_sheet], @user.preferences["section_order"]
   end
 
   test "handles empty preferences gracefully for reports methods" do
@@ -1138,19 +999,6 @@ class UserTest < ActiveSupport::TestCase
     @user.update_section_preferences("reports", collapsed: { "net_worth" => true })
 
     assert_equal({ "net_worth" => true }, @user.reload.preferences["reports_collapsed_sections"])
-  end
-
-  test "handles missing nested keys in preferences for collapsed sections" do
-    @user.update!(preferences: { "section_order" => %w[cashflow] })
-
-    # Should return false when collapsed_sections key is missing entirely
-    assert_not @user.dashboard_section_collapsed?("net_worth_chart"),
-      "Should return false when collapsed_sections key is missing"
-
-    # Should return false when section_key is missing from collapsed_sections
-    @user.update!(preferences: { "collapsed_sections" => {} })
-    assert_not @user.dashboard_section_collapsed?("net_worth_chart"),
-      "Should return false when section key is missing from collapsed_sections"
   end
 
   # Default account for transactions

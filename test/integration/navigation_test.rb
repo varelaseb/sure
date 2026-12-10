@@ -23,11 +23,25 @@ class NavigationTest < ActionDispatch::IntegrationTest
   test "the phone top bar has no menu button, and the profile menu keeps Settings and Log out" do
     get root_path
 
-    assert_select "#{PHONE_TOP} button[data-action~='app-layout#openMobileSidebar']", count: 0
-    assert_select "#{PHONE_TOP} [data-action~='app-layout#toggleLeftSidebar']", count: 0
+    assert_select "#{PHONE_TOP} button[data-action*='openMobileSidebar']", count: 0
+    assert_select "#{PHONE_TOP} [data-action*='toggleLeftSidebar']", count: 0
     assert_select PHONE_TOP do
       assert_select "a, button", text: I18n.t("users.user_menu.settings")
       assert_select "a, button", text: I18n.t("users.user_menu.log_out")
+    end
+  end
+
+  test "the phone top bar offers Insights, then the privacy toggle, then the profile menu" do
+    get root_path
+
+    assert_select PHONE_TOP do |nav|
+      html = nav.first.to_html
+      insights = html.index(%(href="#{insights_path}"))
+      privacy = html.index(%(data-privacy-mode-target="toggle"))
+      profile = html.index(I18n.t("users.user_menu.aria_label", default: "Open account menu"))
+      assert [ insights, privacy, profile ].all?, "missing from the top bar: #{[ insights, privacy, profile ].inspect}"
+      assert_equal [ insights, privacy, profile ].sort, [ insights, privacy, profile ]
+      assert_select "button[data-privacy-mode-target=toggle][aria-label=?]", I18n.t("layouts.application.privacy_mode"), count: 1
     end
   end
 

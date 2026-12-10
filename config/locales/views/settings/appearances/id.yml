@@ -17,8 +17,6 @@ id:
         transactions_subtitle: "Sesuaikan cara transaksi ditampilkan"
         dashboard_title: "Dashboard"
         dashboard_subtitle: "Sesuaikan cara dashboard ditampilkan"
-        dashboard_two_column_title: "Tata letak dua kolom"
-        dashboard_two_column_description: "Tampilkan widget dashboard dalam dua kolom pada layar besar, dengan kontrol lebar dan tinggi per widget di bagian header widget. Jika nonaktif, widget disusun dalam satu kolom."
         dashboard_account_groups_title: "Mulai dalam keadaan terbuka secara default"
         dashboard_account_groups_description: "Bagian rekening ini akan mulai terbuka secara default di dashboard dan di bilah sisi rekening. Anda tetap dapat menciutkannya secara manual kapan saja."
         split_grouped_title: "Kelompokkan transaksi yang dibagi"

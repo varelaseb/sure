@@ -1,23 +1,34 @@
-<% body = capture do %>
-  <%= leading %>
-  <span class="flex-1 min-w-0">
-    <span class="block text-sm font-medium text-secondary"><%= label %></span>
-    <span class="block mt-1 text-base font-medium text-primary truncate"><%= title %></span>
-    <% if meta? %>
-      <span class="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-secondary"><%= meta %></span>
-    <% end %>
-  </span>
-  <%= trailing? ? trailing : helpers.icon("chevron-right", size: "sm") %>
+<% heading = capture do %>
+  <span class="block text-sm font-medium text-secondary"><%= label %></span>
+  <span class="block mt-1 text-base font-medium text-primary truncate"><%= title %></span>
 <% end %>
 
-<%= render DS::Card.new(flush: true, **opts) do %>
-  <% if post? %>
-    <%= button_to href, params: params, class: link_classes, form_class: "contents", data: link_data do %>
-      <%= body %>
-    <% end %>
-  <% else %>
-    <%= link_to href, class: link_classes, data: link_data do %>
-      <%= body %>
+<% if action? %>
+  <%= render DS::Card.new(flush: true, **opts.merge(class: class_names("gap-3 p-4 lg:p-5", opts[:class]))) do %>
+    <span class="min-w-0"><%= heading %></span>
+    <%= action %>
+  <% end %>
+<% else %>
+  <% body = capture do %>
+    <%= leading %>
+    <span class="flex-1 min-w-0">
+      <%= heading %>
+      <% if meta? %>
+        <span class="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-secondary"><%= meta %></span>
+      <% end %>
+    </span>
+    <%= trailing? ? trailing : helpers.icon("chevron-right", size: "sm") %>
+  <% end %>
+
+  <%= render DS::Card.new(flush: true, **opts) do %>
+    <% if post? %>
+      <%= button_to href, params: params, class: link_classes, form_class: "contents", data: link_data do %>
+        <%= body %>
+      <% end %>
+    <% else %>
+      <%= link_to href, class: link_classes, data: link_data do %>
+        <%= body %>
+      <% end %>
     <% end %>
   <% end %>
 <% end %>

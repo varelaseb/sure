@@ -20,9 +20,10 @@
 <%= render "shared/exchange_rate_notes", family: Current.family, classes: "mb-4" %>
 
 <%# One column on a phone; two on a desktop, the pace card down the first
+    beside To review and the top goal, the next income under it
     (docs/specs/home.spec.html#desktop-layout). %>
 <div class="flex flex-col gap-3 pb-6 xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 xl:[grid-auto-flow:row_dense] lg:pb-12" data-testid="home-cards">
-  <div class="xl:row-span-3 *:mb-0">
+  <div class="xl:row-span-2 *:mb-0">
     <%= render UI::PaceCard.new(budget: @pace_budget, cash_short_on: @cash_short_on) %>
   </div>
 
@@ -37,7 +38,7 @@
     ) do |card| %>
       <% card.with_meta { t("pages.dashboard.review.meta") } %>
       <% card.with_trailing do %>
-        <span class="flex w-8 h-8 shrink-0 items-center justify-center rounded-lg bg-container-inset"><%= icon "icon-assistant", custom: true %></span>
+        <%= render DS::FilledIcon.new(variant: :container, icon: "icon-assistant", icon_custom: true, hex_color: "var(--color-violet-500)") %>
       <% end %>
     <% end %>
   <% end %>
@@ -51,7 +52,7 @@
         data: { testid: "home-goal" }
       ) do |card| %>
         <% card.with_leading do %>
-          <%= render DS::ProgressRing.new(percent: @top_goal.progress_percent, size: 44, stroke_width: 4, tone: Goals::CardComponent.ring_tone(@top_goal), show_percent: false) %>
+          <%= render DS::ProgressRing.new(percent: @top_goal.progress_percent, size: 44, stroke_width: 4, tone: Goals::CardComponent.ring_tone(@top_goal)) %>
         <% end %>
         <% card.with_meta do %>
           <span class="privacy-sensitive"><%= t("pages.dashboard.goal.progress", percent: @top_goal.progress_percent) %></span>
@@ -59,12 +60,14 @@
         <% end %>
       <% end %>
     <% else %>
-      <%= render DS::Card.new(class: "gap-3 p-4 lg:p-5", flush: true, data: { testid: "home-no-goal" }) do %>
-        <div>
-          <p class="text-sm font-medium text-secondary"><%= t("pages.dashboard.goal.label") %></p>
-          <p class="mt-1 text-base font-medium text-primary"><%= t("pages.dashboard.goal.none") %></p>
-        </div>
-        <%= render DS::Link.new(text: t("pages.dashboard.goal.set"), icon: "plus", variant: "primary", href: new_goal_path, frame: :modal, class: "justify-center min-h-11 lg:min-h-0 lg:self-start") %>
+      <%= render UI::HomeCard.new(
+        label: t("pages.dashboard.goal.label"),
+        title: t("pages.dashboard.goal.none"),
+        data: { testid: "home-no-goal" }
+      ) do |card| %>
+        <% card.with_action do %>
+          <%= render DS::Link.new(text: t("pages.dashboard.goal.set"), icon: "plus", variant: "primary", href: new_goal_path, frame: :modal, class: "justify-center min-h-11 lg:min-h-0 lg:self-start") %>
+        <% end %>
       <% end %>
     <% end %>
   <% end %>
@@ -75,6 +78,7 @@
       title: @next_income.recurring_transaction.display_name,
       href: bill_path(@next_income.recurring_transaction),
       link_data: { turbo_frame: "drawer", turbo_prefetch: false },
+      class: "xl:col-start-1",
       data: { testid: "home-income" }
     ) do |card| %>
       <% card.with_meta do %>
