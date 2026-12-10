@@ -3,7 +3,7 @@
 class Api::V1::AccountStatementsController < Api::V1::BaseController
   include Pagy::Backend
 
-  before_action :ensure_read_scope, only: [ :index, :show ]
+  before_action :ensure_read_scope, only: [ :index, :show, :to_upload ]
   before_action :ensure_write_scope, only: [ :create ]
   before_action :ensure_statement_manager
   before_action :set_statement, only: [ :show ]
@@ -21,6 +21,12 @@ class Api::V1::AccountStatementsController < Api::V1::BaseController
 
   def show
     render :show
+  end
+
+  def to_upload
+    @rows = AccountStatement::ToUpload.new(family, accounts: current_resource_owner.accessible_accounts).rows
+
+    render :to_upload
   end
 
   def create

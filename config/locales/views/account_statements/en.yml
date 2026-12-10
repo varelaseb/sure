@@ -6,6 +6,7 @@ en:
       coverage_description: Historical months backed by uploaded statements and balance checks.
       coverage_range: "%{start} - %{end}"
       empty: No statements linked to this account yet.
+      monthly_statement: Monthly statement
       open_inbox: Inbox
       statements_title: Statements
       year_label: Coverage year
@@ -50,6 +51,13 @@ en:
       unmatched_title: Unmatched inbox
       upload_description: Upload statements to the inbox, or choose an account to link immediately.
       upload_title: Upload statements
+    monthly:
+      no_accounts: No account takes a monthly statement yet. Turn on Monthly statement in an account's Statements tab.
+      save: Save
+      statement_day_label: Statement day
+      statement_day_set: Monthly statements are ready on the %{day} of each month.
+      statement_day_unset: Set the day each month by which your banks publish last month's statements.
+      title: Monthly statements
     link:
       no_account: Choose an account before linking this statement.
       success: Linked statement to %{account}.
@@ -95,6 +103,10 @@ en:
       unlink: Unlink
       unmatched_account: Unmatched inbox
       unknown_value: Unknown
+    statement_days:
+      update:
+        invalid: Choose a day from 1 to 31.
+        success: Statement day saved.
     status:
       linked: Linked
       rejected: Rejected

@@ -6,7 +6,9 @@ passes on sure-dev. Behavior and acceptance:
 [box deploy spec](../specs/box-deploy.spec.html). It extends the
 [Docker self-hosting path](docker.md): `compose.box.yml` is layered over
 `compose.example.yml`, and each image is built on sure-app from the
-repository's own `Dockerfile`. No GitHub Actions takes part.
+repository's own `Dockerfile`. No GitHub Actions takes part. The
+[box statement check](box-statements.md) runs beside it, from the same
+tooling clone.
 
 ## Where to look
 
@@ -116,4 +118,7 @@ sudo systemctl enable --now sure-box-deploy.timer
 ```
 
 The first run clones the tooling; before `main` carries `compose.box.yml`,
-check that clone out at a commit that does.
+check that clone out at a commit that does. Each run then installs the
+[box statement check](box-statements.md#installing)'s units from that clone,
+so they need no step here; the watcher runs as `admin`, which installs them by
+`sudo -n`.

@@ -1,0 +1,36 @@
+<%# locals: (statement_day:, any_monthly_account:) %>
+
+<section class="rounded-xl bg-container-inset space-y-1 p-1" data-testid="monthly-statements">
+  <p class="px-4 py-2 text-xs font-medium text-secondary uppercase"><%= t(".title") %></p>
+
+  <div class="bg-container rounded-lg shadow-border-xs divide-y divide-subdued">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+      <%= styled_form_with url: account_statements_statement_day_path,
+                           scope: :statement_day,
+                           method: :patch do |form| %>
+        <div class="flex items-center gap-2" data-testid="statement-day">
+          <div class="w-28">
+            <%= form.number_field :day,
+                                  value: statement_day,
+                                  min: Family::STATEMENT_DAYS.min,
+                                  max: Family::STATEMENT_DAYS.max,
+                                  inputmode: "numeric",
+                                  label: t(".statement_day_label") %>
+          </div>
+          <%= render DS::Button.new(text: t(".save"), variant: :secondary, type: :submit) %>
+        </div>
+      <% end %>
+      <p class="text-sm text-secondary" data-testid="statement-day-summary">
+        <% if statement_day %>
+          <%= t(".statement_day_set", day: statement_day.ordinalize) %>
+        <% else %>
+          <%= t(".statement_day_unset") %>
+        <% end %>
+      </p>
+    </div>
+
+    <% unless any_monthly_account %>
+      <p class="px-4 py-3 text-sm text-secondary" data-testid="monthly-statements-none"><%= t(".no_accounts") %></p>
+    <% end %>
+  </div>
+</section>

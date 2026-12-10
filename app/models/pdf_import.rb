@@ -188,8 +188,8 @@ class PdfImport < Import
 
       # Rows were already filtered against existing records when they were
       # generated, but a provider sync can land in between, so check again here
-      # the way TransactionImport#import! does.
-      adapter = Account::ProviderImportAdapter.new(account)
+      # the way TransactionImport#import! does. A row in another currency's part
+      # goes to that part's account.
       # Entries this statement already consumed during row generation are spoken
       # for. Without excluding them, a statement carrying two same-amount
       # transactions where the account held only one would re-match the surviving
@@ -199,9 +199,12 @@ class PdfImport < Import
       claimed = reconciled_entries.pluck(:id)
       reconciled_now = []
       reconciled_at = Time.current
+      parts = currency_parts_by_currency
+      adapters = Hash.new { |cache, target| cache[target] = Account::ProviderImportAdapter.new(target) }
 
       new_transactions = rows.filter_map do |row|
-        if (existing = already_recorded_entry(adapter, row, claimed))
+        target = row_account(row, parts)
+        if (existing = already_recorded_entry(adapters[target], row, claimed))
           claimed << existing.id
           reconciled_now << existing
           next
@@ -210,7 +213,7 @@ class PdfImport < Import
         Transaction.new(
           category: mappings.categories.mappable_for(row.category),
           entry: Entry.new(
-            account: account,
+            account: target,
             date: row.date_iso,
             amount: row.signed_amount,
             name: row.name,
@@ -222,7 +225,7 @@ class PdfImport < Import
             # Set by id rather than association so activerecord-import writes the
             # column directly on the recursive insert.
             reconciled_at: reconciled_at,
-            reconciled_by_statement_id: account_statement&.id,
+            reconciled_by_statement_id: parts[row.currency]&.id || account_statement&.id,
             reconciled_by_import_id: id
           )
         )
@@ -246,6 +249,7 @@ class PdfImport < Import
       return false unless reassignable?
 
       previous_account_id = account_id
+      previous_account_ids = reading_account_ids
       update!(account: account)
 
       if (statement = account_statement)
@@ -257,7 +261,7 @@ class PdfImport < Import
 
       # Matching is per-account, so anything reconciled against the old account
       # is no longer evidence-backed, and the rows have to be judged again.
-      release_reconciliations!(previous_account_id)
+      release_reconciliations!(previous_account_ids)
       if has_extracted_transactions?
         generate_rows_from_extracted_data
         sync_mappings
@@ -411,7 +415,7 @@ class PdfImport < Import
     with_lock do
       return false if reread_token.present? && !(importing? && self.reread_token == reread_token)
 
-      release_reconciliations!(account_id)
+      release_reconciliations!(reading_account_ids)
       rows.delete_all
       self.class.reset_counters(id, :rows)
       update!(ai_summary: nil, document_type: nil, extracted_data: nil, extraction_checks: nil, read_with: nil, read_model: nil,
@@ -447,6 +451,7 @@ class PdfImport < Import
       # ProcessPdfJob already generated) clears a stale empty collection, deletes
       # nothing, and collides on (import_id, source_row_number).
       rows.reload.destroy_all
+      parts = sync_currency_parts!
 
       unless has_extracted_transactions?
         update_column(:rows_count, 0)
@@ -463,7 +468,7 @@ class PdfImport < Import
           name: txn["name"].to_s,
           category: txn["category"].to_s,
           notes: txn["notes"].to_s,
-          currency: currency
+          currency: extracted_currency(txn).presence_in(parts.keys) || currency
         )
       end
 
@@ -497,8 +502,14 @@ class PdfImport < Import
   def reconciled_entries
     return Entry.none if account_statement.blank?
 
-    Entry.reconciled_by_statement(account_statement)
+    Entry.reconciled_by_statement(statement_ids)
   end
+
+  # The accounts this reading's rows go to: the import's, and each other currency part's.
+  def reading_account_ids = [ account_id, *currency_parts_by_currency.values.map(&:account_id) ].compact.uniq
+
+  # A statement in more than one currency also publishes into each other currency part's account.
+  def preexisting_target_account_ids = currency_parts_by_currency.values.map(&:account_id)
 
   def extraction_dependencies = Array(extracted_data&.dig(RECONCILED_IDS_KEY)).map(&:to_s)
 
@@ -630,13 +641,98 @@ class PdfImport < Import
     # A shared entry can be owned by only one import at a time. Another reading on the same
     # statement and account that recorded the same entry as its dependency still needs the mark,
     # so clearing this reading reassigns ownership to it rather than dropping the evidence.
-    def surviving_owners_for(entry_ids, account_scope_id)
+    def surviving_owners_for(entry_ids, account_scope_ids)
       return {} if entry_ids.empty?
 
       wanted = entry_ids.map(&:to_s)
-      self.class.where(account_id: account_scope_id, account_statement_id:).where.not(id:).find_each.each_with_object({}) do |other, owners|
+      self.class.where(account_id: account_scope_ids, account_statement_id:).where.not(id:).find_each.each_with_object({}) do |other, owners|
         (other.extraction_dependencies & wanted).each { owners[_1] ||= other.id }
       end
+    end
+
+    # The statement and its other currencies' parts.
+    def statement_ids = [ account_statement_id, *currency_parts_by_currency.values.map(&:id) ].compact
+
+    # A row in another currency's part goes to that part's account.
+    def row_account(row, parts) = parts[row.currency]&.account || account
+
+    # Each other currency's part of the statement, by currency, with its account.
+    def currency_parts_by_currency
+      return {} if account_statement.blank?
+
+      account_statement.currency_parts.where.not(account_id: nil).includes(:account).index_by(&:currency)
+    end
+
+    # The currency of the statement part an extracted row is in, for a statement in more than one.
+    def extracted_currency(txn)
+      return if extracted_data.to_h["other_currencies"].blank?
+
+      (txn["currency"].presence || extracted_data["currency"]).to_s.upcase.presence
+    end
+
+    # Each currency's balances, for a statement in more than one currency; empty for one in one.
+    def extracted_currency_balances(data)
+      others = Array(data.to_h["other_currencies"]).select { _1["currency"].present? }
+      return {} if others.empty?
+
+      [ data, *others ].each_with_object({}) do |part, balances|
+        currency = part["currency"].to_s.upcase
+        balances[currency] ||= { opening_balance: part["opening_balance"], closing_balance: part["closing_balance"] } if currency.present?
+      end
+    end
+
+    # A statement in more than one currency fills each currency's account from its part. When the
+    # import's account is in one of its currencies, each other currency gets a part statement on
+    # that account's sibling in that currency, so that month is in for it too. A currency with no
+    # one sibling stays with the import's account, as every row does in a statement in one
+    # currency. Returns the parts by currency.
+    def sync_currency_parts!
+      return {} if account_statement.blank? || account_statement.source_statement_id.present?
+
+      balances = extracted_currency_balances(extracted_data)
+      wanted = account.present? && balances.key?(account.currency) ? balances.except(account.currency) : {}
+      parts = wanted.filter_map do |currency, part_balances|
+        sibling = currency_sibling(currency)
+        sibling && account_statement.file_currency_part!(account: sibling, currency:, **part_balances)
+      end
+      account_statement.currency_parts.where.not(id: parts.map(&:id)).destroy_all
+      parts.index_by(&:currency)
+    end
+
+    # The import account's other side in `currency`, as a card's dollar account beside its peso
+    # account: the pair is the family's accounts of the import account's kind at the statement's
+    # bank that fit its last four digits, and must be exactly the import account in its currency
+    # and one account in `currency`. Anything ambiguous on either side gives no sibling.
+    def currency_sibling(currency)
+      bank = (account_statement.institution_name_hint.presence || extracted_data["bank_name"]).to_s.downcase.squish
+      return if bank.blank?
+
+      last4 = extracted_data["account_number"].to_s.gsub(/\D/, "").last(4)
+      last4 = nil unless last4.length == 4
+      pinned = last4.present? && shown_last4s(account).include?(last4)
+
+      pair = family.accounts.visible.where(accountable_type: account.accountable_type, currency: [ account.currency, currency ])
+                   .select { at_bank?(_1, bank) && fits_last4?(_1, last4, pinned:) }
+      own, other = pair.partition { _1.currency == account.currency }
+      other.sole if own == [ account ] && other.one?
+    end
+
+    def at_bank?(candidate, bank)
+      [ candidate.name, candidate.institution_name ].compact.join(" ").downcase.include?(bank)
+    end
+
+    # A name's four-digit groups, read as the card's last four digits.
+    def shown_last4s(candidate)
+      candidate.name.to_s.scan(/(?<!\d)\d{4}(?!\d)/)
+    end
+
+    # An account fits the statement's last four when its name shows them, or shows no four digits
+    # while the import account's name does not show them either (`pinned`).
+    def fits_last4?(candidate, last4, pinned:)
+      return true if last4.nil?
+
+      shown = shown_last4s(candidate)
+      shown.include?(last4) || (shown.empty? && !pinned)
     end
 
     # A statement's posting date routinely differs by a day or two from the date
@@ -651,13 +747,14 @@ class PdfImport < Import
     def partition_already_recorded(candidates)
       return [ candidates, [] ] if account.blank?
 
-      adapter = Account::ProviderImportAdapter.new(account)
+      parts = currency_parts_by_currency
+      adapters = Hash.new { |cache, target| cache[target] = Account::ProviderImportAdapter.new(target) }
       claimed = []
       unmatched = []
       matched = []
 
       candidates.each do |row|
-        if (existing = already_recorded_entry(adapter, row, claimed))
+        if (existing = already_recorded_entry(adapters[row_account(row, parts)], row, claimed))
           claimed << existing.id
           matched << existing
         else
@@ -706,12 +803,16 @@ class PdfImport < Import
       return if entries.blank?
 
       ids = entries.map { _1.id.to_s }
-      Entry.where(id: ids).update_all(
-        reconciled_at: at,
-        reconciled_by_statement_id: account_statement&.id,
-        reconciled_by_import_id: id,
-        updated_at: at
-      )
+      # An entry in a currency part's account is that part's evidence.
+      part_ids = currency_parts_by_currency.values.to_h { [ _1.account_id, _1.id ] }
+      entries.group_by { part_ids[_1.account_id] || account_statement&.id }.each do |statement_id, statement_entries|
+        Entry.where(id: statement_entries.map(&:id)).update_all(
+          reconciled_at: at,
+          reconciled_by_statement_id: statement_id,
+          reconciled_by_import_id: id,
+          updated_at: at
+        )
+      end
       data = extracted_data.to_h
       recorded = Array(data[RECONCILED_IDS_KEY])
       data[RECONCILED_IDS_KEY] = (recorded + ids).uniq
@@ -737,20 +838,21 @@ class PdfImport < Import
     # before owner ids existed. A mark another import owns is never this import's to release, and
     # every write re-checks the owner, so a mark another import took meanwhile is left alone. A NULL
     # statement id matches nothing.
-    def release_reconciliations!(account_scope_id)
-      return if account_scope_id.blank?
+    def release_reconciliations!(account_scope_ids)
+      account_scope_ids = Array(account_scope_ids).compact
+      return if account_scope_ids.empty?
 
       now = Time.current
-      owned = Entry.where(account_id: account_scope_id, reconciled_by_import_id: id)
-      survivors = surviving_owners_for(owned.pluck(:id), account_scope_id)
+      owned = Entry.where(account_id: account_scope_ids, reconciled_by_import_id: id)
+      survivors = surviving_owners_for(owned.pluck(:id), account_scope_ids)
       survivors.each do |entry_id, owner_id|
         owned.where(id: entry_id).update_all(reconciled_by_import_id: owner_id, updated_at: now)
       end
       owned.where.not(id: survivors.keys)
            .update_all(reconciled_at: nil, reconciled_by_statement_id: nil, reconciled_by_import_id: nil, updated_at: now)
-      return unless (statement_id = account_statement&.id)
+      return if statement_ids.empty?
 
-      Entry.where(account_id: account_scope_id, reconciled_by_import_id: nil, reconciled_by_statement_id: statement_id)
+      Entry.where(account_id: account_scope_ids, reconciled_by_import_id: nil, reconciled_by_statement_id: statement_ids)
            .update_all(reconciled_at: nil, reconciled_by_statement_id: nil, updated_at: now)
     end
 
@@ -760,7 +862,7 @@ class PdfImport < Import
     # regenerating re-judges every statement line against what the account
     # actually holds now, so the review screen offers exactly what is missing.
     def revert_derived_state!
-      release_reconciliations!(account_id)
+      release_reconciliations!(reading_account_ids)
       return unless has_extracted_transactions?
 
       generate_rows_from_extracted_data
@@ -802,6 +904,11 @@ class PdfImport < Import
       bank_name = data["bank_name"].presence
       last4 = data["account_number"].presence&.to_s&.last(4)
       currency = data["currency"].presence || account_statement.sanitized_parser_output&.dig("extracted_currency").presence
+      # A statement in more than one currency keeps its own currency's part.
+      if (part = extracted_currency_balances(data)[account_statement.statement_currency])
+        opening_bal, closing_bal = part.values_at(:opening_balance, :closing_balance)
+        currency = account_statement.statement_currency
+      end
 
       apply_statement_metadata_updates(
         start_date: start_date,

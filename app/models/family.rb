@@ -19,6 +19,8 @@ class Family < ApplicationRecord
   include AiPromptable
   include AiSettings
 
+  STATEMENT_DAYS = (1..31)
+
   DATE_FORMATS = [
     [ "MM-DD-YYYY", "%m-%d-%Y" ],
     [ "DD.MM.YYYY", "%d.%m.%Y" ],
@@ -158,6 +160,9 @@ class Family < ApplicationRecord
   validates :locale, inclusion: { in: I18n.available_locales.map(&:to_s) }
   validates :date_format, inclusion: { in: DATE_FORMATS.map(&:last) }
   validates :month_start_day, inclusion: { in: 1..28 }
+  # The day of each month by which every bank has made last month's statement
+  # available (AccountStatement::ToUpload); a day past a month's end falls on its last day.
+  validates :statement_day, numericality: { only_integer: true, in: STATEMENT_DAYS }, allow_nil: true
   validates :moniker, inclusion: { in: MONIKERS }
   validates :default_account_sharing, inclusion: { in: SHARING_DEFAULTS }
   validates :personal_budgets, inclusion: { in: [ true, false ] }

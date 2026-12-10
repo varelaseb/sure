@@ -35,6 +35,12 @@ class AccountStatement < ApplicationRecord
   belongs_to :suggested_account, class_name: "Account", optional: true
   # Whose AI switch decides whether its search copy is made (Family#embedding_allowed_for?).
   belongs_to :uploader, class_name: "User", optional: true
+  # A statement in more than one currency, as a card with a peso and a dollar side, is uploaded
+  # once. Each part in another currency than its account's is a statement of its own, on the
+  # family's account in that currency and sharing its file, so that account's month is in and
+  # reconciles in its own currency (PdfImport files the parts).
+  belongs_to :source_statement, class_name: "AccountStatement", optional: true, inverse_of: :currency_parts
+  has_many :currency_parts, class_name: "AccountStatement", foreign_key: :source_statement_id, inverse_of: :source_statement, dependent: :destroy
 
   # An import is as private as its statement, so a statement stays while any
   # import carries it. The foreign key refuses the DELETE too, for an import
@@ -433,6 +439,19 @@ class AccountStatement < ApplicationRecord
 
   def xlsx?
     content_type.in?(ALLOWED_EXTENSION_CONTENT_TYPES[".xlsx"])
+  end
+
+  # This statement's part in `currency`, on `account`, with its period and that part's balances.
+  def file_currency_part!(account:, currency:, opening_balance:, closing_balance:)
+    part = currency_parts.find_or_initialize_by(currency: currency.to_s.upcase)
+    part.assign_attributes(
+      family:, account:, filename:, content_type:, byte_size:, checksum:, source:, upload_status:,
+      period_start_on:, period_end_on:, institution_name_hint:, account_last4_hint:,
+      opening_balance:, closing_balance:, match_confidence:, suggested_account: nil
+    )
+    part.original_file.attach(original_file.blob) unless part.original_file.attached?
+    part.save!
+    part
   end
 
   def latest_reusable_pdf_import
