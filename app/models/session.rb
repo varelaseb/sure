@@ -94,8 +94,8 @@ class Session < ApplicationRecord
     save!
   end
 
-  # The zone the browser reported on its last request; the daily
-  # notification's send hour follows it (DailyNotification.time_zone_for).
+  # The zone the browser reported on its last request; spending
+  # notifications keep their morning and night in it (DailyNotification.time_zone_for).
   def remember_time_zone!(name)
     return unless name.is_a?(String) && name.length <= 64
 

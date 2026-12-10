@@ -1,7 +1,7 @@
-# Words the day's notification's advice rows the way the user's assistant
-# would, from their memory, Goals' order, bills, and recent chats. Sure has
-# decided each row and its numbers; DailyNotification::Wording keeps a line
-# only when it carries them unchanged.
+# Words one advice notification the way the user's assistant would, from
+# their memory, Goals' order, bills, and recent chats. Sure has decided what
+# it tells and its numbers; DailyNotification::Wording keeps the line only
+# when it carries them unchanged.
 class Ai::Generations::WordNotification < Ai::Generation
   feature :notification_advice
   prompt "notification_advice"

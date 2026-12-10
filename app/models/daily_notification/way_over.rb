@@ -1,4 +1,4 @@
-# A budget category whose spending this month reached one and a half times
+# A budget category whose spending this month reaches one and a half times
 # its budget, told once a month for each category.
 class DailyNotification::WayOver < DailyNotification::Row
   RATIO = 1.5
@@ -7,16 +7,14 @@ class DailyNotification::WayOver < DailyNotification::Row
     I18n.t("daily_notifications.way_over", names: item["names"].to_sentence)
   end
 
-  def item
+  def items
     budget = current_budget
-    return unless budget
+    return [] unless budget
 
-    told = items_told_since(budget.start_date).flat_map { |item| item["ids"] }
-    over = budget_lines(budget).select { |line| way_over?(line) && told.exclude?(line.category.id) }
-    return if over.empty?
-
-    { "kind" => self.class.kind, "ids" => over.map { |line| line.category.id }, "names" => over.map(&:name),
-      "path" => budget_path(budget) }
+    told = ids_told_since(budget.start_date)
+    budget_lines(budget).select { |line| way_over?(line) && told.exclude?(line.category.id) }.map do |line|
+      { "kind" => self.class.kind, "ids" => [ line.category.id ], "names" => [ line.name ], "path" => budget_path(budget) }
+    end
   end
 
   private
