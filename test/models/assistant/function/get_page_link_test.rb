@@ -12,6 +12,18 @@ class Assistant::Function::GetPageLinkTest < ActiveSupport::TestCase
     assert_equal "/transactions", URI(url).path
   end
 
+  test "a link opens at the app's public address on the scheme it is served on" do
+    mailer = Rails.application.config.action_mailer
+    original = mailer.default_url_options
+    mailer.default_url_options = { host: "sure.example.test", protocol: "https" }
+
+    url = URI(@function.call("page" => "transactions")[:url])
+
+    assert_equal [ "https", "sure.example.test", "/transactions" ], [ url.scheme, url.host, url.path ]
+  ensure
+    mailer.default_url_options = original
+  end
+
   test "a month opens Transactions on that month alone" do
     result = @function.call("page" => "transactions", "month" => "2026-02")
     query = Rack::Utils.parse_nested_query(URI(result[:url]).query)
