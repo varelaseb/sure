@@ -52,8 +52,8 @@ class Portfolio::DriversTest < ActiveSupport::TestCase
     eur = create_portfolio_account(family: @family, currency: "EUR")
     lay_balance account: eur, date: @day_one, opening: 1_000, closing: 1_000
 
-    set_rate from: "EUR", to: "USD", date: @day_one, rate: 1.0
-    set_rate from: "EUR", to: "USD", date: @day_two, rate: 1.1
+    set_rate from: "EUR", to: "USD", date: @day_one, rate: market_rate_for(1.0)
+    set_rate from: "EUR", to: "USD", date: @day_two, rate: market_rate_for(1.1)
 
     drivers = drivers_for(account_ids: [ eur.id ])
 
@@ -323,10 +323,10 @@ class Portfolio::DriversTest < ActiveSupport::TestCase
   # exactly what the balance row put there.
   test "a foreign trade's commission converts at the trade's rate" do
     @account = create_portfolio_account(family: @family, currency: "EUR")
-    set_rate from: "EUR", to: "USD", date: @day_one - 2.days, rate: 1.1
-    set_rate from: "EUR", to: "USD", date: @day_one - 1.day, rate: 1.1
-    set_rate from: "EUR", to: "USD", date: @day_one, rate: 1.1
-    set_rate from: "EUR", to: "USD", date: @day_two, rate: 1.2
+    set_rate from: "EUR", to: "USD", date: @day_one - 2.days, rate: market_rate_for(1.1)
+    set_rate from: "EUR", to: "USD", date: @day_one - 1.day, rate: market_rate_for(1.1)
+    set_rate from: "EUR", to: "USD", date: @day_one, rate: market_rate_for(1.1)
+    set_rate from: "EUR", to: "USD", date: @day_two, rate: market_rate_for(1.2)
     commission_ledger(currency: "EUR", trades: [ { date: @day_two, qty: 100, price: 50, fee: 5 } ])
 
     drivers = drivers_for
@@ -373,7 +373,7 @@ class Portfolio::DriversTest < ActiveSupport::TestCase
     unrated = Portfolio::DailyReturns.new(account_ids: [ @account.id ], currency: @family.currency, period: period)
     assert unrated.rate_missing?, "the commission could not be converted"
 
-    set_rate from: "EUR", to: "USD", date: @day_two, rate: 1.0
+    set_rate from: "EUR", to: "USD", date: @day_two, rate: market_rate_for(1.0)
     rated = Portfolio::DailyReturns.new(account_ids: [ @account.id ], currency: @family.currency, period: period)
     assert_not rated.rate_missing?, "with the rate it converts, so nothing else was short of one"
     assert_equal BigDecimal("5"), rated.rows.last.fees

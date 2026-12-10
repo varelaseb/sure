@@ -295,7 +295,7 @@ class RecurringTransaction
             # partial sum reads as "short" when the missing account might cover
             # everything. Unknown stays unknown.
             balances = accounts.map do |account|
-              account.balance_money.exchange_to(family.currency, **account.conversion_owed_terms).amount
+              account.balance_money.exchange_to(family.currency, owed: account.liability?).amount
             rescue Money::ConversionError
               @unconvertible_count += 1
               nil

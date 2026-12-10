@@ -573,7 +573,7 @@ class TransactionsController < ApplicationController
         from: currency_from,
         to: account.currency,
         date: date,
-        **account.conversion_owed_terms
+        owed: account.liability?
       )
 
       if rate_obj.nil?

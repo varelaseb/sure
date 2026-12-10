@@ -36,12 +36,13 @@ class ExchangeRatesController < ApplicationController
 
   private
     # The account the amount converts into, when the form names it: a
-    # transfer's receiving account, or the account a transaction is on.
+    # transfer's receiving account, paid into when a liability, or the
+    # account a transaction is on, owed when a liability.
     def conversion_terms
       if (account = family_account(params[:to_account_id]))
-        account.transfer_in_terms
+        { debt_payment: account.liability? }
       elsif (account = family_account(params[:account_id]))
-        account.conversion_owed_terms
+        { owed: account.liability? }
       else
         {}
       end

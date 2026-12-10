@@ -295,7 +295,7 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
 
     # Mock the exchange rate lookup
     ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "USD", to: "GBP", date: @date)
+                .with(from: "USD", to: "GBP", date: @date, debt_payment: false)
                 .returns(OpenStruct.new(rate: 0.79))
 
     creator = Transfer::Creator.new(
@@ -320,7 +320,7 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
 
     # Mock no exchange rate found
     ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "USD", to: "JPY", date: @date)
+                .with(from: "USD", to: "JPY", date: @date, debt_payment: false)
                 .returns(nil)
 
     creator = Transfer::Creator.new(

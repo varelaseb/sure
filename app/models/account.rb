@@ -83,26 +83,12 @@ class Account < ApplicationRecord
     balance_money + scheduled_entries_total_money
   end
 
-  # The terms below are what ExchangeRate.sure_rate takes about an amount of
-  # this account, each given only when it holds; none means owned.
-
-  # This account's own amounts as they convert out of its currency: owed when
-  # it is a liability (docs/specs/currency-conversion.spec.html#where-owed).
-  def conversion_owed_terms
-    liability? ? { owed: true } : {}
-  end
-
-  # Money moved into this account from another: a payment when it is a
-  # liability (#where-transfer).
-  def transfer_in_terms
-    liability? ? { debt_payment: true } : {}
-  end
-
-  # An amount converted for the figures this account materializes (balances,
-  # holdings), each of which reaches the family's figures in its currency:
-  # a leg into another currency stays market (#where-once).
+  # What ExchangeRate.sure_rate takes about an amount converted for the
+  # figures this account materializes (balances, holdings), each of which
+  # reaches the family's figures in its currency, so a leg into another
+  # currency stays market (docs/specs/currency-conversion.spec.html#where-once).
   def conversion_terms
-    { **conversion_owed_terms, family_currency: family.currency }
+    { owed: liability?, family_currency: family.currency }
   end
 
   enum :classification, { asset: "asset", liability: "liability" }, validate: { allow_nil: true }

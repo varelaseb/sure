@@ -244,7 +244,7 @@ class Transfer::Creator
              destination_account.currency,
              date: date,
              custom_rate: exchange_rate,
-             **destination_account.transfer_in_terms
+             debt_payment: destination_account.liability?
            ).amount
     end
 
