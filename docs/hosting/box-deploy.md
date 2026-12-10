@@ -118,4 +118,7 @@ sudo systemctl enable --now sure-box-deploy.timer
 ```
 
 The first run clones the tooling; before `main` carries `compose.box.yml`,
-check that clone out at a commit that does.
+check that clone out at a commit that does. Each run then installs the
+[box statement check](box-statements.md#installing)'s units from that clone,
+so they need no step here; the watcher runs as `admin`, which installs them by
+`sudo -n`.

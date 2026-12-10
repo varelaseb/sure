@@ -10,10 +10,38 @@ class PdfImportCurrencyPartsTest < ActiveSupport::TestCase
   setup do
     travel_to Date.new(2026, 12, 9)
     @family = families(:statements_family)
-    @cop = accounts(:bancolombia_card_cop)
-    @usd = accounts(:bancolombia_card_usd)
-    [ @cop, @usd ].each { _1.update!(monthly_statement: true) }
+    # One card with a peso side and a dollar side, as two accounts; its statement covers both.
+    # Made here, not in fixtures, so no other test's family holds a second currency.
+    @cop = card("Bancolombia Mastercard 4417 COP", "COP", 1_250_000)
+    @usd = card("Bancolombia Mastercard 4417 USD", "USD", 320)
     @family.update!(statement_day: 5)
+  end
+
+  test "the other currency's part goes to the card's own account, not another account of the bank in that currency" do
+    savings = @family.accounts.create!(name: "Bancolombia Ahorros USD", balance: 900, currency: "USD", accountable: Depository.new(subtype: "savings"))
+    @usd.destroy!
+
+    import = read(two_currency_extraction)
+
+    assert_empty import.account_statement.currency_parts
+    assert_empty savings.account_statements
+    assert_equal %w[COP COP], import.rows.map(&:currency)
+  end
+
+  test "a card of the bank in that currency with other last four digits gets no part" do
+    @usd.update!(name: "Bancolombia Visa 9021 USD")
+
+    import = read(two_currency_extraction)
+
+    assert_empty import.account_statement.currency_parts
+  end
+
+  test "two cards the hints cannot tell apart get no part" do
+    card("Bancolombia Mastercard 4417 USD", "USD", 0)
+
+    import = read(two_currency_extraction)
+
+    assert_empty import.account_statement.currency_parts
   end
 
   test "one upload fills each account from its currency's part and puts the month in for both" do
@@ -94,6 +122,11 @@ class PdfImportCurrencyPartsTest < ActiveSupport::TestCase
   end
 
   private
+    def card(name, currency, balance)
+      @family.accounts.create!(name:, balance:, currency:, owner: users(:statements_owner), monthly_statement: true,
+                               accountable: CreditCard.new(available_credit: 1_000))
+    end
+
     def read(extraction)
       statement = AccountStatement.create_from_upload!(
         family: @family, account: @cop,

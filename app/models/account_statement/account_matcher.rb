@@ -29,8 +29,11 @@ class AccountStatement::AccountMatcher
     # `exclude_account_ids` lets a caller resolving several accounts out of one
     # document avoid handing the same account to two different entries, and
     # `require_currency` keeps to accounts in `currency`, for a part of a
-    # statement that is in that currency.
-    def best_match(family:, institution_hint: nil, account_name_hint: nil, account_last4_hint: nil, currency: nil, exclude_account_ids: [], require_currency: false)
+    # statement that is in that currency. `accountable_type` keeps to accounts
+    # of that kind, and `require_last4` to accounts the last-four hint names,
+    # when there is one.
+    def best_match(family:, institution_hint: nil, account_name_hint: nil, account_last4_hint: nil, currency: nil, exclude_account_ids: [],
+                   require_currency: false, accountable_type: nil, require_last4: false)
       return nil if family.blank?
 
       institution_hint = normalize_hint(institution_hint)
@@ -44,6 +47,8 @@ class AccountStatement::AccountMatcher
       candidates = family.accounts.visible.to_a.filter_map do |account|
         next if excluded.include?(account.id)
         next if require_currency && account.currency != currency
+        next if accountable_type && account.accountable_type != accountable_type
+        next if require_last4 && account_last4_hint.present? && !account_sensitive_match_text(account).include?(account_last4_hint)
 
         confidence = confidence_for(
           account,

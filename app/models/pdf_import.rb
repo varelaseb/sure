@@ -683,9 +683,11 @@ class PdfImport < Import
 
     # A statement in more than one currency fills each currency's account from its part. When the
     # import's account is in one of its currencies, each other currency gets a part statement on
-    # the family's account in that currency the statement's hints point to, so that month is in
-    # for it too. A currency no account matches stays with the import's account, as every row
-    # does in a statement in one currency. Returns the parts by currency.
+    # the family's account of the same kind in that currency the statement's hints point to, named
+    # by its last four digits when the statement gives them (read from its text before its file
+    # name, which may hold a year), so that month is in for it too. A
+    # currency no one account matches stays with the import's account, as every row does in a
+    # statement in one currency. Returns the parts by currency.
     def sync_currency_parts!
       return {} if account_statement.blank? || account_statement.source_statement_id.present?
 
@@ -695,8 +697,9 @@ class PdfImport < Import
         match = AccountStatement::AccountMatcher.best_match(
           family:, institution_hint: account_statement.institution_name_hint.presence || extracted_data["bank_name"],
           account_name_hint: account_statement.account_name_hint,
-          account_last4_hint: account_statement.account_last4_hint.presence || extracted_data["account_number"].to_s.last(4),
-          currency:, require_currency: true, exclude_account_ids: [ account.id ]
+          account_last4_hint: extracted_data["account_number"].to_s.last(4).presence || account_statement.account_last4_hint,
+          currency:, require_currency: true, exclude_account_ids: [ account.id ],
+          accountable_type: account.accountable_type, require_last4: true
         )
         match && account_statement.file_currency_part!(account: match.account, currency:, confidence: match.confidence, **part_balances)
       end

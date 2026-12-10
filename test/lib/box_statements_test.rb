@@ -17,8 +17,17 @@ class BoxStatementsTest < ActiveSupport::TestCase
     File.write(File.join(@dir, "key"), "read-key")
     stub "curl", <<~SH
       echo "$@" > "#{@dir}/curl-args"
-      [ -f "#{@dir}/curl-fail" ] && exit 22
-      cat "#{@dir}/answer"
+      [ -f "#{@dir}/curl-fail" ] && exit 7
+      out=
+      while [ $# -gt 0 ]; do
+        case $1 in
+          -o) out=$2; shift ;;
+          -H) case $2 in @*) cat "${2#@}" > "#{@dir}/curl-headers"; ls -l "${2#@}" > "#{@dir}/curl-headers-mode" ;; esac; shift ;;
+        esac
+        shift
+      done
+      cat "#{@dir}/answer" > "$out"
+      printf '%s' "$(cat "#{@dir}/status" 2>/dev/null || echo 200)"
     SH
     stub "herdr-say", <<~SH
       printf '%s|%s\\n' "$1" "$2" >> "#{@dir}/said"
@@ -70,8 +79,82 @@ class BoxStatementsTest < ActiveSupport::TestCase
     refute status.success?
     assert_empty said
     log = File.read(File.join(@state, "statements.log"))
-    assert_includes log, "failed (curl exit 22)"
+    assert_includes log, "failed (curl exit 7)"
     refute_includes log, "read-key"
+  end
+
+  test "the key reaches curl in a header file only this user reads, never in its arguments" do
+    check "2026-12-05"
+
+    refute_includes File.read(File.join(@dir, "curl-args")), "read-key"
+    assert_equal "X-Api-Key: read-key\n", File.read(File.join(@dir, "curl-headers"))
+    assert_match(/\A-rw-------/, File.read(File.join(@dir, "curl-headers-mode")))
+  end
+
+  test "with no key file the operator is told once a day, and nothing is read" do
+    File.delete(File.join(@dir, "key"))
+
+    _, status = check "2026-12-05"
+    check "2026-12-05"
+    check "2026-12-06"
+
+    refute status.success?
+    refute File.exist?(File.join(@dir, "curl-args"))
+    assert_equal 2, said.size
+    assert_match %r{\Aw3:p2\|Sure statement check has no working API key: no readable key at .+, see docs/hosting/box-statements.md\z}, said.first
+  end
+
+  test "a key Sure refuses tells the operator once a day" do
+    File.write(File.join(@dir, "status"), "401")
+
+    _, status = check "2026-12-05"
+    check "2026-12-05"
+
+    refute status.success?
+    assert_equal 1, said.size
+    assert_includes said.first, "Sure refused the key at"
+    assert_includes said.first, "(HTTP 401)"
+  end
+
+  test "a key that works again is alerted again the day it next fails" do
+    File.write(File.join(@dir, "status"), "403")
+    check "2026-12-05"
+    File.write(File.join(@dir, "status"), "200")
+    answer
+    check "2026-12-05"
+    File.write(File.join(@dir, "status"), "403")
+    check "2026-12-05"
+
+    assert_equal 2, said.size
+  end
+
+  test "an error answer other than a refused key is logged, and the operator is not told" do
+    File.write(File.join(@dir, "status"), "500")
+
+    _, status = check "2026-12-05"
+
+    refute status.success?
+    assert_empty said
+    assert_includes File.read(File.join(@state, "statements.log")), "answered HTTP 500"
+  end
+
+  test "with no operator file the check logs it, sends nothing and leaves no temporary file" do
+    File.delete(File.join(@dir, "octo/operator.toml"))
+
+    out, status = check "2026-12-05"
+
+    assert status.success?, out
+    assert_empty said
+    log = File.read(File.join(@state, "statements.log"))
+    assert_includes log, "no operator pane in #{@dir}/octo/operator.toml"
+    assert_includes log, "could not remind the operator of Savings (COP) 2026-11"
+    assert_equal [ "statements-reminded", "statements.log" ], Dir.children(@state).sort
+  end
+
+  test "leaves no temporary file after a check" do
+    check "2026-12-05"
+
+    assert_equal [ "statements-reminded", "statements.log" ], Dir.children(@state).sort
   end
 
   test "exit 69 from herdr-say counts as sent and is not resent" do
