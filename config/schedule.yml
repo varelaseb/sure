@@ -46,6 +46,13 @@ recover_push_deliveries:
   queue: "scheduled"
   description: "Re-enqueues push deliveries whose enqueue failed or whose claim was abandoned"
 
+send_daily_notifications:
+  cron: "*/15 * * * *" # each user's send hour is local to their phone
+  class: "SendDailyNotificationsJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Sends each user's one daily notification at their send hour"
+
 deliver_ai_generations:
   cron: "*/15 * * * *"
   class: "Ai::GenerationDeliveryJob"
