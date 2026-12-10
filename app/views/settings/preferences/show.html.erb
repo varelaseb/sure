@@ -81,7 +81,7 @@
       <%= form.fields_for :family do |family_form| %>
         <%= family_form.select :month_start_day,
             (1..28).map { |day| [localized_ordinal(day), day] },
-            { label: t(".month_start_day"), hint: t(".month_start_day_hint") },
+            { label: t(".month_start_day"), help_text: t(".month_start_day_hint") },
             { data: { auto_submit_form_target: "auto" } } %>
         <% if @user.family.uses_custom_month_start? %>
           <%= render DS::Alert.new(message: t(".month_start_day_warning"), variant: :warning) %>

@@ -23,6 +23,15 @@ class Settings::PreferencesControllerTest < ActionDispatch::IntegrationTest
     assert_select "[role=option][aria-selected=true][data-value='Europe/Moscow']", count: 1
   end
 
+  test "the budget month start select shows its hint and is described by it" do
+    get settings_preferences_url
+
+    assert_response :success
+    help_text_id = "user_family_attributes_month_start_day_help_text"
+    assert_select "p##{help_text_id}", text: I18n.t("settings.preferences.show.month_start_day_hint")
+    assert_select "select[name='user[family_attributes][month_start_day]'][aria-describedby=?]", help_text_id
+  end
+
   test "admins see the investing-as-spending toggle" do
     get settings_preferences_url
 
