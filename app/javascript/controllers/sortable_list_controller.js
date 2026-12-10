@@ -193,8 +193,8 @@ export default class extends Controller {
     const section = event.currentTarget.closest(this.itemSelector);
     if (!section) return;
 
-    // Another controller may switch dragging off for a while, e.g. the
-    // dashboard Sankey while its expanded view is open.
+    // Another controller may switch dragging off for a while, e.g. the rules
+    // list while it is filtered.
     if (section.getAttribute("draggable") === "false") return;
 
     this.pendingSection = section;

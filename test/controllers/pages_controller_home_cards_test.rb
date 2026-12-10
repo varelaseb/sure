@@ -114,13 +114,25 @@ class PagesControllerHomeCardsTest < ActionDispatch::IntegrationTest
     assert_equal named, css_select("[data-goal-name]").first["data-goal-name"]
   end
 
+  test "the top goal's ring shows its percent" do
+    sign_in @user
+
+    get root_path
+
+    meta = css_select("[data-testid=home-goal] .privacy-sensitive").first.text
+    percent = meta[/\d+%/]
+    assert percent, "the meta line names no percent: #{meta}"
+    assert_select "[data-testid=home-goal] svg + div", text: percent
+  end
+
   test "with no goal, the top goal card offers to set one" do
     sign_in @user
     @family.goals.destroy_all
 
     get root_path
 
-    assert_select "[data-testid=home-no-goal]", text: /No goal yet/
+    assert_select "[data-testid=home-no-goal]", text: /Top goal\s*No goal yet/
+    assert_select "[data-testid=home-no-goal] a", count: 1
     assert_select "[data-testid=home-no-goal] a[href=?]", new_goal_path, text: "Set a goal"
     assert_select "[data-testid=home-goal]", count: 0
   end

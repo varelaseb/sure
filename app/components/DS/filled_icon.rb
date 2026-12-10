@@ -1,5 +1,5 @@
 class DS::FilledIcon < DesignSystemComponent
-  attr_reader :icon, :text, :hex_color, :size, :rounded, :variant, :description, :aria_hidden, :text_length, :class_name
+  attr_reader :icon, :icon_custom, :text, :hex_color, :size, :rounded, :variant, :description, :aria_hidden, :text_length, :class_name
 
   VARIANTS = %i[default text surface container inverse].freeze
 
@@ -35,9 +35,13 @@ class DS::FilledIcon < DesignSystemComponent
   # "Apple" → "A"). The single letter is decorative — relying on AT
   # users to infer "Apple" from "A" is broken. Use `description:` to
   # surface the full label, or ensure the adjacent text node carries it.
-  def initialize(variant: :default, icon: nil, text: nil, hex_color: nil, size: "md", rounded: false, description: nil, aria_hidden: nil, text_length: 1, class_name: nil)
+  # `icon_custom:` draws `icon` from app/assets/images, as the `icon`
+  # helper's `custom:` does. On a solid variant `hex_color` colors only the
+  # icon or letter, over the variant's own background.
+  def initialize(variant: :default, icon: nil, icon_custom: false, text: nil, hex_color: nil, size: "md", rounded: false, description: nil, aria_hidden: nil, text_length: 1, class_name: nil)
     @variant = variant.to_sym
     @icon = icon
+    @icon_custom = icon_custom
     @text = text
     @hex_color = hex_color
     @size = size.to_sym
@@ -75,6 +79,14 @@ class DS::FilledIcon < DesignSystemComponent
       border-color: #{transparent_border_color};
       color: #{custom_fg_color};
     STYLE
+  end
+
+  def styles
+    if transparent?
+      container_styles
+    elsif hex_color
+      "color: #{hex_color};"
+    end
   end
 
   def transparent?
