@@ -2,37 +2,19 @@
 
 # The statements to upload: from the family's statement day on, last month's
 # statement is ready to upload for each account on the monthly statements
-# until a statement covering that month is in Sure. The phone reminder, the
-# API and the box's daily check all read this one list.
+# until a statement covering that month is in Sure, mismatched or not. The
+# phone reminder, the API and the box's daily check all read these rows and
+# keep no date of their own.
 class AccountStatement::ToUpload
   Row = Data.define(:account, :month, :ready_on)
 
-  attr_reader :family, :accounts, :as_of
+  attr_reader :family, :as_of
 
+  # accounts narrows the family's accounts, such as to those a user can see.
   def initialize(family, accounts: family.accounts, as_of: Date.current)
     @family = family
     @accounts = accounts
-    @as_of = as_of
-  end
-
-  def statement_day
-    family.statement_day
-  end
-
-  # This month's statement day; one past the month's last day falls on it.
-  def statement_on(date = as_of)
-    return unless statement_day
-
-    date.change(day: [ statement_day, date.end_of_month.day ].min)
-  end
-
-  def ready_month
-    on = statement_on
-    on.prev_month.beginning_of_month if on && as_of >= on
-  end
-
-  def monthly_accounts
-    @monthly_accounts ||= accounts.select(&:monthly_statement?)
+    @as_of = as_of.to_date
   end
 
   def rows
@@ -40,13 +22,24 @@ class AccountStatement::ToUpload
   end
 
   private
-    def rows_for(month)
-      covered_ids = AccountStatement.where(account_id: monthly_accounts.map(&:id))
-        .where("period_start_on <= ? AND period_end_on >= ?", month.end_of_month, month)
-        .distinct.pluck(:account_id)
+    def monthly_accounts
+      @monthly_accounts ||= @accounts.visible.on_monthly_statements.alphabetically.to_a
+    end
 
-      monthly_accounts.reject { |account| account.id.in?(covered_ids) }
-        .sort_by(&:name)
-        .map { |account| Row.new(account:, month:, ready_on: statement_on) }
+    # This month's statement day, on the month's last day when the month is shorter.
+    def ready_on
+      day = family.statement_day
+      as_of.change(day: [ day, as_of.end_of_month.day ].min) if day
+    end
+
+    def ready_month
+      as_of.prev_month.beginning_of_month if ready_on && as_of >= ready_on
+    end
+
+    def rows_for(month)
+      in_ids = AccountStatement.for_month(month).where(account_id: monthly_accounts.map(&:id)).distinct.pluck(:account_id)
+
+      monthly_accounts.reject { |account| account.id.in?(in_ids) }
+        .map { |account| Row.new(account:, month:, ready_on:) }
     end
 end

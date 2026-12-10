@@ -62,9 +62,7 @@ Rails.application.configure do
   config.active_support.disallowed_deprecation_warnings = []
 
   # Raise an error on page load if there are pending migrations.
-  # A prototype served for review (Authentication#prototype_session) runs on the
-  # shared development database, whose migrations are not its to run.
-  config.active_record.migration_error = ENV["PROTOTYPE_SIGN_IN_EMAIL"].present? ? false : :page_load
+  config.active_record.migration_error = :page_load
 
   config.assets.quiet = true
   config.active_record.verbose_query_logs = true

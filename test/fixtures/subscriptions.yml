@@ -12,3 +12,8 @@ expired_trial:
   family: inactive_trial
   status: paused
   trial_ends_at: <%= 45.days.ago %>
+
+statements:
+  family: statements_family
+  status: active
+  stripe_id: "test_statements"

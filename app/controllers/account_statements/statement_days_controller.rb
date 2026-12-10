@@ -7,7 +7,7 @@ class AccountStatements::StatementDaysController < ApplicationController
       return
     end
 
-    if Current.family.update_statement_day(params.dig(:statement_day, :day))
+    if Current.family.update(statement_day: params.require(:statement_day).permit(:day)[:day].presence)
       redirect_to account_statements_path, notice: t(".success")
     else
       redirect_to account_statements_path, alert: t(".invalid")

@@ -15,7 +15,7 @@ class AccountStatementsController < ApplicationController
     @linked_pagy, @linked_statements = pagy(linked_statement_scope, limit: safe_per_page, page_param: :linked_page)
     @total_storage_bytes = visible_storage_scope.sum(:byte_size)
     @accounts = Current.user.accessible_accounts.visible.alphabetically
-    @to_upload = AccountStatement::ToUpload.new(Current.family, accounts: @accounts.to_a)
+    @any_monthly_account = @accounts.on_monthly_statements.exists?
     @breadcrumbs = [
       [ t("breadcrumbs.home"), root_path ],
       [ t("account_statements.index.title"), account_statements_path ]

@@ -1,4 +1,4 @@
-<%# locals: (to_upload:) %>
+<%# locals: (statement_day:, any_monthly_account:) %>
 
 <section class="rounded-xl bg-container-inset space-y-1 p-1" data-testid="monthly-statements">
   <p class="px-4 py-2 text-xs font-medium text-secondary uppercase"><%= t(".title") %></p>
@@ -11,9 +11,9 @@
         <div class="flex items-center gap-2" data-testid="statement-day">
           <div class="w-28">
             <%= form.number_field :day,
-                                  value: to_upload.statement_day,
-                                  min: Family::StatementDay::DAYS.min,
-                                  max: Family::StatementDay::DAYS.max,
+                                  value: statement_day,
+                                  min: Family::STATEMENT_DAYS.min,
+                                  max: Family::STATEMENT_DAYS.max,
                                   inputmode: "numeric",
                                   label: t(".statement_day_label") %>
           </div>
@@ -21,15 +21,15 @@
         </div>
       <% end %>
       <p class="text-sm text-secondary" data-testid="statement-day-summary">
-        <% if to_upload.statement_day %>
-          <%= t(".statement_day_set", day: to_upload.statement_day.ordinalize) %>
+        <% if statement_day %>
+          <%= t(".statement_day_set", day: statement_day.ordinalize) %>
         <% else %>
           <%= t(".statement_day_unset") %>
         <% end %>
       </p>
     </div>
 
-    <% if to_upload.monthly_accounts.none? %>
+    <% unless any_monthly_account %>
       <p class="px-4 py-3 text-sm text-secondary" data-testid="monthly-statements-none"><%= t(".no_accounts") %></p>
     <% end %>
   </div>
