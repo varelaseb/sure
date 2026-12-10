@@ -1,0 +1,14 @@
+# Installed on sure-dev to /etc/systemd/system; see docs/hosting/box-tasks.md.
+[Unit]
+Description=Relay Sure's financial task runs to Aside and their reports back
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=admin
+Environment=PATH=/home/admin/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/admin/.local/share/sure-deploy/repo/bin/box-tasks relay
+# Each run's job waits on Aside for up to the route's bound, in a process of its own that outlives
+# the pass that started it.
+KillMode=process

@@ -11,7 +11,7 @@
 #                                         deploy whose ssh to sure-app failed (exit 255), before or
 #                                         during it, is tried again, deploy alone. Each run without
 #                                         arguments also installs the box's units from the tooling
-#                                         clone when they changed or the statement timer is not enabled
+#                                         clone when they changed or the statement or task timer is not enabled
 #   bin/box-deploy suite [<commit> [<repo>]]   full suite on a clean checkout of <commit> (default:
 #                                         the current checkout's HEAD, fetched from it), on a test
 #                                         database of its own, dropped after; it waits on no release;
@@ -328,27 +328,32 @@ watched() {
 }
 
 # The box's units follow the tooling clone: each watcher run installs those the clone carries when
-# one differs from what systemd has or the statement check's timer is not enabled, so merging them
-# is enough. The watcher's own units are only reloaded, never restarted: a change to its timer
-# reschedules it, one to its service applies from its next run.
+# one differs from what systemd has or a timer the box runs by (the statement check's, the task
+# relay's) is not enabled, so merging them is enough. The watcher's own units are only reloaded,
+# never restarted: a change to its timer reschedules it, one to its service applies from its next run.
 SYSTEMD_DIR=${SURE_SYSTEMD_DIR:-/etc/systemd/system}
-BOX_UNITS=(sure-box-deploy.service sure-box-deploy.timer sure-box-statements.service sure-box-statements.timer)
-STATEMENT_TIMER=sure-box-statements.timer
+BOX_UNITS=(sure-box-deploy.service sure-box-deploy.timer sure-box-statements.service sure-box-statements.timer
+  sure-box-tasks.service sure-box-tasks.timer)
+BOX_TIMERS=(sure-box-statements.timer sure-box-tasks.timer)
 box_units() {
-  local src=$REPO/config/box-deploy unit units=() current=1 timer= head failed=$STATE/units-failed
+  local src=$REPO/config/box-deploy unit units=() timers=() current=1 head failed=$STATE/units-failed
   for unit in "${BOX_UNITS[@]}"; do
     [ -f "$src/$unit" ] || continue
     units+=("$src/$unit")
     cmp -s "$src/$unit" "$SYSTEMD_DIR/$unit" || current=
   done
   [ ${#units[@]} -gt 0 ] || return 0
-  [ -f "$src/$STATEMENT_TIMER" ] && timer=$STATEMENT_TIMER
-  if [ -n "$current" ] && { [ -z "$timer" ] || systemctl is-enabled --quiet "$timer" 2>/dev/null; }; then return 0; fi
+  for unit in "${BOX_TIMERS[@]}"; do
+    [ -f "$src/$unit" ] || continue
+    timers+=("$unit")
+    systemctl is-enabled --quiet "$unit" 2>/dev/null || current=
+  done
+  [ -z "$current" ] || return 0
   head=$(git -C "$REPO" rev-parse --short HEAD)
   if sudo -n install -m 644 "${units[@]}" "$SYSTEMD_DIR/" && sudo -n systemctl daemon-reload &&
-    { [ -z "$timer" ] || sudo -n systemctl enable --now "$timer"; }; then
+    { [ ${#timers[@]} -eq 0 ] || sudo -n systemctl enable --now "${timers[@]}"; }; then
     rm -f "$failed"
-    log "box units installed from $head${timer:+ and the statement timer enabled}"
+    log "box units installed from $head${timers[*]:+ and timers enabled: ${timers[*]}}"
   elif [ "$(cat "$failed" 2>/dev/null)" != "$head" ]; then
     # Logged once per tooling commit, not on every run.
     echo "$head" > "$failed"

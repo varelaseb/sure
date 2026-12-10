@@ -1,0 +1,7 @@
+pay_card:
+  family: dylan_family
+  name: Pay Bancolombia card
+
+fetch_statement:
+  family: dylan_family
+  name: Fetch BMO statement

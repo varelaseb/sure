@@ -377,6 +377,46 @@ class RecurringTransaction::PaycheckPlannerTest < ActiveSupport::TestCase
     assert_includes plan.first.items, shares.first, "and it belongs to the leading window"
   end
 
+  test "bills due before the next payday stop the day before it, overdue ones included" do
+    payday = Date.current + 7
+    create_series(name: "Paycheck", amount: -1840, due: payday, income: true)
+    create_series(name: "Power", amount: 120, due: Date.current - 3, preset: "once")
+    create_series(name: "Internet", amount: 90, due: payday - 1, preset: "once")
+    create_series(name: "Rent", amount: 1500, due: payday, preset: "once")
+
+    bills = Planner.new(@family, user: @user).bills_due_before_next_payday(through: Date.current + 30, paid_from: Account.where(id: @account.id), within: Account.where(id: @account.id))
+
+    assert_equal %w[Internet Power], bills.map { |occurrence| occurrence.recurring_transaction.name }.sort
+  end
+
+  test "with no declared income, bills due before the next payday run through the given day" do
+    create_series(name: "Internet", amount: 90, due: Date.current + 5, preset: "once")
+    create_series(name: "Rent", amount: 1500, due: Date.current + 6, preset: "once")
+
+    bills = Planner.new(@family, user: @user).bills_due_before_next_payday(through: Date.current + 5, paid_from: Account.where(id: @account.id), within: Account.where(id: @account.id))
+
+    assert_equal %w[Internet], bills.map { |occurrence| occurrence.recurring_transaction.name }
+  end
+
+  test "bills due before the next payday are the ones paid from the given accounts" do
+    card = accounts(:credit_card)
+    loan = accounts(:loan)
+    savings = Account.create!(family: @family, owner: @user, accountable: Depository.new, name: "Savings",
+                              status: "active", currency: "USD", balance: 100)
+    due = Date.current + 2
+    create_series(name: "Internet", amount: 90, due: due, preset: "once")
+    create_series(name: "Card payment", amount: 200, due: due, preset: "once", destination_account: card)
+    create_series(name: "Card interest", amount: 15, due: due, preset: "once", account: nil, debt_account: card)
+    create_series(name: "Streaming", amount: 12, due: due, preset: "once", account: card)
+    create_series(name: "Gym", amount: 40, due: due, preset: "once", account: savings)
+    create_series(name: "Loan payment", amount: 300, due: due, preset: "once", destination_account: loan)
+    create_series(name: "Loan interest", amount: 25, due: due, preset: "once", account: nil, debt_account: loan)
+
+    bills = Planner.new(@family, user: @user).bills_due_before_next_payday(through: due, paid_from: Account.where(id: @account.id), within: Account.where(id: [ @account.id, card.id ]))
+
+    assert_equal [ "Card interest", "Card payment", "Internet" ], bills.map { |occurrence| occurrence.recurring_transaction.name }.sort
+  end
+
   # Snoozing moves the day a bill falls due, and the overview's pay-period
   # markers already file a snoozed bill under the paycheck its new date lands
   # in. The plan kept the old date, so a bill snoozed past payday stayed owed
@@ -530,10 +570,11 @@ class RecurringTransaction::PaycheckPlannerTest < ActiveSupport::TestCase
       @family.accounts.where(accountable_type: %q(Depository)).update_all(balance: amount / @family.accounts.where(accountable_type: %q(Depository)).count.to_d)
     end
 
-    def create_series(name:, amount:, due:, preset: "monthly", income: false, currency: "USD")
+    def create_series(name:, amount:, due:, preset: "monthly", income: false, currency: "USD", account: @account, **endpoints)
       series = @family.recurring_transactions.create!(
+        **endpoints,
         name: name,
-        account: @account,
+        account: account,
         amount: amount,
         currency: currency,
         bill_type: income ? "income" : "bill",

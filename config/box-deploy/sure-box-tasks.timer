@@ -1,0 +1,11 @@
+# Installed on sure-dev to /etc/systemd/system; see docs/hosting/box-tasks.md.
+[Unit]
+Description=Pass of Sure's task relay every 30 seconds
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

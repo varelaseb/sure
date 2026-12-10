@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_190100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1119,6 +1119,44 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_180000) do
     t.index ["entry_id"], name: "index_financekit_transactions_on_entry_id"
     t.index ["financekit_account_id"], name: "index_financekit_transactions_on_financekit_account_id"
     t.index ["financekit_account_lineage_id", "source_id"], name: "financekit_transaction_lineage_identity", unique: true
+  end
+
+  create_table "financial_task_kind_bills", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "financial_task_kind_id", null: false
+    t.uuid "recurring_transaction_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["financial_task_kind_id"], name: "index_financial_task_kind_bills_on_financial_task_kind_id"
+    t.index ["recurring_transaction_id"], name: "index_financial_task_kind_bills_on_recurring_transaction_id", unique: true
+  end
+
+  create_table "financial_task_kinds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["family_id", "name"], name: "index_financial_task_kinds_on_family_id_and_name", unique: true
+  end
+
+  create_table "financial_task_runs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.uuid "financial_task_kind_id"
+    t.string "kind_name", null: false
+    t.uuid "recurring_transaction_id"
+    t.uuid "recurring_occurrence_id"
+    t.string "state", default: "with_aside", null: false
+    t.datetime "started_at", null: false
+    t.datetime "finished_at"
+    t.datetime "taken_at"
+    t.jsonb "report", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["family_id", "started_at"], name: "index_financial_task_runs_on_family_id_and_started_at"
+    t.index ["financial_task_kind_id", "started_at"], name: "idx_on_financial_task_kind_id_started_at_678ece39a3"
+    t.index ["financial_task_kind_id"], name: "index_financial_task_runs_one_with_aside_per_kind", unique: true, where: "((state)::text = 'with_aside'::text)"
+    t.index ["recurring_occurrence_id"], name: "index_financial_task_runs_on_recurring_occurrence_id"
+    t.index ["recurring_transaction_id"], name: "index_financial_task_runs_on_recurring_transaction_id"
+    t.check_constraint "state::text = ANY (ARRAY['with_aside'::character varying, 'done'::character varying, 'stopped'::character varying]::text[])", name: "chk_financial_task_runs_state"
   end
 
   create_table "fio_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3427,6 +3465,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_180000) do
   add_foreign_key "financekit_transactions", "entries", on_delete: :nullify
   add_foreign_key "financekit_transactions", "financekit_account_lineages"
   add_foreign_key "financekit_transactions", "financekit_accounts", on_delete: :nullify
+  add_foreign_key "financial_task_kind_bills", "financial_task_kinds", on_delete: :cascade
+  add_foreign_key "financial_task_kind_bills", "recurring_transactions", on_delete: :cascade
+  add_foreign_key "financial_task_kinds", "families", on_delete: :cascade
+  add_foreign_key "financial_task_runs", "families", on_delete: :cascade
+  add_foreign_key "financial_task_runs", "financial_task_kinds", on_delete: :nullify
+  add_foreign_key "financial_task_runs", "recurring_occurrences", on_delete: :nullify
+  add_foreign_key "financial_task_runs", "recurring_transactions", on_delete: :nullify
   add_foreign_key "fio_accounts", "fio_items"
   add_foreign_key "fio_items", "families"
   add_foreign_key "goal_accounts", "accounts", on_delete: :restrict
