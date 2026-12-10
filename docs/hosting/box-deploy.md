@@ -45,15 +45,16 @@ A release:
 
 1. Suite, on sure-dev: a clean checkout of the commit, set up as a
    [fresh worktree](../llm-guides/development.md#a-fresh-worktree-on-a-set-up-box)
-   (its stylesheet built), runs `bin/rails test` under the box lock, on its own test database `sure_deploy_test` (parallel workers add
-   `_0`, `_1`, ...), so a developer's `bin/rails test` on `sure_test` can run
-   meanwhile. A failure, or a run whose log has no Minitest summary or
-   `0 runs`, is logged as `SUITE FAILED` (`zero tests ran` for the latter)
-   and nothing deploys. A
-   pass is recorded for the commit's tree (`git rev-parse <commit>^{tree}`) in
-   `pass-<tree>`. A commit whose tree already holds a pass skips this step,
-   logged as `suite already passed on its files`, naming the commit whose run
-   passed; any other tree runs the suite.
+   (its stylesheet built), runs `bin/rails test` under the box lock, on its
+   own test database `sure_deploy_test` (parallel workers add `_0`, `_1`,
+   ...), so a developer's `bin/rails test` on `sure_test` can run meanwhile.
+   A failure, or a run whose log has no Minitest summary or `0 runs`, is
+   logged as `SUITE FAILED` (`zero tests ran` for the latter) and nothing
+   deploys. A pass is recorded for the commit's tree
+   (`git rev-parse <commit>^{tree}`) in `pass-<tree>`. A commit whose tree
+   already holds a pass skips this step, logged as
+   `suite already passed on its files`, naming the commit whose run passed;
+   any other tree runs the suite.
 2. Build, on sure-dev: `sure-box:<commit>` from the commit's tree
    (`git archive`) as the build context, under the box lock, so sure-dev keeps
    the build cache. Output goes to `build-<commit>.log`. A failure is `FAILED`
