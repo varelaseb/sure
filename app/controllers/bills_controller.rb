@@ -477,7 +477,7 @@ class BillsController < ApplicationController
     def payable_series_ids
       Current.family.recurring_transactions
              .where(status: %w[active inactive])
-             .obligations(%w[CreditCard Loan])
+             .obligations
              .accessible_by(Current.user)
              .select(:id)
     end
