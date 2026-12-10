@@ -576,10 +576,17 @@ class Budget < ApplicationRecord
     bill_line_keys.sum { |key| [ bills_paid_for(key), actual_spending_for(key) ].min }
   end
 
-  # The bills the budget plans for, paid and still due, line by line over the
-  # lines bills_paid counts (BudgetCategory#bills_within_budget).
-  def bills_within_budget
-    (budget_categories.reject(&:subcategory?) + [ uncategorized_budget_category ]).sum(&:bills_within_budget)
+  # What the pace leaves out of the flexible budget, line by line over the
+  # lines bills_paid counts (BudgetCategory#outside_pace_within_budget).
+  def outside_pace_within_budget
+    (budget_categories.reject(&:subcategory?) + [ uncategorized_budget_category ]).sum(&:outside_pace_within_budget)
+  end
+
+  # The part of budget_category_actual_spending the pace leaves out of spent:
+  # bills paid and money toward a debt or a goal, each payment once. Gross of
+  # refunds, as budget_category_bills_paid.
+  def budget_category_paid_outside_pace(budget_category)
+    paid_for(:outside_pace, category_key(budget_category))
   end
 
   # =============================================================================
@@ -591,10 +598,10 @@ class Budget < ApplicationRecord
     return nil unless budgeted_spending.to_d.positive?
 
     @pace ||= Budget::Pace.new(
-      flexible_budget: budgeted_spending - bills_within_budget,
+      flexible_budget: budgeted_spending - outside_pace_within_budget,
       start_date: start_date,
       end_date: end_date,
-      spent_through: ->(date) { spending_outside_bills_through(date) }
+      spent_through: ->(date) { pace_spent_through(date) }
     )
   end
 
@@ -603,20 +610,16 @@ class Budget < ApplicationRecord
     budget_categories.filter_map { |bc| [ bc, bc.pace ] if bc.pace }.to_h
   end
 
-  # Spending outside bills from the period's start through `date`, for the
-  # whole budget or one line, by the rules actual_spending and bills_paid follow.
-  def spending_outside_bills_through(date, budget_category: nil)
-    return 0 if date < start_date
+  # Spending outside bills from the period's start through `date` for one line,
+  # which a budget proposal reads.
+  def spending_outside_bills_through(date, budget_category:)
+    spending_outside_through(:bills, date, budget_category)
+  end
 
-    at = period_through(date)
-    if budget_category
-      key = category_key(budget_category)
-      spent = actual_spending_for(key, at)
-      spent - [ bills_paid_for(key, at), spent ].min
-    else
-      income_statement.net_category_totals(period: at).total_net_expense -
-        bill_line_keys.sum { |key| [ bills_paid_for(key, at), actual_spending_for(key, at) ].min }
-    end
+  # The pace's spent from the period's start through `date` (#term-spent):
+  # spending outside bills paid and money toward a debt or a goal.
+  def pace_spent_through(date, budget_category: nil)
+    spending_outside_through(:outside_pace, date, budget_category)
   end
 
   # How much the budgeted spending is past the expected income, or nil when
@@ -778,6 +781,7 @@ class Budget < ApplicationRecord
         when :expense then statement.expense_totals(period: at)
         when :income then statement.income_totals(period: at)
         when :bills then statement.bill_expense_totals(period: at)
+        when :outside_pace then statement.bill_expense_totals(period: at, toward_debts_and_goals: true)
         end
         totals.category_totals.index_by { |ct| ct.category.id || stable_synthetic_key(ct.category) }
       end
@@ -794,7 +798,32 @@ class Budget < ApplicationRecord
     end
 
     def bills_paid_for(key, at = period)
-      category_totals_by_key(:bills, at)[key]&.total || 0
+      paid_for(:bills, key, at)
+    end
+
+    # `kind` :bills or :outside_pace, the bills paid or all the pace leaves out.
+    def paid_for(kind, key, at = period)
+      category_totals_by_key(kind, at)[key]&.total || 0
+    end
+
+    # Spending outside what `kind` of paid_for counts, through `date`, for the
+    # whole budget or one line, by the rules actual_spending and bills_paid follow.
+    def spending_outside_through(kind, date, budget_category)
+      return 0 if date < start_date
+
+      at = period_through(date)
+      if budget_category
+        key = category_key(budget_category)
+        spent = actual_spending_for(key, at)
+        spent - [ paid_for(kind, key, at), spent ].min
+      else
+        # Over every top-level category, budgeted or not: a payment no line
+        # plans for, such as a goal's contribution in a category made after the
+        # budget, stays out of spent too. A parent's total holds its children's.
+        keys = category_totals_by_key(kind, at).filter_map { |key, total| key if total.category.parent_id.nil? }
+        income_statement.net_category_totals(period: at).total_net_expense -
+          keys.sum { |key| [ paid_for(kind, key, at), actual_spending_for(key, at) ].min }
+      end
     end
 
     # The lines bills_paid counts: every parent line and uncategorized spending.
