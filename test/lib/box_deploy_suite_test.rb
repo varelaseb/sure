@@ -67,6 +67,40 @@ class BoxDeploySuiteTest < ActiveSupport::TestCase
     assert File.exist?(File.join(@state, "pass-#{tree}"))
   end
 
+  test "a suite run goes on while a deploy builds" do
+    stub "docker", <<~SH
+      case "$1" in
+        build)
+          cat > /dev/null
+          touch "#{@dir}/building"
+          i=0
+          while [ ! -f "#{@dir}/build-go" ]; do i=$((i + 1)); [ $i -lt 300 ] || exit 3; sleep 0.1; done ;;
+      esac
+    SH
+    stub "ssh", "exit 255"
+    deploying = Thread.new { box_deploy("deploy", @sha, @origin) }
+    wait_for(File.join(@dir, "building"))
+
+    output, status = suite
+
+    assert status.success?, output
+    assert_not File.exist?(File.join(@dir, "build-go")), "the deploy's build ended first"
+    FileUtils.touch(File.join(@dir, "build-go"))
+    output, = deploying.value
+    assert_match(/#{@sha} built on sure-dev/, log, output)
+  end
+
+  test "a run drops checkouts a dead run left, and keeps a live run's" do
+    dead = File.join(@state, "suite.#{dead_pid}")
+    live = File.join(@state, "suite.#{Process.pid}")
+    FileUtils.mkdir_p([ dead, live ])
+
+    output, status = suite
+
+    assert status.success?, output
+    assert_equal [ live ], Dir.glob(File.join(@state, "suite.*"))
+  end
+
   test "suite runs go on at once, each on its own database, and drop them after" do
     File.write(File.join(@dir, "barrier"), "2")
 
@@ -116,10 +150,17 @@ class BoxDeploySuiteTest < ActiveSupport::TestCase
       pid
     end
 
-    # Bounded, so a run that waits on the deploy lock fails rather than hangs.
-    def suite
-      env = { "PATH" => "#{@stubs}:#{ENV.fetch("PATH")}", "SURE_DEPLOY_HOME" => @state }
-      Open3.capture2e(env, "timeout", "30", SCRIPT, "suite", @sha, @origin)
+    # Bounded, so a run that waits on a lock fails rather than hangs.
+    def suite = box_deploy("suite", @sha, @origin)
+
+    def box_deploy(*args)
+      env = { "PATH" => "#{@stubs}:#{ENV.fetch("PATH")}", "SURE_DEPLOY_HOME" => @state, "SURE_DEPLOY_ORIGIN" => @origin }
+      Open3.capture2e(env, "timeout", "30", SCRIPT, *args)
+    end
+
+    def wait_for(path)
+      300.times { return if File.exist?(path); sleep 0.1 }
+      flunk "#{path} never appeared"
     end
 
     def tree = `git -C #{@origin} rev-parse #{@sha}^{tree}`.strip

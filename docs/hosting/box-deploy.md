@@ -98,10 +98,12 @@ the merged tree differs and its suite runs before the deploy.
 
 A lane's run does not wait on a release: `deploy.lock` is held only by the
 watcher's runs and `bin/box-deploy deploy`, a release's own suite included.
-Every run takes `clone.lock` only around its git steps in the tooling clone
-(fetch, checkout, worktree add and remove, pass record), and a suite frees it
-while its tests run, so a merged commit's suite and deploy go on beside lane
-runs. The box lock alone shares the CPUs between them.
+Every run takes `clone.lock` only around its git steps that write the tooling
+clone (clone, fetch, checkout, worktree add and remove), so a merged commit's
+suite, build, copy and switch go on beside lane runs, which hold it for
+seconds. The box lock alone shares the CPUs between them. A suite's checkout,
+`suite.<pid>` after the run's process, goes when the run ends; one a killed
+run left goes at the next suite run's start.
 
 ## State outside the repository
 

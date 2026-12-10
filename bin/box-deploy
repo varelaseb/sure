@@ -42,9 +42,11 @@ app() { ssh -i "$APP_KEY" -o BatchMode=yes "$APP_SSH" "$@"; }
 # Heavy work waits its turn behind the box's other heavy jobs when the box has a lock.
 heavy() { if command -v octo-lite-lock >/dev/null; then octo-lite-lock "$@"; else "$@"; fi; }
 
-# deploy.lock: one release or deploy at a time, held for its whole run. clone.lock: the tooling
-# clone's git steps, so suite runs share the clone and run beside a release; a suite frees it while
-# its tests run. A run holding both takes deploy.lock first.
+# deploy.lock: one release or deploy at a time, held for its whole run. clone.lock: held only
+# around the git steps that write the tooling clone or read its FETCH_HEAD, so suite runs share the
+# clone and run beside a release. The rest of a release only reads the clone: build's git archive
+# reads objects, ship tars the main checkout, which only a run holding deploy.lock moves. A run
+# holding both takes deploy.lock first.
 lock() { exec 9>"$STATE/deploy.lock"; flock 9; }
 clone_lock() { flock 8; }
 clone_unlock() { flock -u 8; }
@@ -56,25 +58,46 @@ init() {
   exec 8>>"$STATE/clone.lock"
   clone_lock
   [ -d "$REPO/.git" ] || git clone --quiet "$ORIGIN" "$REPO"
+  clone_unlock
   touch "$LOG"
 }
 
+# Sets SHA to <ref>'s commit, fetched from <from> when given.
+SHA=
 resolve() {
   local ref=$1 from=${2:-}
   # The fetch runs in the tooling clone, so a local path must be absolute.
   if [ -d "$from" ]; then from=$(cd "$from" && pwd); fi
+  clone_lock
   if [ -n "$from" ]; then git -C "$REPO" fetch --quiet "$from" "$ref"; ref=FETCH_HEAD; fi
-  git -C "$REPO" rev-parse --verify "$ref^{commit}"
+  SHA=$(git -C "$REPO" rev-parse --verify "$ref^{commit}")
+  clone_unlock
 }
 
-# The suite's checkout and databases go on any exit, an interrupted run's included.
+# The suite's checkout and databases go on any exit, an interrupted run's included. A checkout is
+# suite.<pid>, after its run's process, so a run killed before it dropped its own leaves one the
+# next suite run removes.
 SUITE_DIR=
 drop_checkout() {
   [ -n "$SUITE_DIR" ] || return 0
   clone_lock
   git -C "$REPO" worktree remove --force "$SUITE_DIR" 2>/dev/null || rm -rf "$SUITE_DIR"
   git -C "$REPO" worktree prune
+  clone_unlock
   SUITE_DIR=
+}
+
+# Drops checkouts of runs that ended without dropping their own; one under this run's pid is a
+# dead run's too, since this run has made none yet. Called holding clone.lock.
+drop_dead_checkouts() {
+  local dir pid
+  for dir in "$STATE"/suite.*; do
+    [[ $dir =~ /suite\.([0-9]+)$ ]] || continue
+    pid=${BASH_REMATCH[1]}
+    [ "$pid" = $$ ] || [ ! -d "/proc/$pid" ] || continue
+    git -C "$REPO" worktree remove --force "$dir" 2>/dev/null || rm -rf "$dir"
+  done
+  git -C "$REPO" worktree prune
 }
 
 # Each suite run has its own test database, sure_deploy_test_p<pid>, which parallel workers suffix
@@ -95,18 +118,20 @@ drop_databases() {
   done
   SUITE_DB=
 }
-cleanup() { drop_checkout; drop_databases; }
+# Databases first: they take no lock.
+cleanup() { drop_databases; drop_checkout; }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
 # Runs the suite and records a pass for the commit's tree. It writes no commit outcome and claims
-# no deploy: only release, on main's path, does. Called holding clone.lock, which it frees while
-# the tests run.
+# no deploy: only release, on main's path, does.
 suite() {
   local sha=$1 t0=$SECONDS
-  SUITE_DIR=$(mktemp -d "$STATE/suite.XXXXXX")
   log "$sha suite: running the full suite on sure-dev"
+  clone_lock
+  drop_dead_checkouts
+  SUITE_DIR=$STATE/suite.$$
   git -C "$REPO" worktree add --quiet --detach "$SUITE_DIR" "$sha"
   clone_unlock
   echo "DB_HOST=$DB_HOST" > "$SUITE_DIR/.env.test"
@@ -261,15 +286,17 @@ release() {
 }
 
 watch() {
-  if [ $# -gt 0 ]; then local sha; sha=$(resolve "$@"); release "$sha"; return; fi
-  git -C "$REPO" fetch --quiet origin main
+  if [ $# -gt 0 ]; then resolve "$@"; release "$SHA"; return; fi
   local sha final=
+  clone_lock
+  git -C "$REPO" fetch --quiet origin main
   sha=$(git -C "$REPO" rev-parse origin/main)
   case $(outcome "$sha") in ''|suite-passed|unreached) ;; *) final=1 ;; esac
   # Deploy tooling follows main once main carries it.
   if [ -z "$final" ] && git -C "$REPO" cat-file -e "$sha:compose.box.yml" 2>/dev/null; then
     git -C "$REPO" checkout --quiet --detach "$sha"
   fi
+  clone_unlock
   box_units
   [ -n "$final" ] || release "$sha"
 }
@@ -486,8 +513,8 @@ case $cmd in
   watch) init lock; watch "$@" ;;
   suite)
     [ $# -gt 0 ] || set -- HEAD "$(git rev-parse --show-toplevel)"
-    init; suite "$(resolve "$@")" ;;
-  deploy) init lock; deploy "$(resolve "$@")" ;;
+    init; resolve "$@"; suite "$SHA" ;;
+  deploy) init lock; resolve "$@"; deploy "$SHA" ;;
   owner) app "$APP_TOOL app-owner $(printf '%q' "$1")" ;;
   status) status ;;
   app-init) app_init ;;
