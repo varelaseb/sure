@@ -131,16 +131,9 @@
 </div>
 </figure>
 <p data-anchor="job-secrets">A script names each password or code by where the owner keeps it, never its value.</p>
-<p data-anchor="job-approval-enforced" data-spec-tbd>Aside's own stop before acting is advice it may skip, so each payment's approval rests on the job and the script asking for it. Where should the owner approve each payment?
-<button type="button" data-spec-choice="Aside card on the Mac, recorded as a signed decision">Aside card on the Mac, recorded as a signed decision (recommended)</button>
-<button type="button" data-spec-choice="Sure page on the phone with Face ID">Sure page on the phone with Face ID</button>
-<button type="button" data-spec-choice="Bank phone code only">Bank phone code only</button>
-</p>
-<p data-anchor="script-home-tbd" data-spec-tbd>Where should each task kind's script live?
-<button type="button" data-spec-choice="Aside skill per task kind in a Finance project">Aside skill per task kind in a Finance project on the Mac (recommended)</button>
-<button type="button" data-spec-choice="Aside memory only">Aside memory only</button>
-<button type="button" data-spec-choice="Script in Sure sent with each job">Script in Sure, sent with each job</button>
-</p>
+<p data-anchor="job-approval-enforced">Aside asks for each payment's approval as a card on the Mac showing the amount, payee, and paying account, and keeps the owner's answer as a decision it signs (<a href="https://github.com/varelaseb/octo-lite/blob/main/spec/domains/aside.spec.html#aside-signed">Aside signed decisions</a>); its report names that decision for every payment it made.
+Aside's own stop before acting is advice it may skip, so the job and the script each ask for that card; the bank's own code on the owner's phone stays the last step of every payment.</p>
+<p data-anchor="script-home-tbd">Every task kind's script is one Aside skill, named for the kind, in one Finance project in Aside on the owner's Mac.</p>
 </section>
 
 </article>
