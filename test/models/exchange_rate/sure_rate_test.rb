@@ -127,6 +127,6 @@ class ExchangeRate::SureRateTest < ActiveSupport::TestCase
     trade = Trade.new(currency: "CAD")
     trade.stubs(:entry).returns(OpenStruct.new(date: Date.current, account: OpenStruct.new(family: OpenStruct.new(currency: "COP"))))
 
-    assert_in_delta CAD_COP / BigDecimal("1.1"), trade.send(:exchange_rate_on_entry_date, "CAD", "COP"), 1e-9
+    assert_in_delta CAD_COP / BigDecimal("1.1"), trade.send(:exchange_rate_on_entry_date, "CAD", "COP", :conservative), 1e-9
   end
 end
