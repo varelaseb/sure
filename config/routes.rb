@@ -19,7 +19,6 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :daily_notification_opens, only: :create
   resources :web_push_subscriptions, only: [ :create, :show, :destroy ] do
     post :test_notification, on: :member
   end

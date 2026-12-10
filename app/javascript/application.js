@@ -69,7 +69,7 @@ Turbo.StreamActions.redirect = function () {
   Turbo.visit(this.target, { action: "replace" });
 };
 
-// The phone's time zone, which sets the daily notification's send hour.
+// The phone's time zone, in which spending notifications keep their morning and night.
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 if (timeZone) {
   document.cookie = `time_zone=${encodeURIComponent(timeZone)}; path=/; max-age=31536000; SameSite=Lax`;
