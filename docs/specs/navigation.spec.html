@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./.style/spec.css">
+<title>The phone bar holds Home, Goals, and Assistant</title>
+<script defer src="./.viz/runtime.js"></script>
+</head>
+<body>
+<article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">The phone bar holds Home, Goals, and Assistant</h1>
+<nav data-anchor="breadcrumbs">docs / specs / navigation.spec.html</nav>
+<p data-anchor="context">Owns what Sure's bar on a phone shows and where every other page is reached from.</p>
+<p data-anchor="rule">The bar holds only what the owner looks at most; every other page is one press away in the menu, or the owner asks the assistant.</p>
+<p data-anchor="non-goals">No page is removed: each stays at its address and in the menu. The desktop sidebar keeps every page it shows.</p>
+<p data-anchor="deploy">Deploy: this spec adds no step of its own; it reaches production as every merge does (<a href="./box-deploy.spec.html#acceptance-deploy">box deploy</a>).</p>
+</header>
+
+<div data-anchor="bar">
+<div class="sec-head">
+<span class="sec-num">01</span>
+<h2 data-anchor="bar-heading">The bar</h2>
+<p class="sec-note" data-anchor="bar-note">Three tabs, in this order.</p>
+</div>
+<div class="table-scroll">
+<table data-anchor="bar-table">
+<thead><tr><th>Tab</th><th>Opens</th></tr></thead>
+<tbody>
+<tr data-anchor="bar-home"><td>Home</td><td>Home: the <a href="./spending-pace.spec.html">pace card</a> and <a href="./home.spec.html#upcoming">Upcoming</a>.</td></tr>
+<tr data-anchor="bar-goals"><td>Goals</td><td>Goals, the owner's savings and debt payoff targets.</td></tr>
+<tr data-anchor="bar-assistant"><td>Assistant</td><td>The assistant's chat; the tab shows only while the family's assistant is on.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div data-anchor="menu">
+<div class="sec-head">
+<span class="sec-num">02</span>
+<h2 data-anchor="menu-heading">The menu</h2>
+<p class="sec-note" data-anchor="menu-note">Everything else, one press away.</p>
+</div>
+<p data-anchor="menu-opens">The menu button in the top bar opens the menu: Transactions, Bills, Budgets, Cash forecast, Reports, Statements, Accounts, and Settings, each opening its page.</p>
+<p data-anchor="menu-data">A page that shows only once its feature holds data, such as Portfolio, shows in the menu once it does.</p>
+</div>
+
+<section data-spec-section="user-stories" data-anchor="user-stories">
+<h2>User stories</h2>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-bar">As the family's owner on my phone, I see only Home, Goals, and Assistant in the bar, so Sure feels made for me.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-menu">As the family's owner, I reach any other page with one press on the menu.</p>
+</section>
+
+<section data-spec-section="acceptance" data-acceptance-scope="navigation" data-anchor="acceptance">
+<h2>Acceptance criteria</h2>
+<p data-acceptance-criterion data-anchor="acceptance-bar" data-story="story-bar"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on, When the owner opens Home,</span> <span data-acceptance-observable>Then the bar shows Home, Goals, and Assistant, and nothing else.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-goals" data-story="story-bar"><span data-acceptance-scenario>Given a family owner on a phone, When the owner opens Home, then presses Goals in the bar,</span> <span data-acceptance-observable>Then Goals shows, and Goals is marked in the bar.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-menu" data-story="story-menu"><span data-acceptance-scenario>Given a family owner on a phone, When the owner opens Home, then presses the menu button,</span> <span data-acceptance-observable>Then the menu shows Transactions, Bills, Budgets, Cash forecast, Reports, Statements, Accounts, and Settings.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-menu-opens" data-story="story-menu"><span data-acceptance-scenario>Given a family owner on a phone, When the owner opens Home, then presses the menu button, then presses Bills,</span> <span data-acceptance-observable>Then Bills shows.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-desktop" data-story="story-menu"><span data-acceptance-scenario>Given a family owner on a desktop, When the owner opens Home,</span> <span data-acceptance-observable>Then the sidebar shows Transactions and Bills among its pages.</span></p>
+</section>
+
+<section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
+<h2>Modular boundaries</h2>
+<p data-modular-boundary data-anchor="boundary-navigation">
+  <span data-boundary-responsibility>Navigation owns the phone bar's tabs and the menu's list.</span>
+  <span data-boundary-seam>The caller-facing seam is the phone bar and the menu.</span>
+  <span data-boundary-dependency>Direction is self-contained: navigation links pages and owns none of them.</span>
+  <span data-boundary-scope>Observable scope: the phone's bar and menu; the desktop sidebar unchanged; no page's content.</span>
+</p>
+</section>
+
+</article>
+</body>
+</html>
