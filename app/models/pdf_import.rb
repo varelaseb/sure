@@ -707,8 +707,8 @@ class PdfImport < Import
       bank = (account_statement.institution_name_hint.presence || extracted_data["bank_name"]).to_s.downcase.squish
       return if bank.blank?
 
-      last4 = extracted_data["account_number"].to_s.gsub(/\D/, "").last(4).presence
-      last4 = nil unless last4&.length == 4
+      last4 = extracted_data["account_number"].to_s.gsub(/\D/, "").last(4)
+      last4 = nil unless last4.length == 4
       pinned = last4.present? && shown_last4s(account).include?(last4)
 
       pair = family.accounts.visible.where(accountable_type: account.accountable_type, currency: [ account.currency, currency ])
