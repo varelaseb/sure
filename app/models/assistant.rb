@@ -103,6 +103,7 @@ module Assistant
         Function::GetIncomeStatement,
         Function::GetBudget,
         Function::GetSpendingPace,
+        Function::GetSentNotifications,
         Function::ImportBankStatement,
         Function::SearchFamilyFiles,
         Function::CreateGoal,

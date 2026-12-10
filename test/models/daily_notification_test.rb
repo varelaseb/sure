@@ -27,7 +27,7 @@ class DailyNotificationTest < ActiveJob::TestCase
       create_transaction(account: @checking, category: @category, amount: 150, date: Date.current)
 
       notification = assert_sent
-      assert_equal [ "way_over" ], kinds(notification)
+      assert_equal [ "way_over" ], other_than_pace(notification)
       payload = notification.payload
       assert_equal "Way over budget: Dining out", payload[:title]
       assert_equal "/budgets/#{Budget.date_to_param(budget.start_date)}", payload[:data][:path]
@@ -40,7 +40,7 @@ class DailyNotificationTest < ActiveJob::TestCase
       budget_with(@category => 100)
       create_transaction(account: @checking, category: @category, amount: 149, date: Date.current)
 
-      assert_empty kinds(assert_checked)
+      assert_empty other_than_pace(assert_checked)
     end
   end
 
@@ -48,9 +48,9 @@ class DailyNotificationTest < ActiveJob::TestCase
     at(TUESDAY, 8) do
       budget_with(@category => 100)
       create_transaction(account: @checking, category: @category, amount: 150, date: Date.current)
-      assert_equal [ "way_over" ], kinds(assert_sent)
+      assert_equal [ "way_over" ], other_than_pace(assert_sent)
     end
-    at(TUESDAY + 1, 8) { assert_empty kinds(assert_checked) }
+    at(TUESDAY + 1, 8) { assert_empty other_than_pace(assert_checked) }
   end
 
   test "a bill due tomorrow is told by name, with the account short for it" do
@@ -107,9 +107,9 @@ class DailyNotificationTest < ActiveJob::TestCase
       create_transaction(account: @checking, category: groceries, amount: 20, date: Date.current)
 
       notification = assert_sent
-      assert_equal [ "weekly_recap" ], kinds(notification)
-      assert_equal "Weekly recap: 1 over budget, 2 under. Over: Dining out", notification.payload[:title]
-      assert_equal "/budgets/#{Budget.date_to_param(Date.current)}", notification.payload[:data][:path]
+      assert_equal [ "weekly_recap" ], other_than_pace(notification)
+      assert_equal "Weekly recap: 1 over budget, 2 under. Over: Dining out", line(notification, "weekly_recap")
+      assert_equal "/budgets/#{Budget.date_to_param(Date.current)}", item(notification, "weekly_recap")["path"]
     end
   end
 
@@ -118,7 +118,7 @@ class DailyNotificationTest < ActiveJob::TestCase
       budget_with(@category => 100)
       create_transaction(account: @checking, category: @category, amount: 120, date: Date.current)
 
-      assert_empty kinds(assert_checked)
+      assert_empty other_than_pace(assert_checked)
     end
   end
 
@@ -132,9 +132,9 @@ class DailyNotificationTest < ActiveJob::TestCase
       assert_enqueued_jobs 1, only: DeliverInsightNotificationJob do
         notification = assert_sent
       end
-      assert_equal %w[way_over payment_due], kinds(notification)
+      assert_equal %w[way_over payment_due], other_than_pace(notification)
       assert_equal "Way over budget: Dining out", notification.payload[:title]
-      assert_equal "Payment due tomorrow: Rent", notification.payload[:body]
+      assert_equal "Payment due tomorrow: Rent", notification.payload[:body].lines.first.chomp
 
       assert_nil DailyNotification.send_due!(@user, now: Time.current + 15.minutes)
       assert_equal 1, @user.daily_notifications.count
@@ -223,6 +223,162 @@ class DailyNotificationTest < ActiveJob::TestCase
     assert_equal TUESDAY.in_time_zone(ZONE).change(hour: 9), notification.reload.opened_at
   end
 
+  test "the month's pace Slow down is told with how many weeks behind, with no amount, opening Home" do
+    at(TUESDAY, 8) do
+      slow_down_month
+
+      notification = assert_sent
+      assert_equal "off_pace", kinds(notification).first
+      item = notification.items.first
+      assert_equal "slow_down", item["verdict"]
+      assert_equal 3, item["weeks_behind"]
+      assert item["behind"].to_d.positive?, "the record keeps how far behind"
+      assert_equal "Off pace: Slow down, 3 weeks behind", notification.payload[:title]
+      assert_equal "/", notification.payload[:data][:path]
+      assert_no_match(/\$|\d{2,}/, notification.payload.slice(:title, :body).to_json)
+    end
+  end
+
+  test "Off pace goes at most once a week" do
+    at(TUESDAY, 8) do
+      slow_down_month
+      assert_equal %w[off_pace categories_off_pace], kinds(assert_sent)
+    end
+    at(TUESDAY + 2, 8) { assert_not assert_checked.told?, "still Slow down, told two days before" }
+  end
+
+  test "a category behind its own pace is told by name while the month is on pace" do
+    groceries = @family.categories.create!(name: "Groceries test", color: "#202020", lucide_icon: "circle")
+    at(TUESDAY, 8) do
+      budget = budget_with(@category => 100, groceries => 1000)
+      create_transaction(account: @checking, category: @category, amount: 80, date: Date.current - 1)
+
+      notification = assert_sent
+      assert_equal [ "categories_off_pace" ], kinds(notification)
+      category = notification.items.first["categories"].sole
+      assert_equal [ "Dining out", "slow_down" ], category.values_at("name", "verdict")
+      assert category["weeks_behind"].positive?
+      assert_equal "Off pace: Dining out", notification.payload[:title]
+      assert_equal "/budgets/#{Budget.date_to_param(budget.start_date)}", notification.payload[:data][:path]
+    end
+  end
+
+  test "Extra money names the first goal, with no amount, and opens a filled transfer to its account" do
+    goal = goals(:vacation_italy)
+    at(TUESDAY, 8) do
+      surplus_last_month(400)
+      create_transaction(account: @checking, amount: -2000, date: Date.current - 1, name: "Paycheque")
+      goal.update_columns(state: "active")
+
+      notification = assert_sent
+      assert_equal [ "extra_money" ], kinds(notification)
+      assert_equal "Extra money to put toward #{goal.name}", notification.payload[:title]
+      item = notification.items.first
+      assert_equal "400.0", item["amount"]
+      assert_equal Rails.application.routes.url_helpers.new_transfer_path(to_account_id: @checking.id, amount: "400.0"), notification.payload[:data][:path]
+      assert_no_match(/400/, notification.payload.slice(:title, :body).to_json)
+    end
+    at(TUESDAY + 1, 8) { assert_not assert_checked.told?, "once a month" }
+  end
+
+  test "Extra money opens the goal when it has no account it is paid into" do
+    goal = goals(:vacation_italy)
+    goal.goal_accounts.delete_all
+    goal.update_columns(state: "active")
+    at(TUESDAY, 8) do
+      surplus_last_month(400)
+      create_transaction(account: @checking, amount: -2000, date: Date.current - 1)
+
+      assert_equal "/goals/#{goal.id}", assert_sent.payload[:data][:path]
+    end
+  end
+
+  test "no Extra money before this month's first income" do
+    goals(:vacation_italy).update_columns(state: "active")
+    at(TUESDAY, 8) do
+      surplus_last_month(400)
+      assert_not assert_checked.told?
+    end
+  end
+
+  test "the assistant words Categories off pace from the Strategy, with Sure's names and no amount" do
+    use_ai_routes
+    Assistant::Memory.new(@user).update(strategy: "Eating out is the first thing to cut.")
+    requests = stub_ai(:notification_advice, returns: {
+      lines: [ { kind: "categories_off_pace", text: "Dining is behind its pace: eat in this week, as you planned" } ]
+    })
+
+    at(TUESDAY, 8) do
+      dining_behind_pace
+      notification = word_it(assert_waiting_for_words)
+
+      assert_equal "Dining is behind its pace: eat in this week, as you planned", notification.payload[:title]
+      assert_includes requests.sole.input, "Eating out is the first thing to cut."
+      assert_no_match(/80|100|\$/, requests.sole.input[/TODAY'S NOTIFICATION ROWS:.*?```\n\n/m])
+    end
+  end
+
+  test "when the assistant does not answer in time, Off pace goes in Sure's plain words" do
+    use_ai_routes
+    at(TUESDAY, 8) do
+      slow_down_month
+      notification = assert_waiting_for_words
+
+      perform_enqueued_jobs(only: DeliverDailyNotificationJob)
+      notification.reload
+      assert notification.delivered?
+      assert_equal "Off pace: Slow down, 3 weeks behind", notification.payload[:title]
+      assert_equal [ @subscription.id ], notification.push_deliveries.map(&:subscription_id)
+    end
+  end
+
+  test "when the assistant fails, the notification goes in Sure's plain words" do
+    use_ai_routes
+    stub_ai(:notification_advice, raises: Ai::Error::InvalidOutput.new("unusable"))
+    at(TUESDAY, 8) do
+      slow_down_month
+      notification = word_it(assert_waiting_for_words)
+      assert_equal "Off pace: Slow down, 3 weeks behind", notification.payload[:title]
+    end
+  end
+
+  test "words that drop Sure's number, add one, or carry an amount keep Sure's plain words" do
+    use_ai_routes
+    stub_ai(:notification_advice, returns: {
+      lines: [
+        { kind: "off_pace", text: "Slow down, you are 2 weeks behind" },
+        { kind: "categories_off_pace", text: "Dining out is $207 behind" }
+      ]
+    })
+    at(TUESDAY, 8) do
+      slow_down_month
+      notification = word_it(assert_waiting_for_words)
+      assert_equal "Off pace: Slow down, 3 weeks behind", notification.payload[:title]
+      assert_equal "Off pace: Dining out", notification.payload[:body]
+    end
+  end
+
+  test "words that come after the notification went are not written over it" do
+    use_ai_routes
+    stub_ai(:notification_advice, returns: { lines: [ { kind: "off_pace", text: "Slow down: 3 weeks behind, eat in" } ] })
+    at(TUESDAY, 8) do
+      slow_down_month
+      notification = assert_waiting_for_words
+      notification.deliver!
+
+      perform_enqueued_jobs(only: Ai::GenerationJob)
+      assert_equal "Off pace: Slow down, 3 weeks behind", notification.reload.payload[:title]
+    end
+  end
+
+  test "rows Sure words itself go at once, with no wait for the assistant" do
+    use_ai_routes
+    at(TUESDAY, 8) do
+      bill("Rent", 15, Date.current + 1)
+      assert_no_enqueued_jobs(only: Ai::GenerationJob) { assert assert_sent.delivered? }
+    end
+  end
+
   private
     def at(date, hour, &block)
       travel_to(Time.find_zone(ZONE).local(date.year, date.month, date.day, hour), &block)
@@ -245,6 +401,43 @@ class DailyNotificationTest < ActiveJob::TestCase
       notification.items.map { |item| item["kind"] }
     end
 
+    # Spending that makes another row hold puts the month or its category off
+    # pace too; a test about that row reads only the others.
+    def other_than_pace(notification)
+      kinds(notification) - %w[off_pace categories_off_pace]
+    end
+
+    def item(notification, kind)
+      notification.items.find { |item| item["kind"] == kind }
+    end
+
+    def line(notification, kind)
+      DailyNotification::ROWS.find { |row| row.kind == kind }.line(item(notification, kind))
+    end
+
+    def assert_waiting_for_words
+      notification = assert_checked
+      assert notification.told?
+      assert_not notification.delivered?, "expected it to wait for the assistant's words"
+      assert_empty notification.push_deliveries
+      notification
+    end
+
+    def word_it(notification)
+      perform_enqueued_jobs(only: Ai::GenerationJob)
+      notification.reload
+      assert notification.delivered?
+      assert_equal [ @subscription.id ], notification.push_deliveries.map(&:subscription_id)
+      notification
+    end
+
+    def dining_behind_pace
+      dining = @family.categories.create!(name: "Dining", color: "#404040", lucide_icon: "circle")
+      groceries = @family.categories.create!(name: "Groceries test", color: "#202020", lucide_icon: "circle")
+      budget_with(dining => 100, groceries => 1000)
+      create_transaction(account: @checking, category: dining, amount: 80, date: Date.current - 1)
+    end
+
     def budget_with(lines)
       start = Date.current.beginning_of_month
       budget = @family.budgets.create!(start_date: start, end_date: start.end_of_month,
@@ -252,6 +445,22 @@ class DailyNotificationTest < ActiveJob::TestCase
       lines.each do |category, amount|
         budget.budget_categories.create!(category: category, budgeted_spending: amount, currency: "USD")
       end
+      budget
+    end
+
+    # 300 spent on Monday against a 400 month: a week's share is about 93,
+    # so this week is about 207 behind, 3 weeks.
+    def slow_down_month
+      budget_with(@category => 400)
+      create_transaction(account: @checking, category: @category, amount: 300, date: Date.current - 1)
+    end
+
+    # Last month's budget, with nothing spent: every week's share is surplus.
+    def surplus_last_month(amount)
+      start = Date.current.beginning_of_month.prev_month
+      budget = @family.budgets.create!(start_date: start, end_date: start.end_of_month,
+        budgeted_spending: amount, expected_income: 10_000, currency: "USD")
+      budget.budget_categories.create!(category: @category, budgeted_spending: amount, currency: "USD")
       budget
     end
 

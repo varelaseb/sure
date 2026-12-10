@@ -1,6 +1,8 @@
 # One row of the daily notification's set. #item returns what the row tells
 # today, or nil; items are stored as JSON, so keys are strings. .describe
-# turns a stored item into its lock-screen line.
+# turns a stored item into Sure's plain lock-screen line. An advice row
+# (docs/specs/spending-notifications.spec.html#writer-advice) is worded by the
+# assistant from .facts, what its line may say, never an amount.
 class DailyNotification::Row
   include Rails.application.routes.url_helpers
 
@@ -10,6 +12,15 @@ class DailyNotification::Row
 
   def self.describe(item)
     raise NotImplementedError
+  end
+
+  def self.advice? = false
+
+  def self.facts(_item) = {}
+
+  # The assistant's words when it gave them, else Sure's plain words.
+  def self.line(item)
+    item["words"].presence || describe(item)
   end
 
   def initialize(user:, today:, earlier:)
