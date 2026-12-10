@@ -32,6 +32,12 @@ class BalanceSheet::NetWorthBreakdownSeriesBuilder
   private
     attr_reader :family, :user
 
+    # The user's primary value, conservative without a user
+    # (docs/specs/currency-conversion.spec.html#primary-shows-chart).
+    def value
+      ExchangeRate.primary_value_of(user)
+    end
+
     def breakdown_value(value, previous, groups)
       point_groups = groups.map do |group|
         {
@@ -113,7 +119,8 @@ class BalanceSheet::NetWorthBreakdownSeriesBuilder
         currency: family.currency,
         period: period,
         interval: INTERVAL,
-        favorable_direction: favorable_direction
+        favorable_direction: favorable_direction,
+        value: value
       ).balance_series
     end
 
@@ -126,7 +133,7 @@ class BalanceSheet::NetWorthBreakdownSeriesBuilder
       key = [
         "balance_sheet_net_worth_breakdown_series",
         CACHE_VERSION,
-        ExchangeRate::CONVERSION_CACHE_VERSION,
+        ExchangeRate.conversion_cache_key(value),
         # A rate stored later can bring back an account the series left out.
         ExchangeRate.updated_at_version,
         user&.id,

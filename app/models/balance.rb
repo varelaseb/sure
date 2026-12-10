@@ -1,5 +1,5 @@
 class Balance < ApplicationRecord
-  include Monetizable
+  include Monetizable, MarketValued
 
   belongs_to :account
 
@@ -11,6 +11,8 @@ class Balance < ApplicationRecord
            :cash_inflows, :cash_outflows, :non_cash_inflows, :non_cash_outflows, :net_market_flows,
            :cash_adjustments, :non_cash_adjustments,
            :end_cash_balance, :end_non_cash_balance, :end_balance
+
+  market_valued :start_balance, :end_balance, :end_cash_balance, :net_market_flows
 
   scope :in_period, ->(period) { period.nil? ? all : where(date: period.date_range) }
   scope :chronological, -> { order(:date) }

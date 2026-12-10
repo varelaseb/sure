@@ -55,6 +55,15 @@ class CashForecastTest < ActiveSupport::TestCase
     assert_equal family.balance_sheet(user: user).net_worth, forecast.cash_on_hand.amount
   end
 
+  # acceptance-forecast-market
+  test "on Market, cash and credit in another currency convert at the day's market rate" do
+    store_market_cop_to_cad
+    forecast = forecast_for(:forecast_cop_market)
+
+    assert_equal Money.new(1000 + 4_000_000 * MARKET_COP_TO_CAD, "CAD"), forecast.months.first.cash_at_start
+    assert_equal Money.new(2_000_000 * MARKET_COP_TO_CAD, "CAD"), forecast.credit
+  end
+
   test "a bill in another currency converts at Sure's rate" do
     store_market_cop_to_cad
     built = forecast_family(:forecast_cop)

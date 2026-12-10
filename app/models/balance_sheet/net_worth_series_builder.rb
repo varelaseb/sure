@@ -15,7 +15,8 @@ class BalanceSheet::NetWorthSeriesBuilder
         account_active_until_dates: disabled_account_active_until_dates,
         currency: family.currency,
         period: period,
-        favorable_direction: "up"
+        favorable_direction: "up",
+        value: value
       )
 
       builder.balance_series
@@ -24,6 +25,12 @@ class BalanceSheet::NetWorthSeriesBuilder
 
   private
     attr_reader :family, :user, :accounts
+
+    # The user's primary value, conservative without a user
+    # (docs/specs/currency-conversion.spec.html#primary-shows-chart).
+    def value
+      ExchangeRate.primary_value_of(user)
+    end
 
     def historical_accounts
       @historical_accounts ||= begin
@@ -49,7 +56,7 @@ class BalanceSheet::NetWorthSeriesBuilder
       shares_version = user ? AccountShare.where(user: user).maximum(:updated_at)&.to_i : nil
       key = [
         "balance_sheet_net_worth_series_historical",
-        ExchangeRate::CONVERSION_CACHE_VERSION,
+        ExchangeRate.conversion_cache_key(value),
         # A rate stored later can bring back an account the series left out.
         ExchangeRate.updated_at_version,
         user&.id,

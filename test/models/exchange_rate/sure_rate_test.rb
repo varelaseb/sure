@@ -99,11 +99,34 @@ class ExchangeRate::SureRateTest < ActiveSupport::TestCase
     assert_equal CAD_COP, ExchangeRate.find_by!(from_currency: "CAD", to_currency: "COP").rate
   end
 
+  # docs/specs/currency-conversion.spec.html#boundary-conversion-rate
+  test "every lookup gives the market value when the caller asks for it" do
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: CAD_COP)
+
+    assert_equal CAD_COP, ExchangeRate.sure_rate(CAD_COP, from: "CAD", to: "COP", owed: true, value: :market)
+    assert_equal CAD_COP, ExchangeRate.sure_rate(CAD_COP, from: "CAD", to: "COP", debt_payment: true, value: "market")
+    assert_equal CAD_COP, ExchangeRate.rates_for(%w[CAD], to: "COP", owed: true, value: :market)["CAD"]
+    assert_equal CAD_COP, ExchangeRate.find_stored_rate(from: "CAD", to: "COP", value: :market).rate
+    assert_equal CAD_COP, ExchangeRate.find_or_fetch_rate(from: "CAD", to: "COP", value: :market).rate
+    assert_equal CAD_COP, ExchangeRate.stored_rates_on([ [ "CAD", "COP", Date.current ] ], value: :market).values.first
+    assert_in_delta 2456.64, Money.new(1, "CAD").exchange_to("COP", owed: true, value: :market).amount, 0.005
+
+    sql = ->(value) { ExchangeRate.connection.select_value("SELECT #{ExchangeRate.rate_sql(from: "'CAD'", to: "'COP'", on: "CURRENT_DATE", owed: "1 = 1", value: value)}").to_d }
+    assert_in_delta CAD_COP, sql.call(:market), 1e-9
+    assert_in_delta CAD_COP / BigDecimal("0.9"), sql.call(:conservative), 1e-9
+    assert_equal "(fx.rate)", ExchangeRate.sure_rate_sql("fx.rate", from: "'CAD'", to: "'COP'", value: :market)
+  end
+
+  test "a value other than conservative or market is refused" do
+    assert_raises(ArgumentError) { ExchangeRate.sure_rate(CAD_COP, from: "CAD", to: "COP", value: :optimistic) }
+    assert_raises(ArgumentError) { ExchangeRate.sure_rate_sql("1", from: "'CAD'", to: "'COP'", value: nil) }
+  end
+
   test "a disposal's proceeds convert at Sure's rate" do
     ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: CAD_COP)
     trade = Trade.new(currency: "CAD")
     trade.stubs(:entry).returns(OpenStruct.new(date: Date.current, account: OpenStruct.new(family: OpenStruct.new(currency: "COP"))))
 
-    assert_in_delta CAD_COP / BigDecimal("1.1"), trade.send(:exchange_rate_on_entry_date, "CAD", "COP"), 1e-9
+    assert_in_delta CAD_COP / BigDecimal("1.1"), trade.send(:exchange_rate_on_entry_date, "CAD", "COP", :conservative), 1e-9
   end
 end

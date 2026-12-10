@@ -586,8 +586,11 @@ class Account::ProviderImportAdapter
         amount: amount,
         account_provider_id: account_provider_id,
         external_id: external_id,
-        # The provider's own price replaces any calculated one priced at 1:1.
-        price_at_parity: false
+        # The provider's own price replaces any calculated one priced at 1:1,
+        # or converted (MarketValued): it is the same at both values.
+        price_at_parity: false,
+        market_price: nil,
+        market_amount: nil
       }
 
       corrections = corrections_from(carried, provider_security_id: security.id)

@@ -23,7 +23,7 @@ vi:
       earned: "%{amount} đã kiếm được"
       over: "%{amount} vượt"
       left: "%{amount} còn lại"
-      spent: "%{amount} đã chi"
+      spent_html: "%{amount} đã chi"
     edit:
       setup_title: "Thiết lập ngân sách"
       setup_description: "Nhập thu nhập hàng tháng và chi tiêu kế hoạch bên dưới để thiết lập ngân sách."

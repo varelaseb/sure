@@ -1,7 +1,10 @@
 class Balance::ChartSeriesBuilder
   def initialize(account_ids:, currency:, period: Period.last_30_days, interval: nil,
-                 favorable_direction: "up", account_active_until_dates: {}, strict_currency_conversion: false)
+                 favorable_direction: "up", account_active_until_dates: {}, strict_currency_conversion: false,
+                 value: :conservative)
     @strict_currency_conversion = strict_currency_conversion
+    # Which value of each converted balance the series plots (ExchangeRate::VALUES).
+    @value = value
     @account_ids = account_ids
     @currency = currency
     @period = period
@@ -159,7 +162,7 @@ class Balance::ChartSeriesBuilder
   end
 
   private
-    attr_reader :account_ids, :currency, :period, :favorable_direction, :account_active_until_dates
+    attr_reader :account_ids, :currency, :period, :favorable_direction, :account_active_until_dates, :value
 
     # [[date, cumulative amount], ...] for EVERY day from the anchor to
     # `through` (DailyReturns is always daily), so any sampled date in that
@@ -197,7 +200,8 @@ class Balance::ChartSeriesBuilder
             account_ids: account_ids,
             currency: currency,
             period: Period.custom(start_date: start_date, end_date: through),
-            active_until_dates: account_active_until_dates
+            active_until_dates: account_active_until_dates,
+            value: @value
           ).rows
         end
       end
@@ -353,12 +357,12 @@ class Balance::ChartSeriesBuilder
         LEFT JOIN selected_accounts accounts
           ON accounts.active_until_date IS NULL OR d.date <= accounts.active_until_date
         LEFT JOIN LATERAL (
-          SELECT b.end_balance,
-                 b.end_cash_balance,
-                 b.end_non_cash_balance,
-                 b.start_balance,
+          SELECT #{Balance.column_at_sql(:end_balance, value, table: "b")} AS end_balance,
+                 #{Balance.column_at_sql(:end_cash_balance, value, table: "b")} AS end_cash_balance,
+                 #{Balance.column_at_sql(:end_balance, value, table: "b")} - #{Balance.column_at_sql(:end_cash_balance, value, table: "b")} AS end_non_cash_balance,
+                 #{Balance.column_at_sql(:start_balance, value, table: "b")} AS start_balance,
                  b.start_cash_balance,
-                 b.start_non_cash_balance,
+                 #{Balance.column_at_sql(:start_balance, value, table: "b")} - b.start_cash_balance AS start_non_cash_balance,
                  b.flows_factor
           FROM balances b
           WHERE b.account_id = accounts.id
@@ -368,7 +372,7 @@ class Balance::ChartSeriesBuilder
           LIMIT 1
         ) last_bal ON TRUE
         LEFT JOIN LATERAL (
-          SELECT #{ExchangeRate.rate_sql(from: "accounts.currency", to: ":target_currency", on: "d.date", owed: ExchangeRate.owed_sql)} AS rate
+          SELECT #{ExchangeRate.rate_sql(from: "accounts.currency", to: ":target_currency", on: "d.date", owed: ExchangeRate.owed_sql, value: value)} AS rate
         ) er ON TRUE
         GROUP BY d.date
         ORDER BY d.date

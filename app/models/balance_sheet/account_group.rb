@@ -35,6 +35,10 @@ class BalanceSheet::AccountGroup
     BalanceSheet::ClassificationGroup.counted_accounts(accounts).sum(&:converted_balance)
   end
 
+  def totals
+    BalanceSheet::ClassificationGroup.counted_totals(accounts, currency)
+  end
+
   def weight
     return 0 if classification_group.total.zero?
 

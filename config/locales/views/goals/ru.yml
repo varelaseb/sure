@@ -276,7 +276,7 @@ ru:
       resume: Возобновить
       ring:
         aria_label: Выполнено %{percent}%. %{amount} из %{target}
-        market_value: Текущая стоимость %{amount}
+        market_value_html: Текущая стоимость %{amount}
         of: из %{target}
         of_target: от цели
         saved: Накоплено

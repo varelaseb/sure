@@ -37,15 +37,18 @@ class ExchangeRatesController < ApplicationController
   private
     # The account the amount converts into, when the form names it: a
     # transfer's receiving account, paid into when a liability, or the
-    # account a transaction is on, owed when a liability.
+    # account a transaction is on, owed when a liability. At the signed-in
+    # user's primary value, the rate a form suggests
+    # (docs/specs/currency-conversion.spec.html#primary).
     def conversion_terms
-      if (account = family_account(params[:to_account_id]))
+      terms = if (account = family_account(params[:to_account_id]))
         { debt_payment: account.liability? }
       elsif (account = family_account(params[:account_id]))
         { owed: account.liability? }
       else
         {}
       end
+      terms.merge(value: Current.primary_value)
     end
 
     def family_account(id)

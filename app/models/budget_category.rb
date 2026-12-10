@@ -16,7 +16,7 @@ class BudgetCategory < ApplicationRecord
     bills_reservation.last
   end
 
-  include Monetizable
+  include Monetizable, MarketValued
 
   belongs_to :budget, inverse_of: :budget_categories
   belongs_to :category
@@ -27,6 +27,7 @@ class BudgetCategory < ApplicationRecord
 
   monetize :budgeted_spending, :available_to_spend, :avg_monthly_expense, :median_monthly_expense, :actual_spending,
            :rolled_over_amount
+  market_valued :rolled_over_amount
 
   class Group
     attr_reader :budget_category, :budget_subcategories
@@ -171,6 +172,21 @@ class BudgetCategory < ApplicationRecord
     budget.budget_category_actual_spending(self)
   end
 
+  # actual_spending at each value, as DS::ValuePair takes it.
+  def actual_spending_values
+    budget.budget_category_actual_spending_values(self)
+  end
+
+  # avg_monthly_expense and median_monthly_expense at each value, as
+  # DS::ValuePair takes them.
+  def avg_monthly_expense_values
+    budget.category_avg_monthly_expense_values(category)
+  end
+
+  def median_monthly_expense_values
+    budget.category_median_monthly_expense_values(category)
+  end
+
   # The part of actual_spending that paid bills inside the budget period.
   # Unlike bills_reserved it counts a parent's subcategories, as
   # actual_spending does.
@@ -234,15 +250,16 @@ class BudgetCategory < ApplicationRecord
     category.parent_id.present?
   end
 
-  # Materialized by Budget::RolloverCalculator, never derived on read. Going
-  # through the toggle here (and skipping subcategories that share their
-  # parent's budget) keeps every consumer consistent even if a stale amount
-  # outlives the toggle that produced it.
-  def rolled_over_amount
+  # Materialized by Budget::RolloverCalculator, never derived on read, at
+  # each value (MarketValued); read at the budget's. Going through the toggle
+  # here (and skipping subcategories that share their parent's budget) keeps
+  # every consumer consistent even if a stale amount outlives the toggle that
+  # produced it.
+  def rolled_over_amount(value = budget.value)
     return 0 unless rollover_enabled?
     return 0 if inherits_parent_budget?
 
-    super || 0
+    rolled_over_amount_at(value) || 0
   end
 
   def rolled_over?
@@ -478,7 +495,7 @@ class BudgetCategory < ApplicationRecord
 
         total = occurrences.reduce(Money.new(0, currency)) do |sum, occurrence|
           begin
-            sum + occurrence.remaining_spending_money.exchange_to(currency)
+            sum + occurrence.remaining_spending_money.exchange_to(currency, value: budget.value)
           rescue Money::ConversionError
             unconvertible += 1
             sum

@@ -173,13 +173,13 @@
             </span>
           <% end %>
           <% table.with_column(t("reports.trends.income"), numeric: true, class: "privacy-sensitive") do |trend| %>
-            <%= Money.new(trend[:income], Current.family.currency).format %>
+            <%= render DS::ValuePair.new(values: report_money_values(trend[:income_values]), size: :sm, class: "justify-end") %>
           <% end %>
           <% table.with_column(t("reports.trends.expenses"), numeric: true, class: "privacy-sensitive") do |trend| %>
-            <%= Money.new(trend[:expenses], Current.family.currency).format %>
+            <%= render DS::ValuePair.new(values: report_money_values(trend[:expenses_values]), size: :sm, class: "justify-end") %>
           <% end %>
           <% table.with_column(t("reports.trends.net"), numeric: true, class: "privacy-sensitive") do |trend| %>
-            <%= tag.span Money.new(trend[:net], Current.family.currency).format, class: trend[:net] >= 0 ? "text-success" : "text-destructive" %>
+            <%= render DS::ValuePair.new(values: report_money_values(trend[:net_values]), size: :sm, primary_class: trend[:net] >= 0 ? "text-success" : "text-destructive", class: "justify-end") %>
           <% end %>
           <% table.with_column(t("reports.trends.savings_rate"), numeric: true) do |trend| %>
             <% savings_rate = trend[:income] > 0 ? ((trend[:net].to_f / trend[:income].to_f) * 100).round(1) : 0 %>
@@ -189,29 +189,21 @@
 
         <%# Trend Insights %>
         <div class="mt-6 grid grid-cols-1 @2xl:grid-cols-3 gap-4">
-          <% avg_income = trends_data.sum { |t| t[:income] } / trends_data.length %>
-          <% avg_expenses = trends_data.sum { |t| t[:expenses] } / trends_data.length %>
           <% avg_net = trends_data.sum { |t| t[:net] } / trends_data.length %>
 
           <div class="p-4 bg-surface-inset rounded-lg">
             <p class="text-sm text-secondary mb-1"><%= t("reports.trends.avg_monthly_income") %></p>
-            <p class="text-lg font-semibold text-success whitespace-nowrap privacy-sensitive">
-              <%= Money.new(avg_income, Current.family.currency).format %>
-            </p>
+            <%= render DS::ValuePair.new(values: report_money_values(report_values_total(trends_data, :income_values, average: true)), tag: :p, primary_class: "whitespace-nowrap", class: "text-lg font-semibold text-success privacy-sensitive") %>
           </div>
 
           <div class="p-4 bg-surface-inset rounded-lg">
             <p class="text-sm text-secondary mb-1"><%= t("reports.trends.avg_monthly_expenses") %></p>
-            <p class="text-lg font-semibold text-primary whitespace-nowrap privacy-sensitive">
-              <%= Money.new(avg_expenses, Current.family.currency).format %>
-            </p>
+            <%= render DS::ValuePair.new(values: report_money_values(report_values_total(trends_data, :expenses_values, average: true)), tag: :p, primary_class: "whitespace-nowrap", class: "text-lg font-semibold text-primary privacy-sensitive") %>
           </div>
 
           <div class="p-4 bg-surface-inset rounded-lg">
             <p class="text-sm text-secondary mb-1"><%= t("reports.trends.avg_monthly_savings") %></p>
-            <p class="text-lg font-semibold whitespace-nowrap privacy-sensitive <%= avg_net >= 0 ? "text-success" : "text-destructive" %>">
-              <%= Money.new(avg_net, Current.family.currency).format %>
-            </p>
+            <%= render DS::ValuePair.new(values: report_money_values(report_values_total(trends_data, :net_values, average: true)), tag: :p, primary_class: "whitespace-nowrap", class: class_names("text-lg font-semibold privacy-sensitive", avg_net >= 0 ? "text-success" : "text-destructive")) %>
           </div>
         </div>
       <% else %>

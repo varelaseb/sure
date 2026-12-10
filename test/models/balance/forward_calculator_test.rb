@@ -817,7 +817,7 @@ class Balance::ForwardCalculatorTest < ActiveSupport::TestCase
 
     window_start = 3.days.ago.to_date
     sync_cache = Balance::SyncCache.new(account, start_date: window_start)
-    Balance::SyncCache.expects(:new).with(account, start_date: window_start).returns(sync_cache)
+    Balance::SyncCache.expects(:new).with(account, start_date: window_start, value: :conservative, report_missing_rates: true).returns(sync_cache)
 
     calculator = Balance::ForwardCalculator.new(account, window_start_date: window_start)
     calculator.calculate
@@ -835,7 +835,7 @@ class Balance::ForwardCalculatorTest < ActiveSupport::TestCase
     )
 
     sync_cache = Balance::SyncCache.new(account)
-    Balance::SyncCache.expects(:new).with(account, start_date: nil).returns(sync_cache)
+    Balance::SyncCache.expects(:new).with(account, start_date: nil, value: :conservative, report_missing_rates: true).returns(sync_cache)
 
     calculator = Balance::ForwardCalculator.new(account, window_start_date: 2.days.ago.to_date)
     calculator.calculate

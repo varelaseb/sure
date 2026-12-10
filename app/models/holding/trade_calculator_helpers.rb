@@ -70,6 +70,13 @@ module Holding::TradeCalculatorHelpers
       nil
     end
 
+    # A holding's price and amount at the market value, where the price's
+    # conversion gives another one (MarketValued).
+    def market_values(security_id, date, qty, price, source)
+      market_price = portfolio_cache.get_market_price(security_id, date, price, source: source)
+      { market_price: market_price, market_amount: market_price && qty * market_price }
+    end
+
     # A book that keeps no lots (the tracker before lots) has none to give.
     def lots_from(books)
       books.filter_map { |security_id, book| [ security_id, book.ledger ] if book.respond_to?(:ledger) }.to_h

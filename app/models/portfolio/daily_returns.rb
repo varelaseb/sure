@@ -77,7 +77,7 @@ class Portfolio::DailyReturns
   # Where a fragment built elsewhere goes in the query; see #bind_and_splice.
   FRAGMENT_MARKER = %r{/\* fragment (\w+) \*/}
 
-  attr_reader :account_ids, :currency, :period, :active_until_dates
+  attr_reader :account_ids, :currency, :period, :active_until_dates, :value
 
   # The flow classifier's "inside" is `account_ids` itself: a scope is
   # external to everything it does not contain (see Portfolio::FlowClassifier).
@@ -97,13 +97,17 @@ class Portfolio::DailyReturns
   # A liability is refused when the series is first queried (see
   # #refuse_liabilities!), so building one stays free for a caller that only
   # reads its attributes.
-  def initialize(account_ids:, currency:, period:, active_until_dates: {})
+  #
+  # `value` is which of a converted amount's two values every balance and
+  # rate reads (ExchangeRate.sure_rate, MarketValued).
+  def initialize(account_ids:, currency:, period:, active_until_dates: {}, value: :conservative)
     @account_ids = Array(account_ids).compact.map(&:to_s)
     @currency = currency
     @period = period
     @active_until_dates = (active_until_dates || {}).compact
       .transform_keys(&:to_s)
       .transform_values { |date| date.to_date.iso8601 }
+    @value = value
   end
 
   # Signed value of external security journals recognised in the period.
@@ -249,8 +253,9 @@ class Portfolio::DailyReturns
   # Whatever the provider did return it stored, so it is in the table.
   # Money#exchange_to refuses a non-positive rate, so that is NULL too.
   # InvestmentStatement#period_return_trend reads it too. `family_currency`
-  # is the SQL for the family currency, as Account#conversion_terms gives it.
-  def self.entry_rate_lookup(currency_expression, date_expression, to:, family_currency: ":target_currency")
+  # is the SQL for the family currency, as Account#conversion_terms gives it,
+  # and `value` which of a converted amount's two values (ExchangeRate.sure_rate).
+  def self.entry_rate_lookup(currency_expression, date_expression, to:, family_currency: ":target_currency", value: :conservative)
     market = <<~SQL.squish
       (SELECT CASE WHEN r.rate > 0 THEN r.rate END FROM exchange_rates r
         WHERE r.from_currency = #{currency_expression}
@@ -258,7 +263,7 @@ class Portfolio::DailyReturns
           AND r.date BETWEEN #{date_expression} - #{ExchangeRate::Provided::NEAREST_RATE_LOOKBACK_DAYS} AND #{date_expression}
         ORDER BY r.date DESC LIMIT 1)
     SQL
-    "CASE WHEN #{currency_expression} = #{to} THEN 1::numeric ELSE #{ExchangeRate.sure_rate_sql(market, from: currency_expression, to: to, family_currency: family_currency)} END"
+    "CASE WHEN #{currency_expression} = #{to} THEN 1::numeric ELSE #{ExchangeRate.sure_rate_sql(market, from: currency_expression, to: to, family_currency: family_currency, value: value)} END"
   end
 
   # A security journal: a Transfer-labelled trade with no cash amount.
@@ -430,7 +435,7 @@ class Portfolio::DailyReturns
             BOOL_OR(lb.end_balance <> 0 AND sa.currency <> :target_currency AND er.rate IS NULL) AS departure_rate_missing
           FROM scoped_accounts sa
           LEFT JOIN LATERAL (
-            SELECT b.end_balance, b.flows_factor, b.holdings_valued_at_parity
+            SELECT #{Balance.column_at_sql(:end_balance, value, table: "b")} AS end_balance, b.flows_factor, b.holdings_valued_at_parity
             FROM balances b
             WHERE b.account_id = sa.id
               AND b.currency = sa.currency
@@ -471,7 +476,7 @@ class Portfolio::DailyReturns
             BOOL_OR(fb.start_balance <> 0 AND sa.currency <> :target_currency AND ar.rate IS NULL) AS arrival_rate_missing
           FROM scoped_accounts sa
           JOIN LATERAL (
-            SELECT b.date, b.start_balance, b.flows_factor
+            SELECT b.date, #{Balance.column_at_sql(:start_balance, value, table: "b")} AS start_balance, b.flows_factor
             FROM balances b
             WHERE b.account_id = sa.id
               AND b.currency = sa.currency
@@ -555,7 +560,7 @@ class Portfolio::DailyReturns
           LEFT JOIN scoped_accounts sa
             ON sa.active_until_date IS NULL OR d.date <= sa.active_until_date
           LEFT JOIN LATERAL (
-            SELECT b.date, b.end_balance, b.start_balance, b.flows_factor, b.holdings_valued_at_parity
+            SELECT b.date, #{Balance.column_at_sql(:end_balance, value, table: "b")} AS end_balance, #{Balance.column_at_sql(:start_balance, value, table: "b")} AS start_balance, b.flows_factor, b.holdings_valued_at_parity
             FROM balances b
             WHERE b.account_id = sa.id
               AND b.currency = sa.currency
@@ -566,7 +571,7 @@ class Portfolio::DailyReturns
           LEFT JOIN opening_rows ob
             ON ob.account_id = sa.id AND d.date = DATE :start_date AND lb.date = d.date
           LEFT JOIN LATERAL (
-            SELECT b.net_market_flows, b.cash_adjustments, b.non_cash_adjustments, b.flows_factor
+            SELECT #{Balance.column_at_sql(:net_market_flows, value, table: "b")} AS net_market_flows, b.cash_adjustments, b.non_cash_adjustments, b.flows_factor
             FROM balances b
             WHERE b.account_id = sa.id
               AND b.currency = sa.currency
@@ -1075,7 +1080,7 @@ class Portfolio::DailyReturns
             BOOL_OR(COALESCE(fa.traded_unpriced, false)) AS opening_journal_unpriced
           FROM scoped_accounts sa
           JOIN LATERAL (
-            SELECT b.date, b.start_non_cash_balance, b.non_cash_inflows, b.non_cash_outflows, b.net_market_flows, b.flows_factor,
+            SELECT b.date, b.start_non_cash_balance, b.non_cash_inflows, b.non_cash_outflows, #{Balance.column_at_sql(:net_market_flows, value, table: "b")} AS net_market_flows, b.flows_factor,
                    b.holdings_valued_at_parity
             FROM balances b
             WHERE b.account_id = sa.id
@@ -1217,11 +1222,11 @@ class Portfolio::DailyReturns
             ORDER BY r.date ASC LIMIT 1)
         )
       SQL
-      "CASE WHEN #{currency_expression} = #{to} THEN 1::numeric ELSE #{ExchangeRate.sure_rate_sql(market, from: currency_expression, to: to)} END"
+      "CASE WHEN #{currency_expression} = #{to} THEN 1::numeric ELSE #{ExchangeRate.sure_rate_sql(market, from: currency_expression, to: to, value: value)} END"
     end
 
     def entry_rate_lookup(currency_expression, date_expression, to:)
-      self.class.entry_rate_lookup(currency_expression, date_expression, to: to)
+      self.class.entry_rate_lookup(currency_expression, date_expression, to: to, value: value)
     end
 
     def entry_custom_rate_sql

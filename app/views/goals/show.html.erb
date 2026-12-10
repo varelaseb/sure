@@ -141,7 +141,7 @@
       <%# The figure the ring is drawn from — held plus already spent on the
           goal — so the two agree. What is still sitting in each account is in
           the funding breakdown below, which is where that question belongs. %>
-      <p class="text-xl font-medium text-primary tabular-nums privacy-sensitive mt-4"><%= @goal.progress_amount_money.format(precision: 0) %></p>
+      <%= render DS::ValuePair.new(values: @goal.progress_amount_values, primary: @goal.value, format: { precision: 0 }, tag: :p, primary_class: "text-xl font-medium text-primary", class: "justify-center tabular-nums privacy-sensitive mt-4") %>
       <% if @goal.any_consumption? %>
         <p class="text-xs text-secondary tabular-nums mt-0.5 privacy-sensitive">
           <%= t(".ring.including_used", amount: @goal.consumed_amount_money.format(precision: 0)) %>
@@ -152,7 +152,7 @@
       <% basis_caption = @goal.completed_amount.present? ? "basis_at_completion" : "basis" %>
       <p class="text-xs text-subdued mt-0.5"><%= t(".ring.#{basis_caption}.#{@goal.contributions_basis? ? "contributions" : "balance"}") %></p>
       <% if @goal.contributions_basis? %>
-        <p class="text-xs text-secondary tabular-nums mt-0.5 privacy-sensitive"><%= t(".ring.market_value", amount: @goal.market_value_money.format(precision: 0)) %></p>
+        <p class="text-xs text-secondary tabular-nums mt-0.5 privacy-sensitive"><%= t(".ring.market_value_html", amount: render(DS::ValuePair.new(values: @goal.market_value_values, primary: @goal.value, size: :sm, format: { precision: 0 }))) %></p>
       <% end %>
       <% unless @goal.completed? %>
         <p class="text-xs text-subdued tabular-nums mt-0.5 privacy-sensitive"><%= t(".ring.to_go", amount: @goal.remaining_amount_money.format(precision: 0)) %></p>

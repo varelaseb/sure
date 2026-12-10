@@ -18,7 +18,7 @@
   <% end %>
 
   <%= summary_card title: t(".current_price") do %>
-    <%= format_money account.balance_money %>
+    <%= render DS::ValuePair.new(values: account.balance_values) %>
   <% end %>
 
   <%= summary_card title: t(".trend") do %>

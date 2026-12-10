@@ -24,8 +24,12 @@
             :first,
             { label: t(".country"), searchable: true },
             { data: { auto_submit_form_target: "auto" } } %>
-        <p class="text-xs italic pl-2 text-secondary"><%= t(".translations_notice") %></p>
       <% end %>
+      <%= form.select :converted_amounts,
+          ExchangeRate::VALUES.map { |value| [t(".converted_amounts_options.#{value}"), value] },
+          { label: t(".converted_amounts"), help_text: t(".converted_amounts_hint") },
+          { data: { auto_submit_form_target: "auto" } } %>
+      <p class="text-xs italic pl-2 text-secondary"><%= t(".translations_notice") %></p>
       <div class="flex items-center justify-between gap-4">
         <div class="space-y-1">
           <p class="text-sm" id="rule_suggestions_label"><%= t(".rule_suggestions") %></p>

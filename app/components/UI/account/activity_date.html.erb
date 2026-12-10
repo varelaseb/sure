@@ -23,7 +23,7 @@
             <% if projected? %>
               <%= render DS::Pill.new(label: t("UI.account.activity_date.projected"), tone: :neutral, marker: false, icon: "calendar") %>
             <% end %>
-            <span class="font-medium privacy-sensitive"><%= end_balance_money.format %></span>
+            <%= render DS::ValuePair.new(values: end_balance_values, size: :sm, primary_class: "font-medium", class: "justify-end privacy-sensitive") %>
             <%= render DS::Tooltip.new(text: t(projected? ? "UI.account.activity_date.projected_balance_tooltip" : "UI.account.activity_date.balance_tooltip"), placement: "left", size: "sm", as: :span) %>
           </div>
           <%= helpers.icon "chevron-down", class: "group-open:rotate-180" %>

@@ -10,9 +10,7 @@
           <span><%= t(".spent") %></span>
         </div>
 
-        <div data-donut-chart-target="amount" class="mb-2 text-3xl font-medium privacy-sensitive whitespace-nowrap <%= budget.available_to_spend.negative? ? "text-destructive" : "text-primary" %>">
-          <%= format_money(budget.actual_spending_money) %>
-        </div>
+        <%= render DS::ValuePair.new(values: budget.actual_spending_values, tag: :div, primary_data: { donut_chart_target: "amount" }, primary_class: "whitespace-nowrap", class: class_names("mb-2 justify-center text-3xl font-medium privacy-sensitive", budget.available_to_spend.negative? ? "text-destructive" : "text-primary")) %>
 
         <% if editable %>
           <%= render DS::Link.new(
@@ -50,9 +48,7 @@
             <p class="text-sm text-secondary"><%= bc.category.display_name %></p>
           </div>
 
-          <p data-donut-chart-target="amount" class="text-3xl font-medium privacy-sensitive whitespace-nowrap <%= bc.available_to_spend.negative? ? "text-destructive" : "text-primary" %>">
-            <%= format_money(bc.actual_spending_money) %>
-          </p>
+          <%= render DS::ValuePair.new(values: bc.actual_spending_values, tag: :p, primary_data: { donut_chart_target: "amount" }, primary_class: "whitespace-nowrap", class: class_names("justify-center text-3xl font-medium privacy-sensitive", bc.available_to_spend.negative? ? "text-destructive" : "text-primary")) %>
 
           <% if editable %>
             <%= render DS::Link.new(

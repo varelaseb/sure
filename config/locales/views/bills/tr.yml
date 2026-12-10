@@ -143,7 +143,7 @@ tr:
     pay_period:
       paycheck_on: Maaş %{date}
       before_next_paycheck: Bir sonraki maaşınızdan önce
-      due_before_date: '%{date} tarihinden önce ödenecek %{amount}'
+      due_before_date_html: '%{date} tarihinden önce ödenecek %{amount}'
     paycheck:
       unconvertible:
         one: '%{count} yükümlülük dahil edilmedi, döviz kuru mevcut değil'

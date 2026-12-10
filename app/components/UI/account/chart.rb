@@ -125,18 +125,18 @@ class UI::Account::Chart < ApplicationComponent
   end
 
   def holdings_value_money
-    account.balance_money - account.cash_balance_money
+    account.balance_values.fetch(value) - account.cash_balance_values.fetch(value)
   end
 
   # Money value shown as the main indicator for the selected chart view.
   def view_balance_money
     case view
     when "balance"
-      account.balance_money
+      account.balance_values.fetch(value)
     when "holdings_balance"
       holdings_value_money
     when "cash_balance"
-      account.cash_balance_money
+      account.cash_balance_values.fetch(value)
     when "gains"
       gains_money
     end
@@ -146,12 +146,6 @@ class UI::Account::Chart < ApplicationComponent
   # a gain of zero-or-more is otherwise indistinguishable from a balance.
   def view_balance_display
     signed_format(view_balance_money)
-  end
-
-  # Formatted family-currency amount for foreign-currency accounts, signed the
-  # same way as the main indicator. Nil when no conversion applies.
-  def converted_balance_display
-    converted_balance_money&.then { |money| signed_format(money) }
   end
 
   # Label displayed above the main indicator, based on account type and chart view.
@@ -188,26 +182,41 @@ class UI::Account::Chart < ApplicationComponent
     account.currency != account.family.currency
   end
 
-  # Main indicator converted to the family currency for foreign-currency accounts,
-  # or nil when no conversion applies (same currency or missing exchange rate).
-  def converted_balance_money
+  # Main indicator converted to the family currency for foreign-currency
+  # accounts, at each value as DS::ValuePair takes it, or nil when no
+  # conversion applies (same currency or missing exchange rate).
+  def converted_balance_values
     return nil unless foreign_currency?
 
-    begin
-      base_money = view == "gains" ? gains_money : account.balance_money
-      base_money.exchange_to(account.family.currency, owed: account.liability?)
-    rescue Money::ConversionError
-      nil
+    @converted_balance_values ||= ExchangeRate.at_each_value do |at|
+      base_money = view == "gains" ? gains_money_for(at) : account.balance_values.fetch(at)
+      base_money.exchange_to(account.family.currency, owed: account.liability?, value: at)
     end
+  rescue Money::ConversionError
+    nil
+  end
+
+  # Money#format options for the converted pair: signed like the main
+  # indicator.
+  def converted_balance_format
+    primary = converted_balance_values&.fetch(value)
+    return {} unless view == "gains" && primary&.amount&.positive?
+
+    { format: "+#{primary.format_options(I18n.locale)[:format]}" }
   end
 
   def view
     @view ||= "balance"
   end
 
+  # The value the chart plots and its figures read: the user's primary.
+  def value
+    Current.primary_value
+  end
+
   # Read by the trend, its comparison label and the chart mount; built once.
   def series
-    @series ||= account.balance_series(period: period, view: view)
+    @series ||= account.balance_series(period: period, view: view, value: value)
   end
 
   # The Total value view of an account that holds trades draws a second line:
@@ -269,6 +278,14 @@ class UI::Account::Chart < ApplicationComponent
   # always matches the last point of the chart (there is no stored gains column).
   def gains_money
     series.values.last&.value || Money.new(0, account.currency)
+  end
+
+  # The gain at `at`: the plotted one at the primary value, else the last
+  # point of the series at `at`.
+  def gains_money_for(at)
+    return gains_money if at == value
+
+    account.balance_series(period: period, view: view, value: at).values.last&.value || Money.new(0, account.currency)
   end
 
   # A loan's chart offers a subset of the shared periods

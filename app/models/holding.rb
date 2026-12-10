@@ -1,7 +1,8 @@
 class Holding < ApplicationRecord
-  include Monetizable, Gapfillable
+  include Monetizable, Gapfillable, MarketValued
 
   monetize :amount
+  market_valued :price, :amount
 
   # Cost basis source priority (higher = takes precedence)
   COST_BASIS_SOURCE_PRIORITY = {
@@ -63,9 +64,15 @@ class Holding < ApplicationRecord
   # Uses pre-computed cost_basis if available (set during materialization),
   # otherwise falls back to calculating from trades. Returns nil when cost
   # basis cannot be determined (no trades and no provider cost_basis).
-  def avg_cost
+  #
+  # `value` is which of a converted cost's two values (ExchangeRate.sure_rate),
+  # the signed-in user's primary unless given. The stored basis is the
+  # conservative one; one worked out from trades converted into the family
+  # currency is worked out again from them at the market value.
+  def avg_cost(value = Current.primary_value)
+    value = value.to_sym
     # Use stored cost_basis if available (eliminates N+1 queries)
-    return stored_avg_cost if known_cost_basis
+    return stored_avg_cost(value) if stored_cost_at?(value)
 
     # A caller that has many holdings can compute the fallback for all of
     # them in one query and hand each its answer (.preload_avg_costs), so a
@@ -73,17 +80,62 @@ class Holding < ApplicationRecord
     # queries per holding. nil is a valid preloaded answer: "unknown". It
     # answers for the attributes it was computed from, so a holding changed
     # since then computes its own.
-    return @preloaded_avg_cost if defined?(@preloaded_avg_cost) && !changed?
+    return @preloaded_avg_costs[value] if defined?(@preloaded_avg_costs) && @preloaded_avg_costs.key?(value) && !changed?
 
     # Fallback to calculation for holdings without pre-computed cost_basis
-    replayed_avg_cost
+    replayed_avg_cost(value)
   end
 
-  # known_cost_basis as average cost per share, or nil when there is none to
-  # trust. Never queries, so a caller with a better fallback than replaying
-  # through this holding's date (Trade#realized_gain_loss) can skip that replay.
-  def stored_avg_cost
-    Money.new(known_cost_basis, currency) if known_cost_basis
+  # avg_cost at each value, as DS::ValuePair takes it; nil when unknown.
+  def avg_cost_values
+    values = ExchangeRate.at_each_value { |value| avg_cost(value) }
+    values if values.values.all?
+  end
+
+  # Whether a cost worked out from this holding's trades converts any of
+  # them into the family currency, so its market value may differ: the
+  # holding is in the family currency, and a trade, or a costed lot in the
+  # account's currency, is not.
+  def cost_converted?
+    return @cost_converted if defined?(@cost_converted)
+
+    @cost_converted = cost_converted_if { account.trades.where(security_id: security_id).where.not(currency: currency).exists? }
+  end
+
+  # #cost_converted? for every holding given, from one query, so a list that
+  # reads each row's cost at the market value does not query per row.
+  def self.preload_cost_converted(holdings)
+    return if holdings.empty?
+
+    currencies = Trade.joins(:entry)
+      .where(entries: { account_id: holdings.map(&:account_id).uniq }, security_id: holdings.map(&:security_id).uniq)
+      .distinct.pluck(Arel.sql("entries.account_id"), :security_id, :currency)
+      .group_by { |account_id, security_id, _| [ account_id, security_id ] }
+    holdings.each do |holding|
+      trade_currencies = currencies.fetch([ holding.account_id, holding.security_id ], []).map(&:last)
+      holding.preload_cost_converted(trade_currencies)
+    end
+  end
+
+  # Answers #cost_converted? from the currencies of this security's trades in
+  # the account.
+  def preload_cost_converted(trade_currencies)
+    @cost_converted = cost_converted_if { trade_currencies.any? { |trade_currency| trade_currency != currency } }
+  end
+
+  # Whether the stored basis answers #avg_cost at `value`. It is the
+  # conservative one, so a basis worked out from trades that converts any of
+  # them (#cost_converted?) is worked out again at the market value.
+  def stored_cost_at?(value)
+    known_cost_basis.present? && !(ExchangeRate.market_value?(value) && cost_basis_source == "calculated" && cost_converted?)
+  end
+
+  # known_cost_basis as average cost per share where it answers at `value`
+  # (#stored_cost_at?), or nil. Queries only for a calculated basis at the
+  # market value, so a caller with a better fallback than replaying through
+  # this holding's date (Trade#realized_gain_loss) can skip that replay.
+  def stored_avg_cost(value = :conservative)
+    Money.new(known_cost_basis, currency) if stored_cost_at?(value)
   end
 
   # The weighted-average cost of the position immediately before `entry`,
@@ -98,8 +150,8 @@ class Holding < ApplicationRecord
   # applies at the open of its ex-date. Units a sale sells beyond the position
   # are priced at the acquisitions that cover them (.shortfall_cover_cost),
   # and the figure is the cost per unit across the whole sale.
-  def avg_cost_before(entry)
-    calculate_avg_cost(through: entry.date, before: entry)
+  def avg_cost_before(entry, value: :conservative)
+    calculate_avg_cost(through: entry.date, before: entry, value: value)
   end
 
   # The avg-cost fallback for holdings in accounts that sell by fifo, by
@@ -111,10 +163,10 @@ class Holding < ApplicationRecord
   # and only while they add up to it (HoldingLot.in_partition). Any other
   # row, or an open lot with no cost, is unknown: the trades' pooled average
   # is the average method's figure, not this one.
-  def self.fifo_avg_costs(holdings, open_lots: nil)
+  def self.fifo_avg_costs(holdings, open_lots: nil, value: :conservative)
     open_lots ||= open_lots_for(holdings)
     open_by_holding = holdings.to_h { |holding| [ holding, open_lots[holding.id]&.reject(&:opening?) ] }
-    rates = lot_rates(open_by_holding)
+    rates = lot_rates(open_by_holding, value: value)
 
     open_by_holding.to_h do |holding, open|
       value = if open&.any? && open.none? { |lot| lot.unit_cost.nil? }
@@ -144,12 +196,12 @@ class Holding < ApplicationRecord
 
   # The stored rates .lot_cost_in can need for these open lots, by
   # [from, to, date], in one query.
-  def self.lot_rates(open_by_holding)
+  def self.lot_rates(open_by_holding, value: :conservative)
     open_by_holding.group_by { |holding, _| holding.account.family.currency }.each_with_object({}) do |(family_currency, group), rates|
       wanted = group.flat_map do |holding, open|
         Array(open).map { |lot| [ Money::Currency.new(lot.currency).iso_code, Money::Currency.new(holding.currency).iso_code, lot.acquired_on ] }
       end
-      rates.merge!(ExchangeRate.stored_rates_on(wanted, family_currency: family_currency))
+      rates.merge!(ExchangeRate.stored_rates_on(wanted, family_currency: family_currency, value: value))
     end
   end
   private_class_method :lot_rates
@@ -183,18 +235,24 @@ class Holding < ApplicationRecord
   # cost; a fifo one reads its open lots, all of them together through
   # .fifo_avg_costs), so the batch cannot answer differently from the
   # holding on its own. The trades of every holding come back in one query and
-  # the splits in another, however many holdings there are. Holdings with a
-  # stored cost basis are skipped, since #avg_cost never reaches the fallback
-  # for them. So are holdings with unsaved changes, unsaved ones included: the
-  # query reads the stored row, which is not what they hold. A caller that
-  # has read the holdings' open lots (.open_lots_for) passes them as
-  # `open_lots`, so they are not read again.
-  def self.preload_avg_costs(holdings, open_lots: nil)
-    pending = holdings.reject { |holding| holding.known_cost_basis || holding.changed? }
+  # the splits in another, however many holdings there are. Holdings whose
+  # stored cost basis answers at `value` (#stored_cost_at?) are skipped, since
+  # #avg_cost never reaches the fallback for them; at the market value whether
+  # it answers is read for all of them in one more query
+  # (.preload_cost_converted). So are holdings with unsaved changes, unsaved
+  # ones included: the query reads the stored row, which is not what they
+  # hold. A caller that has read the holdings' open lots (.open_lots_for)
+  # passes them as `open_lots`, so they are not read again. `value` is as
+  # #avg_cost takes it.
+  def self.preload_avg_costs(holdings, open_lots: nil, value: Current.primary_value)
+    if ExchangeRate.market_value?(value)
+      preload_cost_converted(holdings.select { |holding| holding.known_cost_basis && holding.cost_basis_source == "calculated" && !holding.changed? })
+    end
+    pending = holdings.reject { |holding| holding.changed? || holding.stored_cost_at?(value) }
     return if pending.empty?
 
     unit_cost, internal_movement = avg_cost_row_sql(holding_currency: "cur.currency", account_currency: "accounts.currency",
-                                                    family_currency: ExchangeRate.family_currency_sql)
+                                                    family_currency: ExchangeRate.family_currency_sql, value: value)
     lot_joins = avg_cost_lot_joins_sql(holding_currency: "cur.currency", account_currency: "accounts.currency")
     rows = Holding.from("holdings cur")
       .joins(<<~SQL.squish)
@@ -234,11 +292,11 @@ class Holding < ApplicationRecord
     unrowed = pending.reject { |holding| rows.key?(holding.id) }
     fifo_account_ids = unrowed.any? ? Account.where(id: unrowed.map(&:account_id).uniq, cost_basis_method: "fifo").pluck(:id).to_set : Set.new
     lot_costs = fifo_avg_costs(pending.select { |holding| rows.key?(holding.id) ? rows[holding.id].first[5] : fifo_account_ids.include?(holding.account_id) },
-                               open_lots: open_lots)
+                               open_lots: open_lots, value: value)
 
     pending.each do |holding|
       holding_rows = rows.fetch(holding.id, [])
-      value = if holding_rows.first&.last
+      cost = if holding_rows.first&.last
         nil
       elsif lot_costs.key?(holding.id)
         lot_costs[holding.id]
@@ -247,7 +305,7 @@ class Holding < ApplicationRecord
         replay_avg_cost(trade_rows, splits.fetch(holding.security_id, []).select { |split| split.ex_date <= holding.date },
                         qty: holding.qty, date: holding.date, through: holding.date, currency: holding.currency)
       end
-      holding.preload_avg_cost(value)
+      holding.preload_avg_cost(cost, value: value)
     end
   end
 
@@ -264,7 +322,7 @@ class Holding < ApplicationRecord
   # movement. `holding_currency` and `account_currency` are SQL expressions.
   # The query also joins .avg_cost_lot_joins_sql: a trade whose lot the user
   # has costed counts at that cost, a transfer in included, so it is no
-  # internal movement here.
+  # internal movement here. `value` is as ExchangeRate.sure_rate takes it.
   #
   # The rate a trade carries itself (extra["exchange_rate"], e.g. IBKR's
   # fx_rate_to_base) comes before the table's, as in the calculators and
@@ -276,7 +334,7 @@ class Holding < ApplicationRecord
   # exponent or an absurd length included, is not cast. A number is held to 20
   # integer digits by size, so multiplying it by the price cannot overflow the
   # query. A rate of zero or less converts nothing, so it counts as missing.
-  def self.avg_cost_row_sql(holding_currency:, account_currency:, family_currency:)
+  def self.avg_cost_row_sql(holding_currency:, account_currency:, family_currency:, value: :conservative)
     own_rate = <<~SQL.squish
       CASE jsonb_typeof(trades.extra->'exchange_rate')
         WHEN 'number' THEN CASE WHEN abs((trades.extra->>'exchange_rate')::numeric) < 1e20
@@ -285,10 +343,10 @@ class Holding < ApplicationRecord
                                 THEN (trades.extra->>'exchange_rate')::numeric END
       END
     SQL
-    stored_rate = ExchangeRate.sure_rate_sql("exchange_rates.rate", from: "trades.currency", to: holding_currency, family_currency: family_currency)
+    stored_rate = ExchangeRate.sure_rate_sql("exchange_rates.rate", from: "trades.currency", to: holding_currency, family_currency: family_currency, value: value)
     rate = "CASE WHEN #{holding_currency} = #{account_currency} THEN COALESCE(#{own_rate}, #{stored_rate}) ELSE #{stored_rate} END"
     factor = "CASE WHEN trades.currency <> #{holding_currency} THEN CASE WHEN #{rate} > 0 THEN #{rate} END ELSE 1 END"
-    lot_rate = ExchangeRate.sure_rate_sql("lot_rates.rate", from: account_currency, to: holding_currency, family_currency: family_currency)
+    lot_rate = ExchangeRate.sure_rate_sql("lot_rates.rate", from: account_currency, to: holding_currency, family_currency: family_currency, value: value)
     lot_factor = "CASE WHEN #{holding_currency} = #{account_currency} THEN 1 WHEN lot_rates.rate > 0 THEN #{lot_rate} END"
     unit_cost = <<~SQL.squish
       CASE
@@ -323,10 +381,10 @@ class Holding < ApplicationRecord
     SQL
   end
 
-  # Replacing the cost replaces the #trend derived from it.
-  def preload_avg_cost(value)
-    @preloaded_avg_cost = value
-    remove_instance_variable(:@trend) if defined?(@trend)
+  # Replacing the cost at `value` replaces the #trend derived from it.
+  def preload_avg_cost(cost, value: Current.primary_value)
+    (@preloaded_avg_costs ||= {})[value.to_sym] = cost
+    @trends&.delete(value.to_sym)
   end
 
   # A reload replaces the attributes, so an answer computed from the old ones
@@ -337,8 +395,18 @@ class Holding < ApplicationRecord
     super
   end
 
-  def trend
-    @trend ||= calculate_trend
+  # The gain: amount against cost, at `value` as #avg_cost takes it.
+  def trend(value = Current.primary_value)
+    @trends ||= {}
+    return @trends[value.to_sym] if @trends.key?(value.to_sym)
+
+    @trends[value.to_sym] = calculate_trend(value.to_sym)
+  end
+
+  # The gain at each value, as DS::ValuePair takes it; nil when unknown.
+  def trend_values
+    values = ExchangeRate.at_each_value { |value| trend(value)&.value }
+    values if values.values.all?
   end
 
   # Day change based on previous holding snapshot (same account/security/currency)
@@ -781,10 +849,15 @@ class Holding < ApplicationRecord
     end
 
     def forget_derived_answers
-      remove_instance_variable(:@replayed_avg_cost) if defined?(@replayed_avg_cost)
-      remove_instance_variable(:@preloaded_avg_cost) if defined?(@preloaded_avg_cost)
-      remove_instance_variable(:@trend) if defined?(@trend)
+      remove_instance_variable(:@replayed_avg_costs) if defined?(@replayed_avg_costs)
+      remove_instance_variable(:@preloaded_avg_costs) if defined?(@preloaded_avg_costs)
+      remove_instance_variable(:@trends) if defined?(@trends)
+      remove_instance_variable(:@cost_converted) if defined?(@cost_converted)
       remove_instance_variable(:@day_change) if defined?(@day_change)
+    end
+
+    def cost_converted_if
+      currency == account.family.currency && (account.currency != currency || yield)
     end
 
     def amount_in_account_currency(unconvertible: amount)
@@ -796,25 +869,26 @@ class Holding < ApplicationRecord
     end
     public :amount_in_account_currency
 
-    def calculate_trend
-      return nil unless amount_money
-      return nil if avg_cost.nil? # Can't calculate trend without cost basis (0 is valid for airdrops)
-
-      start_amount = qty * avg_cost
+    def calculate_trend(value)
+      current = amount_money_at(value)
+      return nil unless current
+      cost = avg_cost(value)
+      return nil if cost.nil? # Can't calculate trend without cost basis (0 is valid for airdrops)
 
       Trend.new \
-        current: amount_money,
-        previous: start_amount
+        current: current,
+        previous: qty * cost
     end
 
-    # calculate_avg_cost through this holding's date, once per instance, nil
-    # included: a page asks a holding for its average cost several times, and
-    # each answer would replay the whole history. Only this default cut-off is
-    # kept; avg_cost_before replays to its own.
-    def replayed_avg_cost
-      return @replayed_avg_cost if defined?(@replayed_avg_cost)
+    # calculate_avg_cost through this holding's date, once per instance and
+    # value, nil included: a page asks a holding for its average cost several
+    # times, and each answer would replay the whole history. Only this default
+    # cut-off is kept; avg_cost_before replays to its own.
+    def replayed_avg_cost(value)
+      @replayed_avg_costs ||= {}
+      return @replayed_avg_costs[value] if @replayed_avg_costs.key?(value)
 
-      @replayed_avg_cost = calculate_avg_cost
+      @replayed_avg_costs[value] = calculate_avg_cost(value: value)
     end
 
     # The weighted-average cost of the position on this holding's date, worked
@@ -827,7 +901,7 @@ class Holding < ApplicationRecord
     #
     # `through` is the last day replayed, the holding's own date by default.
     # `before`, an entry on that day, stops the replay just short of it
-    # (avg_cost_before).
+    # (avg_cost_before). `value` is as #avg_cost takes it.
     #
     # The replay starts from the position the trades do not explain, as
     # Holding::ReverseCalculator#precompute_cost_basis seeds it from the
@@ -844,14 +918,14 @@ class Holding < ApplicationRecord
     # (.fifo_avg_costs), which are the position as it stands, so they say
     # nothing about the cost just before an earlier sale, and the trades'
     # pooled average is the average method's figure, not fifo's.
-    def calculate_avg_cost(through: date, before: nil)
+    def calculate_avg_cost(through: date, before: nil, value: :conservative)
       return nil if HoldingLot.where(account_id: account_id, security_id: security_id, clamped: true).exists?
-      return before ? nil : self.class.fifo_avg_costs([ self ])[id] if account.cost_basis_fifo?
+      return before ? nil : self.class.fifo_avg_costs([ self ], value: value)[id] if account.cost_basis_fifo?
 
       splits = Security::Split.where(security_id: security_id).order(:ex_date)
       splits = splits.where(ex_date: ..[ through, date ].max) unless before
       sale_qty = -before.entryable.qty if before && before.entryable.try(:qty).to_d.negative?
-      self.class.replay_avg_cost(avg_cost_trade_rows(through: through, before: before), splits.to_a,
+      self.class.replay_avg_cost(avg_cost_trade_rows(through: through, before: before, value: value), splits.to_a,
                                  qty: qty, date: date, through: through, currency: currency, sale_qty: sale_qty)
     end
 
@@ -863,9 +937,9 @@ class Holding < ApplicationRecord
     # rows lead and one query serves the walk back to the opening position and
     # the replay. With `before`, the trades after it come too, since what
     # covers a sale beyond the position comes later.
-    def avg_cost_trade_rows(through:, before:)
+    def avg_cost_trade_rows(through:, before:, value:)
       quoted = { holding_currency: self.class.connection.quote(currency), account_currency: self.class.connection.quote(account.currency) }
-      unit_cost, internal_movement = self.class.avg_cost_row_sql(**quoted, family_currency: self.class.connection.quote(account.family.currency))
+      unit_cost, internal_movement = self.class.avg_cost_row_sql(**quoted, family_currency: self.class.connection.quote(account.family.currency), value: value)
       lot_joins = self.class.avg_cost_lot_joins_sql(**quoted)
 
       cutoff = ActiveRecord::Base.sanitize_sql_array(

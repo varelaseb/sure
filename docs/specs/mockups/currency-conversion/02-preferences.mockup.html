@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-chrome" content="Sure">
+<meta name="mockup-design-source" content="app/assets/tailwind/sure-design-system/_generated.css@02ca68271 app/assets/tailwind/sure-design-system/components.css@276757652">
+<title>Preferences - mockup</title>
+<style>
+  @font-face { font-family: 'Geist'; src: url('./geist.woff2') format('woff2-variations'); font-weight: 100 900; }
+  [data-mockup-frame] {
+    --color-white: #ffffff;
+    --color-gray-25: #FAFAFA;
+    --color-gray-50: #F7F7F7;
+    --color-gray-100: #F0F0F0;
+    --color-gray-200: #E7E7E7;
+    --color-gray-500: #737373;
+    --color-gray-900: #171717;
+    --color-blue-600: #1570EF;
+    --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: var(--color-gray-25); color: var(--color-gray-900); font: 14px/1.5 var(--font-sans);
+    box-sizing: border-box; padding: 24px;
+  }
+  [data-mockup-frame] * { box-sizing: border-box; }
+  [data-mockup-frame="desktop"] { width: 1440px; display: grid; grid-template-columns: 240px 1fr; gap: 32px; }
+  [data-mockup-frame="phone"] { width: 390px; padding: 16px; }
+  .cp-nav { display: flex; flex-direction: column; gap: 2px; }
+  .cp-nav h3 { font-size: 12px; font-weight: 500; color: var(--color-gray-500); margin: 16px 8px 4px; text-transform: uppercase; }
+  .cp-nav a { padding: 6px 8px; border-radius: 8px; color: var(--color-gray-900); text-decoration: none; }
+  .cp-nav a[aria-current] { background: var(--color-gray-100); font-weight: 500; }
+  .cp-main { max-width: 720px; }
+  .cp-main h1 { font-size: 24px; font-weight: 500; margin: 0 0 16px; }
+  .cp-card { background: var(--color-white); border: 1px solid var(--color-gray-200); border-radius: 12px; padding: 16px; }
+  .cp-card h2 { font-size: 16px; font-weight: 500; margin: 0; }
+  .cp-sub { color: var(--color-gray-500); margin: 0 0 16px; }
+  .cp-field { border: 1px solid var(--color-gray-200); border-radius: 8px; padding: 6px 12px; margin-bottom: 16px; background: var(--color-white); }
+  .cp-field label { display: block; font-size: 12px; color: var(--color-gray-500); }
+  .cp-field select { width: 100%; min-height: 32px; border: 0; padding: 0; background: transparent; font: inherit; color: var(--color-gray-900); }
+  .cp-field:focus-within { outline: 2px solid var(--color-blue-600); outline-offset: 2px; }
+  .cp-hint { font-size: 14px; color: var(--color-gray-500); margin: -12px 0 16px 8px; }
+  .cp-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
+  .cp-row p { margin: 0; }
+  .cp-seg { display: inline-flex; padding: 2px; border-radius: 10px; background: var(--color-gray-100); flex-shrink: 0; }
+  .cp-seg button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--color-gray-500); font: inherit; cursor: pointer; }
+  .cp-seg button:hover { color: var(--color-gray-900); }
+  .cp-seg button:active { background: var(--color-gray-50); }
+  .cp-seg button[aria-pressed="true"] { background: var(--color-white); color: var(--color-gray-900); font-weight: 500; }
+  .cp-seg button:focus-visible, .cp-nav a:focus-visible { outline: 2px solid var(--color-blue-600); outline-offset: 2px; }
+</style>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+
+<section data-mockup-frame="desktop" data-anchor="desktop" data-illustrates="primary-setting">
+  <nav class="cp-nav" data-anchor="desktop-nav">
+    <h3>General</h3>
+    <a href="#">Accounts</a><a href="#" aria-current="page">Preferences</a><a href="#">Profile Info</a><a href="#">Security</a>
+  </nav>
+  <main class="cp-main">
+    <h1>Preferences</h1>
+    <div class="cp-card" data-anchor="desktop-general" data-illustrates="primary-setting acceptance-default-conservative">
+      <h2>General</h2>
+      <p class="cp-sub">Configure your preferences</p>
+      <div class="cp-field"><label for="d-lang">Language</label><select id="d-lang"><option>English</option></select></div>
+      <div class="cp-field"><label for="d-tz">Timezone</label><select id="d-tz"><option>(GMT-05:00) Bogota</option></select></div>
+      <div class="cp-field"><label for="d-df">Date format</label><select id="d-df"><option>DD/MM/YYYY</option></select></div>
+      <div class="cp-field"><label for="d-country">Country</label><select id="d-country"><option>Canada</option></select></div>
+      <div class="cp-field" data-anchor="desktop-converted" data-illustrates="primary-setting acceptance-default-conservative acceptance-pick-market"><label for="d-conv">Converted amounts</label><select id="d-conv"><option selected>Conservative</option><option>Market</option></select></div>
+      <p class="cp-hint">Conservative counts money in another currency 10% against you. The other value shows smaller beside it.</p>
+    </div>
+  </main>
+</section>
+
+<section data-mockup-frame="phone" data-anchor="phone" data-illustrates="primary-setting">
+  <h1 style="font-size: 20px; font-weight: 500; margin: 0 0 12px;">Preferences</h1>
+  <div class="cp-card" data-anchor="phone-general" data-illustrates="primary-setting acceptance-default-conservative">
+    <h2>General</h2>
+    <p class="cp-sub">Configure your preferences</p>
+    <div class="cp-field"><label for="p-lang">Language</label><select id="p-lang"><option>English</option></select></div>
+    <div class="cp-field"><label for="p-country">Country</label><select id="p-country"><option>Canada</option></select></div>
+    <div class="cp-field" data-anchor="phone-converted" data-illustrates="primary-setting acceptance-default-conservative"><label for="p-conv">Converted amounts</label><select id="p-conv"><option selected>Conservative</option><option>Market</option></select></div>
+    <p class="cp-hint">Conservative counts money in another currency 10% against you. The other value shows smaller beside it.</p>
+  </div>
+</section>
+
+</body>
+</html>

@@ -53,6 +53,8 @@ module BillsHelper
   # toward the period it sits in. A period can run past the rows' month, so
   # the total sums `counted`, which reaches beyond it. A bill with no rate into
   # `currency` is left out; the month pulse already counts it as unconvertible.
+  # `due_totals` is the total at each value, as DS::ValuePair takes it, and
+  # `due_total` the primary one.
   def bills_pay_period_markers(occurrences, pay_periods, currency:, counted: occurrences)
     return {} if pay_periods.blank?
 
@@ -62,14 +64,18 @@ module BillsHelper
       next unless index && seen.add?(index)
 
       period = pay_periods[index]
+      due = counted.select { |o| o.effective_due_on.between?(period.starts_on, period.ends_on) }
+      due_totals = ExchangeRate.at_each_value do |value|
+        Money.new(due.sum do |o|
+          o.resolved_expected_amount_money.exchange_to(currency, value: value).amount.abs
+        rescue Money::ConversionError
+          0
+        end, currency)
+      end
       markers[occurrence.id] = {
         period: period,
-        due_total: counted.select { |o| o.effective_due_on.between?(period.starts_on, period.ends_on) }
-                          .sum do |o|
-                            o.resolved_expected_amount_money.exchange_to(currency).amount.abs
-                          rescue Money::ConversionError
-                            0
-                          end
+        due_total: due_totals.fetch(Current.primary_value).amount,
+        due_totals: due_totals
       }
     end
   end

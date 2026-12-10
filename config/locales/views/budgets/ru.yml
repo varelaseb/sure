@@ -84,7 +84,7 @@ ru:
       expected_income: Ожидаемый доход
       left: "%{amount} осталось"
       over: "%{amount} превышение"
-      spent: "%{amount} потрачено"
+      spent_html: "%{amount} потрачено"
     copy_previous:
       already_initialized: Этот бюджет уже настроен
       no_source: Не найдено предыдущего бюджета для копирования

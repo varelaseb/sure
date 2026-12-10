@@ -40,7 +40,29 @@ class UI::Account::ChartTest < ViewComponent::TestCase
     component = UI::Account::Chart.new(account: @account, view: "gains")
 
     assert_equal "+€100.00", component.view_balance_display
-    assert_equal "+$100.00", component.converted_balance_display, "at Sure's rate, 1.1 / 1.1"
+    render_inline(component)
+    assert_text "+$100.00" # at the conservative rate, 1.1 / 1.1
+    assert_text "+$110.00 market"
+  end
+
+  # docs/specs/currency-conversion.spec.html#primary-shows-figure
+  test "the converted balance leads with the user's primary value, the other beside it" do
+    Current.stubs(:primary_value).returns(:market)
+    @account.update!(currency: "EUR")
+    ExchangeRate.create!(date: Date.current, from_currency: "EUR", to_currency: "USD", rate: 1.1)
+
+    component = UI::Account::Chart.new(account: @account, view: "balance")
+    values = component.converted_balance_values
+
+    assert_equal Money.new(@account.balance * 1.1, "USD"), values[:market]
+    assert_equal Money.new(@account.balance, "USD"), values[:conservative]
+    render_inline(component)
+    assert_selector "p > span:first-child", text: values[:market].format
+    assert_text "#{values[:conservative].format} conservative"
+  end
+
+  test "a family-currency account shows no converted balance" do
+    assert_nil UI::Account::Chart.new(account: @account, view: "balance").converted_balance_values
   end
 
   # A loan with a schedule takes the loan balance chart; every other

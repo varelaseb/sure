@@ -41,7 +41,9 @@ module Holding::Gapfillable
               amount: previous_holding.amount,
               cost_basis: previous_holding.cost_basis,
               cost_basis_unknown: previous_holding.cost_basis_unknown,
-              price_at_parity: previous_holding.price_at_parity
+              price_at_parity: previous_holding.price_at_parity,
+              market_price: previous_holding.market_price,
+              market_amount: previous_holding.market_amount
             )
           end
         end
@@ -68,6 +70,7 @@ module Holding::Gapfillable
       def carry_through_split(holding, ratio)
         qty = Security::Split.scale(holding.qty, ratio)
         price = Security::Split.unscale(holding.price, ratio)
+        market_price = holding.market_price && Security::Split.unscale(holding.market_price, ratio)
 
         Holding::HoldingData.new(
           account_id: holding.account_id,
@@ -79,7 +82,9 @@ module Holding::Gapfillable
           amount: qty * price,
           cost_basis: holding.cost_basis && Security::Split.unscale(holding.cost_basis, ratio),
           cost_basis_unknown: holding.cost_basis_unknown,
-          price_at_parity: holding.price_at_parity
+          price_at_parity: holding.price_at_parity,
+          market_price: market_price,
+          market_amount: market_price && qty * market_price
         )
       end
   end

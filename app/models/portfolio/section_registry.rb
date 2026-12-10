@@ -137,7 +137,7 @@ class Portfolio::SectionRegistry
     # formats them.
     def kpis
       @kpis ||= begin
-        {
+        figures = {
           value: (statement.portfolio_value_money unless value_unavailable?),
           value_unconvertible: statement.portfolio_value_unconvertible_count,
           day_change: (statement.day_change unless value_unavailable?),
@@ -151,7 +151,23 @@ class Portfolio::SectionRegistry
           net_contributions: (statement.net_contributions(period: period) unless value_unavailable?),
           income: (statement.totals(period: period).total_income unless value_unavailable?)
         }
+        figures.merge(kpi_values(figures))
       end
+    end
+
+    # Each money KPI at each value (`<kpi>_values`), as DS::ValuePair draws
+    # a figure holding a converted amount
+    # (docs/specs/currency-conversion.spec.html#primary-shows).
+    # Each is nil where its figure is.
+    def kpi_values(figures)
+      {
+        value: :portfolio_value_money.to_proc,
+        day_change: :day_change.to_proc,
+        unrealized: :unrealized_gains_trend.to_proc,
+        period_return: ->(at) { at.period_return_trend(period: period) },
+        net_contributions: ->(at) { at.net_contributions(period: period) },
+        income: ->(at) { at.totals(period: period).total_income }
+      }.to_h { |key, reader| [ :"#{key}_values", statement.figure_values(figures[key], &reader) ] }
     end
 
     # True when no investment account converts into the family currency.

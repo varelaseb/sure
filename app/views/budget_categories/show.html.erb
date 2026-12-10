@@ -8,9 +8,7 @@
 
       <% if @budget_category.budget.initialized? %>
         <p class="text-sm text-secondary">
-          <span class="text-primary privacy-sensitive">
-            <%= format_money(@budget_category.actual_spending_money) %>
-          </span>
+          <%= render DS::ValuePair.new(values: @budget_category.actual_spending_values, size: :sm, primary_class: "text-primary", class: "privacy-sensitive") %>
           <span>/</span>
           <span class="privacy-sensitive"><%= format_money(@budget_category.budgeted_spending_money) %></span>
         </p>
@@ -33,9 +31,7 @@
             <dt class="text-secondary">
               <%= t(".spending", date: l(@budget_category.budget.start_date, format: "%b %Y")) %>
             </dt>
-            <dd class="text-primary font-medium privacy-sensitive">
-              <%= format_money @budget_category.actual_spending_money %>
-            </dd>
+            <%= render DS::ValuePair.new(values: @budget_category.actual_spending_values, size: :sm, tag: :dd, primary_class: "text-primary font-medium", class: "justify-end privacy-sensitive") %>
           </div>
 
           <% if @budget_category.budget.initialized? %>
@@ -81,16 +77,12 @@
 
           <div class="flex items-center justify-between text-sm">
             <dt class="text-secondary"><%= t(".monthly_average_spending") %></dt>
-            <dd class="text-primary font-medium privacy-sensitive">
-              <%= @budget_category.avg_monthly_expense_money.format %>
-            </dd>
+            <%= render DS::ValuePair.new(values: @budget_category.avg_monthly_expense_values, size: :sm, tag: :dd, primary_class: "text-primary font-medium", class: "justify-end privacy-sensitive") %>
           </div>
 
           <div class="flex items-center justify-between text-sm">
             <dt class="text-secondary"><%= t(".monthly_median_spending") %></dt>
-            <dd class="text-primary font-medium privacy-sensitive">
-              <%= @budget_category.median_monthly_expense_money.format %>
-            </dd>
+            <%= render DS::ValuePair.new(values: @budget_category.median_monthly_expense_values, size: :sm, tag: :dd, primary_class: "text-primary font-medium", class: "justify-end privacy-sensitive") %>
           </div>
         </dl>
       </div>

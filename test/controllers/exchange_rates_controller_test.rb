@@ -58,6 +58,23 @@ class ExchangeRatesControllerTest < ActionDispatch::IntegrationTest
     assert_in_delta 2456.64 / 0.9, JSON.parse(response.body)["rate"], 1e-6
   end
 
+  # docs/specs/currency-conversion.spec.html#acceptance-transfer-market
+  test "on Market, a transfer into a COP account suggests the day's market CAD to COP rate" do
+    @user.update!(converted_amounts: "market")
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: 2456.64)
+    cop = @user.family.accounts.create!(name: "COP", balance: 0, currency: "COP", accountable: Depository.new)
+    card = @user.family.accounts.create!(name: "COP card", balance: 0, currency: "COP", accountable: CreditCard.new)
+
+    get exchange_rate_url, params: { from: "CAD", to: "COP", date: Date.current, to_account_id: cop.id }
+    assert_in_delta 2456.64, JSON.parse(response.body)["rate"], 1e-6
+
+    get exchange_rate_url, params: { from: "CAD", to: "COP", date: Date.current, to_account_id: card.id }
+    assert_in_delta 2456.64, JSON.parse(response.body)["rate"], 1e-6, "paying a debt down suggests market too"
+
+    get exchange_rate_url, params: { from: "CAD", to: "COP", date: Date.current, account_id: card.id }
+    assert_in_delta 2456.64, JSON.parse(response.body)["rate"], 1e-6, "a transaction on a debt suggests market too"
+  end
+
   test "an account of another family is ignored" do
     ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: Date.current, rate: 2456.64)
     other = families(:empty).accounts.create!(name: "Card", balance: 0, currency: "COP", accountable: CreditCard.new)
@@ -184,7 +201,7 @@ class ExchangeRatesControllerTest < ActionDispatch::IntegrationTest
     rate_obj = OpenStruct.new(rate: 1.2)
 
     ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "EUR", to: "USD", date: Date.current)
+                .with(from: "EUR", to: "USD", date: Date.current, value: :conservative)
                 .returns(rate_obj)
 
     get exchange_rate_url, params: {
@@ -200,7 +217,7 @@ class ExchangeRatesControllerTest < ActionDispatch::IntegrationTest
 
   test "returns error when find_or_fetch_rate raises exception" do
     ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "EUR", to: "USD", date: Date.current)
+                .with(from: "EUR", to: "USD", date: Date.current, value: :conservative)
                 .raises(StandardError, "Rate fetch failed")
 
     get exchange_rate_url, params: {

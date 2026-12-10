@@ -1,6 +1,9 @@
 require "test_helper"
+require Rails.root.join("test/support/cash_forecast_families").to_s
 
 class RecurringTransaction::PaycheckPlannerTest < ActiveSupport::TestCase
+  include CashForecastFamilies
+
   Planner = RecurringTransaction::PaycheckPlanner
 
   def setup
@@ -561,6 +564,24 @@ class RecurringTransaction::PaycheckPlannerTest < ActiveSupport::TestCase
 
     assert_nil bridge.cash_on_hand, "a partial balance is not a balance"
     assert_not bridge.short?, "an unknown balance is not evidence of a shortfall"
+  end
+
+  # acceptance-safe-market
+  test "on Market, what is safe to spend counts cash and bills in another currency at the day's market rate" do
+    market = BigDecimal("0.00033")
+    ExchangeRate.create!(from_currency: "COP", to_currency: "CAD", date: Date.current, rate: market)
+    built = forecast_family(:forecast_cop_market)
+    @family, @user, @account = built.family, built.user, built.accounts[:checking]
+    create_series(name: "Salary", amount: -3000, due: Date.current + 5, income: true, currency: "CAD")
+    create_series(name: "Rent", amount: 100, due: Date.current + 2, currency: "CAD")
+    @account = built.accounts[:savings]
+    create_series(name: "Arriendo", amount: 1_000_000, due: Date.current + 2, currency: "COP")
+
+    bridge = Planner.new(@family, user: @user).plan.first
+
+    cash = 1000 + 4_000_000 * market
+    assert_in_delta cash, bridge.cash_on_hand, 0.001
+    assert_in_delta cash - 100 - 1_000_000 * market, bridge.cash_after_obligations, 0.001
   end
 
   private

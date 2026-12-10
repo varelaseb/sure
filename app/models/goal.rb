@@ -1,5 +1,5 @@
 class Goal < ApplicationRecord
-  include AASM, Monetizable, Goal::Debt
+  include AASM, Monetizable, MarketValued, Goal::Debt
 
   COLORS = Category::COLORS
   ICONS = Category.icon_codes
@@ -55,6 +55,8 @@ class Goal < ApplicationRecord
   # callback that fills it ever ran. The form makes the field read-only in this
   # mode, so there was no way to satisfy the validation by hand either: the
   # months mode could not be created from the UI at all.
+  # A typed target has one value.
+  before_validation -> { self.market_target_amount = nil }, unless: :months_of_expenses_target?
   before_validation :apply_months_of_expenses_target,
                     if: -> {
                       months_of_expenses_target? && (
@@ -113,6 +115,14 @@ class Goal < ApplicationRecord
   before_save :take_place_in_order, if: -> { new_record? || will_save_change_to_state? }
 
   monetize :target_amount
+  market_valued :target_amount
+
+  # The target at the goal's value. A months-of-expenses floor is worked out
+  # from converted spending, so it is kept at each value
+  # (#apply_months_of_expenses_target); a typed one has one value.
+  def target_amount
+    target_amount_at(value)
+  end
 
   # Account types that can back a goal (see linked_accounts_must_be_fundable).
   FUNDABLE_ACCOUNT_TYPES = %w[Depository Investment Crypto].freeze
@@ -274,10 +284,10 @@ class Goal < ApplicationRecord
   # balances.net_market_flows). Injected on index alongside pooled_allocations
   # so contributions-basis goals don't fire one Balance aggregate per account
   # per goal (N+1).
-  def self.market_flows_for(family, account_ids: linked_account_ids_for(family))
+  def self.market_flows_for(family, account_ids: linked_account_ids_for(family), value: :conservative)
     return {} if account_ids.empty?
 
-    Balance.where(account_id: account_ids).group(:account_id).sum(:net_market_flows)
+    Balance.where(account_id: account_ids).group(:account_id).sum(Arel.sql(Balance.column_at_sql(:net_market_flows, value)))
   end
 
   attr_writer :market_flows
@@ -333,8 +343,9 @@ class Goal < ApplicationRecord
   #
   # A fixed number of family-wide queries, none per goal, for the same N+1 reason as
   # pace_for. `transaction_pace` is pace_for's result, so accounts it already
-  # covers are not read again.
-  def self.balance_pace_for(family, transaction_pace = pace_for(family), account_ids: linked_account_ids_for(family))
+  # covers are not read again. Balances and excluded flows are read at `value`
+  # (MarketValued, ExchangeRate.sure_rate).
+  def self.balance_pace_for(family, transaction_pace = pace_for(family), account_ids: linked_account_ids_for(family), value: :conservative)
     account_ids -= transaction_pace.keys
     return { balance: {}, dormant: [] } if account_ids.empty?
 
@@ -353,14 +364,14 @@ class Goal < ApplicationRecord
 
       starts = in_account_currency
         .where("balances.date <= ?", cutoff)
-        .select("DISTINCT ON (balances.account_id) balances.account_id, balances.end_balance")
+        .select("DISTINCT ON (balances.account_id) balances.account_id, #{Balance.column_at_sql(:end_balance, value)} AS year_ago_balance")
         .order("balances.account_id, balances.date DESC")
-        .to_h { |row| [ row.account_id, row.end_balance ] }
+        .to_h { |row| [ row.account_id, row.year_ago_balance ] }
 
       flows = in_account_currency
         .where("balances.date > ?", cutoff)
         .group(:account_id)
-        .sum(:net_market_flows)
+        .sum(Arel.sql(Balance.column_at_sql(:net_market_flows, value)))
 
       # Read the way Balance::SyncCache builds the balance: split parents left
       # out (their children count instead), each amount converted to the
@@ -374,7 +385,7 @@ class Goal < ApplicationRecord
         .includes(:account, :entryable)
         .each do |entry|
           excluded_flows[entry.account_id] += entry.amount_money.exchange_to(
-            entry.account.currency, date: entry.date, custom_rate: entry.entryable.exchange_rate, **entry.account.conversion_terms
+            entry.account.currency, date: entry.date, custom_rate: entry.entryable.exchange_rate, **entry.account.conversion_terms(value: value)
           ).amount.to_d
         rescue Money::ConversionError
           next
@@ -526,12 +537,31 @@ class Goal < ApplicationRecord
     # shapes coexist in the database.
     return completed_amount.to_d if completed_amount.present?
 
-    # A debt goal's progress is what it has paid down.
-    @current_balance ||= debt? ? debt_paid_down : linked_accounts.sum { |account| account_backing(account).amount }
+    @current_balance ||= current_balance_at(value)
   end
 
   def current_balance_money
     @current_balance_money ||= Money.new(current_balance, currency)
+  end
+
+  # Which of a converted amount's two values the goal's figures read
+  # (ExchangeRate.sure_rate): the signed-in user's primary unless set. What
+  # the goal stores (its completed amount, a pledge's rate) is conservative.
+  attr_writer :value
+
+  def value
+    @value || Current.primary_value
+  end
+
+  # progress_amount at each value, as DS::ValuePair takes it.
+  def progress_amount_values
+    ExchangeRate.at_each_value do |at|
+      balance = if completed_amount.present? then completed_amount.to_d
+      elsif at == value then current_balance
+      else current_balance_at(at)
+      end
+      Money.new(balance + consumed_amount.to_d, currency)
+    end
   end
 
   # This goal's backing from a single linked account — the earmarked slice, or
@@ -560,26 +590,27 @@ class Goal < ApplicationRecord
   end
 
   # A missing rate counts as zero and is recorded for the warning.
-  def account_backing(account)
-    convert_money(account_native_backing(account))
+  def account_backing(account, value: self.value)
+    convert_money(account_native_backing(account, value: value), value: value)
   end
 
-  def account_native_backing(account)
-    Money.new(account_amount_for(account), account.currency)
+  def account_native_backing(account, value: self.value)
+    Money.new(account_amount_for(account, value: value), account.currency)
   end
 
   attr_writer :currency_converter
 
   # Strict conversion is used for writes, so an unavailable rate cannot record
-  # a pledge match or release an incorrectly sized earmark.
-  def convert_money!(money, to: currency, date: Date.current)
-    currency_converter.convert(money, to: to, date: date)
+  # a pledge match or release an incorrectly sized earmark. Writes store the
+  # conservative value.
+  def convert_money!(money, to: currency, date: Date.current, value: :conservative)
+    currency_converter.convert(money, to: to, date: date, value: value)
   end
 
   # Read surfaces show the known subtotal with an explicit missing-rate warning.
   # Never relabel a foreign amount as goal currency or assume a 1:1 rate.
-  def convert_money(money, to: currency, date: Date.current)
-    convert_money!(money, to: to, date: date)
+  def convert_money(money, to: currency, date: Date.current, value: self.value)
+    convert_money!(money, to: to, date: date, value: value)
   rescue Money::ConversionError => e
     # Logged once a day per family and pair: reads run on every page view, and
     # a family without a rate provider would otherwise log on each one.
@@ -671,10 +702,13 @@ class Goal < ApplicationRecord
   # target standing is the safe failure: it is a number the user has been
   # saving against, where zero would silently declare the reserve complete.
   def refresh_target_from_expenses!
-    computed = months_of_expenses_amount
-    return nil if computed.nil? || computed == target_amount.to_d
+    computed = months_of_expenses_amount(:conservative)
+    return nil if computed.nil?
 
-    update!(target_amount: computed)
+    market = market_target_for(computed)
+    return nil if computed == self[:target_amount].to_d && market == self[:market_target_amount]
+
+    update!(target_amount: computed, market_target_amount: market)
     computed
   end
 
@@ -705,17 +739,19 @@ class Goal < ApplicationRecord
     # exactly this and had to be pinned the same way.
     # Deliberately not memoized. The refresh job derives again on an instance
     # it has already saved through, and a median frozen on first read would
-    # hand it back the figure it started with.
-    def median_monthly_expense
-      IncomeStatement.new(family, accounts: family.accounts.visible.included_in_reports)
+    # hand it back the figure it started with. `value` is which of a
+    # converted amount's two values (ExchangeRate.sure_rate).
+    def median_monthly_expense(value = self.value)
+      IncomeStatement.new(family, accounts: family.accounts.visible.included_in_reports, value: value)
                      .median_expense(interval: "month").to_d
     end
 
-    # The balance this reserve should hold, or nil when it cannot be computed.
-    def months_of_expenses_amount
+    # The balance this reserve should hold at `value`, or nil when it cannot
+    # be computed.
+    def months_of_expenses_amount(value)
       return nil unless maintained? && months_of_expenses_target? && target_months.to_i.positive?
 
-      median = median_monthly_expense
+      median = median_monthly_expense(value)
       return nil unless median.positive?
 
       computed = (median * target_months).round(2)
@@ -724,18 +760,25 @@ class Goal < ApplicationRecord
       # The median comes back in FAMILY currency; `target_amount` is stored in
       # the GOAL's. A EUR reserve in a USD family would otherwise read a 3,000
       # dollar floor as 3,000 euros, and rewrite it that way every month.
-      converted = convert_to_goal_currency(computed)
+      converted = convert_to_goal_currency(computed, value)
       converted&.positive? ? converted : nil
+    end
+
+    # The market target stored beside `conservative`: nil where it equals it,
+    # or where it cannot be worked out, so the target reads one value.
+    def market_target_for(conservative)
+      market = months_of_expenses_amount(:market)
+      market unless market.nil? || market == conservative
     end
 
     # nil when there is no rate for the day. That is the same safe failure as
     # a family with no spending history: the previous target stands, because
     # it is a number the user has been saving against and a wrong one is worse
     # than a stale one.
-    def convert_to_goal_currency(amount)
+    def convert_to_goal_currency(amount, value = self.value)
       return amount if currency == family.currency
 
-      Money.new(amount, family.currency).exchange_to(currency).amount.round(2)
+      Money.new(amount, family.currency).exchange_to(currency, value: value).amount.round(2)
     rescue Money::ConversionError
       nil
     end
@@ -745,11 +788,16 @@ class Goal < ApplicationRecord
   # Market value of the goal's backing (balance basis), regardless of the
   # progress basis — the "what it's worth today" figure shown next to
   # contributions on an investment-backed goal.
-  def market_value_money
+  def market_value_money(value = self.value)
     amount = linked_accounts.sum do |account|
-      convert_money(Money.new(backing_share_for(account, account.balance.to_d), account.currency)).amount
+      convert_money(Money.new(backing_share_for(account, account.balance_at(value).to_d), account.currency), value: value).amount
     end
     Money.new(amount, currency)
+  end
+
+  # market_value_money at each value, as DS::ValuePair takes it.
+  def market_value_values
+    ExchangeRate.at_each_value { |at| market_value_money(at) }
   end
 
   # What is still to be found. Money already SPENT on the thing the goal was
@@ -857,6 +905,11 @@ class Goal < ApplicationRecord
 
   def remaining_amount_money
     @remaining_amount_money ||= Money.new(remaining_amount, currency)
+  end
+
+  # remaining_amount at each value, as DS::ValuePair takes it.
+  def remaining_amount_values
+    progress_amount_values.to_h { |at, progress| [ at, Money.new([ target_amount_at(at).to_d - progress.amount, 0 ].max, currency) ] }
   end
 
   # What progress actually counts: money still held for the goal, plus money
@@ -1028,7 +1081,7 @@ class Goal < ApplicationRecord
     # ratio held over the window (an approximation); exact for unallocated
     # goals, where ratio == 1 and the series is unchanged.
     whole_total = linked_accounts.sum do |account|
-      convert_money(Money.new(account.balance.to_d, account.currency)).amount
+      convert_money(Money.new(account.balance_at(value).to_d, account.currency)).amount
     end
     # 0 when the linked-account total is non-positive: current_balance is forced
     # to 0 there, so the saved series must end at 0 too (no stray non-zero tail).
@@ -1355,8 +1408,8 @@ class Goal < ApplicationRecord
     # This goal's amount from one linked account under the active progress
     # basis: net contributions (market-gain-excluded, floored at 0) on the
     # contributions basis, or the allocation-aware backing balance otherwise.
-    def account_amount_for(account)
-      base = contributions_basis? ? net_contributed_for(account) : account.balance.to_d
+    def account_amount_for(account, value: self.value)
+      base = contributions_basis? ? net_contributed_for(account, value) : account.balance_at(value).to_d
       backing_share_for(account, base)
     end
 
@@ -1364,9 +1417,9 @@ class Goal < ApplicationRecord
     # market gain/loss (sum of balances.net_market_flows), floored at 0.
     # Depository accounts have zero net_market_flows, so this equals their
     # balance. The per-account base on the contributions basis.
-    def net_contributed_for(account)
-      market_gain = (market_flows[account.id] || 0).to_d
-      [ account.balance.to_d - market_gain, 0.to_d ].max
+    def net_contributed_for(account, value)
+      market_gain = (market_flows(value)[account.id] || 0).to_d
+      [ account.balance_at(value).to_d - market_gain, 0.to_d ].max
     end
 
     # This goal's share of one linked account given a per-account `base` amount
@@ -1418,8 +1471,20 @@ class Goal < ApplicationRecord
       @pooled_allocations ||= self.class.pooled_allocations_for(family)
     end
 
-    def market_flows
-      @market_flows ||= self.class.market_flows_for(family)
+    # The conservative map may be injected for a page (inject_backing_math!);
+    # another value reads its own.
+    def market_flows(value = :conservative)
+      return @market_flows ||= self.class.market_flows_for(family) unless ExchangeRate.market_value?(value)
+
+      @market_market_flows ||= self.class.market_flows_for(family, value: value)
+    end
+
+    # A debt goal's progress is what it has paid down, in the debt's own
+    # currency, one value.
+    def current_balance_at(value)
+      return debt_paid_down if debt?
+
+      linked_accounts.sum { |account| account_backing(account, value: value).amount }
     end
 
     def pooled_pace
@@ -1444,7 +1509,7 @@ class Goal < ApplicationRecord
     end
 
     def prepare_completion_conversion
-      linked_accounts.each { |account| convert_money!(account_native_backing(account)) }
+      linked_accounts.each { |account| convert_money!(account_native_backing(account, value: :conservative)) }
     rescue Money::ConversionError
       errors.add(:base, :missing_exchange_rate)
     end
@@ -1462,7 +1527,7 @@ class Goal < ApplicationRecord
         # nothing, but its amount would still be recomputed from the live
         # balance — so spending the money would walk the finished goal back
         # down and rewrite its own history.
-        closing_balance = debt? ? debt_paid_down : linked_accounts.sum { |account| convert_money!(account_native_backing(account)).amount }
+        closing_balance = debt? ? debt_paid_down : linked_accounts.sum { |account| convert_money!(account_native_backing(account, value: :conservative)).amount }
         update_columns(completed_amount: closing_balance, completed_at: Time.current)
       elsif previous_state.in?(RELEASED_STATES) && !next_state.in?(RELEASED_STATES)
         thaw_completed_amount!
@@ -1528,8 +1593,11 @@ class Goal < ApplicationRecord
     # "six months of expenses" while holding a figure someone typed is
     # untrue on its face, and would stay untrue until the next monthly run.
     def apply_months_of_expenses_target
-      computed = months_of_expenses_amount
-      return self.target_amount = computed if computed
+      computed = months_of_expenses_amount(:conservative)
+      if computed
+        self.market_target_amount = market_target_for(computed)
+        return self.target_amount = computed
+      end
 
       # Nothing to derive from and a typed figure on its way in: keep the one
       # the reserve already had. Same reasoning as the refresh job — a stale

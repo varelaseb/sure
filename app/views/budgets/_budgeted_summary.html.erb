@@ -49,7 +49,7 @@
         <% end %>
       </div>
       <div class="flex justify-between text-sm privacy-sensitive">
-        <p class="text-secondary"><%= t(".spent", amount: format_money(budget.actual_spending_money)) %></p>
+        <p class="text-secondary"><%= t(".spent_html", amount: render(DS::ValuePair.new(values: budget.actual_spending_values, size: :sm))) %></p>
         <p class="font-medium">
           <% if budget.available_to_spend.negative? %>
             <span class="text-destructive"><%= t(".over", amount: format_money(budget.available_to_spend_money.abs)) %></span>

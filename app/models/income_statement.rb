@@ -5,16 +5,32 @@ class IncomeStatement
 
   monetize :median_expense, :median_income
 
-  attr_reader :family, :user
+  attr_reader :family, :user, :value
 
   # `accounts:` overrides the account scope entirely (e.g. a personal
   # budget's "owned accounts only" view) instead of inferring it from
   # `user.finance_accounts`. `user` is still kept for cache-key/estimate
-  # purposes when both are given.
-  def initialize(family, user: nil, accounts: nil)
+  # purposes when both are given. `value` is which of a converted amount's
+  # two values every figure reads (ExchangeRate.sure_rate): the user's
+  # primary value unless given (docs/specs/currency-conversion.spec.html#primary).
+  def initialize(family, user: nil, accounts: nil, value: nil)
     @family = family
     @user = user || Current.user
     @accounts = accounts
+    @value = (value || ExchangeRate.primary_value_of(@user)).to_sym
+  end
+
+  # This statement at another value, sharing its scope.
+  def at(value)
+    return self if value.to_sym == self.value
+
+    (@at ||= {})[value.to_sym] ||= self.class.new(family, user: user, accounts: @accounts, value: value)
+  end
+
+  # A figure at each value, as DS::ValuePair takes it, from the block given
+  # this statement at each value.
+  def at_each_value
+    ExchangeRate.at_each_value { |value| yield at(value) }
   end
 
   def totals(transactions_scope: nil, date_range:)
@@ -224,11 +240,13 @@ class IncomeStatement
     end
   end
 
-  def median_expense(interval: "month", category: nil)
+  # `value` is which of a converted amount's two values (ExchangeRate.sure_rate),
+  # this statement's unless given.
+  def median_expense(interval: "month", category: nil, value: self.value)
     if category.present?
-      category_stats(interval: interval).find { |stat| stat.classification == "expense" && stat.category_id == category.id }&.median || 0
+      category_stats(interval: interval, value: value).find { |stat| stat.classification == "expense" && stat.category_id == category.id }&.median || 0
     else
-      family_stats(interval: interval).find { |stat| stat.classification == "expense" }&.median || 0
+      family_stats(interval: interval, value: value).find { |stat| stat.classification == "expense" }&.median || 0
     end
   end
 
@@ -240,8 +258,8 @@ class IncomeStatement
     end
   end
 
-  def median_income(interval: "month")
-    family_stats(interval: interval).find { |stat| stat.classification == "income" }&.median || 0
+  def median_income(interval: "month", value: self.value)
+    family_stats(interval: interval, value: value).find { |stat| stat.classification == "income" }&.median || 0
   end
 
   def reportable_transactions(period:)
@@ -339,7 +357,7 @@ class IncomeStatement
 
     def unfiltered_daily_expense_series(period)
       Rails.cache.fetch([
-        "income_statement", "daily_expense_series", ExchangeRate::CONVERSION_CACHE_VERSION, family.id, user&.id,
+        "income_statement", "daily_expense_series", ExchangeRate.conversion_cache_key(value), family.id, user&.id,
         included_account_ids_hash, period.start_date, period.end_date,
         *cache_freshness_key
       ]) do
@@ -347,7 +365,8 @@ class IncomeStatement
           family,
           transactions_scope: period_transactions(period),
           date_range: period.date_range,
-          included_account_ids: included_account_ids
+          included_account_ids: included_account_ids,
+          value: value
         ).call
       end
     end
@@ -359,7 +378,7 @@ class IncomeStatement
     def daily_expense_by_category(period)
       @daily_expense_by_category ||= {}
       @daily_expense_by_category[period_cache_key(period)] ||= Rails.cache.fetch([
-        "income_statement", "daily_expense_by_category", ExchangeRate::CONVERSION_CACHE_VERSION, family.id, user&.id,
+        "income_statement", "daily_expense_by_category", ExchangeRate.conversion_cache_key(value), family.id, user&.id,
         included_account_ids_hash, period.start_date, period.end_date,
         *cache_freshness_key
       ]) do
@@ -368,7 +387,8 @@ class IncomeStatement
           transactions_scope: period_transactions(period),
           date_range: period.date_range,
           included_account_ids: included_account_ids,
-          by_category: true
+          by_category: true,
+          value: value
         ).call
       end
     end
@@ -387,18 +407,18 @@ class IncomeStatement
       end
     end
 
-    def family_stats(interval: "month")
+    def family_stats(interval: "month", value: self.value)
       @family_stats ||= {}
-      @family_stats[interval] ||= Rails.cache.fetch([
-        "income_statement", "family_stats", ExchangeRate::CONVERSION_CACHE_VERSION, family.id, user&.id, interval, included_account_ids_hash, *cache_freshness_key
-      ]) { FamilyStats.new(family, interval:, account_ids: included_account_ids).call }
+      @family_stats[[ interval, value ]] ||= Rails.cache.fetch([
+        "income_statement", "family_stats", ExchangeRate.conversion_cache_key(value), family.id, user&.id, interval, included_account_ids_hash, *cache_freshness_key
+      ]) { FamilyStats.new(family, interval:, account_ids: included_account_ids, value:).call }
     end
 
-    def category_stats(interval: "month")
+    def category_stats(interval: "month", value: self.value)
       @category_stats ||= {}
-      @category_stats[interval] ||= Rails.cache.fetch([
-        "income_statement", "category_stats", CategoryStats::CACHE_VERSION, ExchangeRate::CONVERSION_CACHE_VERSION, family.id, user&.id, interval, included_account_ids_hash, *cache_freshness_key
-      ]) { CategoryStats.new(family, interval:, account_ids: included_account_ids).call }
+      @category_stats[[ interval, value ]] ||= Rails.cache.fetch([
+        "income_statement", "category_stats", CategoryStats::CACHE_VERSION, ExchangeRate.conversion_cache_key(value), family.id, user&.id, interval, included_account_ids_hash, *cache_freshness_key
+      ]) { CategoryStats.new(family, interval:, account_ids: included_account_ids, value:).call }
     end
 
     def included_account_ids_hash
@@ -441,16 +461,16 @@ class IncomeStatement
       sql_hash = Digest::MD5.hexdigest(transactions_scope.to_sql)
 
       Rails.cache.fetch([
-        "income_statement", "totals_query", Totals::CACHE_VERSION, ExchangeRate::CONVERSION_CACHE_VERSION, family.id, user&.id, included_account_ids_hash, sql_hash, date_range.begin, date_range.end, *cache_freshness_key, *freshness
-      ]) { Totals.new(family, transactions_scope: transactions_scope, date_range: date_range, included_account_ids: included_account_ids).call }
+        "income_statement", "totals_query", Totals::CACHE_VERSION, ExchangeRate.conversion_cache_key(value), family.id, user&.id, included_account_ids_hash, sql_hash, date_range.begin, date_range.end, *cache_freshness_key, *freshness
+      ]) { Totals.new(family, transactions_scope: transactions_scope, date_range: date_range, included_account_ids: included_account_ids, value: value).call }
     end
 
     def monthly_totals_query(transactions_scope:, date_range:)
       sql_hash = Digest::MD5.hexdigest(transactions_scope.to_sql)
 
       Rails.cache.fetch([
-        "income_statement", "monthly_totals_query", Totals::CACHE_VERSION, ExchangeRate::CONVERSION_CACHE_VERSION, family.id, user&.id, included_account_ids_hash, sql_hash, date_range.begin, date_range.end, *cache_freshness_key, family.accounts.maximum(:updated_at)&.to_i
-      ]) { Totals.new(family, transactions_scope: transactions_scope, date_range: date_range, included_account_ids: included_account_ids, group_by_month: true).call }
+        "income_statement", "monthly_totals_query", Totals::CACHE_VERSION, ExchangeRate.conversion_cache_key(value), family.id, user&.id, included_account_ids_hash, sql_hash, date_range.begin, date_range.end, *cache_freshness_key, family.accounts.maximum(:updated_at)&.to_i
+      ]) { Totals.new(family, transactions_scope: transactions_scope, date_range: date_range, included_account_ids: included_account_ids, group_by_month: true, value: value).call }
     end
 
     def monetizable_currency

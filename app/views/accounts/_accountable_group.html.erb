@@ -9,7 +9,8 @@
         summary_data: { controller: "sidebar-name-marquee",
                         action: "focus->sidebar-name-marquee#focus pointerup->sidebar-name-marquee#tap" }) do |disclosure| %>
     <% disclosure.with_summary_content do %>
-      <%# The name gives way (truncating) to the total, so a long group name
+      <%# The total's other value (DS::ValuePair) wraps under its primary
+          first, then the name gives way (truncating), so a long group name
           can't push the total out of line at a narrow sidebar width; the
           title shows the full name on hover. With no hover (a touch screen)
           or with keyboard focus, a cut name slides once to show its end
@@ -28,8 +29,8 @@
           <% end %>
         </div>
 
-        <div class="ml-auto text-right shrink-0">
-          <%= tag.p format_money(account_group.total_money), class: "text-sm font-medium text-primary whitespace-nowrap privacy-sensitive" %>
+        <div class="grow basis-0 text-right">
+          <%= render DS::ValuePair.new(values: account_group.totals, size: :sm, tag: :p, primary_class: "whitespace-nowrap", class: "justify-end text-sm font-medium text-primary privacy-sensitive") %>
           <% group_version = sidebar_sparkline_versions(Current.family)[account_group.accountable_type] %>
           <%= tag.div id: sidebar_sparkline_wrapper_id(copy, "total", group_version), data: kept_element_data do %>
             <%= turbo_frame_tag "#{account_group.key}_sparkline",
@@ -100,8 +101,8 @@
             <%= tag.p account.short_subtype_label, class: "text-sm text-secondary truncate" %>
           </div>
 
-          <div class="ml-auto text-right grow h-10">
-            <%= tag.p format_money(account.balance_money), class: "text-sm font-medium text-primary whitespace-nowrap privacy-sensitive" %>
+          <div class="ml-auto text-right grow basis-0 min-h-10">
+            <%= render DS::ValuePair.new(values: account.balance_values, size: :sm, tag: :p, primary_class: "whitespace-nowrap", class: "justify-end text-sm font-medium text-primary privacy-sensitive") %>
             <% account_version = sidebar_sparkline_versions(Current.family)[account.id] %>
             <%= tag.div id: sidebar_sparkline_wrapper_id(copy, account.id, account_version), data: kept_element_data do %>
               <%= turbo_frame_tag dom_id(account, :sparkline),

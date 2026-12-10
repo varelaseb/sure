@@ -49,6 +49,18 @@ class CashForecastsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#cash-forecast-summary", text: /Out of credit in #{I18n.l(months.find(&:out_of_credit?).starts_on, format: "%B")}/
   end
 
+  # acceptance-forecast-market
+  test "on Market, this month starts from COP savings at the day's market rate, with no other value beside it" do
+    ExchangeRate.create!(from_currency: "COP", to_currency: "CAD", date: Date.current, rate: BigDecimal("0.00033"))
+    sign_in forecast_family(:forecast_cop_market).user
+
+    get cash_forecast_path
+
+    assert_response :success
+    assert_select "#cash-forecast-summary", text: /2,320\.00/
+    assert_select "body", text: /2,200\.00/, count: 0
+  end
+
   # acceptance-forecast-milestone
   test "the month the first loan is paid off names it, the debt goal up next and the payment that moves to it" do
     sign_in forecast_family(:forecast_debt_goals).user

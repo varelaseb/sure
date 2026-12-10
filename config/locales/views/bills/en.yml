@@ -164,7 +164,7 @@ en:
     pay_period:
       paycheck_on: "Paycheck %{date}"
       before_next_paycheck: Before your next paycheck
-      due_before_date: "%{amount} due before %{date}"
+      due_before_date_html: "%{amount} due before %{date}"
     paycheck:
       unconvertible:
         one: "1 obligation is not included, no exchange rate available"

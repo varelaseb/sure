@@ -67,14 +67,17 @@ class Portfolio::RealizedGains
   #   shortly before the sale date to convert it into the target currency.
   EXCLUSION_REASONS = %i[gain_unknown missing_exchange_rate].freeze
 
-  attr_reader :accounts, :period, :currency, :active_until_dates
+  attr_reader :accounts, :period, :currency, :active_until_dates, :value
 
   # `active_until_dates` is `{ account_id => last_active_date }` for disabled
   # accounts, the shape Balance::ChartSeriesBuilder takes as
   # `account_active_until_dates`: a disposal after that date does not count.
   # Values may be anything with `to_date` (a Date or an ISO string): the
-  # builder accepts both, as it hands them to SQL as JSON.
-  def initialize(accounts:, period:, currency:, active_until_dates: {})
+  # builder accepts both, as it hands them to SQL as JSON. `value` is which of
+  # a converted amount's two values (ExchangeRate.sure_rate), for each gain
+  # (Trade#realized_gain_loss) and its conversion into `currency` alike.
+  def initialize(accounts:, period:, currency:, active_until_dates: {}, value: Current.primary_value)
+    @value = value.to_sym
     @accounts = Array(accounts)
     @period = period
     @currency = currency
@@ -159,7 +162,7 @@ class Portfolio::RealizedGains
       rows = []
       exclusions = []
 
-      gains = sell_trades.map { |trade| [ trade, trade.realized_gain_loss ] }
+      gains = sell_trades.map { |trade| [ trade, trade.realized_gain_loss(value) ] }
       rates = target_rates(gains)
 
       gains.each do |trade, gain|
@@ -232,7 +235,7 @@ class Portfolio::RealizedGains
         [ from, currency, trade.entry.date ]
       end
 
-      ExchangeRate.stored_rates_on(wanted, lookback: ExchangeRate::Provided::NEAREST_RATE_LOOKBACK_DAYS)
+      ExchangeRate.stored_rates_on(wanted, lookback: ExchangeRate::Provided::NEAREST_RATE_LOOKBACK_DAYS, value: value)
         .transform_keys { |from, _, date| [ from, date ] }
     end
 

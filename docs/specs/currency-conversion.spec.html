@@ -4,30 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="./.style/spec.css">
-<title>Sure converts foreign currency 10% against its owner</title>
+<title>Sure keeps a conservative and a market value of every amount it converts</title>
 <script defer src="./.viz/runtime.js"></script>
 </head>
 <body>
 <article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
 
 <header data-anchor="header">
-<h1 data-anchor="title">Sure converts foreign currency 10% against its owner</h1>
+<h1 data-anchor="title">Sure keeps a conservative and a market value of every amount it converts</h1>
 <nav data-anchor="breadcrumbs">docs / specs / currency-conversion.spec.html</nav>
-<p data-anchor="context">Owns the rate at which Sure on sure-app converts an amount from one currency into another when Sure picks the rate itself.</p>
-<p data-anchor="rule">Every conversion Sure makes reads against the box's owner: what the owner owns or receives in another currency reads 10% weaker than the market says, and what the owner owes in another currency reads more expensive, as if the money paying it were worth 10% less. So every converted figure is the conservative one.</p>
-<p data-anchor="non-goals">No setting turns the disadvantage on or off or changes its size.</p>
+<p data-anchor="context">Owns the rate at which Sure on sure-app converts an amount from one currency into another when Sure picks the rate itself, and how a converted figure shows.</p>
+<p data-anchor="rule">Every amount Sure converts has two values. Its conservative value reads against the box's owner: what the owner owns or receives in another currency reads 10% weaker than the market says, and what the owner owes in another currency reads more expensive, as if the money paying it were worth 10% less. Its market value reads at the market rate.</p>
+<p data-anchor="rule-primary">Each user picks which value is primary, conservative unless they pick market. Every converted figure shows the primary, with the other smaller and duller beside it, and everything Sure works out from converted amounts uses the primary.</p>
+<p data-anchor="non-goals">No setting changes the size of the disadvantage. A figure holding no converted amount shows one value.</p>
 </header>
 
 <p data-anchor="scope-pairs">The rule covers every currency: each foreign currency against the family currency, and any other pair Sure converts.</p>
 
 <figure data-anchor="formula">
-<h2 data-anchor="formula-heading">The rate</h2>
-<p data-anchor="formula-owned"><code>Owned or received: Sure's rate = market rate / 1.1</code></p>
-<p data-anchor="formula-owed"><code>Owed: Sure's rate = market rate / 0.9</code></p>
+<h2 data-anchor="formula-heading">The rates</h2>
+<p data-anchor="formula-owned"><code>Owned or received: conservative rate = market rate / 1.1</code></p>
+<p data-anchor="formula-owed"><code>Owed: conservative rate = market rate / 0.9</code></p>
+<p data-anchor="formula-market"><code>Market value: market rate, owned or owed</code></p>
 <p data-anchor="formula-gloss">An amount owned or received buys 1/1.1 of what the market gives, about 9.1% less. An amount owed reads as if each unit paying it bought 10% less than the market gives, so it costs 1/0.9 of the market figure, about 11.1% more.</p>
 <div class="table-scroll">
 <table data-anchor="formula-examples">
-<thead><tr><th>Converting</th><th>Market</th><th>Sure</th></tr></thead>
+<thead><tr><th>Converting</th><th>Market</th><th>Conservative</th></tr></thead>
 <tbody>
 <tr data-anchor="formula-example-cop-cad"><td>1,000,000 COP owned, into CAD</td><td>407.06 CAD</td><td>370.05 CAD</td></tr>
 <tr data-anchor="formula-example-cop-cad-owed"><td>1,000,000 COP owed, into CAD</td><td>407.06 CAD</td><td>452.29 CAD</td></tr>
@@ -40,12 +42,31 @@
 <div data-anchor="where">
 <h2 data-anchor="where-heading">Where it applies</h2>
 <p data-anchor="where-owed">An amount is owed when it belongs to an account Sure classifies as a liability, such as a credit card or a loan: its balance, and each transaction on it. Every other converted amount is owned or received.</p>
-<p data-anchor="where-transfer">Money moving between two accounts is converted at the rate of the account it goes into, so the rate a transfer form suggests is market / 1.1 into an account the owner owns, and market x 0.9 into a debt being paid down, the owed rate read the other way. Paying a COP debt from a CAD account so costs the same CAD that debt reads as in net worth.</p>
+<p data-anchor="where-transfer">Money moving between two accounts is converted at the rate of the account it goes into. At the conservative value, the rate a transfer form suggests is market / 1.1 into an account the owner owns, and market x 0.9 into a debt being paid down, the owed rate read the other way, so paying a COP debt from a CAD account costs the same CAD that debt reads as in net worth. At the market value, it suggests the market rate.</p>
 <p data-anchor="where-once">The disadvantage applies once per amount: an amount converted through a third currency, or converted again on its way to another figure, still reads only 10% against the owner.</p>
-<p data-anchor="where-everywhere">Every figure Sure converts with a rate it looks up itself uses Sure's rate: net worth, account totals, balance and net worth charts, reports, budgets, goals, and the rate a transfer or transaction form suggests. So every converted figure agrees with every other.</p>
-<p data-anchor="where-given-rate">A rate the user typed for one transfer or transaction, or one a connected provider gave for one trade, is that amount's real rate and stays as given.</p>
+<p data-anchor="where-everywhere">Every figure Sure converts with a rate it looks up itself has both values: net worth, account totals, balance and net worth charts, reports, budgets, goals, the cash forecast, and what is safe to spend. So every converted figure agrees with every other at either value.</p>
+<p data-anchor="where-given-rate">A rate the user typed for one transfer or transaction, or one a connected provider gave for one trade, is that amount's real rate and stays as given, at both values.</p>
 <p data-anchor="where-stored-market">The exchange rates Sure imports and keeps stay market rates; the disadvantage applies as Sure converts, so it never compounds and a rate refreshed from the provider needs nothing more.</p>
-<p data-anchor="where-on-deploy">Once this ships, no figure Sure shows is one converted by the rule before it.</p>
+<p data-anchor="where-on-deploy">Once this ships, every converted figure Sure shows already has both values.</p>
+</div>
+
+<div data-anchor="primary">
+<h2 data-anchor="primary-heading">The primary value</h2>
+<p data-anchor="primary-setting">Converted amounts, in Preferences, picks the signed-in user's primary value: Conservative or Market. A user who never picks reads Conservative.</p>
+<div class="table-scroll">
+<table data-anchor="primary-shows">
+<thead><tr><th>Where</th><th>Shows</th></tr></thead>
+<tbody>
+<tr data-anchor="primary-shows-figure"><td>A figure holding a converted amount, such as net worth, a group's or classification's total on Reports, an account group's total in the sidebar, a report's totals, a budget's spent, or a goal's progress</td><td>The primary value, then the other, smaller and duller, beside it, with a word naming it: market or conservative.</td></tr>
+<tr data-anchor="primary-shows-plain"><td>A figure holding no converted amount</td><td>One value.</td></tr>
+<tr data-anchor="primary-shows-chart"><td>A chart, its points and its hover</td><td>The primary value alone, so today's point equals the figure above it.</td></tr>
+<tr data-anchor="primary-shows-worked"><td>What Sure works out from converted amounts: the cash forecast, with its short and out of credit months, and what is safe to spend</td><td>Worked out at the primary value and shown at it alone, so a month marked short is short at the value the user plans on.</td></tr>
+<tr data-anchor="primary-shows-transfer"><td>The rate a transfer or transaction form suggests</td><td>The primary value's rate (<a href="#where-transfer">transfers</a>).</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="primary-switch">Changing Converted amounts changes what every page shows from its next load, with nothing to rebuild or wait for.</p>
+<p data-anchor="primary-look">How the other value looks beside the primary is the design system's (<a href="../llm-guides/design-system.md">design system</a>): one shared part draws every pair.</p>
 </div>
 
 <section data-spec-section="user-stories" data-anchor="user-stories">
@@ -53,29 +74,46 @@
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-conservative">As the box's owner holding money in more than one currency, I see what I own in another currency at a 10% disadvantage to market, so I never plan on money a real conversion would not give me.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-debt">As the box's owner owing money in another currency, I see each debt as if the money paying it were worth 10% less than market, so I never plan on paying it off for less than it may cost.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-own-rate">As the box's owner, a rate I typed for a real conversion stays the rate of that conversion.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-both">As the box's owner, I see the market value beside each converted figure, so I know what the market says without giving up my safe figure.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-pick">As a user, I pick whether converted figures lead with the conservative or the market value, and my forecast and safe to spend follow my pick.</p>
 </section>
 
 <section data-spec-section="acceptance" data-acceptance-scope="currency-conversion" data-anchor="acceptance">
 <h2>Acceptance criteria</h2>
-<p data-acceptance-criterion data-anchor="acceptance-cop-into-cad" data-story="story-conservative"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a COP account, with the day's market rate stored (a fixture must be added to provide it), When the owner opens the dashboard,</span> <span data-acceptance-observable>Then net worth counts the COP account's balance as its market value in CAD divided by 1.1.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-cad-into-cop" data-story="story-conservative"><span data-acceptance-scenario>Given the box's owner whose family currency is COP, holding a CAD account, with the day's market rate stored (a fixture must be added to provide it), When the owner opens the dashboard,</span> <span data-acceptance-observable>Then net worth counts the CAD account's balance as its market value in COP divided by 1.1.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-cop-debt" data-story="story-debt"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, owing a balance on a COP credit card, with the day's market rate stored (a fixture must be added to provide it), When the owner opens the dashboard,</span> <span data-acceptance-observable>Then net worth counts the credit card's debt as its market value in CAD divided by 0.9.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-usd-debt" data-story="story-debt"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, owing a balance on a USD credit card, with the day's market rate stored (a fixture must be added to provide it), When the owner opens the dashboard,</span> <span data-acceptance-observable>Then net worth counts the credit card's debt as its market value in CAD divided by 0.9.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-usd-owned" data-story="story-conservative"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a USD account, with the day's market rate stored (a fixture must be added to provide it), When the owner opens the dashboard,</span> <span data-acceptance-observable>Then net worth counts the USD account's balance as its market value in CAD divided by 1.1.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-chart-agrees" data-story="story-conservative"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a CAD account and a COP account, with the day's market rate stored (a fixture must be added to provide it), When the owner opens the dashboard,</span> <span data-acceptance-observable>Then the net worth chart's point for today equals the net worth figure.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-chart-agrees-debt" data-story="story-debt"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a CAD account and owing a balance on a COP credit card, with the day's market rate stored (a fixture must be added to provide it), When the owner opens the dashboard,</span> <span data-acceptance-observable>Then the net worth chart's point for today equals the net worth figure.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-cop-into-cad" data-story="story-conservative"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a COP account, with the day's market rate stored (a fixture must be added to provide it), When the owner opens Reports,</span> <span data-acceptance-observable>Then net worth counts the COP account's balance as its market value in CAD divided by 1.1.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-cad-into-cop" data-story="story-conservative"><span data-acceptance-scenario>Given the box's owner whose family currency is COP, holding a CAD account, with the day's market rate stored (a fixture must be added to provide it), When the owner opens Reports,</span> <span data-acceptance-observable>Then net worth counts the CAD account's balance as its market value in COP divided by 1.1.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-cop-debt" data-story="story-debt"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, owing a balance on a COP credit card, with the day's market rate stored (a fixture must be added to provide it), When the owner opens Reports,</span> <span data-acceptance-observable>Then net worth counts the credit card's debt as its market value in CAD divided by 0.9.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-usd-debt" data-story="story-debt"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, owing a balance on a USD credit card, with the day's market rate stored (a fixture must be added to provide it), When the owner opens Reports,</span> <span data-acceptance-observable>Then net worth counts the credit card's debt as its market value in CAD divided by 0.9.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-usd-owned" data-story="story-conservative"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a USD account, with the day's market rate stored (a fixture must be added to provide it), When the owner opens Reports,</span> <span data-acceptance-observable>Then net worth counts the USD account's balance as its market value in CAD divided by 1.1.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chart-agrees" data-story="story-conservative"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a CAD account and a COP account, with the day's market rate stored (a fixture must be added to provide it), When the owner opens Reports,</span> <span data-acceptance-observable>Then the net worth chart's point for today equals the net worth figure.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chart-agrees-debt" data-story="story-debt"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a CAD account and owing a balance on a COP credit card, with the day's market rate stored (a fixture must be added to provide it), When the owner opens Reports,</span> <span data-acceptance-observable>Then the net worth chart's point for today equals the net worth figure.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-transfer-suggests" data-story="story-conservative"><span data-acceptance-scenario>Given the box's owner holding a CAD account and a COP account, with the day's market rate stored (a fixture must be added to provide it), When the owner starts a transfer from the CAD account to the COP account,</span> <span data-acceptance-observable>Then the exchange rate the form suggests is the day's market CAD to COP rate divided by 1.1.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-payment-suggests" data-story="story-debt"><span data-acceptance-scenario>Given the box's owner holding a CAD account and owing a balance on a COP credit card, with the day's market rate stored (a fixture must be added to provide it), When the owner starts a transfer from the CAD account to the COP credit card,</span> <span data-acceptance-observable>Then the exchange rate the form suggests is the day's market CAD to COP rate times 0.9.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-typed-rate" data-story="story-own-rate"><span data-acceptance-scenario>Given the box's owner holding a CAD account and a COP account (a fixture must be added to provide it), When the owner makes a transfer from the CAD account to the COP account, then types an exchange rate of their own, then saves it,</span> <span data-acceptance-observable>Then the COP account receives the amount times the rate the owner typed.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-default-conservative" data-story="story-pick"><span data-acceptance-scenario>Given a user who has never changed Converted amounts (a fixture must be added to provide it), When the user opens Preferences,</span> <span data-acceptance-observable>Then Converted amounts reads Conservative.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-both-on-net-worth" data-story="story-both"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a CAD account and a COP account, with the day's market rate stored and Converted amounts on Conservative (a fixture must be added to provide it), When the owner opens Reports,</span> <span data-acceptance-observable>Then net worth shows its conservative value, with its market value smaller beside it, named market.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-pick-market" data-story="story-pick story-both"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a CAD account and a COP account, with the day's market rate stored and Converted amounts on Conservative (a fixture must be added to provide it), When the owner sets Converted amounts to Market in Preferences, then opens Reports,</span> <span data-acceptance-observable>Then net worth shows its market value, counting the COP account at the day's market rate, with its conservative value smaller beside it, named conservative.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-group-total" data-story="story-both"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a COP savings account, with the day's market rate stored and Converted amounts on Conservative (a fixture must be added to provide it), When the owner opens Reports,</span> <span data-acceptance-observable>Then the balance sheet's cash group total shows its conservative value, with its market value smaller beside it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-one-value" data-story="story-both"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding only CAD accounts (a fixture must be added to provide it), When the owner opens Reports,</span> <span data-acceptance-observable>Then net worth shows one value, with nothing beside it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-forecast-market" data-story="story-pick"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, with a CAD checking account and a COP savings account, the day's market rate stored, and Converted amounts on Market (a fixture must be added to provide it), When the owner opens Cash forecast,</span> <span data-acceptance-observable>Then this month starts from the CAD balance plus the COP balance at the day's market rate, with no other value beside it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-safe-market" data-story="story-pick"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, with a CAD checking account, a COP savings account, a monthly recurring salary, and monthly recurring bills, the day's market rate stored, and Converted amounts on Market (a fixture must be added to provide it), When the owner opens the income plan,</span> <span data-acceptance-observable>Then what is safe to spend counts the COP savings at the day's market rate.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-transfer-market" data-story="story-pick"><span data-acceptance-scenario>Given the box's owner holding a CAD account and a COP account, with the day's market rate stored and Converted amounts on Market (a fixture must be added to provide it), When the owner starts a transfer from the CAD account to the COP account,</span> <span data-acceptance-observable>Then the exchange rate the form suggests is the day's market CAD to COP rate.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-phone-pair" data-story="story-both"><span data-acceptance-scenario>Given the box's owner whose family currency is CAD, holding a CAD account and a COP account, with the day's market rate stored, on a phone (a fixture must be added to provide it), When the owner opens Reports,</span> <span data-acceptance-observable>Then net worth's two values read in full without scrolling sideways.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-conversion-rate">
-  <span data-boundary-responsibility>Exchange rates own the rate a conversion uses: the market rate stored for the pair and date, divided by 1.1 for an amount owned or received, divided by 0.9 for an amount owed.</span>
-  <span data-boundary-seam>The caller-facing seam is the exchange-rate lookups every converted figure already goes through, in Ruby and in SQL; a caller says whether the amount is owed, from its account's classification, and never applies the disadvantage itself.</span>
+  <span data-boundary-responsibility>Exchange rates own the rates a conversion uses: the market rate stored for the pair and date, and the conservative rate, that market rate divided by 1.1 for an amount owned or received and by 0.9 for an amount owed.</span>
+  <span data-boundary-seam>The caller-facing seam is the exchange-rate lookups every converted figure already goes through, in Ruby and in SQL; a caller says whether the amount is owed, from its account's classification, and which value it wants, and never applies the disadvantage itself.</span>
   <span data-boundary-dependency>Direction is external-provider: the stored market rates come from the configured exchange-rate provider; every converted figure depends on the lookups, the lookups on the stored rates.</span>
   <span data-boundary-scope>Observable scope: every amount Sure converts with a rate it looks up; not a rate typed by the user or given by a provider for one amount, and not the stored market rates.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-primary">
+  <span data-boundary-responsibility>The user's preferences own which value is primary.</span>
+  <span data-boundary-seam>The caller-facing seam is Converted amounts in Preferences, and the signed-in user's primary value every converted figure and every worked-out figure reads; one design-system part draws each pair.</span>
+  <span data-boundary-dependency>Direction is self-contained: figures depend on the preference and on the lookups; the preference depends on nothing.</span>
+  <span data-boundary-scope>Observable scope: Preferences, every page showing a converted figure, the cash forecast, the income plan's safe to spend, and the rate transfer and transaction forms suggest.</span>
 </p>
 </section>
 

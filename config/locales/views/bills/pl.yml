@@ -260,7 +260,7 @@ pl:
     partial_progress: Zapłacono %{paid} z %{expected}
     pay_period:
       before_next_paycheck: Przed następną wypłatą
-      due_before_date: "%{amount} do zapłaty przed %{date}"
+      due_before_date_html: "%{amount} do zapłaty przed %{date}"
       paycheck_on: Wypłata %{date}
     paycheck:
       add_income: Dodaj przychód

@@ -123,6 +123,25 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
                     "a rate move with a flat local balance is still a return to this family"
   end
 
+  # docs/specs/currency-conversion.spec.html#rule-primary
+  test "each value reads its own rates and its own converted balances" do
+    eur = create_portfolio_account(family: @family, currency: "EUR")
+    lay_balance account: eur, date: @day_one, opening: 1_000, closing: 1_000
+    lay_balance account: eur, date: @day_two, opening: 1_000, closing: 1_000
+    set_rate from: "EUR", to: "USD", date: @day_one, rate: 1.1
+    set_rate from: "EUR", to: "USD", date: @day_two, rate: 1.1
+    lay_balance account: @account, date: @day_one, opening: 1_000, closing: 1_000
+    lay_balance account: @account, date: @day_two, opening: 1_000, closing: 1_000
+    Balance.where(account: @account).update_all(market_start_balance: 1_200, market_end_balance: 1_200)
+
+    close = ->(ids, value) { daily_returns(account_ids: ids, value: value).rows.last.value_close }
+
+    assert_in_delta 1_000, close.call([ eur.id ], :conservative), 0.0001
+    assert_in_delta 1_100, close.call([ eur.id ], :market), 0.0001
+    assert_in_delta 1_000, close.call([ @account.id ], :conservative), 0.0001
+    assert_in_delta 1_200, close.call([ @account.id ], :market), 0.0001
+  end
+
   # A full withdrawal leaves V_open + F == 0. Dividing by it raises;
   # allowing a negative denominator through is worse, because it silently
   # reverses the sign of the day's return.
@@ -3322,11 +3341,12 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
       security_journal account: @account, date: @day_two, qty: qty, price: 110
     end
 
-    def daily_returns(account_ids: [ @account.id ], start_date: @day_one, end_date: @day_two, currency: @family.currency)
+    def daily_returns(account_ids: [ @account.id ], start_date: @day_one, end_date: @day_two, currency: @family.currency, value: :conservative)
       Portfolio::DailyReturns.new(
         account_ids: account_ids,
         currency: currency,
-        period: Period.custom(start_date: start_date, end_date: end_date)
+        period: Period.custom(start_date: start_date, end_date: end_date),
+        value: value
       )
     end
 end

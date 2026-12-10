@@ -23,6 +23,18 @@ class AccountsBalanceCardViewTest < ActionView::TestCase
     end
   end
 
+  # docs/specs/currency-conversion.spec.html#primary-shows-figure
+  test "a converted balance shows its other value beside the primary" do
+    @account.update_columns(market_balance: 11_000)
+
+    render partial: "accounts/balance_card", locals: { account: @account, href: "/accounts/1" }
+
+    assert_select "a > p.privacy-sensitive" do
+      assert_select "span.whitespace-nowrap", text: "$10,000.00"
+      assert_select "span.text-secondary", text: "$11,000.00 market"
+    end
+  end
+
   test "truncate and focus_ring fit the card to a narrow cell and show keyboard focus" do
     render partial: "accounts/balance_card", locals: { account: @account, href: "/accounts/1", truncate: true, focus_ring: true }
 

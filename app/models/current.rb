@@ -20,6 +20,12 @@ class Current < ActiveSupport::CurrentAttributes
     session&.user
   end
 
+  # The value of converted amounts the signed-in user reads first, as
+  # ExchangeRate.sure_rate's `value` takes it (ExchangeRate.primary_value_of).
+  def primary_value
+    ExchangeRate.primary_value_of(user)
+  end
+
   def accessible_accounts
     @accessible_accounts ||= (user ? user.accessible_accounts : family&.accounts)&.load
   end

@@ -58,11 +58,11 @@
   <% table.with_column(t("portfolios.holdings.columns.qty"), numeric: true, class: "privacy-sensitive") { |row| format_quantity(row.qty, exact: row.security.crypto?) } %>
 
   <% table.with_column(t("portfolios.holdings.columns.avg_cost"), numeric: true, class: "privacy-sensitive") do |row| %>
-    <%= row.avg_cost ? format_money(row.avg_cost) : tag.span("—", class: "text-secondary") %>
+    <%= row.avg_cost_values ? render(DS::ValuePair.new(values: row.avg_cost_values, size: :sm, class: "justify-end")) : tag.span("—", class: "text-secondary") %>
   <% end %>
 
   <% table.with_column(header.call(t("portfolios.holdings.columns.value"), "value"), numeric: true, aria_sort: holdings_aria_sort("value", **sorting)) do |row| %>
-    <%= tag.span format_money(row.amount_money), class: "privacy-sensitive", data: { portfolio_value: true } %>
+    <%= render DS::ValuePair.new(values: row.amount_values, size: :sm, class: "justify-end privacy-sensitive", data: { portfolio_value: true }) %>
   <% end %>
 
   <% table.with_column(header.call(t("portfolios.holdings.columns.weight"), "weight"), numeric: true, aria_sort: holdings_aria_sort("weight", **sorting)) do |row| %>
@@ -74,7 +74,7 @@
 
   <% table.with_column(header.call(t("portfolios.holdings.columns.unrealized"), "return"), numeric: true, aria_sort: holdings_aria_sort("return", **sorting)) do |row| %>
     <% if row.unrealized %>
-      <%= render "shared/trend_figure", trend: row.unrealized %>
+      <%= render "shared/trend_figure", trend: row.unrealized, values: row.unrealized_values %>
     <% else %>
       <p class="text-secondary">—</p>
       <p class="text-xs text-secondary"><%= t("portfolios.holdings.no_cost_basis") %></p>
@@ -85,6 +85,7 @@
     <% if row.day_change %>
       <%= render "shared/trend_figure",
                  trend: row.day_change,
+                 values: row.day_change_values,
                  note: (t("portfolios.holdings.day_change_partial", covered: row.day_change_positions, total: row.positions.size) if row.day_change_partial?),
                  note_data: { day_change_partial: true } %>
     <% else %>

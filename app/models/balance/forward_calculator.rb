@@ -1,6 +1,6 @@
 class Balance::ForwardCalculator < Balance::BaseCalculator
-  def initialize(account, window_start_date: nil)
-    super(account)
+  def initialize(account, window_start_date: nil, value: :conservative)
+    super(account, value: value)
     @window_start_date = window_start_date
     @fell_back = nil  # unknown until calculate is called
   end
@@ -133,7 +133,7 @@ class Balance::ForwardCalculator < Balance::BaseCalculator
     end
 
     def sync_cache
-      @sync_cache ||= Balance::SyncCache.new(account, start_date: (@window_start_date if incremental?))
+      @sync_cache ||= Balance::SyncCache.new(account, start_date: (@window_start_date if incremental?), **sync_cache_terms)
     end
 
     def calc_start_date

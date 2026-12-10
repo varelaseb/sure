@@ -161,7 +161,7 @@ uk:
     pay_period:
       paycheck_on: Зарплата %{date}
       before_next_paycheck: До наступної зарплати
-      due_before_date: '%{amount} до сплати до %{date}'
+      due_before_date_html: '%{amount} до сплати до %{date}'
     paycheck:
       unconvertible:
         one: '%{count} зобов''язання не враховано: немає обмінного курсу'

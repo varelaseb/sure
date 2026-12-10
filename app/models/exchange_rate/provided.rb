@@ -236,9 +236,9 @@ module ExchangeRate::Provided
     #
     # Arguments are SQL expressions, so a caller passes column names or named
     # binds (`:target_currency`), not values. At Sure's rate
-    # (ExchangeRate.sure_rate_sql); `owed` as it takes it, so a query over
-    # several accounts passes each row's (ExchangeRate.owed_sql).
-    def rate_sql(from:, to:, on:, owed: false)
+    # (ExchangeRate.sure_rate_sql); `owed` and `value` as it takes them, so a
+    # query over several accounts passes each row's (ExchangeRate.owed_sql).
+    def rate_sql(from:, to:, on:, owed: false, value: :conservative)
       market = <<~SQL.squish
         COALESCE(
           (SELECT fx.rate FROM exchange_rates fx
@@ -249,7 +249,7 @@ module ExchangeRate::Provided
             ORDER BY fx.date ASC LIMIT 1)
         )
       SQL
-      "CASE WHEN #{from} = #{to} THEN 1 ELSE #{ExchangeRate.sure_rate_sql(market, from: from, to: to, owed: owed)} END"
+      "CASE WHEN #{from} = #{to} THEN 1 ELSE #{ExchangeRate.sure_rate_sql(market, from: from, to: to, owed: owed, value: value)} END"
     end
 
     # Of `currencies`, those with no stored rate into `to` on any date. #rate_sql

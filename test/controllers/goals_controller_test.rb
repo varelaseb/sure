@@ -981,7 +981,7 @@ class GoalsControllerTest < ActionDispatch::IntegrationTest
     # The headline figure specifically, not "somewhere on the page": the
     # account balance still appears in the funding breakdown below, which is
     # where that question belongs.
-    headline = css_select("p.text-xl.font-medium.text-primary").map(&:text).map(&:strip)
+    headline = css_select(".text-xl.font-medium.text-primary").map(&:text).map(&:strip)
     assert_includes headline, goal.progress_amount_money.format(precision: 0)
     assert_not_includes headline, goal.current_balance_money.format(precision: 0)
   end

@@ -1,8 +1,12 @@
 class Balance::BaseCalculator
-  attr_reader :account
+  attr_reader :account, :value
 
-  def initialize(account)
+  # `value` is which value of each converted amount the balances take
+  # (Balance::SyncCache). A market run is Balance::Materializer's second
+  # pass, so it leaves missing rates to the first one to report.
+  def initialize(account, value: :conservative)
     @account = account
+    @value = value
   end
 
   def calculate
@@ -44,7 +48,11 @@ class Balance::BaseCalculator
 
   private
     def sync_cache
-      @sync_cache ||= Balance::SyncCache.new(account)
+      @sync_cache ||= Balance::SyncCache.new(account, **sync_cache_terms)
+    end
+
+    def sync_cache_terms
+      { value: value, report_missing_rates: !ExchangeRate.market_value?(value) }
     end
 
     def loan_principal_change(date)

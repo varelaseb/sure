@@ -363,7 +363,7 @@ pl:
         aria_label_with_used: Cel ukończony w %{percent}%. %{amount} z %{target},
           w tym %{used} już wykorzystane.
         including_used: W tym %{amount} już wykorzystane
-        market_value: Wartość rynkowa %{amount}
+        market_value_html: Wartość rynkowa %{amount}
         of: z %{target}
         of_target: z celu
         saved: Zaoszczędzono

@@ -1217,7 +1217,8 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     get bills_url
 
     assert_response :success
-    assert_match I18n.t("bills.pay_period.due_before_date", amount: "$980.00", date: I18n.l(Date.new(2026, 11, 21), format: :short)), response.body
+    expected = I18n.t("bills.pay_period.due_before_date_html", amount: "$980.00", date: I18n.l(Date.new(2026, 11, 21), format: :short))
+    assert_includes css_select("p").map { |p| p.text.squish }, expected
   end
 
   # A lone materialized paycheck landing today collapses the planner's

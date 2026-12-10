@@ -34,15 +34,7 @@ class Holding::PortfolioCache
   end
 
   def get_price(security_id, date, source: nil)
-    security = @security_cache[security_id]
-    raise SecurityNotFound.new(security_id, account.id) unless security
-
-    price_with_priority = if source.present?
-      security[:prices_by_date_and_source][[ date, source ]]
-    else
-      security[:prices_by_date][date]
-    end
-
+    price_with_priority = price_with_priority(security_id, date, source)
     return nil unless price_with_priority
 
     price = price_with_priority.price
@@ -70,6 +62,19 @@ class Holding::PortfolioCache
       price: converted_amount,
       currency: account.currency
     )
+  end
+
+  # #get_price's price at the market value, where the conversion gives it
+  # another one than `price`, what #get_price returned (MarketValued); nil
+  # where it does not, or no rate converts it.
+  def get_market_price(security_id, date, price, source: nil)
+    stored = price_with_priority(security_id, date, source)&.price
+    return if stored.nil? || stored.currency == account.currency
+
+    market = Money.new(stored.price, stored.currency).exchange_to(account.currency, date: date, **account.conversion_terms(value: :market)).amount
+    market unless market == price
+  rescue Money::ConversionError
+    nil
   end
 
   # True when #get_price returned this price unconverted, at 1:1, for want of
@@ -114,6 +119,17 @@ class Holding::PortfolioCache
   end
 
   private
+    def price_with_priority(security_id, date, source)
+      security = @security_cache[security_id]
+      raise SecurityNotFound.new(security_id, account.id) unless security
+
+      if source.present?
+        security[:prices_by_date_and_source][[ date, source ]]
+      else
+        security[:prices_by_date][date]
+      end
+    end
+
     PriceWithPriority = Data.define(:price, :priority, :source, :at_parity) do
       def initialize(price:, priority:, source:, at_parity: false)
         super

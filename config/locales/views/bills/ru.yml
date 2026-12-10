@@ -161,7 +161,7 @@ ru:
     pay_period:
       paycheck_on: Зарплата %{date}
       before_next_paycheck: До следующей зарплаты
-      due_before_date: '%{amount} к оплате до %{date}'
+      due_before_date_html: '%{amount} к оплате до %{date}'
     paycheck:
       unconvertible:
         one: '%{count} обязательство не учтено: нет обменного курса'

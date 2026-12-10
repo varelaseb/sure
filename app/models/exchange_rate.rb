@@ -7,12 +7,44 @@ class ExchangeRate < ApplicationRecord
   # "fx2": a missing rate leaves an amount out rather than counting it at 1.
   # "fx3": CAD/COP converts at Sure's rate (.sure_rate).
   # "fx4": every pair converts at Sure's rate, owed amounts at OWED_DIVISOR.
-  CONVERSION_CACHE_VERSION = "fx4"
+  # "fx5": each key names the value its figure is worked out at.
+  CONVERSION_CACHE_VERSION = "fx5"
 
   # Sure's rate is the stored market rate divided by one of these
   # (docs/specs/currency-conversion.spec.html#formula).
   OWNED_DIVISOR = BigDecimal("1.1")
   OWED_DIVISOR = BigDecimal("0.9")
+
+  # The two values of every converted amount; a user picks which is primary
+  # (User#converted_amounts).
+  VALUES = %w[conservative market].freeze
+
+  # Which of VALUES `user` reads first: their pick, conservative with no user
+  # (docs/specs/currency-conversion.spec.html#rule-primary).
+  def self.primary_value_of(user)
+    user ? user.primary_value : :conservative
+  end
+
+  def self.market_value?(value)
+    value = value.to_s
+    raise ArgumentError, "unknown conversion value: #{value.inspect}" unless VALUES.include?(value)
+
+    value == "market"
+  end
+
+  # A figure at each of VALUES, `{ conservative: ..., market: ... }`, from
+  # the block given each value as a symbol; DS::ValuePair draws it.
+  def self.at_each_value
+    VALUES.to_h { |value| [ value.to_sym, yield(value.to_sym) ] }
+  end
+
+  # The part of a cached converted figure's key naming the conversion rule
+  # and `value`, one of VALUES, the value it is worked out at, so a figure is
+  # kept at each value and switching the primary rebuilds nothing.
+  def self.conversion_cache_key(value)
+    market_value?(value) # rejects an unknown value
+    "#{CONVERSION_CACHE_VERSION}-#{value}"
+  end
 
   # The rate a conversion Sure looks up uses, from the stored market rate
   # (docs/specs/currency-conversion.spec.html#boundary-conversion-rate).
@@ -25,10 +57,12 @@ class ExchangeRate < ApplicationRecord
   #   this currency. A leg into any other currency is converted again before
   #   that figure shows it, so it stays market and the disadvantage applies
   #   once, on the leg into the family currency (#where-once).
+  # - value: which of the amount's two values the caller wants, one of VALUES
+  #   (docs/specs/currency-conversion.spec.html#primary): :market reads the market rate, :conservative the rate above.
   # A rate typed by the user or given by a provider for one amount is not
   # looked up and never passes through here.
-  def self.sure_rate(market_rate, from:, to:, owed: false, debt_payment: false, family_currency: nil)
-    return market_rate if market_rate.nil? || from == to || (family_currency && to != family_currency)
+  def self.sure_rate(market_rate, from:, to:, owed: false, debt_payment: false, family_currency: nil, value: :conservative)
+    return market_rate if market_value?(value) || market_rate.nil? || from == to || (family_currency && to != family_currency)
     return market_rate.to_d * OWED_DIVISOR if debt_payment
 
     market_rate.to_d / (owed ? OWED_DIVISOR : OWNED_DIVISOR)
@@ -38,8 +72,10 @@ class ExchangeRate < ApplicationRecord
   # binds), as for .rate_sql; `owed` is true, false, or a boolean SQL
   # expression such as "accounts.classification = 'liability'", and
   # `family_currency` an SQL expression, so a query carries each row's own.
-  # A NULL market rate stays NULL.
-  def self.sure_rate_sql(market_rate, from:, to:, owed: false, family_currency: nil)
+  # A NULL market rate stays NULL. `value` is as .sure_rate takes it.
+  def self.sure_rate_sql(market_rate, from:, to:, owed: false, family_currency: nil, value: :conservative)
+    return "(#{market_rate})" if market_value?(value)
+
     divisor = case owed
     when true then OWED_DIVISOR.to_s("F")
     when false, nil then OWNED_DIVISOR.to_s("F")

@@ -474,6 +474,22 @@ class BillsHelperTest < ActionView::TestCase
     assert_equal 980, markers["rent"][:due_total]
   end
 
+  # docs/specs/currency-conversion.spec.html#primary-shows-figure
+  test "a pay period total keeps both values and leads with the user's primary" do
+    ExchangeRate.stubs(:provider).returns(nil)
+    Current.stubs(:primary_value).returns(:market)
+    period = OpenStruct.new(starts_on: Date.new(2026, 10, 26), ends_on: Date.new(2026, 11, 20))
+    rent = stub_occurrence("Rent", 900, id: "rent", due_on: Date.new(2026, 10, 28))
+    gym = stub_occurrence("Gym", 40, id: "gym", due_on: Date.new(2026, 11, 2), currency: "EUR")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(2))
+
+    marker = bills_pay_period_markers([ rent ], [ period ], currency: "USD", counted: [ rent, gym ])["rent"]
+
+    assert_equal Money.new(980, "USD"), marker[:due_totals][:conservative]
+    assert_equal Money.new(900 + 40 * 2.2, "USD"), marker[:due_totals][:market]
+    assert_equal 900 + 40 * 2.2, marker[:due_total]
+  end
+
   test "no pay periods means no markers" do
     occurrence = stub_occurrence("Rent", 1, id: "x", due_on: Date.current)
 

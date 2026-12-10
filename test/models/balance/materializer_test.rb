@@ -740,6 +740,68 @@ class Balance::MaterializerTest < ActiveSupport::TestCase
     assert_equal 9_600, account.reload.cash_balance
   end
 
+  # docs/specs/currency-conversion.spec.html#where-everywhere: a balance
+  # converted at sync keeps its market value beside the conservative one, so
+  # either reads with nothing rebuilt.
+  test "a balance converted from another currency keeps its market value too" do
+    account = families(:empty).accounts.create!(name: "Checking", balance: 0, cash_balance: 0, currency: "USD", accountable: Depository.new)
+    create_valuation(account: account, amount: 1000, date: 3.days.ago.to_date, kind: "opening_anchor")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: 2.days.ago.to_date, rate: 1.5)
+    create_transaction(account: account, amount: -100, currency: "EUR", date: 2.days.ago.to_date)
+
+    Balance::Materializer.new(account, strategy: :forward).materialize_balances
+    account.reload
+
+    assert_in_delta 1000 + 150 / 1.1, account.balance, 0.01
+    assert_in_delta 1150, account.balance_at(:market), 0.01
+    assert_in_delta 1000 + 150 / 1.1, account.balance_at(:conservative), 0.01
+    assert_in_delta 1150, account.cash_balance_at(:market), 0.01
+
+    latest = account.balances.order(:date).last
+    assert_in_delta 1150, latest.end_balance_at(:market), 0.01
+
+    before = account.balances.where(date: ...2.days.ago.to_date).order(:date).last
+    assert_nil before.market_end_balance, "a day with nothing converted keeps one value"
+    assert_equal 1000, before.end_balance_at(:market)
+
+    market = Balance.where(id: latest.id).pick(Arel.sql(Balance.column_at_sql(:end_balance, :market)))
+    assert_in_delta 1150, market, 0.01
+  end
+
+  test "an account converting nothing keeps no market value" do
+    account = families(:empty).accounts.create!(name: "Checking", balance: 0, cash_balance: 0, currency: "USD", accountable: Depository.new)
+    create_valuation(account: account, amount: 1000, date: 2.days.ago.to_date, kind: "opening_anchor")
+
+    Balance::Materializer.new(account, strategy: :forward).materialize_balances
+
+    assert_nil account.reload.market_balance
+    assert_equal 1000, account.balance_at(:market)
+    assert account.balances.where.not(market_end_balance: nil).none?
+  end
+
+  # A holding priced in another currency counts at its market price in the
+  # market balance: bought at 100 EUR, now 110, at 2 USD per EUR.
+  test "a holding converted from another currency counts at market in the market balance" do
+    stock = Security.create!(ticker: "SAP", name: "SAP")
+    Security::Price.create!(security: stock, date: 1.day.ago.to_date, price: 100, currency: "EUR")
+    Security::Price.create!(security: stock, date: Date.current, price: 110, currency: "EUR")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: 1.day.ago.to_date, rate: 2.0)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 2.0)
+    create_valuation(account: @account, amount: 5000, date: 2.days.ago.to_date, kind: "opening_anchor")
+    create_trade(stock, account: @account, qty: 10, date: 1.day.ago.to_date, price: 100, currency: "EUR")
+
+    Balance::Materializer.new(@account, strategy: :forward).materialize_balances
+
+    holding = @account.holdings.find_by!(security: stock, date: Date.current)
+    assert_in_delta 220 / 1.1, holding.price, 0.01
+    assert_in_delta 220, holding.price_at(:market), 0.01
+    assert_in_delta 2200, holding.amount_at(:market), 0.01
+
+    @account.reload
+    assert_in_delta 5000 - 2000 / 1.1 + 2200 / 1.1, @account.balance, 0.01
+    assert_in_delta 5000 - 2000 + 2200, @account.balance_at(:market), 0.01
+  end
+
   private
 
     def assert_balance_fields_persisted(expected_balances)

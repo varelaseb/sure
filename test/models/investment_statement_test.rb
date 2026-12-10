@@ -1981,6 +1981,26 @@ class InvestmentStatementTest < ActiveSupport::TestCase
       "the investment_accounts lookup backing current_holdings should only run once, even for the empty case"
   end
 
+  # docs/specs/currency-conversion.spec.html#rule-primary
+  test "performance reads the statement's value and caches each value apart" do
+    market = @statement.at(:market).performance
+    conservative = @statement.at(:conservative).performance
+
+    assert_equal :market, market.daily_returns.value
+    assert_equal :conservative, conservative.daily_returns.value
+    assert_not_equal market.cache_key, conservative.cache_key
+  end
+
+  test "net contributions value security journals at the statement's value" do
+    account = create_investment_account(balance: 1000)
+    security = Security.create!(ticker: "NCV#{SecureRandom.hex(2).upcase}", name: "Journal")
+    account.entries.create!(name: "Transfer in", date: Date.current, amount: 0, currency: "USD",
+                            entryable: Trade.new(security: security, qty: 1, price: 10, currency: "USD", investment_activity_label: "Transfer"))
+    Portfolio::DailyReturns.expects(:new).with(has_entry(:value, :market)).returns(stub(net_security_transfers: 0))
+
+    @statement.at(:market).net_contributions
+  end
+
   # A family whose month starts on the 15th: on 20 March its month runs from
   # 15 March, not 1 March. The two portfolio entry points must default to that
   # month, as the period picker does.
@@ -3497,7 +3517,9 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     rows = nil
     queries = Holding.uncached { capture_sql_queries { rows = @statement.holdings_table_rows } }
 
-    assert_equal 1, queries.grep(/FROM "trades"|JOIN trades/).size, "one batched cost query, not two per holding"
+    # The table shows each cost at both values (DS::ValuePair): one batched
+    # query per value, however many holdings.
+    assert_equal ExchangeRate::VALUES.size, queries.grep(/FROM "trades"|JOIN trades/).size, "one batched cost query per value, not two per holding"
     assert_equal({ "T0" => 60, "T1" => 70, "T2" => 80 }, rows.to_h { |row| [ row.ticker, row.avg_cost.amount.to_i ] })
     assert rows.none?(&:missing_cost_basis)
   end

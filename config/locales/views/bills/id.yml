@@ -158,7 +158,7 @@ id:
     pay_period:
       paycheck_on: "Gaji %{date}"
       before_next_paycheck: Sebelum gaji Anda berikutnya
-      due_before_date: "%{amount} jatuh tempo sebelum %{date}"
+      due_before_date_html: "%{amount} jatuh tempo sebelum %{date}"
     paycheck:
       unconvertible:
         one: "1 kewajiban tidak disertakan, nilai tukar tidak tersedia"

@@ -4,8 +4,10 @@ class InvestmentStatement::Totals
 
   # settlement_account_ids are the accounts among account_ids that a broker
   # settles trades on but that the user may also run as a current account
-  # (InvestmentStatement#totals_account_ids); see #recorded_flow_sql.
-  def initialize(family, account_ids:, date_range:, settlement_account_ids: [])
+  # (InvestmentStatement#totals_account_ids); see #recorded_flow_sql. `value`
+  # is which of a converted amount's two values (ExchangeRate.sure_rate).
+  def initialize(family, account_ids:, date_range:, settlement_account_ids: [], value: :conservative)
+    @value = value
     @family = family
     @account_ids = account_ids
     @settlement_account_ids = Array(settlement_account_ids) & Array(account_ids)
@@ -186,7 +188,7 @@ class InvestmentStatement::Totals
         FROM entries
         __FLOW_JOINS__
         CROSS JOIN LATERAL (
-          SELECT #{ExchangeRate.rate_sql(from: "entries.currency", to: ":target_currency", on: "entries.date")} AS rate
+          SELECT #{ExchangeRate.rate_sql(from: "entries.currency", to: ":target_currency", on: "entries.date", value: @value)} AS rate
           OFFSET 0
         ) fx
         LEFT JOIN LATERAL (

@@ -26,7 +26,7 @@ en:
       earned: "%{amount} earned"
       over: "%{amount} over"
       left: "%{amount} left"
-      spent: "%{amount} spent"
+      spent_html: "%{amount} spent"
     edit:
       setup_title: "Setup your budget"
       setup_description: "Enter your monthly earnings and planned spending below to setup your budget."

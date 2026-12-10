@@ -78,6 +78,12 @@ class RecurringTransaction
       @unconvertible_count = 0
     end
 
+    # Every converted amount, cash on hand included, is at the user's primary
+    # value alone (docs/specs/currency-conversion.spec.html#primary-shows-worked).
+    def value
+      user.primary_value
+    end
+
     # nil when no income schedule is declared (the view prompts for one).
     def plan(periods_limit: 3)
       incomes = upcoming_income_occurrences
@@ -319,7 +325,7 @@ class RecurringTransaction
             # partial sum reads as "short" when the missing account might cover
             # everything. Unknown stays unknown.
             balances = accounts.map do |account|
-              account.balance_money.exchange_to(family.currency, owed: account.liability?).amount
+              account.balance_money_at(value).exchange_to(family.currency, owed: account.liability?, value: value).amount
             rescue Money::ConversionError
               @unconvertible_count += 1
               nil
@@ -343,7 +349,7 @@ class RecurringTransaction
       end
 
       def to_family_currency(money)
-        money.exchange_to(family.currency).amount
+        money.exchange_to(family.currency, value: value).amount
       rescue Money::ConversionError
         @unconvertible_count += 1
         BigDecimal("0")

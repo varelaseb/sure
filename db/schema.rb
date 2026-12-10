@@ -114,6 +114,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_210000) do
     t.string "institution_name"
     t.jsonb "locked_attributes", default: {}
     t.string "logo_selection", default: "automatic", null: false
+    t.decimal "market_balance", precision: 19, scale: 4
+    t.decimal "market_cash_balance", precision: 19, scale: 4
     t.string "name"
     t.text "notes"
     t.uuid "owner_id"
@@ -306,6 +308,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_210000) do
     t.virtual "end_non_cash_balance", type: :decimal, precision: 19, scale: 4, as: "(((start_non_cash_balance + ((non_cash_inflows - non_cash_outflows) * (flows_factor)::numeric)) + net_market_flows) + non_cash_adjustments)", stored: true
     t.integer "flows_factor", default: 1, null: false
     t.boolean "holdings_valued_at_parity", default: false, null: false
+    t.decimal "market_end_balance", precision: 19, scale: 4
+    t.decimal "market_end_cash_balance", precision: 19, scale: 4
+    t.decimal "market_net_market_flows", precision: 19, scale: 4
+    t.decimal "market_start_balance", precision: 19, scale: 4
     t.decimal "net_market_flows", precision: 19, scale: 4, default: "0.0", null: false
     t.decimal "non_cash_adjustments", precision: 19, scale: 4, default: "0.0", null: false
     t.decimal "non_cash_inflows", precision: 19, scale: 4, default: "0.0", null: false
@@ -402,6 +408,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_210000) do
     t.uuid "category_id", null: false
     t.datetime "created_at", null: false
     t.string "currency", null: false
+    t.decimal "market_rolled_over_amount", precision: 19, scale: 4
     t.decimal "rolled_over_amount", precision: 19, scale: 4, default: "0.0", null: false
     t.boolean "rollover_enabled", default: false, null: false
     t.datetime "updated_at", null: false
@@ -1258,6 +1265,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_210000) do
     t.string "goal_type", default: "savings", null: false
     t.string "icon"
     t.string "kind", default: "one_off", null: false
+    t.decimal "market_target_amount", precision: 19, scale: 4
     t.string "name", null: false
     t.text "notes"
     t.date "paid_off_on"
@@ -1338,6 +1346,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_210000) do
     t.string "currency", null: false
     t.date "date", null: false
     t.string "external_id"
+    t.decimal "market_amount", precision: 19, scale: 4
+    t.decimal "market_price", precision: 19, scale: 4
     t.decimal "price", precision: 19, scale: 4, null: false
     t.boolean "price_at_parity", default: false, null: false
     t.uuid "provider_security_id"
@@ -3267,6 +3277,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_210000) do
   create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.boolean "active", default: true, null: false
     t.boolean "ai_enabled", default: false, null: false
+    t.string "converted_amounts", default: "conservative", null: false
     t.datetime "created_at", null: false
     t.uuid "default_account_id"
     t.string "default_account_order", default: "name_asc"

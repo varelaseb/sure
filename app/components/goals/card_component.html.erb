@@ -48,7 +48,9 @@
           </span>
         <% end %>
       <% else %>
-        <span class="<%= class_names("font-medium text-primary tabular-nums privacy-sensitive", top? ? "text-2xl sm:text-3xl" : "text-xl") %>"><%= format_money(goal.progress_amount_money) %></span>
+        <%# The figure the bar is drawn from, not the account balance: money
+            still held plus money already spent on the goal itself. %>
+        <%= render DS::ValuePair.new(values: goal.progress_amount_values, primary: goal.value, format: { precision: 0 }, primary_class: class_names("font-medium text-primary", top? ? "text-2xl sm:text-3xl" : "text-xl"), class: "tabular-nums privacy-sensitive") %>
         <span class="<%= class_names("text-subdued tabular-nums privacy-sensitive", top? ? "text-sm" : "text-xs") %>">/ <%= format_money(goal.target_amount_money) %></span>
       <% end %>
     </div>
@@ -71,7 +73,7 @@
         <span class="privacy-sensitive"><%= t("goals.goal_card.paid_down_html", amount: tag.strong(format_money(goal.debt_paid_down_money), class: "font-medium text-primary")) %></span>
         <span class="privacy-sensitive"><%= t("goals.goal_card.percent_of", percent: progress_percent, amount: format_money(goal.debt_started_money)) %></span>
       <% else %>
-        <span class="privacy-sensitive"><%= t("goals.goal_card.left_html", amount: tag.strong(format_money(goal.remaining_amount_money), class: "font-medium text-primary")) %></span>
+        <span class="privacy-sensitive"><%= t("goals.goal_card.left_html", amount: render(DS::ValuePair.new(values: goal.remaining_amount_values, primary: goal.value, size: :sm, format: { precision: 0 }, primary_class: "font-medium text-primary", tag: :strong))) %></span>
         <span><%= t("goals.goal_card.percent", percent: progress_percent) %></span>
       <% end %>
     </div>

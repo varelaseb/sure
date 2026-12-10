@@ -1,7 +1,8 @@
 # The family's cash on hand at the end of each of the next twelve months, in
 # the family currency: today's checking and savings balances, carried forward
 # by the recurring income and bills due each month plus the family's other
-# usual income and spending.
+# usual income and spending. Every converted amount, credit included, is at
+# the user's primary value alone (docs/specs/currency-conversion.spec.html#primary-shows-worked).
 class CashForecast
   MONTHS = 12
 
@@ -19,6 +20,10 @@ class CashForecast
     @family = family
     @user = user
     @today = today
+  end
+
+  def value
+    user.primary_value
   end
 
   def available?
@@ -92,7 +97,7 @@ class CashForecast
     end
 
     def cash_today
-      @cash_today ||= cash_accounts.sum { |account| convert(account.balance, account.currency) }
+      @cash_today ||= cash_accounts.sum { |account| convert(account.balance_at(value), account.currency) }
     end
 
     # Credit cards and lines of credit, the accounts that record available credit.
@@ -121,7 +126,7 @@ class CashForecast
     def rates
       @rates ||= ExchangeRate.rates_for(
         (cash_accounts + credit_accounts).map(&:currency) + series.map(&:currency),
-        to: currency, date: today
+        to: currency, date: today, value: value
       )
     end
 
@@ -187,11 +192,11 @@ class CashForecast
     # The typical month's income and spending beyond what the recurring series
     # already give.
     def usual_in
-      @usual_in ||= [ income_statement.median_income.to_d - monthly(income_series), 0.to_d ].max
+      @usual_in ||= [ income_statement.median_income(value: value).to_d - monthly(income_series), 0.to_d ].max
     end
 
     def usual_out
-      @usual_out ||= [ income_statement.median_expense.to_d - monthly(outflow_series), 0.to_d ].max
+      @usual_out ||= [ income_statement.median_expense(value: value).to_d - monthly(outflow_series), 0.to_d ].max
     end
 
     def monthly(list)

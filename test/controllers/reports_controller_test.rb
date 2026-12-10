@@ -1388,7 +1388,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "tr[data-category='category-other_investments']", count: 0
     assert_select "tr[data-category='category-#{salary.id}']", text: /\$100\.00/
-    income_total = css_select("span.text-success.privacy-sensitive").map { |node| node.text.strip }
+    income_total = css_select("span.privacy-sensitive > span.text-success").map { |node| node.text.strip }
     assert_includes income_total, "$100.00"
     assert_not_includes income_total, "$1,100.00"
   end
@@ -2254,6 +2254,20 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_includes CGI.unescapeHTML(@response.body), export_transactions_reports_url(period_type: :monthly, filter_tag_ids: [ tag.id ], format: :csv)
   end
 
+  # docs/specs/currency-conversion.spec.html#primary-shows-figure
+  test "the summary totals lead with the user's primary value, the other smaller beside it" do
+    month = Date.new(2019, 5, 1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: @family.currency, date: month, rate: market_rate_for(1))
+    create_transaction(account: accounts(:depository), date: month + 3, name: "Hotel", amount: 100, currency: "EUR")
+    @user.update!(converted_amounts: "market")
+
+    get reports_path(period_type: :custom, start_date: month, end_date: month.end_of_month)
+
+    assert_response :ok
+    assert_equal "$110.00", summary_value(I18n.t("reports.summary.total_expenses"))
+    assert_select "span.text-secondary", text: "$100.00 conservative"
+  end
+
   test "the tag filter limits the summary, trends and breakdown to transactions with any of the tags" do
     travel, work = seed_tagged_month
 
@@ -2545,7 +2559,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     # The figure on the summary card headed by label.
     def summary_value(label)
       heading = css_select("h3").find { |node| node.text.strip == label }
-      heading.ancestors("div.bg-container").first.at_css("p.text-2xl").text.strip
+      heading.ancestors("div.bg-container").first.at_css(".text-2xl").text.strip
     end
 
     # Takes every fixture investment account out of the card's scope, so an

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-chrome" content="Sure">
+<meta name="mockup-design-source" content="app/assets/tailwind/sure-design-system/_generated.css@02ca68271 app/assets/tailwind/sure-design-system/components.css@276757652">
+<title>Reports - mockup</title>
+<style>
+  @font-face { font-family: 'Geist'; src: url('./geist.woff2') format('woff2-variations'); font-weight: 100 900; }
+  [data-mockup-frame] {
+    --color-white: #ffffff;
+    --color-gray-25: #FAFAFA;
+    --color-gray-50: #F7F7F7;
+    --color-gray-100: #F0F0F0;
+    --color-gray-200: #E7E7E7;
+    --color-gray-500: #737373;
+    --color-gray-900: #171717;
+    --color-green-600: #10A861;
+    --color-blue-500: #2E90FA;
+    --color-blue-600: #1570EF;
+    --color-indigo-500: #6172F3;
+    --color-violet-500: #875BF7;
+    --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: var(--color-gray-25); color: var(--color-gray-900); font: 14px/1.5 var(--font-sans);
+    box-sizing: border-box; padding: 24px;
+  }
+  [data-mockup-frame] * { box-sizing: border-box; }
+  [data-mockup-frame="desktop"] { width: 1440px; display: grid; grid-template-columns: 300px 1fr; gap: 32px; }
+  [data-mockup-frame="phone"] { width: 390px; padding: 16px; }
+  .cc-side { background: var(--color-white); border: 1px solid var(--color-gray-200); border-radius: 12px; padding: 12px; align-self: start; }
+  .cc-side h3 { font-size: 12px; font-weight: 500; color: var(--color-gray-500); margin: 4px 8px 8px; text-transform: uppercase; }
+  .cc-side-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px; border-radius: 8px; }
+  .cc-side-row a { color: var(--color-gray-900); text-decoration: none; font-weight: 500; }
+  .cc-side-row a:hover { text-decoration: underline; }
+  .cc-side-row a:focus-visible, .cc-tab:focus-visible { outline: 2px solid var(--color-blue-600); outline-offset: 2px; }
+  .cc-main { max-width: 1040px; }
+  .cc-main h1 { font-size: 24px; font-weight: 500; margin: 0 0 16px; }
+  .cc-card { background: var(--color-white); border: 1px solid var(--color-gray-200); border-radius: 12px; padding: 16px 0; margin-bottom: 16px; }
+  .cc-pad { padding: 0 16px; }
+  .cc-label { font-size: 14px; color: var(--color-gray-500); margin: 0 0 4px; }
+  .cc-pair { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; margin: 0; }
+  .cc-pair-stack { flex-direction: column; align-items: flex-start; }
+  .cc-big { font-size: 30px; font-weight: 500; letter-spacing: -0.5px; }
+  .cc-other { color: var(--color-gray-500); font-weight: 400; font-size: 14px; white-space: nowrap; }
+  .cc-other-sm { color: var(--color-gray-500); font-weight: 400; font-size: 12px; white-space: nowrap; }
+  .cc-trend { color: var(--color-green-600); font-size: 14px; margin: 4px 0 0; }
+  .cc-chart { display: block; width: 100%; height: 180px; margin-top: 12px; }
+  .cc-chart path { fill: none; stroke: var(--color-green-600); stroke-width: 2; }
+  .cc-tabs { display: flex; gap: 4px; padding: 0 16px; margin-top: 8px; }
+  .cc-tab { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 0; background: transparent; color: var(--color-gray-500); font: inherit; cursor: pointer; }
+  .cc-tab:hover { background: var(--color-gray-50); }
+  .cc-tab:active { background: var(--color-gray-100); }
+  .cc-tab[aria-pressed="true"] { background: var(--color-gray-100); color: var(--color-gray-900); font-weight: 500; }
+  .cc-sheet h2 { font-size: 18px; font-weight: 500; margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+  .cc-sheet h2 .cc-dim { color: var(--color-gray-500); }
+  .cc-bar { display: flex; gap: 4px; margin-bottom: 16px; }
+  .cc-bar div { height: 6px; border-radius: 3px; }
+  .cc-inset { background: var(--color-gray-50); border-radius: 12px; padding: 4px; }
+  .cc-head { display: flex; padding: 8px 16px; font-size: 12px; font-weight: 500; text-transform: uppercase; color: var(--color-gray-500); }
+  .cc-rows { background: var(--color-white); border-radius: 8px; font-weight: 500; }
+  .cc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border-top: 1px solid var(--color-gray-100); }
+  .cc-row:first-child { border-top: 0; }
+  .cc-val { text-align: right; }
+  .cc-val .cc-pair { justify-content: flex-end; }
+  .cc-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+</style>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+
+<section data-mockup-frame="desktop" data-anchor="desktop" data-illustrates="primary-shows-figure">
+  <aside class="cc-side" data-anchor="desktop-sidebar" data-illustrates="primary-shows-figure primary-shows-plain">
+    <h3>Assets</h3>
+    <div class="cc-side-row"><a href="#">Cash</a><p class="cc-pair" style="justify-content: flex-end;"><span>$12,861</span><span class="cc-other-sm">$13,305 market</span></p></div>
+    <h3>Debts</h3>
+    <div class="cc-side-row"><a href="#">Credit Cards</a><span>$1,250</span></div>
+  </aside>
+  <main class="cc-main">
+    <h1>Reports</h1>
+    <div class="cc-card" data-anchor="desktop-net-worth" data-illustrates="acceptance-both-on-net-worth primary-shows-chart">
+      <div class="cc-pad">
+        <p class="cc-label">Current Net Worth</p>
+        <p class="cc-pair"><span class="cc-big">$11,610.65</span><span class="cc-other">$12,054.72 market</span></p>
+        <p class="cc-trend">+$642.10 (5.8%) vs. last month</p>
+      </div>
+      <svg class="cc-chart" viewBox="0 0 1000 180" preserveAspectRatio="none" aria-label="Net worth, last 30 days"><path d="M0,140 L80,132 L160,136 L240,120 L320,124 L400,104 L480,110 L560,92 L640,96 L720,78 L800,70 L880,64 L1000,48"/></svg>
+      
+    </div>
+    <div class="cc-card cc-sheet" data-anchor="desktop-balance-sheet" data-illustrates="acceptance-group-total primary-shows-plain">
+      <div class="cc-pad">
+        <h2>Assets vs Liabilities</h2>
+        <h2>Assets <span class="cc-dim">&middot;</span> <span class="cc-pair"><span class="cc-dim">$12,861</span><span class="cc-other">$13,305 market</span></span></h2>
+        <div class="cc-bar"><div style="width: 65%; background: var(--color-blue-500);"></div><div style="width: 35%; background: var(--color-indigo-500);"></div></div>
+        <div class="cc-inset">
+          <div class="cc-head"><span>Name</span><span style="margin-left: auto;">Value</span></div>
+          <div class="cc-rows">
+            <div class="cc-row"><span><span class="cc-dot" style="background: var(--color-blue-500);"></span>Cash</span><div class="cc-val"><p class="cc-pair"><span>$12,861</span><span class="cc-other-sm">$13,305 market</span></p></div></div>
+          </div>
+        </div>
+        <h2 style="margin-top: 24px;">Debts <span class="cc-dim">&middot;</span> <span class="cc-dim">$1,250</span></h2>
+        <div class="cc-inset">
+          <div class="cc-rows">
+            <div class="cc-row"><span><span class="cc-dot" style="background: var(--color-violet-500);"></span>Credit Cards</span><div class="cc-val"><span>$1,250</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<section data-mockup-frame="phone" data-anchor="phone" data-illustrates="acceptance-phone-pair">
+  <h1 style="font-size: 20px; font-weight: 500; margin: 0 0 12px;">Reports</h1>
+  <div class="cc-card" data-anchor="phone-net-worth" data-illustrates="acceptance-both-on-net-worth acceptance-phone-pair">
+    <div class="cc-pad">
+      <p class="cc-label">Current Net Worth</p>
+      <p class="cc-pair"><span class="cc-big">$11,610.65</span><span class="cc-other">$12,054.72 market</span></p>
+      <p class="cc-trend">+$642.10 (5.8%) vs. last month</p>
+    </div>
+    <svg class="cc-chart" style="height: 120px;" viewBox="0 0 1000 180" preserveAspectRatio="none" aria-label="Net worth, last 30 days"><path d="M0,140 L80,132 L160,136 L240,120 L320,124 L400,104 L480,110 L560,92 L640,96 L720,78 L800,70 L880,64 L1000,48"/></svg>
+  </div>
+  <div class="cc-card cc-sheet" data-anchor="phone-balance-sheet" data-illustrates="acceptance-group-total">
+    <div class="cc-pad">
+      <h2>Assets <span class="cc-dim">&middot;</span> <span class="cc-pair"><span class="cc-dim">$12,861</span><span class="cc-other">$13,305 market</span></span></h2>
+      <div class="cc-inset">
+        <div class="cc-rows">
+          <div class="cc-row"><span>Cash</span><div class="cc-val"><p class="cc-pair"><span>$12,861</span><span class="cc-other-sm">$13,305 market</span></p></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

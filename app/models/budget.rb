@@ -252,7 +252,7 @@ class Budget < ApplicationRecord
     @available_cash ||= begin
       @missing_cash_currencies = Set.new
       cash_accounts.sum(0.to_d) do |account|
-        convert_to_budget_currency(account.balance, account.currency, unconverted: @missing_cash_currencies)
+        convert_to_budget_currency(account.balance_at(value), account.currency, unconverted: @missing_cash_currencies)
       end
     end
   end
@@ -500,8 +500,29 @@ class Budget < ApplicationRecord
     net_totals.total_net_expense
   end
 
+  # actual_spending at each value, as DS::ValuePair takes it.
+  def actual_spending_values
+    income_statement.at_each_value { |statement| Money.new(statement.net_category_totals(period: period).total_net_expense, currency) }
+  end
+
   def budget_category_actual_spending(budget_category)
     actual_spending_for(category_key(budget_category))
+  end
+
+  # budget_category_actual_spending at each value, as DS::ValuePair takes it.
+  def budget_category_actual_spending_values(budget_category)
+    key = category_key(budget_category)
+    income_statement.at_each_value { |statement| Money.new(actual_spending_for(key, statement: statement), currency) }
+  end
+
+  # Which of a converted amount's two values every figure reads
+  # (ExchangeRate.sure_rate): the viewer's primary value unless set.
+  # Budget::RolloverCalculator sets it, working out the carry it stores at
+  # each value, so the stored figure never depends on who triggered it.
+  attr_writer :value
+
+  def value
+    @value || ExchangeRate.primary_value_of(current_user)
   end
 
   # The part of budget_category_actual_spending that paid bills. Gross of
@@ -525,6 +546,16 @@ class Budget < ApplicationRecord
 
   def category_avg_monthly_expense(category)
     income_statement.avg_expense(category: category)
+  end
+
+  # category_median_monthly_expense and category_avg_monthly_expense at each
+  # value, as DS::ValuePair takes them.
+  def category_median_monthly_expense_values(category)
+    income_statement.at_each_value { |statement| Money.new(statement.median_expense(category: category), currency) }
+  end
+
+  def category_avg_monthly_expense_values(category)
+    income_statement.at_each_value { |statement| Money.new(statement.avg_expense(category: category), currency) }
   end
 
   def available_to_spend
@@ -713,14 +744,14 @@ class Budget < ApplicationRecord
     def convert_to_budget_currency(amount, from_currency, unconverted:)
       return amount.to_d if from_currency == currency || amount.to_d.zero?
 
-      rate = ExchangeRate.find_or_fetch_rate(from: from_currency, to: currency, date: Date.current)&.rate
+      rate = ExchangeRate.find_or_fetch_rate(from: from_currency, to: currency, date: Date.current, value: value)&.rate
       return amount.to_d * rate if rate && rate.to_d.positive?
 
       unconverted << from_currency
       0.to_d
     end
     def income_statement
-      @income_statement ||= family.income_statement(user: current_user, accounts: income_statement_accounts)
+      @income_statement ||= family.income_statement(user: current_user, accounts: income_statement_accounts, value: value)
     end
 
     # nil for the household budget (IncomeStatement falls back to whatever
@@ -739,14 +770,14 @@ class Budget < ApplicationRecord
     end
 
     # Category totals by budget line key, per period: the budget's own, or the
-    # part of it through a day for the pace.
-    def category_totals_by_key(kind, at)
+    # part of it through a day for the pace, from `statement`.
+    def category_totals_by_key(kind, at, statement: income_statement)
       @category_totals_by_key ||= {}
-      @category_totals_by_key[[ kind, at.start_date, at.end_date ]] ||= begin
+      @category_totals_by_key[[ kind, at.start_date, at.end_date, statement.value ]] ||= begin
         totals = case kind
-        when :expense then income_statement.expense_totals(period: at)
-        when :income then income_statement.income_totals(period: at)
-        when :bills then income_statement.bill_expense_totals(period: at)
+        when :expense then statement.expense_totals(period: at)
+        when :income then statement.income_totals(period: at)
+        when :bills then statement.bill_expense_totals(period: at)
         end
         totals.category_totals.index_by { |ct| ct.category.id || stable_synthetic_key(ct.category) }
       end
@@ -756,9 +787,9 @@ class Budget < ApplicationRecord
       budget_category.category_id || stable_synthetic_key(budget_category.category)
     end
 
-    def actual_spending_for(key, at = period)
-      expense = category_totals_by_key(:expense, at)[key]&.total || 0
-      refund = category_totals_by_key(:income, at)[key]&.total || 0
+    def actual_spending_for(key, at = period, statement: income_statement)
+      expense = category_totals_by_key(:expense, at, statement: statement)[key]&.total || 0
+      refund = category_totals_by_key(:income, at, statement: statement)[key]&.total || 0
       [ expense - refund, 0 ].max
     end
 

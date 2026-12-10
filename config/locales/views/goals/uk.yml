@@ -186,7 +186,7 @@ uk:
         of: з %{target}
         to_go: Залишилося %{amount}
         of_target: від цілі
-        market_value: Ринкова вартість %{amount}
+        market_value_html: Ринкова вартість %{amount}
         aria_label: Ціль виконано на %{percent}%. Накопичено %{amount} з %{target}.
         aria_label_with_used: Ціль виконано на %{percent}%. %{amount} з %{target}, включно з уже використаними %{used}.
         basis:

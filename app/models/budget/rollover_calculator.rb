@@ -57,9 +57,46 @@ class Budget::RolloverCalculator
       "budget_rollover:#{family.id}:#{user&.id}"
     end
 
+    # The carry is worked out from converted spending, so it is stored at each
+    # value (BudgetCategory market_valued :rolled_over_amount), one pass over
+    # the chain per value, each budget reading its figures at that value.
     def recompute_chain!(from)
-      updates = []
+      incoming_by_value = ExchangeRate.at_each_value { |value| chain_carry(from, value) }
+      conservative = incoming_by_value.fetch(:conservative)
+      market = incoming_by_value.fetch(:market)
       now = Time.current
+
+      updates = chain(from).flat_map(&:budget_categories).filter_map do |budget_category|
+        next unless conservative.key?(budget_category.id)
+
+        incoming = conservative.fetch(budget_category.id)
+        incoming_market = market.fetch(budget_category.id)
+        incoming_market = nil if incoming_market == incoming
+        next if budget_category[:rolled_over_amount] == incoming && budget_category[:market_rolled_over_amount] == incoming_market
+
+        budget_category.attributes.merge(
+          "rolled_over_amount" => incoming,
+          "market_rolled_over_amount" => incoming_market,
+          "updated_at" => now
+        )
+      end
+
+      # The full attribute set is what makes the INSERT branch legal
+      # (budget_id, category_id and currency are NOT NULL), but only the
+      # rollover columns may be written on conflict: a concurrent request that
+      # changed an allocation between our read and this write must not have it
+      # clobbered by the stale value we loaded.
+      if updates.any?
+        BudgetCategory.upsert_all(updates, unique_by: :id, update_only: %w[rolled_over_amount market_rolled_over_amount updated_at])
+      end
+
+      updates.any?
+    end
+
+    # What each budget line of the chain from `from` receives, by budget
+    # category id, with every budget's figures read at `value`.
+    def chain_carry(from, value)
+      incoming_by_id = {}
 
       # category_id => [amount, currency]. A budget freezes its currency when
       # it is created, so a family that switches currency leaves a break in the
@@ -75,6 +112,7 @@ class Budget::RolloverCalculator
 
       chain(from).each do |budget|
         budget.income_statement_accounts = household_account_scope if user.nil?
+        budget.value = value
 
         next_carry = {}
         ring_fenced_children = ring_fenced_children_by_parent(budget)
@@ -85,13 +123,7 @@ class Budget::RolloverCalculator
           next if budget_category.inherits_parent_budget?
 
           incoming = incoming_carry(carry, budget_category)
-
-          if budget_category[:rolled_over_amount] != incoming
-            updates << budget_category.attributes.merge(
-              "rolled_over_amount" => incoming,
-              "updated_at" => now
-            )
-          end
+          incoming_by_id[budget_category.id] = incoming
 
           # Switching the toggle off has to stop the money in both directions.
           # Gating only what a month receives would let an opted-out month hand
@@ -110,16 +142,7 @@ class Budget::RolloverCalculator
         carry = next_carry
       end
 
-      # The full attribute set is what makes the INSERT branch legal
-      # (budget_id, category_id and currency are NOT NULL), but only the two
-      # rollover columns may be written on conflict: a concurrent request that
-      # changed an allocation between our read and this write must not have it
-      # clobbered by the stale value we loaded.
-      if updates.any?
-        BudgetCategory.upsert_all(updates, unique_by: :id, update_only: %w[rolled_over_amount updated_at])
-      end
-
-      updates.any?
+      incoming_by_id
     end
 
     def inputs_cache_key
@@ -139,7 +162,7 @@ class Budget::RolloverCalculator
         digest_of(AccountShare.where(account_id: accounts.select(:id)).select(:id, :account_id, :user_id, :include_in_finances)),
         family.tax_advantaged_account_ids.sort.join(","),
         family.entries_cache_version,
-        ExchangeRate::CONVERSION_CACHE_VERSION,
+        *ExchangeRate::VALUES.map { |value| ExchangeRate.conversion_cache_key(value) },
         ExchangeRate.where(to_currency: family.currency).updated_at_version,
         family.updated_at.to_f
       ].join("|")
@@ -156,7 +179,7 @@ class Budget::RolloverCalculator
     def first_relevant_budget_date
       initialized_budgets
         .joins("INNER JOIN budget_categories ON budget_categories.budget_id = budgets.id")
-        .where("budget_categories.rollover_enabled OR budget_categories.rolled_over_amount <> 0")
+        .where("budget_categories.rollover_enabled OR budget_categories.rolled_over_amount <> 0 OR budget_categories.market_rolled_over_amount <> 0")
         .minimum(:start_date)
     end
 

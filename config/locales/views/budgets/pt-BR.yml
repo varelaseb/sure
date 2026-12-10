@@ -26,7 +26,7 @@ pt-BR:
       earned: "%{amount} recebidos"
       over: "%{amount} acima"
       left: "%{amount} restantes"
-      spent: "%{amount} gastos"
+      spent_html: "%{amount} gastos"
     edit:
       setup_title: Configure seu orçamento
       setup_description: Informe abaixo sua renda mensal e os gastos planejados para configurar seu orçamento.

@@ -3,10 +3,14 @@ class Balance::SyncCache
   #
   # `report_missing_rates: false` is for read paths. A page render must not
   # write diagnostics for data the next sync will inspect anyway.
-  def initialize(account, start_date: nil, report_missing_rates: true)
+  #
+  # `value` is which value of each converted amount the calculation uses
+  # (ExchangeRate.sure_rate); a holding counts at its own (MarketValued).
+  def initialize(account, start_date: nil, report_missing_rates: true, value: :conservative)
     @account = account
     @start_date = start_date
     @report_missing_rates = report_missing_rates
+    @value = value
     @unconvertible_entry_count = 0
     @unconvertible_holding_count = 0
   end
@@ -68,7 +72,7 @@ class Balance::SyncCache
   end
 
   private
-    attr_reader :account
+    attr_reader :account, :value
 
     def entries_by_date
       @entries_by_date ||= converted_entries.group_by(&:date)
@@ -88,13 +92,13 @@ class Balance::SyncCache
 
         totals = account.holdings.each_with_object(Hash.new(0)) do |h, acc|
           begin
-            converted = Money.new(h.amount, h.currency).exchange_to(account.currency, date: h.date, **account.conversion_terms).amount
+            converted = Money.new(h.amount_at(value), h.currency).exchange_to(account.currency, date: h.date, **account.conversion_terms(value: value)).amount
           rescue Money::ConversionError => error
             # Fall back to a 1:1 rate, which misstates the holding by the FX gap. Excluding it
             # instead would be worse here: `BaseCalculator#derive_cash_balance_on_date_from_total`
             # derives cash as `total_balance - holdings_value`, so a dropped holding reappears
             # as phantom cash. Report it rather than silently accepting the wrong number.
-            converted = h.amount
+            converted = h.amount_at(value)
             @unconvertible_holding_count += 1
             parity_dates << h.date unless h.amount.zero?
             missing_rate_pairs |= [ [ error.from_currency, error.to_currency ] ]
@@ -143,7 +147,7 @@ class Balance::SyncCache
               account.currency,
               date: e.date,
               custom_rate: custom_rate,
-              **account.conversion_terms
+              **account.conversion_terms(value: value)
             ).amount
           rescue Money::ConversionError => error
             # Drop the entry instead of converting it at a made-up rate. A 1:1 fallback here
