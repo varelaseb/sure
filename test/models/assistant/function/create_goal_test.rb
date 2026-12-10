@@ -13,9 +13,7 @@ class Assistant::Function::CreateGoalTest < ActiveSupport::TestCase
     assert_equal "create_goal", definition[:name]
     assert_kind_of String, definition[:description]
     assert_equal "object", definition[:params_schema][:type]
-    assert_includes definition[:params_schema][:required], "name"
-    assert_includes definition[:params_schema][:required], "target_amount"
-    assert_includes definition[:params_schema][:required], "linked_account_names"
+    assert_equal %w[savings debt], definition[:params_schema][:properties][:goal_type][:enum]
   end
 
   test "creates a goal with linked accounts" do
@@ -38,7 +36,7 @@ class Assistant::Function::CreateGoalTest < ActiveSupport::TestCase
 
       assert result[:success]
       assert_match(/Vacation/, result[:message])
-      assert result[:url].present?
+      assert_equal "/goals/#{result[:goal_id]}", URI(result[:url]).path
       assert_equal "USD", result[:currency]
     end
   end

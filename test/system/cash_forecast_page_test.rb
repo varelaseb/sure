@@ -23,6 +23,29 @@ class CashForecastPageTest < ApplicationSystemTestCase
     assert_selector "#cash-forecast-months tbody tr", count: 12
   end
 
+  # acceptance-forecast-milestone
+  test "the chart flags the month the first loan is paid off with its name, and keys it below on a phone" do
+    sign_in forecast_family(:forecast_debt_goals).user
+    paid_off = forecast_for(:forecast_debt_goals).milestones.all.sole
+    visit cash_forecast_path
+
+    assert_selector "#cash-forecast-chart line.flag", count: 1, visible: :all
+    assert_selector "#cash-forecast-chart text.flag-label", text: "Car Loan", count: 1
+    assert_no_selector "#cash-forecast-milestone-keys"
+    month_index = forecast_for(:forecast_debt_goals).months.index { |month| month.starts_on == paid_off.finished_in }
+    assert_equal "var(--color-success)", find("#cash-forecast-chart g.month[data-month-index='#{month_index}'] rect.bar")[:fill]
+
+    # A name wider than a phone's chart goes in the keys below it.
+    long_name = "Car Loan from Banco de Bogota over sixty months"
+    paid_off.goal.update_columns(name: long_name)
+    page.driver.browser.manage.window.resize_to(*PHONE)
+    visit cash_forecast_path
+
+    assert_selector "#cash-forecast-chart line.flag", count: 1, visible: :all
+    assert_no_selector "#cash-forecast-chart text.flag-label"
+    assert_selector "#cash-forecast-milestone-keys li", text: "#{I18n.l(paid_off.finished_in, format: "%b")} · #{long_name}"
+  end
+
   # acceptance-phone
   test "every month's cash at month end reads on a phone without scrolling sideways" do
     sign_in forecast_family(:forecast).user

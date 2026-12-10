@@ -1,38 +1,76 @@
 class GoalsController < ApplicationController
   before_action :require_preview_features!
-  before_action :set_goal, only: %i[show edit update destroy pause resume complete archive unarchive reopen consume record_consumption]
+  before_action :set_goal, only: %i[show edit update destroy move celebrate_payoff celebrate_quarter pause resume complete archive unarchive reopen consume record_consumption]
 
   FUNDABLE_TYPES = Goal::FUNDABLE_ACCOUNT_TYPES
   rescue_from ActiveRecord::RecordNotFound, with: :goal_not_found
 
-  STATE_FILTERS = %w[all active paused completed archived].freeze
-
   def index
-    state_counts = Current.family.goals.group(:state).count
-    @counts = STATE_FILTERS.each_with_object({}) do |state, h|
-      h[state] = state == "all" ? state_counts.values.sum : (state_counts[state] || 0)
+    family = Current.family
+    all_goals = Goal.prepared_for(family, scope: family.goals.includes(debt_account: :accountable))
+    @payoff_plan = Goal::PayoffPlan.new(family)
+    all_goals.each { |goal| goal.payoff_plan = @payoff_plan if goal.debt? }
+
+    # The road: active goals in the family's order (goals spec #goals-list).
+    @order = Goal::Order.new(family)
+    prepared = all_goals.index_by(&:id)
+    @ordered_goals = @order.goals.filter_map { |goal| prepared[goal.id] }
+    @paused_goals = all_goals.select(&:paused?)
+    @completed_goals = all_goals.select(&:completed?).sort_by { |goal| goal.completed_at || goal.updated_at }.reverse
+    @archived_goals = all_goals.select(&:archived?)
+
+    @debt_free_in = @payoff_plan.debt_free_in if @ordered_goals.any?(&:debt?)
+    @payoff_moment = Goal::PayoffMoment.due(@ordered_goals, @payoff_plan)
+    # Each quarter of the way to zero is celebrated until a card records it as
+    # shown (celebrate_quarter).
+    @quarters_to_celebrate = @ordered_goals.select(&:debt?).each_with_object({}) do |goal, celebrating|
+      quarter = goal.uncelebrated_quarter
+      celebrating[goal.id] = quarter if quarter
     end
+    @moved_goal_id = flash[:moved_goal_id]
 
-    # Preloads + the family-wide backing-math injection (N+1 guard) live in
-    # Goal.prepared_for, shared with the Plan hub's active_prepared_for.
-    all_goals = Goal.prepared_for(Current.family)
-    @active_goals = Goal.active_display_sort(all_goals.reject { |g| %w[completed archived].include?(g.state) })
-    @completed_goals = all_goals.select { |g| g.state == "completed" }.sort_by { |g| g.name.downcase }
-    @archived_goals = all_goals.select { |g| g.state == "archived" }
-    # Completed goals join the chip-filterable grid below the active ones
-    # so the `completed` chip can isolate them. Archived stays in a
-    # separate collapsed-by-default section, opted out of the filter
-    # entirely (rendered with filterable: false).
-    @grid_goals = @active_goals + @completed_goals
-
-    @linkable_account_count = Current.user.accessible_accounts.where(accountable_type: FUNDABLE_TYPES).visible.count
-    @kpi = kpi_payload(@active_goals)
-    @any_pending_pledge = @active_goals.any? { |g| g.open_pledges.any? }
-    @show_search = @grid_goals.size > 6
+    @can_add_goal = linkable_accounts_for_new.any? || debt_accounts_for_new.any?
+    @any_pending_pledge = @ordered_goals.any? { |g| g.open_pledges.any? }
     @breadcrumbs = plan_breadcrumb_prefix + [ [ t("goals.index.title"), nil ] ]
   end
 
+  # Moves a goal one place up or down the family's order (goals spec
+  # #goals-reorder). The redirect lands on the page it came from, so Turbo
+  # morphs the road in place.
+  def move
+    order = Goal::Order.new(Current.family)
+    moved = params[:direction] == "up" ? order.move_up(@goal) : order.move_down(@goal)
+    flash[:moved_goal_id] = @goal.id if moved
+    redirect_to goals_path, status: :see_other
+  end
+
+  # Records the payoff moment as shown (goals spec #payoff-moment); the moment
+  # calls it once it is on screen, so a prefetch of Goals never spends it.
+  def celebrate_payoff
+    @goal.celebrate_payoff!
+    head :no_content
+  end
+
+  # Records a debt goal's quarter celebration as shown (goals spec
+  # #quarter-milestones); the card calls it once it plays, as the payoff
+  # moment does.
+  def celebrate_quarter
+    @goal.celebrate_quarter!
+    head :no_content
+  end
+
+  # Sets the family's debt strategy (goals spec #debt-strategy).
+  def debt_strategy
+    strategy = params[:debt_strategy].to_s
+    return head(:unprocessable_entity) unless Goal::Order::DEBT_STRATEGIES.include?(strategy)
+
+    Goal::Order.new(Current.family).debt_strategy = strategy
+    redirect_to goals_path, status: :see_other
+  end
+
   def show
+    return show_debt_goal if @goal.debt?
+
     @open_pledges = @goal.open_pledges.reverse_chronological.to_a
     @unattributed_outflows = withdrawal_detector.unattributed_outflows.to_a
     @breadcrumbs = plan_breadcrumb_prefix + [
@@ -46,16 +84,14 @@ class GoalsController < ApplicationController
       color: Goal::COLORS.sample,
       currency: Current.family.primary_currency_code
     )
-    @linkable_accounts = linkable_accounts_for_new
-    @currently_linked_account_ids = []
-    @pooled_allocations = Goal.pooled_allocations_for(Current.family)
-    @breadcrumbs = plan_breadcrumb_prefix + [
-      [ t("goals.index.title"), goals_path ],
-      [ t("goals.new.heading"), nil ]
-    ]
+    @debt_goal = Current.family.goals.new(goal_type: "debt")
+    @chosen_type = nil
+    prepare_new
   end
 
   def create
+    return create_debt_goal if params.dig(:goal, :goal_type) == "debt"
+
     @goal = Current.family.goals.new(goal_params)
     accounts = lookup_accounts(params.dig(:goal, :account_ids))
     # The family currency is what the form shows next to the target.
@@ -75,14 +111,15 @@ class GoalsController < ApplicationController
       end
     end
   rescue ActiveRecord::RecordInvalid
-    @linkable_accounts = linkable_accounts_for_new
+    @debt_goal = Current.family.goals.new(goal_type: "debt")
+    @chosen_type = "savings"
+    prepare_new
     # From the in-memory links, not `pluck`: nothing is persisted on a failed
     # create, so a query would come back empty and every box the user ticked
     # would render unchecked. The amounts survived — the form reads those off
     # the same built records — so the user was left staring at an error telling
     # them to enter an amount, on a form whose accounts had silently cleared.
     @currently_linked_account_ids = @goal.goal_accounts.map { |ga| ga.account_id.to_s }
-    @pooled_allocations = Goal.pooled_allocations_for(Current.family)
     render :new, status: :unprocessable_entity
   end
 
@@ -93,6 +130,8 @@ class GoalsController < ApplicationController
   end
 
   def update
+    return update_debt_goal if @goal.debt?
+
     account_ids = params.dig(:goal, :account_ids)
     accounts_supplied = !account_ids.nil?
     accounts = accounts_supplied ? lookup_accounts(account_ids) : []
@@ -194,6 +233,78 @@ class GoalsController < ApplicationController
   helper_method :eligible_consumption_accounts
 
   private
+    # A debt goal's page: its payoff projection month by month and the extra
+    # amount a month being tried, which a GET carries so trying it saves
+    # nothing (goals spec #goals-debt-detail, #goals-extra).
+    def show_debt_goal
+      @goal.payoff_plan = Goal::PayoffPlan.new(Current.family)
+      @trial = Goal::PayoffTrial.new(@goal, params[:extra])
+      @breadcrumbs = plan_breadcrumb_prefix + [
+        [ t("goals.index.title"), goals_path ],
+        [ @goal.name, nil ]
+      ]
+      render :show_debt
+    end
+
+    # A debt goal asks for the debt and the target month alone (goals spec
+    # #goals-new-debt); it joins Goals last.
+    def create_debt_goal
+      debt_params = params.require(:goal).permit(:debt_account_id, :target_month)
+      @debt_goal = Current.family.goals.new(
+        goal_type: "debt",
+        debt_account: debt_accounts_for_new.find { |account| account.id.to_s == debt_params[:debt_account_id].to_s },
+        target_date: parse_target_month(debt_params[:target_month])
+      )
+
+      if @debt_goal.save
+        flash[:notice] = t(".success")
+        respond_to do |format|
+          format.html { redirect_to goals_path }
+          format.turbo_stream { render turbo_stream: turbo_stream.action(:redirect, goals_path) }
+        end
+      else
+        @goal = Current.family.goals.new(color: Goal::COLORS.sample, currency: Current.family.primary_currency_code)
+        @chosen_type = "debt"
+        prepare_new
+        render :new, status: :unprocessable_entity
+      end
+    end
+
+    # A debt goal's edit changes its name and target month only; what it
+    # started at stays locked.
+    def update_debt_goal
+      debt_params = params.require(:goal).permit(:name, :target_month)
+      @goal.name = debt_params[:name] if debt_params.key?(:name)
+      @goal.target_date = parse_target_month(debt_params[:target_month]) if debt_params.key?(:target_month)
+
+      if @goal.save
+        flash[:notice] = t(".success")
+        respond_to do |format|
+          format.html { redirect_to goal_path(@goal) }
+          format.turbo_stream { render turbo_stream: turbo_stream.action(:redirect, goal_path(@goal)) }
+        end
+      else
+        render :edit, status: :unprocessable_entity
+      end
+    end
+
+    def parse_target_month(value)
+      Date.strptime(value.to_s, "%Y-%m").end_of_month
+    rescue Date::Error
+      nil
+    end
+
+    def prepare_new
+      @linkable_accounts = linkable_accounts_for_new
+      @debt_accounts = debt_accounts_for_new
+      @currently_linked_account_ids = []
+      @pooled_allocations = Goal.pooled_allocations_for(Current.family)
+      @breadcrumbs = plan_breadcrumb_prefix + [
+        [ t("goals.index.title"), goals_path ],
+        [ t("goals.new.heading"), nil ]
+      ]
+    end
+
     def set_goal
       @goal = Current.family.goals
                              .includes(:open_pledges, linked_accounts: :account_providers)
@@ -220,7 +331,17 @@ class GoalsController < ApplicationController
     end
 
     def linkable_accounts_for_new
-      Current.user.accessible_accounts.where(accountable_type: FUNDABLE_TYPES).visible.alphabetically.to_a
+      @linkable_accounts_for_new ||= Current.user.accessible_accounts.where(accountable_type: FUNDABLE_TYPES).visible.alphabetically.to_a
+    end
+
+    # Loans and credit cards owing something with no live goal on them: what a
+    # new debt goal can pay down.
+    def debt_accounts_for_new
+      @debt_accounts_for_new ||= Current.user.accessible_accounts
+        .where(accountable_type: Goal::Debt::DEBT_ACCOUNT_TYPES).visible
+        .where("accounts.balance > 0")
+        .where.not(id: Current.family.goals.debt.where(state: %w[active paused]).select(:debt_account_id))
+        .alphabetically.to_a
     end
 
     # { account_id_string => amount_string_or_nil } from goal[allocations].
@@ -233,86 +354,6 @@ class GoalsController < ApplicationController
       hash.each_with_object({}) do |(account_id, amount), memo|
         memo[account_id.to_s] = amount.to_s.strip.presence
       end
-    end
-
-    def kpi_payload(active_goals)
-      family = Current.family
-      currency = family.primary_currency_code
-      today = Date.current
-
-      windows = family.savings_inflow_windows(window_days: 30, now: today)
-      velocity_30d = windows[:current]
-      velocity_prior_30d = windows[:prior]
-      delta_amount = velocity_30d - velocity_prior_30d
-      delta_percent = velocity_prior_30d.zero? ? nil : ((delta_amount / velocity_prior_30d.abs) * 100).round(1)
-
-      # Sign decoupling: the headline-amount sign reflects this month's
-      # direction ("−$200 last 30d" = net outflow); the delta direction
-      # (↑/↓ vs prior 30d) goes on the subline. Conflating them produced the
-      # "−$1234" + "↓ 27%" tile where the minus looked like a loss but the
-      # $1234 was actually the (positive) amount contributed.
-      headline_sign = velocity_30d.negative? ? "−" : ""
-      delta_direction = if delta_amount.positive? then :up
-      elsif delta_amount.negative? then :down
-      else :flat
-      end
-
-      # behind_pace? excludes paused goals — pausing stops the pace clock,
-      # so a paused-but-behind goal belongs in the paused count (below),
-      # not in "N behind" or the "needs this month" sum. Keeps this tile
-      # consistent with the Plan hub's summary (Goal.summary_for).
-      needs = active_goals
-        .select(&:behind_pace?)
-        .sum { |g| g.monthly_target_amount.to_d }
-      behind = active_goals.count(&:behind_pace?)
-      # Paused goals are excluded from the on-track numerator for the same
-      # reason they're excluded from tracked_total below — otherwise the
-      # "X of Y" fraction could exceed its own denominator.
-      on_track = active_goals.count { |g| !g.paused? && g.status == :on_track }
-      reached = active_goals.count { |g| g.status == :reached }
-      no_date = active_goals.count { |g| g.status == :no_target_date }
-      paused = active_goals.count(&:paused?)
-      pace_unknown = active_goals.count { |g| !g.paused? && g.status == :pace_unknown }
-
-      # Denominator of the "Goals on track" tile. A goal only belongs in
-      # the fraction if there is a benchmark to compare against:
-      # - reached  → target already hit, no longer tracked toward pace
-      # - paused   → user stopped the pace clock on purpose
-      # - no_target_date → open-ended saving (emergency fund, sabbatical
-      #   fund, etc.) has no required monthly pace, so "on track" is
-      #   undefined. Counting it would penalise the user for having
-      #   open-ended goals — they'd never improve the ratio.
-      # - maintained → a reserve has no deadline and no pace benchmark at
-      #   all. Its statuses are `funded`/`depleted`, which match none of the
-      #   exclusions above, so without this it would land in the denominator
-      #   and never in the numerator: a family with one reserve read
-      #   "0 of 1 on track" for a goal that is working exactly as intended.
-      # - pace_unknown → its accounts give no measurable pace, so there is
-      #   nothing to compare the required pace against. Like no_target_date,
-      #   it can be neither on track nor behind.
-      # When this hits zero the tile swaps to a celebration / empty
-      # state in the view.
-      tracked_total = active_goals.count do |g|
-        !g.paused? && !g.maintained? && !g.status.in?(%i[reached no_target_date pace_unknown])
-      end
-
-      {
-        currency: currency,
-        velocity_30d_money: Money.new(velocity_30d.abs, currency),
-        velocity_prior_30d_money: Money.new(velocity_prior_30d.abs, currency),
-        velocity_30d_sign: headline_sign,
-        velocity_delta_percent: delta_percent,
-        velocity_direction: delta_direction,
-        needs_this_month_money: Money.new(needs, currency),
-        on_track_count: on_track,
-        reached_count: reached,
-        behind_count: behind,
-        no_date_count: no_date,
-        paused_count: paused,
-        pace_unknown_count: pace_unknown,
-        tracked_total: tracked_total,
-        active_total: active_goals.size
-      }
     end
 
     # A blank id means "the goal has one link, use it" and the model decides

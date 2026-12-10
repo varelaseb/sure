@@ -5,7 +5,7 @@ class Accounts::MonthlyStatementsController < ApplicationController
     account = Current.user.accessible_accounts.find(params[:account_id])
     return unless require_account_permission!(account)
 
-    account.update!(params.require(:account).permit(:monthly_statement))
+    account.update!(statement_cadence: params.require(:account).permit(:statement_cadence)[:statement_cadence].presence)
     redirect_to account_path(account, tab: "statements")
   end
 end

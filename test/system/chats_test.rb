@@ -182,4 +182,27 @@ class ChatsTest < ApplicationSystemTestCase
       end
     end
   end
+
+  test "on a phone, a link in an answer opens its page in place of the chat, and Back returns to the chat" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      @user.update!(ai_enabled: true)
+      page.driver.browser.manage.window.resize_to(390, 844)
+      chat = chats(:one)
+      month_start = Date.current.beginning_of_month
+      url = Assistant::PageLink.page("transactions", q: { start_date: month_start.iso8601, end_date: month_start.end_of_month.iso8601 })
+      messages(:chat1_assistant_response).update!(content: "Here are [this month's transactions](#{url}).")
+
+      visit chat_path(chat)
+      click_link "this month's transactions"
+
+      assert_current_path %r{\A/transactions\?}
+      assert_equal 1, page.windows.size
+      assert_equal month_start.iso8601, Rack::Utils.parse_nested_query(URI(page.current_url).query).dig("q", "start_date")
+
+      page.go_back
+
+      assert_current_path chat_path(chat)
+      assert_link "this month's transactions"
+    end
+  end
 end

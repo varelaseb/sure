@@ -2,10 +2,12 @@
 # Given, each with one admin, inside the test that asks for it, so no other
 # test meets their accounts, bills or currencies.
 module CashForecastFamilies
-  Built = Struct.new(:family, :user, :accounts, :series, keyword_init: true)
+  Built = Struct.new(:family, :user, :accounts, :series, :goals, keyword_init: true)
 
   # account: [ name, balance, currency, accountable ]
-  # series: [ account, name, amount, day of month, yearly month (nil for monthly) ]
+  # series: [ account, name, amount, day of month, yearly month (nil for monthly), account it pays ]
+  # entries: account => [ [ amount, days ago ] ], counted transactions
+  # goals, in order: [ :debt, account, target months away ] or [ :savings, name, target, account ]
   SCENARIOS = {
     forecast: {
       accounts: {
@@ -64,6 +66,32 @@ module CashForecastFamilies
       },
       series: { salary: [ :checking, "Salary", -3000, 28 ], rent: [ :checking, "Rent", 3500, 28 ] }
     },
+    # Two debt goals in order: the monthly bill pays off the car loan within
+    # the year, the student loan only after it.
+    forecast_debt_goals: {
+      accounts: {
+        checking: [ "Debt Goals Checking", 3000, "USD", -> { Depository.new(subtype: "checking") } ],
+        car: [ "Car Loan", 2000, "USD", -> { Loan.new } ],
+        student: [ "Student Loan", 9000, "USD", -> { Loan.new } ]
+      },
+      series: {
+        salary: [ :checking, "Salary", -4000, 25 ],
+        car_payment: [ :checking, "Car payment", 500, 20, nil, :car ],
+        student_payment: [ :checking, "Student loan payment", 300, 20, nil, :student ]
+      },
+      goals: { car: [ :debt, :car, 6 ], student: [ :debt, :student, 24 ] }
+    },
+    # A savings goal whose pace, $1,000 a month into savings, reaches its
+    # $8,000 target six months from now.
+    forecast_savings_goal: {
+      accounts: {
+        checking: [ "Savings Goal Checking", 3000, "USD", -> { Depository.new(subtype: "checking") } ],
+        savings: [ "Savings Goal Savings", 2000, "USD", -> { Depository.new(subtype: "savings") } ]
+      },
+      series: { salary: [ :checking, "Salary", -4000, 25 ] },
+      entries: { savings: [ [ -1000, 10 ], [ -1000, 40 ], [ -1000, 70 ] ] },
+      goals: { emergency: [ :savings, "Emergency fund", 8000, :savings ] }
+    },
     forecast_no_cash: {
       accounts: { investment: [ "No Cash Brokerage", 10000, "USD", -> { Investment.new } ] }
     }
@@ -93,17 +121,38 @@ module CashForecastFamilies
         family.accounts.create!(name: account_name, balance: balance, currency: currency, owner: user,
                                 accountable: accountable.call)
       end
-      series = scenario.fetch(:series, {}).transform_values do |(account, series_name, amount, day, yearly_month)|
-        create_forecast_series(family, accounts.fetch(account), series_name, amount, day, yearly_month&.call)
+      series = scenario.fetch(:series, {}).transform_values do |(account, series_name, amount, day, yearly_month, pays)|
+        create_forecast_series(family, accounts.fetch(account), series_name, amount, day, yearly_month&.call, accounts[pays])
+      end
+      scenario.fetch(:entries, {}).each do |account, entries|
+        entries.each do |amount, days_ago|
+          accounts.fetch(account).entries.create!(name: "Deposit", amount: amount, currency: "USD",
+                                                  date: days_ago.days.ago.to_date, entryable: Transaction.new)
+        end
+      end
+      goals = scenario.fetch(:goals, {}).transform_values do |(type, *details)|
+        create_forecast_goal(family, accounts, type, *details)
       end
 
-      Built.new(family: family, user: user, accounts: accounts, series: series)
+      Built.new(family: family, user: user, accounts: accounts, series: series, goals: goals)
     end
 
-    def create_forecast_series(family, account, name, amount, day, yearly_month)
+    def create_forecast_goal(family, accounts, type, *details)
+      if type == :debt
+        account, months_away = details
+        family.goals.create!(goal_type: "debt", debt_account: accounts.fetch(account),
+                             target_date: Date.current.advance(months: months_away))
+      else
+        name, target, account = details
+        family.goals.create!(name: name, target_amount: target, currency: "USD",
+                             goal_accounts: [ GoalAccount.new(account: accounts.fetch(account)) ])
+      end
+    end
+
+    def create_forecast_series(family, account, name, amount, day, yearly_month, pays = nil)
       last_month = Date.current.beginning_of_month.advance(months: -1)
       series = family.recurring_transactions.new(
-        account: account, name: name, amount: amount, currency: account.currency,
+        account: account, destination_account: pays, name: name, amount: amount, currency: account.currency,
         bill_type: amount.negative? ? "income" : "bill", expected_day_of_month: day,
         anchor_date: last_month.change(day: day), last_occurrence_date: last_month.change(day: day),
         next_expected_date: Date.current.beginning_of_month.change(day: day), status: "active", manual: true

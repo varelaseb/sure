@@ -14,4 +14,10 @@
   <%= render "cash_forecasts/chart", forecast: forecast %>
 </section>
 
+<% if forecast.milestones.conversion_incomplete? %>
+  <%= render DS::Alert.new(variant: "warning", message: t("cash_forecasts.milestones.payments_left_out",
+                                                         count: forecast.milestones.missing_rate_currencies.size,
+                                                         currencies: forecast.milestones.missing_rate_currencies.to_a.to_sentence)) %>
+<% end %>
+
 <%= render "cash_forecasts/months", forecast: forecast %>

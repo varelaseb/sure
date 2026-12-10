@@ -48,21 +48,24 @@ read_list() {
 
 statements() {
   local pane=$1 rows
-  if ! rows=$(jq -r '.data[] | [.account.id, .month, .account.name, .account.currency] | @tsv' "$TMP/answer"); then
+  if ! rows=$(jq -r '.data[] | [.account.id, .month, .account.name, .account.currency, (.period_start // (.month + "-01"))] | @tsv' "$TMP/answer"); then
     log "statements: $BASE_URL answered no statements list; nothing sent, tomorrow's check reads again"
     return 1
   fi
 
-  local next=$TMP/reminded id month name currency last message
+  local next=$TMP/reminded id month name currency start last period message
   : > "$next"
-  while IFS=$'\t' read -r id month name currency; do
+  while IFS=$'\t' read -r id month name currency start; do
     [ -n "$id" ] || continue
     last=$(awk -v id="$id" -v m="$month" '$1 == id && $2 == m { print $3 }' "$REMINDED")
     if [ -n "$last" ] && [ "$(days_between "$last" "$TODAY")" -lt "$EVERY_DAYS" ]; then
       echo "$id $month $last" >> "$next"
       continue
     fi
-    message="Sure: the $(date -ud "$month-01" '+%B %Y') statement for $name ($currency) is ready to upload."
+    # The period's month, or for a quarter its first and last months, as "July to September 2026".
+    period=$(date -ud "$month-01" '+%B %Y')
+    [ "${start:0:7}" = "$month" ] || period="$(date -ud "$start" '+%B') to $period"
+    message="Sure: the $period statement for $name ($currency) is ready to upload."
     if [ -n "$pane" ] && say "$pane" "$message"; then
       log "statements: reminded $pane of $name ($currency) $month"
       echo "$id $month $TODAY" >> "$next"

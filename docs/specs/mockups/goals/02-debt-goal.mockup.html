@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mockup-chrome" content="Sure">
+<meta name="mockup-design-source" content="app/assets/tailwind/sure-design-system/_generated.css@02ca68271 app/assets/tailwind/sure-design-system/components.css@4f14bc785 app/assets/tailwind/application.css@f539b1c78 app/models/category.rb@e379c35ad">
+<title>Debt goal - mockup</title>
+<style>
+  /* Sure's design tokens (_generated.css), the goal avatar (application.css), and goal colors (Category::COLORS),
+     by name and value. Every rule sits under a frame or on a g- class used only inside one. Chrome follows
+     layouts/application.html.erb, layouts/shared/_nav_item, goals/index, goals/show, Goals::CardComponent, and DS::*. */
+  @font-face { font-family: "Geist"; src: url("./geist.woff2") format("woff2-variations"); font-weight: 100 900; font-style: normal; font-display: swap; }
+  [data-mockup-frame] {
+    --font-sans: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-weight-medium: 500; --font-weight-semibold: 600;
+    --color-white: #ffffff; --color-black: #0B0B0B;
+    --color-gray-50: #F7F7F7; --color-gray-100: #F0F0F0; --color-gray-200: #E7E7E7; --color-gray-300: #CFCFCF;
+    --color-gray-400: #9E9E9E; --color-gray-500: #737373; --color-gray-700: #363636; --color-gray-800: #242424; --color-gray-900: #171717;
+    --color-green-50: #ECFDF3; --color-green-200: #A6F4C5; --color-green-500: #12B76A; --color-green-700: #078C52;
+    --color-yellow-50: #FFFAEB; --color-yellow-200: #FEDF89; --color-yellow-500: #F79009; --color-yellow-600: #DC6803; --color-yellow-700: #B54708;
+    --color-red-500: #F13636; --color-violet-500: #875BF7; --color-blue-600: #1570EF;
+    --color-alpha-black-50: rgba(11, 11, 11, 0.05); --color-alpha-black-100: rgba(11, 11, 11, 0.08);
+    --color-alpha-black-200: rgba(11, 11, 11, 0.10); --color-alpha-black-700: rgba(11, 11, 11, 0.50);
+    --color-success: var(--color-green-700); --color-warning: var(--color-yellow-600); --color-destructive: var(--color-red-500);
+    --color-focus-ring: var(--color-alpha-black-700); --color-tertiary: var(--color-alpha-black-100);
+    --color-surface: var(--color-gray-50); --color-surface-hover: var(--color-gray-100); --color-surface-inset: var(--color-gray-100);
+    --color-container: var(--color-white); --color-container-hover: var(--color-gray-50); --color-container-inset: var(--color-gray-50); --color-container-inset-hover: var(--color-gray-100);
+    --color-nav-indicator: var(--color-black); --budget-unused-fill: var(--color-gray-200);
+    --goal-orange: #e99537; --goal-green: #4da568; --goal-indigo: #6471eb; --goal-pink: #df4e92; --goal-cyan: #61c9ea; --goal-violet: #805dee;
+    --shadow-xs: 0px 1px 2px 0px rgba(11, 11, 11, 0.06);
+    --utility-shadow-border-xs: var(--shadow-xs), 0px 0px 0px 1px var(--color-alpha-black-50);
+    --utility-text-primary: var(--color-gray-900); --utility-text-secondary: var(--color-gray-500); --utility-text-subdued: var(--color-gray-400);
+    --utility-text-inverse: var(--color-white);
+    --utility-border-secondary: var(--color-alpha-black-200);
+    --utility-button-bg-primary: var(--color-gray-900); --utility-button-bg-primary-hover: var(--color-gray-800);
+    --utility-button-bg-outline-hover: var(--color-gray-100);
+    --utility-tab-item-active: var(--color-white);
+    --space-0-5: 2px; --space-1: 4px; --space-1-5: 6px; --space-2: 8px; --space-3: 12px; --space-3-5: 14px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+    --text-xs: 12px; --text-sm: 14px; --text-base: 16px; --text-xl: 20px; --text-2xl: 24px; --text-3xl: 30px;
+    --radius-md: 6px; --radius-lg: 8px; --radius-xl: 12px; --radius-2xl: 16px; --radius-full: 9999px;
+    --motion-duration: 300ms; --motion-duration-fast: 150ms; --motion-duration-slow: 1000ms; --motion-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --motion-ease-out: cubic-bezier(0, 0, 0.2, 1);
+    box-sizing: border-box; position: relative; overflow: hidden; background: var(--color-surface); color: var(--utility-text-primary);
+    font: 400 var(--text-sm)/1.43 var(--font-sans); -webkit-font-smoothing: antialiased;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-mockup-frame] { --motion-duration: 0ms; --motion-duration-fast: 0ms; --motion-duration-slow: 0ms; }
+  }
+  [data-mockup-frame="desktop"] { width: 1440px; min-height: 900px; }
+  [data-mockup-frame="phone"] { width: 390px; min-height: 844px; }
+  [data-mockup-frame] *, [data-mockup-frame] *::before, [data-mockup-frame] *::after { box-sizing: border-box; }
+  [data-mockup-frame] :where(h1, h2, h3, p, ul, ol, table) { margin: 0; padding: 0; }
+  [data-mockup-frame] :where(ul, ol) { list-style: none; }
+  [data-mockup-frame] :where(a) { color: inherit; text-decoration: none; }
+  [data-mockup-frame] :is(a, button, summary):focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 0; }
+  [data-mockup-frame] :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  [data-mockup-frame] .g-num { font-variant-numeric: tabular-nums; }
+
+  /* icon helper (Lucide, as lucide-rails draws it) */
+  .g-i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .g-i-sm { width: 16px; height: 16px; }
+  .g-i-xs { width: 12px; height: 12px; }
+  .g-i-lg { width: 24px; height: 24px; }
+  .g-i-custom { fill: currentColor; stroke: none; }
+
+  /* layout: rail, accounts sidebar, main (layouts/application) */
+  .g-layout { display: flex; min-height: inherit; }
+  .g-rail { width: 84px; flex: none; display: flex; flex-direction: column; padding: var(--space-4) 0; border-right: 1px solid var(--color-tertiary); }
+  .g-rail-logo { display: block; padding-left: var(--space-2); margin-bottom: var(--space-3); }
+  .g-logo { display: block; width: 36px; height: 36px; margin: 0 auto; }
+  .g-rail ul { display: flex; flex-direction: column; gap: var(--space-0-5); }
+  .g-rail-foot { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding-left: var(--space-2); }
+  .g-nav { display: block; position: relative; padding-bottom: var(--space-1); border-radius: var(--radius-lg); }
+  .g-nav-row { display: flex; align-items: center; gap: var(--space-1); }
+  .g-nav-ind { width: 4px; height: 16px; border-radius: 0 2px 2px 0; }
+  .g-nav-icon { position: relative; width: 32px; height: 32px; margin: 0 auto; display: flex; align-items: center; justify-content: center;
+                border-radius: var(--radius-lg); color: var(--utility-text-secondary); transition: background-color var(--motion-duration-fast) var(--motion-ease); }
+  .g-nav:hover .g-nav-icon { background: var(--color-surface-hover); }
+  .g-nav:active .g-nav-icon { background: var(--color-surface-inset); }
+  .g-nav-name { display: flex; justify-content: center; padding-left: var(--space-2); font-weight: var(--font-weight-medium); font-size: 11px; color: var(--utility-text-secondary); text-align: center; }
+  .g-nav.is-active .g-nav-ind { background: var(--color-nav-indicator); }
+  .g-nav.is-active .g-nav-icon { background: var(--color-container); box-shadow: var(--shadow-xs); color: var(--utility-text-primary); }
+  .g-nav.is-active .g-nav-name { color: var(--utility-text-primary); }
+  .g-dot { position: absolute; top: -2px; right: -2px; width: 5px; height: 5px; border-radius: var(--radius-full); background: var(--color-violet-500); }
+  .g-avatar-user { width: 36px; height: 36px; border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center;
+                   background: var(--color-container-inset); box-shadow: var(--utility-shadow-border-xs); font-size: var(--text-xs); font-weight: var(--font-weight-medium); }
+  .g-sidebar { width: 320px; flex: none; padding: var(--space-4); border-right: 1px solid var(--color-tertiary); }
+  .g-tabs { display: flex; gap: var(--space-1); padding: var(--space-1); margin-bottom: var(--space-2); border-radius: var(--radius-lg); background: var(--color-surface-inset); }
+  .g-tab { flex: 1; text-align: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); font-weight: var(--font-weight-medium); color: var(--utility-text-secondary); }
+  .g-tab.is-active { background: var(--utility-tab-item-active); box-shadow: var(--shadow-xs); color: var(--utility-text-primary); }
+  .g-ghost { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2); border-radius: var(--radius-lg); color: var(--utility-text-secondary); font-weight: var(--font-weight-medium); transition: background-color var(--motion-duration-fast) var(--motion-ease); }
+  .g-ghost:hover { background: var(--color-surface-hover); color: var(--utility-text-primary); }
+  .g-group { margin-top: var(--space-2); }
+  .g-group-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); color: var(--utility-text-secondary); font-weight: var(--font-weight-medium); }
+  .g-group-head span:last-child { margin-left: auto; color: var(--utility-text-primary); }
+  .g-acct { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2); border-radius: var(--radius-lg); transition: background-color var(--motion-duration-fast) var(--motion-ease); }
+  .g-acct:hover { background: var(--color-surface-hover); }
+  .g-acct-logo { width: 32px; height: 32px; flex: none; border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center;
+                 font-size: var(--text-xs); font-weight: var(--font-weight-medium); color: var(--utility-text-inverse); }
+  .g-acct-name { font-weight: var(--font-weight-medium); }
+  .g-acct-sub { font-size: var(--text-xs); color: var(--utility-text-secondary); }
+  .g-acct-bal { margin-left: auto; text-align: right; font-weight: var(--font-weight-medium); }
+  .g-main { flex: 1; min-width: 0; padding: 0 var(--space-10) var(--space-10); }
+  .g-topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0 calc(var(--space-10) * -1) var(--space-6);
+              padding: var(--space-4) var(--space-10); border-bottom: 1px solid var(--color-tertiary); background: var(--color-surface); }
+  .g-row { display: flex; align-items: center; gap: var(--space-2); }
+  .g-iconbtn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-lg);
+               color: var(--utility-text-secondary); transition: background-color var(--motion-duration-fast) var(--motion-ease), color var(--motion-duration-fast) var(--motion-ease); }
+  .g-iconbtn:hover { background: var(--color-container-inset-hover); color: var(--utility-text-primary); }
+  .g-crumb { padding: var(--space-2) 0; font-weight: var(--font-weight-medium); }
+  .g-crumb-muted { color: var(--utility-text-secondary); }
+
+  /* phone chrome (lg:hidden): top nav, bottom bar Home / Goals / Assistant */
+  .g-ph-top { position: relative; display: flex; align-items: center; justify-content: space-between; padding: var(--space-3); }
+  .g-ph-logo { position: absolute; left: 50%; transform: translateX(-50%); }
+  .g-ph-main { padding: 0 var(--space-3) 104px; }
+  [data-mockup-frame="phone"] .g-iconbtn { width: 44px; height: 44px; }
+  [data-mockup-frame="phone"] .g-avatar-user { width: 32px; height: 32px; }
+  .g-ph-nav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; padding-top: var(--space-1); padding-bottom: var(--space-2); background: var(--color-surface); border-top: 1px solid var(--color-tertiary); }
+  .g-ph-nav .g-nav { min-width: 72px; min-height: 52px; }
+  .g-ph-nav .g-nav-row { flex-direction: column; }
+  .g-ph-nav .g-nav-ind { width: 16px; height: 4px; border-radius: 0 0 2px 2px; }
+  .g-ph-nav .g-nav-name { padding-left: 0; }
+
+  /* page header, buttons, pills (DS::Button, DS::Link, DS::Pill) */
+  .g-page { display: flex; flex-direction: column; gap: var(--space-8); }
+  .g-head-row { display: flex; align-items: center; gap: var(--space-2); }
+  .g-h1 { font-size: var(--text-2xl); line-height: 1.33; font-weight: var(--font-weight-semibold); }
+  .g-h1-md { font-size: var(--text-3xl); line-height: 1.2; font-weight: var(--font-weight-medium); }
+  [data-mockup-frame="phone"] .g-h1-md { font-size: var(--text-xl); }
+  .g-sub { color: var(--utility-text-secondary); margin-top: var(--space-1); }
+  .g-marker { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-full); border: 1px solid var(--color-alpha-black-50);
+              background: var(--color-gray-100); font-size: 11px; line-height: 1; font-weight: var(--font-weight-medium); letter-spacing: 0.025em; text-transform: uppercase; color: var(--utility-text-secondary); }
+  .g-marker::before { content: ""; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--color-violet-500); }
+  .g-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); font-weight: var(--font-weight-medium);
+           transition: background-color var(--motion-duration-fast) var(--motion-ease); }
+  .g-btn-primary { background: var(--utility-button-bg-primary); color: var(--utility-text-inverse); }
+  .g-btn-primary:hover { background: var(--utility-button-bg-primary-hover); }
+  .g-btn-primary:active { background: var(--color-gray-700); }
+  [data-mockup-frame="phone"] .g-btn { min-height: 44px; }
+  .g-actions { display: flex; justify-content: flex-end; margin-bottom: var(--space-4); }
+  .g-pill { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); padding: var(--space-0-5) var(--space-1-5); border-radius: var(--radius-full); border: 1px solid;
+            font-size: var(--text-xs); line-height: 1.33; font-weight: var(--font-weight-medium); white-space: nowrap; }
+  .g-pill-green { border-color: var(--color-green-200); color: color-mix(in oklab, var(--color-green-700), var(--color-black) 30%); }
+  .g-pill-amber { border-color: var(--color-yellow-200); color: color-mix(in oklab, var(--color-yellow-700), var(--color-black) 30%); }
+  .g-pill-gray { border-color: var(--color-gray-200); color: color-mix(in oklab, var(--color-gray-700), var(--color-black) 30%); }
+  .g-pill-soft-green { border-color: transparent; background: var(--color-green-50); color: color-mix(in oklab, var(--color-green-700), var(--color-black) 30%); }
+  .g-pill-soft-gray { border-color: transparent; background: var(--color-gray-100); color: color-mix(in oklab, var(--color-gray-700), var(--color-black) 30%); }
+  .g-section-label { display: flex; align-items: center; gap: var(--space-1-5); margin-bottom: var(--space-4); font-size: 11px; font-weight: var(--font-weight-medium); letter-spacing: 0.025em; text-transform: uppercase; color: var(--utility-text-secondary); }
+  .g-section-label .g-sep { color: var(--utility-text-subdued); }
+
+  /* goal avatar (Goals::AvatarComponent, .goal-avatar) */
+  .g-gav { display: inline-flex; flex: none; align-items: center; justify-content: center; font-weight: var(--font-weight-semibold);
+           background-color: color-mix(in oklab, var(--avatar-color) 10%, var(--color-container)); color: color-mix(in oklab, var(--avatar-color) 55%, var(--color-black)); }
+  .g-gav-md { width: 36px; height: 36px; border-radius: var(--radius-lg); }
+  .g-gav-lg { width: 44px; height: 44px; border-radius: var(--radius-xl); }
+  .g-gav-xl { width: 64px; height: 64px; border-radius: var(--radius-2xl); }
+  .g-gav-xl .g-i { width: 32px; height: 32px; }
+
+  /* goal card (Goals::CardComponent): the whole card opens the goal; its move buttons sit above that link */
+  .g-list { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3-5); }
+  [data-mockup-frame="phone"] .g-list { grid-template-columns: 1fr; gap: var(--space-3); }
+  .g-card { position: relative; display: flex; flex-direction: column; padding: var(--space-6); border-radius: var(--radius-xl); background: var(--color-container);
+            box-shadow: var(--utility-shadow-border-xs); transition: background-color var(--motion-duration-fast) var(--motion-ease); }
+  [data-mockup-frame="phone"] .g-card { padding: var(--space-4); }
+  .g-card:hover { background: var(--color-container-hover); }
+  .g-card-top { display: flex; align-items: flex-start; gap: var(--space-3); }
+  .g-card-id { min-width: 0; flex: 1; }
+  .g-card-name { font-size: var(--text-base); font-weight: var(--font-weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-card-name a::before { content: ""; position: absolute; inset: 0; border-radius: var(--radius-xl); }
+  .g-card-name a:focus-visible { outline: none; }
+  .g-card-name a:focus-visible::before { outline: 2px solid var(--color-focus-ring); }
+  .g-card-meta { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-0-5); }
+  .g-card-meta p { min-width: 0; font-size: var(--text-xs); color: var(--utility-text-subdued); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-card-figs { margin-top: var(--space-5); }
+  .g-fig { display: flex; align-items: baseline; gap: var(--space-1-5); }
+  .g-fig-amt { font-size: var(--text-xl); font-weight: var(--font-weight-medium); font-variant-numeric: tabular-nums; }
+  .g-fig-of { font-size: var(--text-xs); color: var(--utility-text-subdued); font-variant-numeric: tabular-nums; }
+  .g-fig-line { margin-top: var(--space-1); font-size: var(--text-xs); color: var(--utility-text-subdued); font-variant-numeric: tabular-nums; }
+  .g-fig-line strong { font-weight: var(--font-weight-medium); color: var(--utility-text-secondary); }
+  .g-fig-line .g-late { color: var(--color-warning); }
+  .g-card-foot { margin-top: auto; padding-top: var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .g-card-foot > span { font-size: var(--text-xs); color: var(--utility-text-subdued); font-variant-numeric: tabular-nums; }
+  .g-hero { padding: var(--space-8); }
+  .g-list > .g-hero { grid-column: 1 / -1; }
+  [data-mockup-frame="phone"] .g-hero { padding: var(--space-5); }
+  .g-hero .g-card-name { font-size: var(--text-xl); }
+  .g-hero .g-fig-amt { font-size: var(--text-3xl); line-height: 1.2; }
+  .g-hero .g-fig-of, .g-hero .g-fig-line { font-size: var(--text-sm); }
+  [data-mockup-frame="phone"] .g-hero .g-fig-amt { font-size: var(--text-2xl); }
+
+  /* move up / down (outline icon buttons) */
+  .g-move { position: relative; z-index: 1; display: inline-flex; gap: var(--space-1); }
+  .g-move button { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-lg);
+                   border: 1px solid var(--utility-border-secondary); background: var(--color-container); color: var(--utility-text-secondary);
+                   transition: background-color var(--motion-duration-fast) var(--motion-ease), color var(--motion-duration-fast) var(--motion-ease); }
+  [data-mockup-frame="phone"] .g-move button { width: 44px; height: 44px; }
+  .g-move button:hover { background: var(--utility-button-bg-outline-hover); color: var(--utility-text-primary); }
+  .g-move button:active { background: var(--color-surface-inset); }
+  .g-move button:disabled { opacity: 0.4; cursor: default; background: var(--color-container); color: var(--utility-text-secondary); }
+
+  /* progress ring (DS::ProgressRing) */
+  .g-ring { position: relative; display: inline-flex; flex: none; }
+  .g-ring svg { display: block; }
+  .g-ring-track { fill: none; stroke: var(--budget-unused-fill); }
+  .g-ring-arc { fill: none; stroke-linecap: round; }
+  .g-ring-success { stroke: var(--color-success); }
+  .g-ring-warning { stroke: var(--color-warning); }
+  .g-ring-neutral { stroke: var(--color-gray-400); }
+  .g-ring-pct { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: var(--font-weight-medium); font-variant-numeric: tabular-nums; }
+  .g-ring-pct small { font-size: var(--text-xs); font-weight: 400; color: var(--utility-text-secondary); margin-bottom: var(--space-1); }
+
+  /* cards, tables (DS::Card, DS::Table inset, DS::Disclosure card) */
+  .g-box { background: var(--color-container); border-radius: var(--radius-xl); box-shadow: var(--utility-shadow-border-xs); padding: var(--space-4); }
+  .g-box-label { font-size: var(--text-xs); font-weight: var(--font-weight-medium); text-transform: uppercase; color: var(--utility-text-secondary); }
+  .g-disc > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); cursor: pointer; border-radius: var(--radius-lg); }
+  .g-disc > summary::-webkit-details-marker { display: none; }
+  .g-disc[open] > summary .g-chev { transform: rotate(180deg); }
+  .g-chev { color: var(--utility-text-secondary); transition: transform var(--motion-duration-fast) var(--motion-ease); }
+  .g-table { width: 100%; margin-top: var(--space-3); border-collapse: separate; border-spacing: 0; background: var(--color-container-inset); border-radius: var(--radius-lg); overflow: hidden; }
+  .g-table th { padding: var(--space-2) var(--space-3); text-align: left; font-size: var(--text-xs); font-weight: var(--font-weight-medium); color: var(--utility-text-secondary); }
+  .g-table td, .g-table tbody th { padding: var(--space-3); border-top: 1px solid var(--color-tertiary); background: var(--color-container); vertical-align: top; font-variant-numeric: tabular-nums; }
+  .g-table tbody th { font-weight: var(--font-weight-medium); color: var(--utility-text-primary); font-size: var(--text-sm); }
+  .g-table .g-r { text-align: right; }
+  .g-table .g-strong { font-weight: var(--font-weight-medium); }
+  .g-table tr.g-row-mark td, .g-table tr.g-row-mark th { background: color-mix(in oklab, var(--color-success) 6%, var(--color-container)); }
+  .g-cell-flex { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+  .g-cell-sub { margin-top: var(--space-0-5); font-size: var(--text-xs); font-weight: 400; color: var(--utility-text-secondary); }
+  .g-ph-only { display: none; }
+  [data-mockup-frame="phone"] .g-ph-only { display: block; }
+  [data-mockup-frame="phone"] .g-wide-only { display: none; }
+
+  .g-detail { display: flex; flex-direction: column; gap: var(--space-4); }
+  .g-dhead { display: flex; align-items: flex-start; gap: var(--space-4); }
+  [data-mockup-frame="phone"] .g-dhead .g-gav { display: none; }
+  .g-dhead h1 { overflow-wrap: anywhere; }
+  .g-kebab { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-lg); color: var(--utility-text-secondary);
+             transition: background-color var(--motion-duration-fast) var(--motion-ease); }
+  .g-kebab:hover { background: var(--color-container-inset-hover); color: var(--utility-text-primary); }
+  [data-mockup-frame="phone"] .g-kebab { width: 44px; height: 44px; }
+  .g-callout { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); border: 1px solid;
+               background: color-mix(in oklab, var(--color-warning) 10%, var(--color-container)); border-color: color-mix(in oklab, var(--color-warning) 20%, var(--color-container)); }
+  .g-callout .g-i { color: var(--color-warning); }
+  .g-top { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--space-3); }
+  [data-mockup-frame="phone"] .g-top { grid-template-columns: 1fr; }
+  .g-sum { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); }
+  .g-sum .g-fig-amt { font-size: var(--text-3xl); line-height: 1.2; }
+  .g-sum-rows { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--color-tertiary); }
+  .g-sum-row { display: flex; justify-content: space-between; gap: var(--space-3); font-variant-numeric: tabular-nums; }
+  .g-sum-row span:first-child { color: var(--utility-text-secondary); }
+  .g-sum-row strong { font-weight: var(--font-weight-medium); }
+  .g-chart { display: block; width: 100%; height: auto; margin-top: var(--space-3); }
+  .g-chart .g-bar-rect { fill: var(--color-gray-400); }
+  .g-chart .g-bar-roll { fill: var(--color-gray-300); }
+  .g-chart .g-axis { stroke: var(--color-gray-300); stroke-width: 1; }
+  .g-chart .g-target { stroke: var(--color-warning); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .g-chart text { font-family: var(--font-sans); font-size: 11px; fill: var(--utility-text-secondary); }
+  .g-chart .g-t-target { fill: var(--color-warning); font-weight: var(--font-weight-medium); }
+  .g-chart .g-t-zero { fill: var(--color-success); font-weight: var(--font-weight-medium); }
+  .g-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: var(--text-xs); color: var(--utility-text-secondary); }
+  .g-legend span { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+  .g-sw { width: 10px; height: 10px; border-radius: 2px; background: var(--color-gray-400); }
+  .g-sw-roll { background: var(--color-gray-300); }
+  .g-sw-target { width: 2px; height: 12px; border-radius: 0; background: var(--color-warning); }
+
+  /* the road: goals in order, each with its zero month; the top goal first and largest */
+  .g-road { position: relative; display: flex; flex-direction: column; gap: var(--space-3-5); }
+  .g-stop { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--space-3); }
+  [data-mockup-frame="phone"] .g-stop { grid-template-columns: 24px minmax(0, 1fr); gap: var(--space-2); }
+  .g-stop::before { content: ""; position: absolute; left: 15px; top: 36px; bottom: calc(var(--space-3-5) * -1 - 4px); width: 2px; background: var(--color-tertiary); }
+  [data-mockup-frame="phone"] .g-stop::before { left: 11px; top: 30px; }
+  .g-stop.g-last::before { display: none; }
+  .g-node { position: relative; width: 32px; height: 32px; margin-top: var(--space-5); border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center;
+            background: var(--color-container); box-shadow: var(--utility-shadow-border-xs); font-size: var(--text-xs); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
+  [data-mockup-frame="phone"] .g-node { width: 24px; height: 24px; margin-top: var(--space-4); }
+  .g-stop-top .g-node { background: var(--utility-button-bg-primary); color: var(--utility-text-inverse); box-shadow: none; }
+  .g-zero { flex: none; text-align: right; }
+  .g-zero small { display: block; font-size: var(--text-xs); color: var(--utility-text-secondary); }
+  .g-zero strong { display: block; font-size: var(--text-base); font-weight: var(--font-weight-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .g-hero .g-zero strong { font-size: var(--text-2xl); line-height: 1.3; }
+  .g-zero .g-late { color: var(--color-warning); }
+  .g-bar { position: relative; height: 8px; margin-top: var(--space-3); border-radius: var(--radius-full); background: var(--budget-unused-fill); overflow: hidden; }
+  .g-hero .g-bar { height: 10px; margin-top: var(--space-4); }
+  .g-bar span { display: block; height: 100%; border-radius: var(--radius-full); background: var(--color-success); transition: width var(--motion-duration-slow) var(--motion-ease-out); }
+  .g-bar .g-bar-warning { background: var(--color-warning); }
+  .g-bar-legend { display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-2); font-size: var(--text-xs); color: var(--utility-text-secondary); font-variant-numeric: tabular-nums; }
+  .g-bar-legend strong { color: var(--utility-text-primary); font-weight: var(--font-weight-medium); }
+  .g-hero .g-bar-legend { font-size: var(--text-sm); }
+
+  /* reorder step: a goal moved up takes its new place at once */
+  [data-mockup-frame] .g-s-reorder { display: none; }
+  [data-mockup-frame]:not([data-direction])[data-at$="reorder"] .g-s-list { display: none; }
+  [data-mockup-frame]:not([data-direction])[data-at$="reorder"] .g-move.g-s-reorder { display: inline-flex; }
+  [data-mockup-frame]:not([data-direction])[data-at$="reorder"] span.g-s-reorder { display: inline; }
+  [data-mockup-frame]:not([data-direction])[data-at$="reorder"] .g-stop-juanca { order: 2; }
+  [data-mockup-frame]:not([data-direction])[data-at$="reorder"] .g-stop-fondo { order: 3; }
+  [data-mockup-frame]:not([data-direction])[data-at$="reorder"] .g-stop-fondo::before { display: none; }
+  [data-mockup-frame]:not([data-direction])[data-at$="reorder"] .g-stop-juanca::before { display: block; }
+  [data-mockup-frame]:not([data-direction])[data-at$="reorder"] .g-stop-juanca .g-card { animation: g-moved var(--motion-duration-slow) var(--motion-ease-out); }
+  .g-stop-top { order: 1; } .g-stop-fondo { order: 2; } .g-stop-juanca { order: 3; }
+  @keyframes g-moved { from { box-shadow: var(--utility-shadow-border-xs), 0 0 0 3px var(--color-focus-ring); } to { box-shadow: var(--utility-shadow-border-xs); } }
+
+  /* try an extra amount a month (goals-extra): moves nothing, saves nothing */
+  .g-extra { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-4) var(--space-8); }
+  [data-mockup-frame="phone"] .g-extra { grid-template-columns: 1fr 1fr; }
+  [data-mockup-frame="phone"] .g-extra-try { grid-column: 1 / -1; }
+  .g-extra-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+  .g-extra-val { font-size: var(--text-xl); font-weight: var(--font-weight-medium); font-variant-numeric: tabular-nums; }
+  .g-extra-val span { font-size: var(--text-sm); font-weight: 400; color: var(--utility-text-secondary); }
+  .g-range { width: 100%; height: 24px; margin: var(--space-2) 0 0; accent-color: var(--utility-button-bg-primary); cursor: pointer; }
+  [data-mockup-frame="phone"] .g-range { height: 44px; }
+  .g-range:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; border-radius: var(--radius-lg); }
+  .g-range-ends { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--utility-text-subdued); font-variant-numeric: tabular-nums; }
+  .g-gain small { display: block; font-size: var(--text-xs); color: var(--utility-text-secondary); }
+  .g-gain strong { display: block; font-size: var(--text-2xl); line-height: 1.3; font-weight: var(--font-weight-medium); color: var(--color-success); font-variant-numeric: tabular-nums; }
+  .g-gain p { font-size: var(--text-xs); color: var(--utility-text-secondary); font-variant-numeric: tabular-nums; }
+</style>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+
+<section data-mockup-frame="desktop" data-anchor="desktop" data-illustrates="goals-debt-detail projection">
+<div class="g-layout">
+  <nav class="g-rail" aria-label="Main">
+    <a class="g-rail-logo" href="#home"><img class="g-logo" src="logomark-color.svg" alt="Sure"></a>
+    <ul><li><a class="g-nav" href="#home"><div class="g-nav-row"><div class="g-nav-ind"></div><div class="g-nav-icon"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></div></div><p class="g-nav-name">Home</p></a></li><li><a class="g-nav" href="#transactions"><div class="g-nav-row"><div class="g-nav-ind"></div><div class="g-nav-icon"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></div></div><p class="g-nav-name">Transactions</p></a></li><li><a class="g-nav" href="#bills"><div class="g-nav-row"><div class="g-nav-ind"></div><div class="g-nav-icon"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg><span class="g-dot"></span></div></div><p class="g-nav-name">Bills</p></a></li><li><a class="g-nav" href="#cash-forecast"><div class="g-nav-row"><div class="g-nav-ind"></div><div class="g-nav-icon"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></div></div><p class="g-nav-name">Cash forecast</p></a></li><li><a class="g-nav" href="#reports"><div class="g-nav-row"><div class="g-nav-ind"></div><div class="g-nav-icon"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16h8"/><path d="M7 11h12"/><path d="M7 6h3"/></svg></div></div><p class="g-nav-name">Reports</p></a></li><li><a class="g-nav is-active" href="#plan" aria-current="page"><div class="g-nav-row"><div class="g-nav-ind"></div><div class="g-nav-icon"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/><circle cx="12" cy="12" r="10"/></svg><span class="g-dot"></span></div></div><p class="g-nav-name">Plan</p></a></li><li><a class="g-nav" href="#portfolio"><div class="g-nav-row"><div class="g-nav-ind"></div><div class="g-nav-icon"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg><span class="g-dot"></span></div></div><p class="g-nav-name">Portfolio</p></a></li></ul>
+    <div class="g-rail-foot">
+      <a class="g-iconbtn" href="#help" aria-label="Help"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></a>
+      <button type="button" class="g-avatar-user" aria-label="Account menu">SV</button>
+    </div>
+  </nav>
+  <aside class="g-sidebar" aria-label="Accounts"><div class="g-tabs" role="tablist"><span class="g-tab is-active" role="tab">All</span><span class="g-tab" role="tab">Assets</span><span class="g-tab" role="tab">Debts</span></div><a class="g-ghost" href="#new-account"><svg class="g-i g-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>New account</a><div class="g-group"><div class="g-group-head"><svg class="g-i g-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span>Cash</span><span class="g-num">$10.500.000</span></div><a class="g-acct" href="#account"><span class="g-acct-logo" style="background: var(--goal-cyan)">B</span><span><span class="g-acct-name">Bancolombia Ahorros</span><br><span class="g-acct-sub">Savings</span></span><span class="g-acct-bal g-num">$4.200.000</span></a><a class="g-acct" href="#account"><span class="g-acct-logo" style="background: var(--goal-violet)">C</span><span><span class="g-acct-name">Cajita Nu</span><br><span class="g-acct-sub">Savings</span></span><span class="g-acct-bal g-num">$6.300.000</span></a></div><div class="g-group"><div class="g-group-head"><svg class="g-i g-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span>Credit Cards</span><span class="g-num">$1.850.000</span></div><a class="g-acct" href="#account"><span class="g-acct-logo" style="background: var(--goal-pink)">V</span><span><span class="g-acct-name">Visa Davivienda</span><br><span class="g-acct-sub">Credit card</span></span><span class="g-acct-bal g-num">$1.850.000</span></a></div><div class="g-group"><div class="g-group-head"><svg class="g-i g-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span>Loans</span><span class="g-num">$39.600.000</span></div><a class="g-acct" href="#account"><span class="g-acct-logo" style="background: var(--goal-orange)">L</span><span><span class="g-acct-name">Loan - Prestamo Juanca</span><br><span class="g-acct-sub">Loan</span></span><span class="g-acct-bal g-num">$23.400.000</span></a><a class="g-acct" href="#account"><span class="g-acct-logo" style="background: var(--goal-indigo)">L</span><span><span class="g-acct-name">Loan - Juanca</span><br><span class="g-acct-sub">Loan</span></span><span class="g-acct-bal g-num">$16.200.000</span></a></div></aside>
+  <main class="g-main">
+    <div class="g-topbar">
+      <div class="g-row"><button type="button" class="g-iconbtn" aria-label="Toggle sidebar"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button><span class="g-crumb g-crumb-muted">Goals</span><svg class="g-i g-i-sm g-crumb-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="g-crumb">Loan - Juanca</span></div>
+      <div class="g-row">
+        <a class="g-iconbtn" href="#insights" aria-label="Insights"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></a>
+        <button type="button" class="g-iconbtn" aria-label="Privacy mode"><svg class="g-i g-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></button>
+        <button type="button" class="g-iconbtn" aria-label="Toggle assistant"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg></button>
+      </div>
+    </div>
+<div class="g-detail">
+  <header class="g-dhead"><span class="g-gav g-gav-xl" style="--avatar-color: var(--goal-indigo);" aria-hidden="true"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg></span><div style="min-width: 0; flex: 1"><h1 class="g-h1">Loan - Juanca</h1><p class="g-sub g-num">To $0 by June 2027 · 22% EA</p></div>
+    <button type="button" class="g-kebab" aria-label="Goal actions"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></header>
+  <div class="g-callout" data-anchor="desktop-status" data-illustrates="status-behind acceptance-behind"><svg class="g-i g-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span><strong style="font-weight: var(--font-weight-medium)">Behind</strong> · Paid off in July 2027, 1 month after June 2027</span></div>
+  <section class="g-top">
+    <div class="g-box g-sum" data-anchor="desktop-summary" data-illustrates="debt-goal-figures figure-start figure-owed figure-paid figure-progress figure-payoff acceptance-paid-down">
+      <div><p class="g-box-label">Owed</p><div class="g-fig" style="margin-top: var(--space-1)"><span class="g-fig-amt">$16.200.000</span></div>
+        <div class="g-bar" role="progressbar" aria-valuenow="10" aria-valuemin="0" aria-valuemax="100" aria-label="10% paid down"><span class="g-bar-warning" style="width: 10%"></span></div>
+        <div class="g-bar-legend"><span><strong>$1.800.000</strong> paid down</span><span>10%</span></div></div>
+      <div class="g-sum-rows">
+        <div class="g-sum-row"><span>Started at</span><strong>$18.000.000</strong></div>
+        <div class="g-sum-row"><span>Paid off in</span><strong style="color: var(--color-warning)">July 2027</strong></div>
+        <div class="g-sum-row"><span>Target</span><strong>June 2027</strong></div>
+      </div>
+    </div>
+    <div class="g-box">
+      <div class="g-row" style="justify-content: space-between; flex-wrap: wrap"><h2 class="g-box-label">Projection</h2>
+        <div class="g-legend"><span><i class="g-sw"></i>Bills</span><span><i class="g-sw g-sw-roll"></i>With rolled over</span><span><i class="g-sw g-sw-target"></i>Target</span></div></div>
+      <svg class="g-chart" viewBox="0 0 640 240" role="img" aria-label="Loan - Juanca owed at each month end until it is paid off, June 2027 marked as the target" data-anchor="desktop-chart" data-illustrates="goals-debt-detail projection-formula acceptance-projection"><line class="g-axis" x1="0" x2="640" y1="218" y2="218"/><rect class="g-bar-rect" x="25.2" y="35.4" width="43.7" height="182.6" rx="3"/><text x="47.0" y="234" text-anchor="middle">Dec</text><rect class="g-bar-rect" x="103.2" y="42.9" width="43.7" height="175.1" rx="3"/><text x="125.0" y="234" text-anchor="middle">Jan</text><rect class="g-bar-rect" x="181.2" y="50.5" width="43.7" height="167.5" rx="3"/><text x="203.0" y="234" text-anchor="middle">Feb</text><rect class="g-bar-rect" x="259.2" y="58.3" width="43.7" height="159.7" rx="3"/><text x="281.0" y="234" text-anchor="middle">Mar</text><rect class="g-bar-rect" x="337.2" y="66.2" width="43.7" height="151.8" rx="3"/><text x="359.0" y="234" text-anchor="middle">Apr</text><rect class="g-bar-roll" x="415.2" y="138.7" width="43.7" height="79.3" rx="3"/><text x="437.0" y="234" text-anchor="middle">May</text><rect class="g-bar-roll" x="493.2" y="212.4" width="43.7" height="5.6" rx="3"/><text x="515.0" y="234" text-anchor="middle">Jun</text><line class="g-target" x1="554.0" x2="554.0" y1="14" y2="218"/><text class="g-t-target" x="550.0" y="12" text-anchor="end">Target</text><rect class="g-bar-rect" x="571.2" y="216.0" width="43.7" height="2.0" rx="3"/><text x="593.0" y="234" text-anchor="middle">Jul</text><text class="g-t-zero" x="593.0" y="210" text-anchor="middle">$0</text></svg>
+    </div>
+  </section>
+  <section class="g-box g-extra" data-anchor="desktop-extra" data-illustrates="goals-extra acceptance-extra">
+    <div class="g-extra-try">
+      <div class="g-extra-head"><label class="g-box-label" for="desktop-extra-range">Extra a month</label><p class="g-extra-val">$2.000.000 <span>a month</span></p></div>
+      <input class="g-range" id="desktop-extra-range" type="range" min="0" max="5000000" step="100000" value="2000000">
+      <div class="g-range-ends"><span>$0</span><span>$5.000.000</span></div>
+    </div>
+    <div class="g-gain"><small>Paid off</small><strong>2 months sooner</strong><p>May 2027</p></div>
+    <div class="g-gain"><small>Interest saved</small><strong>$632.000</strong><p>of $1.584.000</p></div>
+  </section>
+  <details class="g-box g-disc" open data-anchor="desktop-months" data-illustrates="goals-debt-detail projection-lines projection-start projection-interest projection-payments projection-rollover projection-horizon acceptance-projection"><summary><h2 class="g-box-label">Month by month</h2><svg class="g-i g-i-sm g-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><table class="g-table"><thead><tr><th scope="col">Month</th><th scope="col" class="g-r g-wide-only">Payment</th><th scope="col" class="g-r g-wide-only">Interest</th><th scope="col" class="g-r g-wide-only">Rolled over</th><th scope="col" class="g-r">Owed at month end</th></tr></thead><tbody><tr><th scope="row"><div class="g-cell-flex"><span>December 2026</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $271.000</p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$271.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$15.571.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>January 2027</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $260.000</p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$260.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$14.931.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>February 2027</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $249.000</p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$249.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$14.280.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>March 2027</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $239.000</p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$239.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$13.619.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>April 2027</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $228.000</p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$228.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$12.947.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>May 2027</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $216.000</p><p class="g-cell-flex">Rolled over $5.500.000<span class="g-pill g-pill-soft-gray">Planned</span></p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$216.000</td><td class="g-r g-wide-only"><span class="g-cell-flex" style="justify-content: flex-end">$5.500.000<span class="g-pill g-pill-soft-gray">Planned</span></span></td><td class="g-r g-strong">$6.763.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>June 2027</span><span class="g-pill g-pill-amber"><svg class="g-i g-i-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>Target</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $113.000</p><p class="g-cell-flex">Rolled over $5.500.000<span class="g-pill g-pill-soft-gray">Planned</span></p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$113.000</td><td class="g-r g-wide-only"><span class="g-cell-flex" style="justify-content: flex-end">$5.500.000<span class="g-pill g-pill-soft-gray">Planned</span></span></td><td class="g-r g-strong">$476.000</td></tr><tr class="g-row-mark"><th scope="row"><div class="g-cell-flex"><span>July 2027</span><span class="g-pill g-pill-green"><svg class="g-i g-i-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/></svg>Paid off</span></div><div class="g-ph-only g-cell-sub"><p>Payment $484.000 · Interest $8.000</p></div></th><td class="g-r g-wide-only">$484.000</td><td class="g-r g-wide-only">$8.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$0</td></tr></tbody></table></details>
+</div>
+  </main>
+</div>
+</section>
+
+<section data-mockup-frame="phone" data-anchor="phone" data-illustrates="goals-debt-detail projection">
+  <nav class="g-ph-top" aria-label="Top">
+    <div class="g-row" style="gap: var(--space-1)">
+      <button type="button" class="g-iconbtn" aria-label="Accounts"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button>
+      <a class="g-iconbtn" href="#insights" aria-label="Insights"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></a>
+    </div>
+    <a class="g-ph-logo" href="#home"><img class="g-logo" src="logomark-color.svg" alt="Sure"></a>
+    <div class="g-row" style="gap: var(--space-1)">
+      <button type="button" class="g-iconbtn" aria-label="Privacy mode"><svg class="g-i g-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></button>
+      <button type="button" class="g-avatar-user" aria-label="Account menu">SV</button>
+    </div>
+  </nav>
+  <div class="g-ph-main">
+<div class="g-detail">
+  <header class="g-dhead"><span class="g-gav g-gav-xl" style="--avatar-color: var(--goal-indigo);" aria-hidden="true"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg></span><div style="min-width: 0; flex: 1"><h1 class="g-h1">Loan - Juanca</h1><p class="g-sub g-num">To $0 by June 2027 · 22% EA</p></div>
+    <button type="button" class="g-kebab" aria-label="Goal actions"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></header>
+  <div class="g-callout" data-anchor="phone-status" data-illustrates="status-behind acceptance-behind"><svg class="g-i g-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span><strong style="font-weight: var(--font-weight-medium)">Behind</strong> · Paid off in July 2027, 1 month after June 2027</span></div>
+  <section class="g-top">
+    <div class="g-box g-sum" data-anchor="phone-summary" data-illustrates="debt-goal-figures figure-start figure-owed figure-paid figure-progress figure-payoff acceptance-paid-down">
+      <div><p class="g-box-label">Owed</p><div class="g-fig" style="margin-top: var(--space-1)"><span class="g-fig-amt">$16.200.000</span></div>
+        <div class="g-bar" role="progressbar" aria-valuenow="10" aria-valuemin="0" aria-valuemax="100" aria-label="10% paid down"><span class="g-bar-warning" style="width: 10%"></span></div>
+        <div class="g-bar-legend"><span><strong>$1.800.000</strong> paid down</span><span>10%</span></div></div>
+      <div class="g-sum-rows">
+        <div class="g-sum-row"><span>Started at</span><strong>$18.000.000</strong></div>
+        <div class="g-sum-row"><span>Paid off in</span><strong style="color: var(--color-warning)">July 2027</strong></div>
+        <div class="g-sum-row"><span>Target</span><strong>June 2027</strong></div>
+      </div>
+    </div>
+    <div class="g-box">
+      <div class="g-row" style="justify-content: space-between; flex-wrap: wrap"><h2 class="g-box-label">Projection</h2>
+        <div class="g-legend"><span><i class="g-sw"></i>Bills</span><span><i class="g-sw g-sw-roll"></i>With rolled over</span><span><i class="g-sw g-sw-target"></i>Target</span></div></div>
+      <svg class="g-chart" viewBox="0 0 334 200" role="img" aria-label="Loan - Juanca owed at each month end until it is paid off, June 2027 marked as the target" data-anchor="phone-chart" data-illustrates="goals-debt-detail projection-formula acceptance-projection"><line class="g-axis" x1="0" x2="334" y1="178" y2="178"/><rect class="g-bar-rect" x="16.7" y="33.8" width="22.3" height="144.2" rx="3"/><text x="27.9" y="194" text-anchor="middle">Dec</text><rect class="g-bar-rect" x="56.5" y="39.8" width="22.3" height="138.2" rx="3"/><text x="67.6" y="194" text-anchor="middle">Jan</text><rect class="g-bar-rect" x="96.2" y="45.8" width="22.3" height="132.2" rx="3"/><text x="107.4" y="194" text-anchor="middle">Feb</text><rect class="g-bar-rect" x="136.0" y="51.9" width="22.3" height="126.1" rx="3"/><text x="147.1" y="194" text-anchor="middle">Mar</text><rect class="g-bar-rect" x="175.7" y="58.1" width="22.3" height="119.9" rx="3"/><text x="186.9" y="194" text-anchor="middle">Apr</text><rect class="g-bar-roll" x="215.5" y="115.4" width="22.3" height="62.6" rx="3"/><text x="226.6" y="194" text-anchor="middle">May</text><rect class="g-bar-roll" x="255.2" y="173.6" width="22.3" height="4.4" rx="3"/><text x="266.4" y="194" text-anchor="middle">Jun</text><line class="g-target" x1="286.2" x2="286.2" y1="14" y2="178"/><text class="g-t-target" x="282.2" y="12" text-anchor="end">Target</text><rect class="g-bar-rect" x="295.0" y="176.0" width="22.3" height="2.0" rx="3"/><text x="306.1" y="194" text-anchor="middle">Jul</text><text class="g-t-zero" x="306.1" y="170" text-anchor="middle">$0</text></svg>
+    </div>
+  </section>
+  <section class="g-box g-extra" data-anchor="phone-extra" data-illustrates="goals-extra acceptance-extra">
+    <div class="g-extra-try">
+      <div class="g-extra-head"><label class="g-box-label" for="phone-extra-range">Extra a month</label><p class="g-extra-val">$2.000.000 <span>a month</span></p></div>
+      <input class="g-range" id="phone-extra-range" type="range" min="0" max="5000000" step="100000" value="2000000">
+      <div class="g-range-ends"><span>$0</span><span>$5.000.000</span></div>
+    </div>
+    <div class="g-gain"><small>Paid off</small><strong>2 months sooner</strong><p>May 2027</p></div>
+    <div class="g-gain"><small>Interest saved</small><strong>$632.000</strong><p>of $1.584.000</p></div>
+  </section>
+  <details class="g-box g-disc" open data-anchor="phone-months" data-illustrates="goals-debt-detail projection-lines projection-start projection-interest projection-payments projection-rollover projection-horizon acceptance-projection"><summary><h2 class="g-box-label">Month by month</h2><svg class="g-i g-i-sm g-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><table class="g-table"><thead><tr><th scope="col">Month</th><th scope="col" class="g-r g-wide-only">Payment</th><th scope="col" class="g-r g-wide-only">Interest</th><th scope="col" class="g-r g-wide-only">Rolled over</th><th scope="col" class="g-r">Owed at month end</th></tr></thead><tbody><tr><th scope="row"><div class="g-cell-flex"><span>December 2026</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $271.000</p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$271.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$15.571.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>January 2027</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $260.000</p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$260.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$14.931.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>February 2027</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $249.000</p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$249.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$14.280.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>March 2027</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $239.000</p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$239.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$13.619.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>April 2027</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $228.000</p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$228.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$12.947.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>May 2027</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $216.000</p><p class="g-cell-flex">Rolled over $5.500.000<span class="g-pill g-pill-soft-gray">Planned</span></p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$216.000</td><td class="g-r g-wide-only"><span class="g-cell-flex" style="justify-content: flex-end">$5.500.000<span class="g-pill g-pill-soft-gray">Planned</span></span></td><td class="g-r g-strong">$6.763.000</td></tr><tr><th scope="row"><div class="g-cell-flex"><span>June 2027</span><span class="g-pill g-pill-amber"><svg class="g-i g-i-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>Target</span></div><div class="g-ph-only g-cell-sub"><p>Payment $900.000 · Interest $113.000</p><p class="g-cell-flex">Rolled over $5.500.000<span class="g-pill g-pill-soft-gray">Planned</span></p></div></th><td class="g-r g-wide-only">$900.000</td><td class="g-r g-wide-only">$113.000</td><td class="g-r g-wide-only"><span class="g-cell-flex" style="justify-content: flex-end">$5.500.000<span class="g-pill g-pill-soft-gray">Planned</span></span></td><td class="g-r g-strong">$476.000</td></tr><tr class="g-row-mark"><th scope="row"><div class="g-cell-flex"><span>July 2027</span><span class="g-pill g-pill-green"><svg class="g-i g-i-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/></svg>Paid off</span></div><div class="g-ph-only g-cell-sub"><p>Payment $484.000 · Interest $8.000</p></div></th><td class="g-r g-wide-only">$484.000</td><td class="g-r g-wide-only">$8.000</td><td class="g-r g-wide-only"></td><td class="g-r g-strong">$0</td></tr></tbody></table></details>
+</div>
+  </div>
+  <nav class="g-ph-nav" aria-label="Main" data-anchor="phone-bottom-bar" data-illustrates="goals-tab acceptance-phone-tab"><a class="g-nav" href="#home"><div class="g-nav-row"><div class="g-nav-ind"></div><div class="g-nav-icon"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></div></div><p class="g-nav-name">Home</p></a><a class="g-nav is-active" href="#goals" aria-current="page"><div class="g-nav-row"><div class="g-nav-ind"></div><div class="g-nav-icon"><svg class="g-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div></div><p class="g-nav-name">Goals</p></a><a class="g-nav" href="#assistant"><div class="g-nav-row"><div class="g-nav-ind"></div><div class="g-nav-icon"><svg class="g-i g-i-custom" viewBox="0 0 20 20" aria-hidden="true"><rect x="0.75" y="0.75" width="18.5" height="18.5" rx="5.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M13.166 5.78146C13.4233 5.77662 13.6358 5.98129 13.6407 6.2386C13.6575 7.13281 13.688 8.02308 13.7308 8.91583C13.7431 9.1729 13.5447 9.39128 13.2876 9.40361C13.0306 9.41593 12.8122 9.21753 12.7999 8.96046C12.7567 8.05922 12.7259 7.1599 12.7089 6.25615C12.704 5.99883 12.9087 5.78631 13.166 5.78146Z"/><path d="M9.35116 6.19917C9.49883 5.98839 9.44768 5.69781 9.2369 5.55013C9.02612 5.40246 8.73554 5.45361 8.58786 5.66439C8.20561 6.20997 7.79785 6.74728 7.3802 7.29762C7.22057 7.50796 7.05946 7.72025 6.89782 7.93558C6.89774 7.8919 6.89758 7.84771 6.89727 7.80294C6.89466 7.42332 6.88115 7.01776 6.8079 6.61074C6.76232 6.35744 6.52004 6.18906 6.26674 6.23464C6.01345 6.28022 5.84506 6.5225 5.89064 6.7758C5.94925 7.10149 5.96277 7.44189 5.9653 7.80935C5.96592 7.90008 5.96583 7.9938 5.96575 8.08947C5.96549 8.36824 5.96523 8.66365 5.98243 8.95029C5.98629 9.01454 6.00299 9.07497 6.02989 9.12923C5.58396 9.77068 5.16482 10.433 4.81446 11.1202C4.75 11.25 4.55147 11.7 4.48814 12.1832C4.6 12.6 4.91859 12.7462 5.67618 13.0326 6.51425 13.0618 7.30714 13.0015C7.95092 12.9525 8.60078 12.8405 9.17979 12.7407L9.56504 12.6751C9.81891 12.6329 9.99049 12.3928 9.94826 12.1389C9.90603 11.8851 9.66599 11.7135 9.41211 11.7557C8.42721 11.9244 7.83168 12.0269 7.2364 12.0722C6.58727 12.1216 5.98075 12.0984 5.45339 11.9432C5.6 11.6 6.11404 10.623 6.72498 9.73396 7.38096 8.84686C7.61644 8.52843 7.86038 8.20687 8.10509 7.8843C8.53175 7.3219 8.96074 6.75642 9.35116 6.19917Z"/><path d="M13.1953 13.7096C13.2749 13.4649 13.141 13.2019 12.8962 13.1224C12.6515 13.0428 12.3886 13.1767 12.309 13.4215C12.1983 13.7621 12.0525 14.0208 11.8709 14.199C11.6971 14.3694 11.4701 14.4868 11.1471 14.517C10.6661 14.5621 10.1781 14.3594 9.96528 14.0074C9.83214 13.7871 9.54566 13.7165 9.32541 13.8496C9.10516 13.9828 9.03455 14.2693 9.16769 14.4895C9.61336 15.2268 10.4996 15.5138 11.2341 15.445C11.7632 15.3954 12.192 15.1895 12.5235 14.8644C12.8471 14.547 13.0561 14.1379 13.1953 13.7096Z"/></svg></div></div><p class="g-nav-name">Assistant</p></a></nav>
+</section>
+
+
+
+</body>
+</html>
