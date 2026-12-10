@@ -243,9 +243,10 @@ watch() {
 
 # The box's units follow the tooling clone: each watcher run installs those the clone carries when
 # one differs from what systemd has or the statement check's timer is not enabled, so merging them
-# is enough. The watcher's own service is only reloaded: a change to it applies from its next run.
+# is enough. The watcher's own units are only reloaded, never restarted: a change to its timer
+# reschedules it, one to its service applies from its next run.
 SYSTEMD_DIR=${SURE_SYSTEMD_DIR:-/etc/systemd/system}
-BOX_UNITS=(sure-box-deploy.service sure-box-statements.service sure-box-statements.timer)
+BOX_UNITS=(sure-box-deploy.service sure-box-deploy.timer sure-box-statements.service sure-box-statements.timer)
 STATEMENT_TIMER=sure-box-statements.timer
 box_units() {
   local src=$REPO/config/box-deploy unit units=() current=1 timer= head failed=$STATE/units-failed

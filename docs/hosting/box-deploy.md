@@ -138,12 +138,13 @@ sudo systemctl enable --now sure-box-deploy.timer
 
 The first run clones the tooling; before `main` carries `compose.box.yml`,
 check that clone out at a commit that does. Each run then keeps the box's
-units current from that clone: when `sure-box-deploy.service` or the
+units current from that clone: when `sure-box-deploy.{service,timer}` or the
 [box statement check](box-statements.md#installing)'s units differ from what
 is in `/etc/systemd/system`, or the statement timer is not enabled, it copies
 them there by `sudo -n` (the watcher runs as `admin`), reloads systemd and
 enables that timer, logging `box units installed`. A change to the watcher's
-own service applies from its next run; the running one is not restarted. If
-`sudo -n` fails, the deploy log says `BOX UNITS NOT INSTALLED` once per tooling
-commit; then copy them by hand as above. A merge that changes a unit needs no
-step by hand.
+own timer reschedules it, and one to its service applies from its next run;
+the running one is not restarted. If `sudo -n` fails, the deploy log says
+`BOX UNITS NOT INSTALLED` once per tooling commit; then install them by hand
+as above, copying `config/box-deploy/sure-box-*.{service,timer}`. A merge
+that changes a unit needs no step by hand.

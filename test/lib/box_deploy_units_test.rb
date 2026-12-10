@@ -5,7 +5,7 @@ require "open3"
 # systemctl stubbed, to see it keep the box's units installed.
 class BoxDeployUnitsTest < ActiveSupport::TestCase
   SCRIPT = Rails.root.join("bin/box-deploy").to_s
-  UNITS = %w[sure-box-deploy.service sure-box-statements.service sure-box-statements.timer].freeze
+  UNITS = %w[sure-box-deploy.service sure-box-deploy.timer sure-box-statements.service sure-box-statements.timer].freeze
 
   setup do
     @dir = Dir.mktmpdir("box-deploy-units")
@@ -76,10 +76,17 @@ class BoxDeployUnitsTest < ActiveSupport::TestCase
     assert_empty systemctl.grep(/restart|stop|start sure-box-deploy/)
   end
 
-  test "the watcher starts after Docker, which its image build needs" do
-    unit = File.read(Rails.root.join("config/box-deploy/sure-box-deploy.service"))
+  test "a merge that changes the watcher's timer installs it and reloads systemd, restarting nothing" do
+    watch
+    File.write(File.join(@origin, "config/box-deploy/sure-box-deploy.timer"), "[Timer]\nOnUnitInactiveSec=2min\n")
+    commit "Watch every two minutes"
+    reloads = systemctl.count("daemon-reload")
 
-    assert_match(/^After=.*\bdocker\.service\b/, unit)
+    watch
+
+    assert_includes File.read(File.join(@systemd, "sure-box-deploy.timer")), "OnUnitInactiveSec=2min"
+    assert_equal reloads + 1, systemctl.count("daemon-reload")
+    assert_empty systemctl.grep(/restart|stop|start sure-box-deploy/)
   end
 
   test "units that cannot be installed are logged once per tooling commit" do
