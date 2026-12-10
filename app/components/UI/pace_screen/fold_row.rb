@@ -18,7 +18,7 @@ class UI::PaceScreen::FoldRow < ApplicationComponent
       open: open,
       class: "bg-container rounded-xl shadow-border-xs",
       summary_class: "list-none cursor-pointer focus-ring rounded-xl flex items-center gap-3 px-4 py-3 min-h-12 hover:bg-container-inset transition-colors",
-      data: { testid: testid }
+      data: { testid: testid, controller: "auto-open", action: "toggle->auto-open#reveal" }
     ) do |disclosure| %>
       <% disclosure.with_summary_content do %>
         <span class="font-medium text-primary"><%= title %></span>
