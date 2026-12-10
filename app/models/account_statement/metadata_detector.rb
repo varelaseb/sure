@@ -143,8 +143,8 @@ class AccountStatement::MetadataDetector
 
   private
 
-    # A month period is kept in output as the period's last month, which
-    # AccountStatement widens to a quarter on an account each quarter.
+    # A month period is kept in output as that month, which AccountStatement
+    # widens to the calendar quarter holding it on a quarterly account.
     def detect_from_filename(output)
       basename = File.basename(statement.filename.to_s, ".*")
       return false if basename.blank?
