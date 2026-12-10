@@ -75,13 +75,14 @@
 <div data-anchor="cash-line">
 <div class="sec-head">
 <span class="sec-num">03</span>
-<h2 data-anchor="cash-line-heading">The income and cash lines</h2>
+<h2 data-anchor="cash-line-heading">The warning line</h2>
 <p class="sec-note" data-anchor="cash-line-note">On pace with the budget can still mean spending more than comes in.</p>
 </div>
 <p data-anchor="income-line">When the month's budgeted spending is more than its expected income, the card shows a line naming by how much; pressing it opens the month's budget.</p>
 <p data-anchor="income-line-quiet">Otherwise the card shows no income line.</p>
 <p data-anchor="cash-line-when">When cash is forecast to run short within 30 days, as Sure's cash warning finds it, the card shows a line naming the day cash runs short; pressing it opens Cash forecast.</p>
 <p data-anchor="cash-line-quiet">Otherwise the card shows no cash line.</p>
+<p data-anchor="warning-one">The card shows at most one warning line: when both hold, it shows the cash line, since running short is what overspending income leads to.</p>
 </div>
 
 <section data-spec-section="user-stories" data-anchor="user-stories">
@@ -113,6 +114,7 @@
 <p data-acceptance-criterion data-anchor="acceptance-cash-short" data-story="story-cash"><span data-acceptance-scenario>Given a family owner on pace with this month's budget whose cash is forecast to run short within 30 days (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card reads On pace and shows a line naming the day cash runs short.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-cash-opens" data-story="story-cash"><span data-acceptance-scenario>Given a family owner whose cash is forecast to run short within 30 days (a fixture must be added to provide it), When the owner opens Home, then presses the cash line,</span> <span data-acceptance-observable>Then Cash forecast shows.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-cash-fine" data-story="story-cash"><span data-acceptance-scenario>Given a family owner with this month's budget whose cash is not forecast to run short within 30 days (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card shows its verdict and no cash line.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-warning-one" data-story="story-cash"><span data-acceptance-scenario>Given a family owner whose budgeted spending is more than its expected income and whose cash is forecast to run short within 30 days (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card shows the line naming the day cash runs short and no income line.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-income-over" data-story="story-income"><span data-acceptance-scenario>Given a family owner on pace with this month's budget whose budgeted spending is more than its expected income (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card reads On pace and shows a line naming by how much the budget is over expected income.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-income-fine" data-story="story-income"><span data-acceptance-scenario>Given a family owner with this month's budget whose budgeted spending is within its expected income (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card shows its verdict and no income line.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-record" data-story="story-record"><span data-acceptance-scenario>Given a family owner whose month's pace went from On pace to Slow down last week (a fixture must be added to provide it), When the owner asks the assistant how the month's pace has gone,</span> <span data-acceptance-observable>Then the assistant's answer names the week the pace turned Slow down and how far behind it was.</span></p>
