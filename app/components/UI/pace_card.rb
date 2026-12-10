@@ -16,13 +16,15 @@ class UI::PaceCard < ApplicationComponent
     "over_budget" => "bg-destructive"
   }.freeze
 
-  attr_reader :budget, :month
+  attr_reader :budget, :month, :cash_short_on
 
   # `budget` is this month's, or nil when there is none; `month` names the
-  # month the card is about either way.
-  def initialize(budget:, month: Date.current)
+  # month the card is about either way. `cash_short_on` is the day the cash
+  # warning finds cash running short, or nil when it finds none.
+  def initialize(budget:, month: Date.current, cash_short_on: nil)
     @budget = budget
     @month = budget&.start_date || month
+    @cash_short_on = cash_short_on
   end
 
   def pace
@@ -92,6 +94,10 @@ class UI::PaceCard < ApplicationComponent
 
   def income_over_money
     budget&.budgeted_over_expected_income_money&.then { |over| over.format(precision: 0) }
+  end
+
+  def cash_short_line
+    t("UI.pace_card.cash_short", date: I18n.l(cash_short_on, format: "%b %-d"))
   end
 
   private

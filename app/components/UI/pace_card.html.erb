@@ -32,7 +32,7 @@
     <% end %>
 
     <% if income_over_money %>
-      <%= link_to helpers.budget_path(budget), class: "flex items-center gap-2 px-4 lg:px-5 py-3 min-h-12 lg:min-h-0 border-t border-tertiary rounded-b-xl text-sm font-medium text-secondary hover:bg-container-inset active:bg-container-inset-hover transition-colors focus-ring privacy-sensitive", data: { testid: "pace-income-line" } do %>
+      <%= link_to helpers.budget_path(budget), class: "flex items-center gap-2 px-4 lg:px-5 py-3 min-h-12 lg:min-h-0 border-t border-tertiary last:rounded-b-xl text-sm font-medium text-secondary hover:bg-container-inset active:bg-container-inset-hover transition-colors focus-ring privacy-sensitive", data: { testid: "pace-income-line" } do %>
         <%= t("UI.pace_card.income_over", amount: income_over_money) %>
         <%= helpers.icon "chevron-right", size: "sm", class: "ml-auto" %>
       <% end %>
@@ -45,5 +45,13 @@
       </div>
       <%= render DS::Link.new(text: t("UI.pace_card.set_budget"), icon: "plus", href: helpers.budgets_path, class: "justify-center") %>
     </div>
+  <% end %>
+
+  <% if cash_short_on %>
+    <%= link_to helpers.cash_forecast_path, class: "flex items-center gap-2 px-4 lg:px-5 py-3 min-h-12 lg:min-h-0 border-t border-tertiary rounded-b-xl text-base font-medium text-primary hover:bg-container-inset active:bg-container-inset-hover transition-colors focus-ring", data: { testid: "pace-cash-line" } do %>
+      <%= helpers.icon "wallet", size: "sm", color: "warning" %>
+      <%= cash_short_line %>
+      <%= helpers.icon "chevron-right", size: "sm", class: "ml-auto" %>
+    <% end %>
   <% end %>
 <% end %>
