@@ -1,4 +1,6 @@
 class Assistant::Function::DeleteCategory < Assistant::Function
+  self.changes_data = true
+
   class << self
     def name
       "delete_category"

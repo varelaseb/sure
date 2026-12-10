@@ -1,19 +1,17 @@
 # Writes one server log line for each thing an assistant tool call changes
 # (spec assistant #changes-what): its name, when, each value before and after,
-# and the chat and message that asked. Every model save and destroy inside the
-# call reports here (Assistant::ChangeLog::Tracked), so a writing tool needs no
-# code of its own, and a read-only tool writes no line. A write that skips
-# model callbacks (update_all, delete_all, insert_all) is not seen. Nothing
-# reads the line back (#changes-unseen).
+# and the chat and message that asked. Only a call of a tool that changes data
+# runs here (Assistant::Function.changes_data); every model save and destroy
+# inside it reports here (Assistant::ChangeLog::Tracked), so a writing tool
+# needs no code of its own. A write that skips model callbacks (update_all,
+# delete_all, insert_all) is not seen. Nothing reads the line back
+# (#changes-unseen).
 class Assistant::ChangeLog
   LOG_TAG = "[assistant_change]"
 
-  # Derived state, caches and usage records the app writes on its own, a read
-  # tool's included (a fetched exchange rate, a model call's usage), not a
-  # change anyone asked for.
-  UNLOGGED_MODELS = %w[
-    Sync Balance DebugLogEntry ExchangeRate ExchangeRatePair Security::Price LlmUsage PageCacheEntry
-  ].freeze
+  # Records a changing call writes on its own beside its change (a sync it
+  # queues, a model call's usage, a support log), not a change anyone asked for.
+  UNLOGGED_MODELS = %w[Sync DebugLogEntry LlmUsage].freeze
   UNLOGGED_ATTRIBUTES = %w[created_at updated_at].freeze
 
   # A part's changes go on the line of the thing it is part of: a transaction,

@@ -1,4 +1,6 @@
 class Assistant::Function::GetPaycheckPlan < Assistant::Function
+  self.changes_data = false
+
   include Assistant::Function::BillsSupport
 
   class << self

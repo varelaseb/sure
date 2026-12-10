@@ -1,4 +1,6 @@
 class Assistant::Function::GetBalanceSheet < Assistant::Function
+  self.changes_data = false
+
   include ActiveSupport::NumberHelper
 
   MAX_SERIES_POINTS = 400

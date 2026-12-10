@@ -2,6 +2,8 @@
 
 # Lists the family's goals as the Goals page shows them.
 class Assistant::Function::GetGoals < Assistant::Function
+  self.changes_data = false
+
   class << self
     def name
       "get_goals"

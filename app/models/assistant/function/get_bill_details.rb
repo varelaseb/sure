@@ -1,4 +1,6 @@
 class Assistant::Function::GetBillDetails < Assistant::Function
+  self.changes_data = false
+
   include Assistant::Function::BillsSupport
 
   HISTORY_LIMIT = 12

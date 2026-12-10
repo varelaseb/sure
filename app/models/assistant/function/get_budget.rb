@@ -1,4 +1,6 @@
 class Assistant::Function::GetBudget < Assistant::Function
+  self.changes_data = false
+
   include ActiveSupport::NumberHelper
   include Assistant::Function::MonthResolvable
 

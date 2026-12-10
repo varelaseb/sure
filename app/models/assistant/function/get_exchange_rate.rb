@@ -3,6 +3,8 @@
 # The rate the app converts between two currencies with, the one every
 # converted total in the app uses (ExchangeRate.find_or_fetch_rate).
 class Assistant::Function::GetExchangeRate < Assistant::Function
+  self.changes_data = false
+
   class << self
     def name
       "get_exchange_rate"

@@ -1,4 +1,6 @@
 class Assistant::Function::CreateBill < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::BillsSupport
 
   class << self

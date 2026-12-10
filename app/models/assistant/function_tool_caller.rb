@@ -11,9 +11,7 @@ class Assistant::FunctionToolCaller
   # message: the chat message that asked, named on each change line the call logs.
   def fulfill_requests(function_requests, message: nil)
     function_requests.map do |function_request|
-      result = Assistant::ChangeLog.record(message: message, tool: function_request.function_name) do
-        execute(function_request)
-      end
+      result = execute(function_request, message)
 
       ToolCall::Function.from_function_request(function_request, result)
     end
@@ -27,7 +25,7 @@ class Assistant::FunctionToolCaller
     # Tool failures come back as data instead of raising, so one bad call no
     # longer aborts the whole turn. The hint steers the model toward a single
     # corrected retry (the system prompt pairs it with a retry-once rule).
-    def execute(function_request)
+    def execute(function_request, message)
       fn = find_function(function_request)
 
       if fn.nil?
@@ -38,7 +36,9 @@ class Assistant::FunctionToolCaller
       end
 
       fn_args = JSON.parse(function_request.function_args.presence || "{}")
-      fn.call(fn_args)
+      return fn.call(fn_args) if fn.class.changes_data == false
+
+      Assistant::ChangeLog.record(message: message, tool: fn.name) { fn.call(fn_args) }
     rescue JSON::ParserError => e
       Rails.logger.warn("Assistant tool #{function_request.function_name} got invalid JSON arguments: #{e.class}: #{e.message}")
 

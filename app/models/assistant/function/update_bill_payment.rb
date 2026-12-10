@@ -5,6 +5,8 @@
 # expected amount (override_amount), or skip it. The bill's schedule is left
 # as it is.
 class Assistant::Function::UpdateBillPayment < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::BillsSupport
 
   class << self

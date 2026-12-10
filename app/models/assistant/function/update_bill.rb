@@ -1,4 +1,6 @@
 class Assistant::Function::UpdateBill < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::BillsSupport
 
   # UI-parity only: exactly the fields the edit dialog exposes, its end

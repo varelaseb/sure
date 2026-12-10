@@ -7,6 +7,8 @@
 # what it changed, in one transaction. A loan's edit holds its schedule lock,
 # as LoansController does.
 class Assistant::Function::UpdateAccount < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::AccountSupport
 
   # The accountable fields each edit form permits (LoansController,

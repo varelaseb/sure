@@ -3,6 +3,8 @@
 # Disables an account, the change the accounts page's Disable makes
 # (AccountsController#toggle_active). No tool deletes an account.
 class Assistant::Function::DisableAccount < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::AccountSupport
 
   class << self

@@ -4,6 +4,8 @@
 # as the goal's edit form and its Pause, Resume, Complete, Archive, Unarchive
 # and Reopen actions do (GoalsController#update and #perform_transition!).
 class Assistant::Function::UpdateGoal < Assistant::Function
+  self.changes_data = true
+
   EVENTS = %w[pause resume complete archive unarchive reopen].freeze
 
   class << self

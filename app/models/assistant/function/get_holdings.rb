@@ -1,4 +1,6 @@
 class Assistant::Function::GetHoldings < Assistant::Function
+  self.changes_data = false
+
   SUPPORTED_ACCOUNT_TYPES = %w[Investment Crypto].freeze
 
   class << self

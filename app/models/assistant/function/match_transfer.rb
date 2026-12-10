@@ -9,6 +9,8 @@
 # Both accounts must be writable by the user. The data rules live in
 # Transfer::Matcher.
 class Assistant::Function::MatchTransfer < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::TransferMatchSupport
 
   class << self
