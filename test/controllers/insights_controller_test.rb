@@ -40,32 +40,6 @@ class InsightsControllerTest < ActionDispatch::IntegrationTest
     assert @insight.reload.active?
   end
 
-  # Unread state is carried by the well's header count, not by a pill on every
-  # row. The widget shows three rows, so the pill was usually on all of them,
-  # repeating what the header already says and crowding each title.
-  test "dashboard insights feed counts unread in its header, without per-row badges" do
-    get root_url
-
-    assert_response :success
-    assert_select "#insights-feed", count: 1
-    assert_select "#insights-feed p", text: /#{Regexp.escape(I18n.t("insights.feed.header_new"))}/
-    assert_select "#insights-feed span", text: I18n.t("insights.card.new"), count: 0
-  end
-
-  test "insights feed leads the dashboard for users with a saved order that predates it" do
-    @user.update!(preferences: (@user.preferences || {}).merge(
-      "section_order" => %w[cashflow_sankey outflows_donut net_worth_chart balance_sheet]
-    ))
-
-    get root_url
-
-    assert_response :success
-    feed_position = response.body.index('data-section-key="insights_feed"')
-    sankey_position = response.body.index('data-section-key="cashflow_sankey"')
-    assert feed_position.present? && feed_position < sankey_position,
-      "insights_feed should be prepended, not appended, for saved orders that predate it"
-  end
-
   # Acknowledging is a quiet action — no undo toast. Acknowledgement only covers
   # the numbers the user saw (see Insight's class comment), so a dismissed
   # insight resurfaces on its own when those numbers move; a toast interrupting
@@ -110,19 +84,6 @@ class InsightsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "insights-list", response.body
     assert_match CGI.escapeHTML(I18n.t("insights.index.empty.title")), response.body
-  end
-
-  # A full dashboard render already drops the section (insights_feed_section sets
-  # `visible: @feed_insights.any?`), so the turbo path has to as well — otherwise
-  # the section shell lingered with its header above an empty well.
-  test "acknowledging the last insight removes the dashboard section" do
-    @user.family.insights.where.not(id: @insight.id).destroy_all
-
-    patch acknowledge_insight_url(@insight), as: :turbo_stream
-
-    assert_response :success
-    assert_select "turbo-stream[action=remove][targets=?]", "[data-section-key='insights_feed']"
-    assert_select "turbo-stream[action=replace][target=?]", "insights-feed", count: 0
   end
 
   # The layout renders the lightbulb twice (desktop header, mobile top nav), so
@@ -197,43 +158,6 @@ class InsightsControllerTest < ActionDispatch::IntegrationTest
     assert_nil @insight.dismissed_at
   end
 
-  # Acknowledging used to be reachable only from /insights, so the dashboard —
-  # the surface people actually look at — could show an insight but not clear it.
-  test "dashboard feed rows carry an acknowledge control" do
-    get root_url
-
-    assert_response :success
-    assert_select "#insights-feed form[action=?]", acknowledge_insight_path(@insight)
-  end
-
-  # The widget shows the top N, so clearing one has to promote the next into the
-  # freed slot rather than leave a gap — hence a re-render, not a row removal.
-  test "acknowledge re-renders the dashboard feed so the next insight backfills" do
-    family = @user.family
-    family.insights.destroy_all
-
-    # One more than the well holds, same priority so `ordered` falls through to
-    # generated_at and the sequence is predictable.
-    rows = (Insight::FEED_LIMIT + 1).times.map do |i|
-      family.insights.create!(
-        insight_type: "idle_cash",
-        priority: "high",
-        status: "active",
-        title: "Test insight #{i}",
-        body: "body",
-        dedup_key: "idle_cash:test:#{i}",
-        generated_at: (i + 1).minutes.ago
-      )
-    end
-
-    patch acknowledge_insight_url(rows.first), as: :turbo_stream
-
-    assert_response :success
-    assert_match "insights-feed", response.body
-    assert_no_match(/Test insight 0/, response.body)
-    assert_match(/Test insight #{Insight::FEED_LIMIT}/, response.body)
-  end
-
   test "refresh swaps the button into a pending state via turbo stream" do
     assert_enqueued_with(job: GenerateInsightsJob, args: [ { family_id: @user.family_id } ]) do
       post refresh_insights_url, as: :turbo_stream
@@ -284,9 +208,8 @@ class InsightsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # Preview gate. Insights is opt-in via Settings → Preferences, so a user
-  # without the flag reaches none of it — not the page, not the dashboard
-  # section, not the top-bar entry, and not the job the refresh action would
-  # otherwise enqueue.
+  # without the flag reaches none of it — not the page, not the top-bar entry,
+  # and not the job the refresh action would otherwise enqueue.
   test "redirects users without preview access" do
     disable_preview_features
 
@@ -315,13 +238,12 @@ class InsightsControllerTest < ActionDispatch::IntegrationTest
     assert @insight.reload.active?
   end
 
-  test "dashboard omits the insights feed and top-bar entry without preview access" do
+  test "dashboard omits the top-bar insights entry without preview access" do
     disable_preview_features
 
     get root_url
 
     assert_response :success
-    assert_select "#insights-feed", count: 0
     assert_select "a[href=?]", insights_path, count: 0
   end
 

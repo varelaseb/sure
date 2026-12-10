@@ -1,6 +1,8 @@
-# Bills due tomorrow, and the account short for one, as the bill-not-covered
-# insight finds it.
+# The morning before bills are due: which ones, and the account short for
+# one, as the bill-not-covered insight finds it.
 class DailyNotification::PaymentDue < DailyNotification::Row
+  def self.morning? = true
+
   def self.describe(item)
     names = item["bills"].map { |bill| bill["name"] }
     short = item["bills"].select { |bill| bill["short_account"] }.map do |bill|
@@ -9,17 +11,17 @@ class DailyNotification::PaymentDue < DailyNotification::Row
     [ I18n.t("daily_notifications.payment_due", names: names.to_sentence), *short ].join(". ")
   end
 
-  def item
-    return if family.recurring_transactions_disabled?
+  def items
+    return [] if family.recurring_transactions_disabled?
 
     occurrences = due_tomorrow
-    return if occurrences.empty?
+    return [] if occurrences.empty?
 
     short = short_accounts(occurrences.map(&:id))
     bills = occurrences.map do |occurrence|
       { "name" => occurrence.recurring_transaction.display_name, "short_account" => short[occurrence.id] }
     end
-    { "kind" => self.class.kind, "bills" => bills, "path" => bills_path }
+    [ { "kind" => self.class.kind, "bills" => bills, "path" => bills_path } ]
   end
 
   private

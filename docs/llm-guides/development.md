@@ -100,6 +100,24 @@ Then run the full suite, `bin/rails test`, in a shell that sets no provider
 setting Sure reads, such as `ANTHROPIC_BASE_URL`, which a coding agent's shell may
 carry: `env -u ANTHROPIC_BASE_URL bin/rails test`.
 
+### A fresh worktree on a set-up box
+
+A new worktree of a box set up as above lacks the gitignored `.env.test` and
+built stylesheet, which controller tests render. From its root, with no
+`bin/setup`, which restarts the app:
+
+1. `.env.test`: its line from step 6.
+2. `bundle install`.
+3. `bin/rails tailwindcss:build`. The design tokens it reads are committed, so
+   it needs no npm packages; `npm install` only for Biome (pre-PR step 5).
+4. A test database of its own when another worktree's suite may run meanwhile,
+   any name such as `sure_<branch>_test`, then pass the same `POSTGRES_DB` to
+   `bin/rails test`:
+
+   ```sh
+   POSTGRES_DB=sure_<branch>_test RAILS_ENV=test bin/rails db:test:prepare
+   ```
+
 Lookbook is mounted at `/design-system` outside production; see
 [`config/routes.rb`](../../config/routes.rb). Letter Opener supports development
 email previews. Use Docker/devcontainers where useful for consistent environments.

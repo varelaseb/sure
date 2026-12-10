@@ -1,8 +1,7 @@
 # Adding feature feedback surveys
 
 See [Preview surveys and event capture](../hosting/preview-feedback.md) for
-deployment behavior, privacy boundaries, and the first implementation's event
-catalog and counting rules.
+deployment behavior and privacy boundaries.
 
 Use `feedback_config(:feature_name)` from `FeedbackHelper` to select a survey.
 Project routing belongs in this helper and `config/initializers/00_posthog.rb`;
@@ -15,18 +14,12 @@ question wording, response mapping, UI, and events belong to the feature.
 - `self_hosted_feedback_project` contains the shared public project token and
   ingestion host. All self-hosted feedback features use this destination.
 - `feedback_surveys` maps feature symbols to their `managed` and `self_hosted`
-  survey IDs. Only implemented features should be registered.
-
-For example, the existing call is:
-
-```erb
-<% feedback = feedback_config(:sankey) %>
-```
+  survey IDs. Only implemented features should be registered; none is now.
 
 On managed app/demo deployments, the result contains `survey_id` for the current
 installation. The feature uses the existing PostHog client, whose project is
 selected by `POSTHOG_KEY` and `POSTHOG_HOST`. Each deployment sets the matching
-feature survey variable; Sankey continues to use `POSTHOG_SANKEY_SURVEY_ID`.
+feature survey variable.
 
 For production self-hosted installations, the result contains `api_key`, `host`,
 and `survey_id` for the shared `[app] self-hosted` project. The token is public
@@ -60,7 +53,7 @@ the old token can therefore stop their feedback collection. Charts must remain
 usable when collection is unavailable. Operators can disable the shared
 connection immediately with `POSTHOG_FEEDBACK_ENABLED=false`.
 
-## Adding the next feature
+## Adding a feature
 
 1. Create an API survey in each intended PostHog project. App and demo have
    distinct projects; self-hosted surveys belong in `[app] self-hosted`.
@@ -83,10 +76,8 @@ connection immediately with `POSTHOG_FEEDBACK_ENABLED=false`.
    configuration, opt-outs, and the form's actual submission flow.
 
 The helper only returns configuration; it does not initialize an SDK or submit
-anything. The current `posthog.sankeyFeedback` client and its event allowlist are
-Sankey-specific. Do not reuse its question assumptions or widen its event filter
-implicitly when adding another feature. Make any shared browser-client extraction
-alongside that feature with tests for both callers.
+anything. No browser feedback client exists now: the next feature brings its own,
+with its own question contract and event allowlist.
 
 See `test/helpers/feedback_helper_test.rb` for routing coverage using a second
 test-only feature. No placeholder surveys are registered in production.

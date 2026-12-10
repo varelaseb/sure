@@ -14,20 +14,20 @@ class DailyNotification::ExtraMoney < DailyNotification::Row
     { "goal" => item["goal_name"] }
   end
 
-  def item
+  def items
     this_start, = Budget.period_for(today, family: family)
-    return if items_told_since(this_start).any?
+    return [] if sent.exists?(sent_on: this_start..)
 
     surplus = last_surplus(this_start)
-    return unless surplus&.positive? && income_since?(this_start)
+    return [] unless surplus&.positive? && income_since?(this_start)
 
-    goal = first_goal
-    return unless goal
+    goal = Goal.first_active_for(family)
+    return [] unless goal
 
     account = paid_into(goal)
     path = account ? new_transfer_path(to_account_id: account.id, amount: surplus.to_s("F")) : goal_path(goal)
-    { "kind" => self.class.kind, "goal_id" => goal.id, "goal_name" => goal.name, "account_id" => account&.id,
-      "amount" => surplus.to_s, "currency" => @last_budget.currency, "path" => path }
+    [ { "kind" => self.class.kind, "goal_id" => goal.id, "goal_name" => goal.name, "account_id" => account&.id,
+      "amount" => surplus.to_s, "currency" => @last_budget.currency, "path" => path } ]
   end
 
   private
@@ -41,10 +41,6 @@ class DailyNotification::ExtraMoney < DailyNotification::Row
     def income_since?(start)
       period = Period.custom(start_date: start, end_date: today)
       family.income_statement(user: user).income_totals(period: period).total.to_d.positive?
-    end
-
-    def first_goal
-      Goal.active_prepared_for(family).find { |goal| goal.state == "active" }
     end
 
     def paid_into(goal)

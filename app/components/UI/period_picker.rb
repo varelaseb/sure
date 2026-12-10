@@ -1,5 +1,5 @@
 class UI::PeriodPicker < ApplicationComponent
-  # Unified time-range selector shared by the dashboard and account charts.
+  # Unified time-range selector shared by the portfolio and account charts.
   #
   # Renders a DS::Menu as a flat list of link items — one per Period. Each item
   # is a GET link to `url` carrying `?period=<key>` (plus any `extra_params`),

@@ -1,6 +1,6 @@
 # One delivery ledger for every push channel. A row is the durable record of
 # "this subscription was a recipient of this insight version" (or of this
-# day's notification, or of a budget proposal): created at the event, claimed before provider IO,
+# spending notification, or of a budget proposal): created at the event, claimed before provider IO,
 # completed with the provider outcome. The
 # channel only decides how a payload is built and how a delivery call reports
 # back; the idempotency, attempt budget and recovery live here. (Rule email
@@ -23,8 +23,8 @@ class PushDelivery < ApplicationRecord
   # device can still receive) and #deliver(delivery), which returns a result
   # symbol or raises TransientError. Adding a channel means adding its model here.
   CHANNELS = %w[PushSubscription WebPushSubscription].freeze
-  # A phone's Home Screen app hears about spending only through its one daily
-  # notification (DailyNotification), so insights go out on native APNs alone.
+  # A phone's Home Screen app hears about spending only through its spending
+  # notifications (DailyNotification), so insights go out on native APNs alone.
   INSIGHT_CHANNELS = %w[PushSubscription].freeze
 
   class TransientError < StandardError; end
@@ -208,7 +208,7 @@ class PushDelivery < ApplicationRecord
     if insight
       insight.notification_version == insight_version && insight.notifies?(subscription.user)
     elsif daily_notification
-      subscription.user.preview_features_enabled? && daily_notification.created_at > DailyNotification::SEND_WINDOW.ago
+      subscription.user.preview_features_enabled? && daily_notification.delivered_at > DailyNotification::SEND_WINDOW.ago
     elsif budget_proposal
       # Worth a press only until the month starts; a yes after that still works in its chat.
       subscription.user.preview_features_enabled? && !budget_proposal.started?

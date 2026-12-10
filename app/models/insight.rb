@@ -40,10 +40,6 @@ class Insight < ApplicationRecord
     fixed_commitments_ratio
   ].freeze
 
-  # How many the dashboard widget shows. Shared so PagesController (first render)
-  # and InsightsController (re-render after acknowledging) can't drift apart.
-  FEED_LIMIT = 3
-
   enum :status, { active: "active", read: "read", acknowledged: "dismissed", expired: "expired" }
   enum :priority, { high: "high", medium: "medium", low: "low" }, prefix: true
 

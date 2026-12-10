@@ -31,11 +31,6 @@ en:
         %{facts}
 
         What's behind it, and is there anything I should do?
-    feed:
-      view_all: View all insights
-      header: Latest
-      header_new: New
-      acknowledge_aria: "Got it: %{title}"
     types:
       spending_anomaly: Spending
       cash_flow_warning: Cash flow

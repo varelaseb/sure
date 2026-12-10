@@ -47,11 +47,11 @@ recover_push_deliveries:
   description: "Re-enqueues push deliveries whose enqueue failed or whose claim was abandoned"
 
 send_daily_notifications:
-  cron: "*/15 * * * *" # each user's send hour is local to their phone
+  cron: "*/15 * * * *" # each notification goes soon after its trigger fires
   class: "SendDailyNotificationsJob"
   active_job: true
   queue: "scheduled"
-  description: "Sends each user's one daily notification at their send hour"
+  description: "Sends each spending notification whose trigger has fired"
 
 draft_budget_proposals:
   cron: "0 12 * * *" # daily; each family's day is its own (Family#local_date)

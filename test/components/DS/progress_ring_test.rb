@@ -14,6 +14,14 @@ class DS::ProgressRingTest < ViewComponent::TestCase
     assert_text "0%"
   end
 
+  test "the center label scales with the ring and stays readable on a small one" do
+    render_inline(DS::ProgressRing.new(percent: 18, size: 44))
+    assert_selector "div[style*='font-size: 11px']", text: "18%"
+
+    render_inline(DS::ProgressRing.new(percent: 18, size: 180))
+    assert_selector "div[style*='font-size: 31px']", text: "18%"
+  end
+
   test "show_percent: false omits the center label" do
     render_inline(DS::ProgressRing.new(percent: 40, show_percent: false))
     assert_no_text "40%"

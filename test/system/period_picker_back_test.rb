@@ -32,6 +32,7 @@ class PeriodPickerBackTest < ApplicationSystemTestCase
   end
 
   test "Back from a page opened after a pick shows the pick, then the previous period" do
+    visit_portfolio
     pick_period "90D"
     click_link "Transactions"
     assert_selector "main h1", text: "Transactions"
@@ -41,13 +42,14 @@ class PeriodPickerBackTest < ApplicationSystemTestCase
 
     page.go_back
     assert_selector "#{period_button("30D")}[aria-expanded='false']"
-    assert_current_path root_path
+    assert_current_path portfolio_path
   end
 
   test "Back after leaving before a pick loads stays on the page left for" do
+    visit_portfolio
     execute_script(<<~JS)
       document.addEventListener("turbo:before-fetch-request", function hold(event) {
-        if (event.target.id !== "dashboard_sections") return;
+        if (event.target.id !== "portfolio_sections") return;
         document.removeEventListener("turbo:before-fetch-request", hold);
         event.preventDefault();
         window.releasePick = event.detail.resume;
@@ -68,6 +70,14 @@ class PeriodPickerBackTest < ApplicationSystemTestCase
   end
 
   private
+    # The portfolio is a preview feature, and its picker navigates a frame of its own.
+    def visit_portfolio
+      user = users(:family_admin)
+      user.update!(preferences: user.preferences.merge("preview_features_enabled" => true))
+      visit portfolio_path
+      assert_selector any_period_button
+    end
+
     def period_button(label)
       "button[aria-label='#{I18n.t("UI.period_picker.aria_label", period: label)}']"
     end

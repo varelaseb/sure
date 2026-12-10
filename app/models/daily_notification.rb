@@ -1,61 +1,58 @@
-# The day's one notification for a user (docs/specs/spending-notifications.spec.html).
-# A row is written every day at the send hour, even with nothing to tell: the
-# send-hour trial counts from the first one, and Behind on savings compares
-# with the goals behind at the last one. Only a row with items is sent.
+# One notification Sure sent a user, on its own trigger
+# (docs/specs/spending-notifications.spec.html#set-when), kept as the record
+# the assistant reads (#set-record). A row of ROWS decides when its trigger
+# fires and what each notification tells.
 class DailyNotification < ApplicationRecord
   belongs_to :user
   has_many :push_deliveries, dependent: :destroy
 
-  # The trial alternates these a week at a time, then keeps the one whose
-  # notifications were opened the larger share of; the first on a tie.
-  TRIAL_HOURS = [ 8, 14 ].freeze
-  TRIAL_WEEKS = 8
-  # A day's notification still undelivered this long after its hour is stale.
+  # Day triggers fire in this hour, and night holds every notification until
+  # it, in the phone's time zone (#when-morning, #when-night).
+  MORNING_HOUR = 8
+  NIGHT_HOUR = 22
+  # A push still unsent this long after its notification went is stale.
   SEND_WINDOW = 2.hours
 
-  # Most urgent first: the notification leads with the first row that holds.
-  # Another feature adds its notification by adding its row here.
+  # The set table: another feature adds its notification by adding its row here.
   ROWS = [
     DailyNotification::WayOver,
     DailyNotification::PaymentDue,
     DailyNotification::OffPace,
-    DailyNotification::CategoriesOffPace,
+    DailyNotification::CategoryOffPace,
     DailyNotification::StatementsToUpload,
     DailyNotification::BehindOnSavings,
     DailyNotification::ExtraMoney,
     DailyNotification::WeeklyRecap
   ].freeze
 
-  # How long the day's notification waits for the assistant to word its
-  # advice rows before it goes in Sure's plain words (#writer-fallback).
+  # How long a notification waits for the assistant to word its advice
+  # before it goes in Sure's plain words (#writer-fallback).
   WORDING_WAIT = 5.minutes
 
-  scope :told, -> { where("jsonb_array_length(daily_notifications.items) > 0") }
+  scope :unsettled, -> { where(settled_at: nil) }
 
   class << self
-    # Writes and sends the user's notification when its send hour has come in
-    # the phone's time zone and today's is not written yet.
+    # Writes a notification for each trigger that has fired, night or day, so
+    # each row settles what it told as it goes. At night each one is held;
+    # the first run from 8 am sends what the night held. Returns the
+    # notifications written.
     def send_due!(user, now: Time.current)
-      return unless user.active? && user.preview_features_enabled? && WebPushSubscription.channel_ready?
-
-      subscriptions = user.web_push_subscriptions.includes(:session, :user).select(&:eligible?)
-      return if subscriptions.empty?
+      return [] unless user.active? && user.preview_features_enabled? && WebPushSubscription.channel_ready?
+      return [] if user.web_push_subscriptions.includes(:session, :user).none?(&:eligible?)
 
       zone = time_zone_for(user)
       local = now.in_time_zone(zone)
-      today = local.to_date
-      hour = send_hour_for(user, today)
-      return unless local.hour == hour
-      return if user.daily_notifications.exists?(sent_on: today)
 
-      notification = Time.use_zone(zone) { build_for(user, today, hour: hour, zone: zone) }
-      notification.save!
-      if notification.told?
-        DailyNotification::Wording.start(notification) || notification.deliver!
-      end
-      notification
-    rescue ActiveRecord::RecordNotUnique
-      nil
+      with_lock_for(user) do
+        Time.use_zone(zone) do
+          deliver_held(user, local) unless night?(local)
+          ROWS.flat_map { |row| fire(row, user, local, zone) }
+        end
+      end || []
+    end
+
+    def night?(local)
+      local.hour >= NIGHT_HOUR || local.hour < MORNING_HOUR
     end
 
     # The phone's time zone as it was when it last opened Sure: the zone its
@@ -68,37 +65,47 @@ class DailyNotification < ApplicationRecord
       (name && ActiveSupport::TimeZone[name]) || user.family.resolved_time_zone
     end
 
-    def send_hour_for(user, date)
-      earlier = user.daily_notifications.where(sent_on: ...date)
-      first = earlier.minimum(:sent_on) || date
-      week = (date - first).to_i / 7
-      return TRIAL_HOURS[week % TRIAL_HOURS.size] if week < TRIAL_WEEKS
-
-      TRIAL_HOURS.max_by { |hour| [ opened_share(earlier.where(send_hour: hour)), -TRIAL_HOURS.index(hour) ] }
-    end
-
     private
-      def opened_share(notifications)
-        told = notifications.told
-        sent = told.count
-        sent.zero? ? 0 : told.where.not(opened_at: nil).count.fdiv(sent)
+      def fire(row, user, local, zone)
+        today = local.to_date
+        if row.morning?
+          return [] unless local.hour == MORNING_HOUR
+          return [] if user.daily_notifications.exists?(kind: row.kind, sent_on: today)
+        end
+
+        row.new(user: user, today: today).items.map do |item|
+          notification = user.daily_notifications.create!(kind: row.kind, item: item, sent_on: today, time_zone: zone.tzinfo.name)
+          DailyNotification::Wording.start(notification) || notification.deliver!
+          notification
+        end
       end
 
-      def build_for(user, today, hour:, zone:)
-        earlier = user.daily_notifications.where(sent_on: ...today)
-        rows = ROWS.map { |row| row.new(user: user, today: today, earlier: earlier) }
-        new(user: user, sent_on: today, send_hour: hour, time_zone: zone.tzinfo.name,
-          items: rows.filter_map(&:item), **rows.map(&:remembered).reduce({}, :merge))
+      # What the night held: written at night, or by day and still waiting
+      # for its words when night came.
+      def deliver_held(user, local)
+        morning = local.change(hour: MORNING_HOUR)
+        user.daily_notifications.where(delivered_at: nil, created_at: (morning - 1.day)...morning).order(:created_at).each(&:deliver!)
       end
-  end
 
-  def told?
-    items.any?
+      # Two runs for one user at once would each send what the other sends.
+      def with_lock_for(user)
+        key = Zlib.crc32("daily_notification:#{user.id}")
+        return unless connection.select_value(sanitize_sql_array([ "SELECT pg_try_advisory_lock(?)", key ]))
+
+        begin
+          yield
+        ensure
+          connection.execute(sanitize_sql_array([ "SELECT pg_advisory_unlock(?)", key ]))
+        end
+      end
   end
 
   # Sends it to each of the user's phones that can still receive it; once
-  # only, whether the assistant worded it, failed, or ran out of time.
+  # only, whether the assistant worded it, failed, or ran out of time. At
+  # night it is held for the morning's DailyNotification.send_due!.
   def deliver!
+    return if self.class.night?(Time.current.in_time_zone(time_zone))
+
     with_lock do
       next if delivered?
 
@@ -114,29 +121,20 @@ class DailyNotification < ApplicationRecord
     delivered_at.present?
   end
 
-  def advice_items
-    items.select { |item| row_for(item).advice? }
+  def row
+    ROWS.find { |row| row.kind == kind }
   end
 
-  def opened!
-    update!(opened_at: Time.current) unless opened_at
+  def advice?
+    row&.advice? || false
   end
 
-  # What each row tells, in the lock screen's words: never an amount or a balance.
-  def lines = items.map { |item| row_for(item).line(item) }
+  def settle!
+    update!(settled_at: Time.current)
+  end
 
-  # Lock-screen text: the leading row as the title, the rest under it.
+  # Lock-screen text: what it tells, never an amount or a balance.
   def payload
-    {
-      title: lines.first,
-      body: lines.drop(1).join("\n"),
-      tag: "daily-notification-#{sent_on.iso8601}",
-      data: { path: items.first["path"], opened: signed_id(purpose: :opened, expires_in: 30.days) }
-    }
+    { title: row.line(item), body: "", tag: "daily-notification-#{id}", data: { path: item["path"] } }
   end
-
-  private
-    def row_for(item)
-      ROWS.find { |row| row.kind == item["kind"] }
-    end
 end

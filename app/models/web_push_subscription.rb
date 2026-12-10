@@ -127,7 +127,7 @@ class WebPushSubscription < ApplicationRecord
     WebPush::Client.configured?
   end
 
-  # The browser adapter for PushDelivery. Lock-screen text names what the day's
+  # The browser adapter for PushDelivery. Lock-screen text names what a spending
   # notification or a budget proposal tells and never an amount; every other text stays generic.
   def deliver(delivery)
     payload = I18n.with_locale(user.family.locale) do

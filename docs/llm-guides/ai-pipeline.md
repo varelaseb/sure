@@ -125,8 +125,8 @@ flowchart LR
 | `shadow_categorize` | background | generation: structured_output; judgement: judge | Categories (shadow runs) (family) | Transaction names; Transaction amounts; Categories your bank suggests; Your category names; The names and types of your accounts |
 | `detect_merchants` | background | structured_output | Merchants (family) | Transaction names; Merchant names |
 | `enhance_merchants` | background | structured_output | Merchants (family) | Merchant names |
-| `notification_advice` | prompt | structured_output | Chat (user) | Your assistant memory, Strategy and Other; Your chat messages; Your goal names, in order; Your bill names and when they are next due; What your daily notification tells, such as how many weeks behind, with no amounts |
-| `budget_proposal` | prompt | structured_output | Chat (user) | Your assistant memory, Strategy and Other; Your category names; What you spent in each category, month by month, outside bills; How your spending pace went each month, by category, such as how many weeks behind, with no amounts; What your daily notification tells, such as how many weeks behind, with no amounts |
+| `notification_advice` | prompt | structured_output | Chat (user) | Your assistant memory, Strategy and Other; Your chat messages; Your goal names, in order; Your bill names and when they are next due; What your phone notifications tell, such as how many weeks behind, with no amounts |
+| `budget_proposal` | prompt | structured_output | Chat (user) | Your assistant memory, Strategy and Other; Your category names; What you spent in each category, month by month, outside bills; How your spending pace went each month, by category, such as how many weeks behind, with no amounts; What your phone notifications tell, such as how many weeks behind, with no amounts |
 <!-- /ai:routes_doc -->
 
 **Tests**

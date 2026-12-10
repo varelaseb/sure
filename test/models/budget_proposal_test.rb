@@ -117,8 +117,8 @@ class BudgetProposalTest < ActiveJob::TestCase
     PaceVerdict.create!(family_id: @family.id, budget: august, category: @dining, week_start_date: Date.new(2026, 8, 17),
       verdict: "slow_down", behind: 80, weeks_behind: 2, currency: "USD")
     2.times do |day|
-      @user.daily_notifications.create!(sent_on: Date.new(2026, 8, 18 + day), send_hour: 8, time_zone: "UTC",
-        items: [ { "kind" => "off_pace", "verdict" => "ease_off", "weeks_behind" => 1, "path" => "/" } ])
+      @user.daily_notifications.create!(sent_on: Date.new(2026, 8, 18 + day), time_zone: "UTC", kind: "off_pace",
+        item: { "kind" => "off_pace", "verdict" => "ease_off", "weeks_behind" => 1, "path" => "/" })
     end
     requests = stub_ai(:budget_proposal, returns: NO_CHOICES)
 

@@ -19,11 +19,6 @@ it:
       new: Nuovo
       dismissed: Insight ignorato
       undo: Annulla
-    feed:
-      acknowledge_aria: "Ricevuto: %{title}"
-      view_all: Vedi tutti gli insight
-      header: Più recenti
-      header_new: Nuovo
     types:
       spending_anomaly: Spese
       cash_flow_warning: Flusso di cassa

@@ -159,8 +159,8 @@ class AiCompletionHookTest < ActiveJob::TestCase
         ProviderMerchant::Enhancer.enhance_later(@family)
       },
       notification_advice: lambda {
-        notification = user.daily_notifications.create!(sent_on: Date.current, send_hour: 8, time_zone: "UTC",
-          items: [ { "kind" => "off_pace", "verdict" => "ease_off", "weeks_behind" => 1, "path" => "/" } ])
+        notification = user.daily_notifications.create!(sent_on: Date.current, time_zone: "UTC", kind: "off_pace",
+          item: { "kind" => "off_pace", "verdict" => "ease_off", "weeks_behind" => 1, "path" => "/" })
         Ai::GenerationRun.enqueue(:notification_advice, family: @family, ids: [ notification.id ], id: notification.id)
       },
       budget_proposal: lambda {
