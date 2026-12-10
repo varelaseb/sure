@@ -54,8 +54,18 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  test "dashboard mounts no release highlight while the popup is off" do
+    @user.update!(preferences: {})
+
+    get root_path
+
+    assert_response :ok
+    assert_select "[data-controller='release-highlight']", count: 0
+  end
+
   test "dashboard mounts the release highlight when the deployed release is unseen" do
     @user.update!(preferences: {})
+    ReleaseHighlights.stubs(:eligible?).returns(true)
 
     get root_path
 

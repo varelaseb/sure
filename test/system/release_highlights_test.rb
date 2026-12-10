@@ -5,6 +5,8 @@ class ReleaseHighlightsSystemTest < ApplicationSystemTestCase
     @user = users(:family_admin)
     @user.update!(preferences: { "last_seen_release_tag" => "v0.7.5" })
     Sure.stubs(:version).returns(Calver.new("0.7.5-hotfix.1"))
+    # The popup is off; these tests keep its machinery working for when it returns.
+    ReleaseHighlights.stubs(:eligible?).returns(true)
 
     Provider::Github.any_instance.stubs(:fetch_release_notes).with("v0.7.5-hotfix.1").returns(
       avatar: nil,
