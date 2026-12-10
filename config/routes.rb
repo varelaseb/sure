@@ -660,6 +660,11 @@ Rails.application.routes.draw do
   end
   get "bills_feed/:token", to: "bills_feeds#show", as: :bills_feed, defaults: { format: :ics }
 
+  resources :financial_tasks, only: :index
+  resources :financial_task_kinds, only: %i[new create edit update destroy] do
+    resources :runs, only: :create, controller: "financial_task_runs"
+  end
+
   resources :recurring_occurrences, only: %i[show] do
     member do
       post :mark_paid

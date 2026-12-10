@@ -22,6 +22,8 @@ class RecurringTransaction < ApplicationRecord
   has_many :recurring_occurrences, dependent: :destroy
   has_many :recurring_match_rejections, dependent: :destroy
   has_many :recurring_price_changes, dependent: :destroy
+  # The task kind that pays this bill, if any (FinancialTaskKind).
+  has_one :financial_task_kind_bill, dependent: :destroy
 
   monetize :amount
   monetize :expected_amount_min, allow_nil: true
