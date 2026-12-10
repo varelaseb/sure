@@ -28,6 +28,9 @@ pass ends, so a run is taken within a minute of Do it. Each pass runs
    [job table](../specs/financial-tasks.spec.html#job-table)), and starts
    `bin/box-tasks send <id>` in a process of its own, waiting on none. The
    service's `KillMode=process` keeps each one running after the pass ends.
+   A take with no answer, which may have landed, keeps its folder and the
+   next pass takes it again: on a conflict the earlier take landed with no
+   job sent, so the run is written back stopped and its Do it comes back.
 4. `send` pipes the job to
    `"${XDG_STATE_HOME:-$HOME/.local/state}/octo-lite/browser-job"`, which
    waits for the Mac up to its bound, 12 hours, then writes the run back
@@ -48,7 +51,7 @@ question from the box is an open gap upstream,
 | What | Where |
 | --- | --- |
 | Runs taken, jobs sent, routes' exits, reports written back | `~/.local/share/sure-deploy/tasks.log` |
-| Runs taken and not yet written back | `~/.local/share/sure-deploy/task-runs/<run id>/`: `run.json`, `job`, `pid`, and once Aside ended, `answer`, `route.err` and `exit` |
+| Runs being taken, or taken and not yet written back | `~/.local/share/sure-deploy/task-runs/<run id>/`: `run.json`, `job`, `pid`, and once Aside ended, `answer`, `route.err` and `exit` |
 | Passes | `journalctl -u sure-box-tasks` |
 
 ## Installing
@@ -83,8 +86,10 @@ watcher run installs them again. Then on sure-dev:
 sudo systemctl disable --now sure-box-tasks.timer
 sudo rm /etc/systemd/system/sure-box-tasks.{service,timer}
 sudo systemctl daemon-reload
-rm ~/.local/share/sure-deploy/tasks-{api-key,key-alerted} ~/.local/share/sure-deploy/tasks.log
+rm ~/.local/share/sure-deploy/tasks-{api-key,key-alerted} ~/.local/share/sure-deploy/tasks.{log,lock}
+rm -r ~/.local/share/sure-deploy/task-runs
 ```
 
-Then revoke the key in Sure's Settings, API keys. A run still in
-`task-runs` stays with Aside in Sure until written back.
+A run still in `task-runs` stays with Aside in Sure until written back, so
+first let each job end and a pass write it back, or know which runs you leave.
+Then revoke the key in Sure's Settings, API keys.

@@ -48,6 +48,12 @@ class BoxTasksTest < ActiveSupport::TestCase
           cat "#{@dir}/runs" > "$out" ;;
         POST,*/take)
           echo "$id" >> "#{@dir}/taken"
+          # A take whose answer is lost, landed in Sure or not: curl times out.
+          if [ -f "#{@dir}/take-lost" ]; then
+            [ ! -f "#{@dir}/take-landed" ] || echo 409 > "#{@dir}/take-status"
+            rm "#{@dir}/take-lost"
+            exit 28
+          fi
           code=$(cat "#{@dir}/take-status" 2>/dev/null || echo 200)
           jq --arg id "$id" '{data: (.data[] | select(.id == $id))}' "#{@dir}/runs" > "$out" ;;
         POST,*/report)
@@ -182,6 +188,36 @@ class BoxTasksTest < ActiveSupport::TestCase
     assert_equal [ BILL_RUN[:id] ], lines("taken")
     assert_empty Dir.children(File.join(@dir, "jobs"))
     assert_empty Dir.children(File.join(@state, "task-runs"))
+  end
+
+  test "a take that landed with its answer lost is written back stopped, so Do it comes back" do
+    FileUtils.touch([ File.join(@dir, "take-lost"), File.join(@dir, "take-landed") ])
+
+    _, status = relay
+
+    refute status.success?
+    assert File.directory?(File.join(@state, "task-runs", BILL_RUN[:id])), "the run stays for the next pass"
+
+    runs # Sure lists a taken run no more.
+    relay
+
+    body = report_of(BILL_RUN)
+    assert_equal "stopped", body["outcome"]
+    assert_equal "Press Do it again", body.dig("report", "need")
+    assert_empty Dir.children(File.join(@dir, "jobs"))
+    assert_empty Dir.children(File.join(@state, "task-runs"))
+    assert_equal 2, lines("taken").size
+  end
+
+  test "a take that never landed is taken again on the next pass and its job sent" do
+    FileUtils.touch(File.join(@dir, "take-lost"))
+
+    relay
+    relay
+
+    assert_includes wait_for("jobs/#{BILL_RUN[:id]}"), "run #{BILL_RUN[:id]}"
+    assert_equal "done", report_of(BILL_RUN)["outcome"]
+    assert_equal 2, lines("taken").size
   end
 
   test "a report Sure did not take is written back on the next pass" do

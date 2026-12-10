@@ -27,6 +27,9 @@ class CreateFinancialTasks < ActiveRecord::Migration[8.1]
       t.string :state, null: false, default: "with_aside"
       t.datetime :started_at, null: false
       t.datetime :finished_at
+      # When the box's task relay took the run to send Aside its job, so each
+      # run is sent once.
+      t.datetime :taken_at
       t.jsonb :report, null: false, default: {}
       t.timestamps
     end

@@ -13,8 +13,9 @@ export LC_ALL=C
 STATE=${SURE_DEPLOY_HOME:-$HOME/.local/share/sure-deploy}
 LOG=$STATE/tasks.log
 KEY_FILE=${SURE_TASKS_KEY_FILE:-$STATE/tasks-api-key}
-# One folder per run taken and not yet written back: run.json (the run as Sure gave it), job, pid,
-# and once Aside has ended, answer and exit (the route's exit, or "lost").
+# One folder per run being taken or taken and not yet written back: once taken, taken, run.json
+# (the run as Sure gave it), job, pid, and once Aside has ended, answer and exit (the route's exit,
+# or "lost" or "unsent").
 RUNS=$STATE/task-runs
 KEY_ALERTED=$STATE/tasks-key-alerted
 BASE_URL=${SURE_TASKS_URL:-https://sure.50-116-46-9.sslip.io}
@@ -88,6 +89,12 @@ report_body() {
   answer=$dir/answer
   case $ended in
     75) jq -n '{outcome: "unreachable"}'; return ;;
+    unsent)
+      jq -n '{outcome: "stopped", report: {
+        summary: "The box task relay lost Sure'"'"'s answer when it took this run, so Aside never got its job",
+        stopped_at: "Sending the job to Aside",
+        need: "Press Do it again"}}'
+      return ;;
     lost)
       jq -n '{outcome: "stopped", report: {
         summary: "The box task relay lost this run before Aside reported",
@@ -143,12 +150,12 @@ send() {
   write_back "$id"
 }
 
-# A taken run's folder: written back once its job ended; a job whose process is gone with no end
-# recorded, such as across a reboot, is lost; a folder whose take never landed goes.
+# A run's folder: taken again when its take got no answer; once taken, written back when its job
+# ended, or as lost when its job's process is gone with no end recorded, such as across a reboot.
 settle() {
   local dir=$1 id pid
   id=$(basename "$dir")
-  if [ ! -f "$dir/taken" ]; then rm -rf "$dir"; return 0; fi
+  if [ ! -f "$dir/taken" ]; then take "$id" again || true; return 0; fi
   # A job still running writes its own report back.
   pid=$(cat "$dir/pid" 2>/dev/null) || true
   if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then return 0; fi
@@ -159,14 +166,26 @@ settle() {
   write_back "$id" || true
 }
 
+# take <id> [again]: takes the run and starts its job. A take with no answer may have landed, so its
+# folder stays and the next pass takes it again ("again"): a conflict then means the earlier take
+# landed and no job went, so the run is written back stopped and its Do it comes back.
 take() {
-  local id=$1 dir=$RUNS/$1 code ok=0
-  mkdir "$dir" 2>/dev/null || return 0
+  local id=$1 dir=$RUNS/$1 again=${2:-} code ok=0
+  if [ -z "$again" ]; then mkdir "$dir" 2>/dev/null || return 0; fi
   code=$(api POST "financial_tasks/runs/$id/take" "$TMP/take-$id") || ok=$?
   case $ok,$code in
     0,2??) ;;
-    0,409) log "run $id: already taken"; rm -rf "$dir"; return 0 ;;
-    *) log "run $id: taking it failed (HTTP $code, curl exit $ok); the next pass tries again"; rm -rf "$dir"; return 1 ;;
+    0,409)
+      if [ -n "$again" ]; then
+        log "run $id: an earlier take landed with its answer lost; reporting it stopped"
+        touch "$dir/taken"
+        echo unsent > "$dir/exit"
+        write_back "$id"
+        return
+      fi
+      log "run $id: already taken"; rm -rf "$dir"; return 0 ;;
+    0,404) log "run $id: no longer in Sure"; rm -rf "$dir"; return 0 ;;
+    *) log "run $id: taking it failed (HTTP $code, curl exit $ok); the next pass takes it again"; return 1 ;;
   esac
   touch "$dir/taken"
   jq '.data' "$TMP/take-$id" > "$dir/run.json"
