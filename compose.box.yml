@@ -16,6 +16,10 @@ x-box-env: &box_env
   ALLOWED_HOSTS: ${APP_DOMAIN}
   ALLOWED_ORIGINS: https://${APP_DOMAIN}
   ONBOARDING_STATE: closed
+  # Push keys: bin/box-deploy app-init adds them to .env once and keeps them.
+  WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:?run bin/box-deploy app-init}
+  WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:?run bin/box-deploy app-init}
+  WEB_PUSH_VAPID_SUBJECT: https://${APP_DOMAIN}
 
 services:
   web:

@@ -192,9 +192,32 @@ OPENAI_ACCESS_TOKEN=
 EOF
 )
   fi
+  push_keys
   cp "$TOOLING/config/box-deploy/Caddyfile" "$HOME_APP/caddy/Caddyfile"
   touch "$SLOTS" "$HOME_APP/build.log"
 }
+
+# Sure's push keys: a P-256 pair in URL-safe Base64, the raw private scalar and the uncompressed
+# public point. Added to .env once and kept, since browsers' push subscriptions are bound to it.
+push_keys() {
+  local env=$HOME_APP/.env have hex
+  have=$(command grep -c '^WEB_PUSH_VAPID_P\(UBLIC\|RIVATE\)_KEY=' "$env" || true)
+  case $have in
+    2) return 0 ;;
+    0) ;;
+    *) echo "push keys: $env holds one of WEB_PUSH_VAPID_PUBLIC_KEY and WEB_PUSH_VAPID_PRIVATE_KEY without the other" >&2; return 1 ;;
+  esac
+  # SEC1 DER of a P-256 key: 30 77 02 01 01 04 20 <32-byte private> ... 03 42 00 <65-byte public>.
+  hex=$(openssl ecparam -name prime256v1 -genkey -noout -outform DER | od -An -v -tx1 | tr -d ' \n')
+  if [ ${#hex} -ne 242 ] || [ "${hex:0:14}" != 30770201010420 ] || [ "${hex:112:2}" != 04 ]; then
+    echo "push keys: openssl gave an unexpected P-256 key encoding" >&2
+    return 1
+  fi
+  (umask 077 && printf 'WEB_PUSH_VAPID_PUBLIC_KEY=%s\nWEB_PUSH_VAPID_PRIVATE_KEY=%s\n' \
+    "$(b64url "${hex:112:130}")" "$(b64url "${hex:14:64}")" >> "$env")
+}
+
+b64url() { printf '%b' "$(sed 's/../\\x&/g' <<<"$1")" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
 
 https_up() {
   local deadline=$((SECONDS + 90))
