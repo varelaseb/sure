@@ -2,7 +2,7 @@
 # (spec assistant #changes-what): its name, when, each value before and after,
 # and the chat and message that asked. Only a call of a tool that changes data
 # runs here (Assistant::Function.changes_data); every model save and destroy
-# inside it reports here (Assistant::ChangeLog::Tracked), so a writing tool
+# inside it reports here (AssistantChangeTracked), so a writing tool
 # needs no code of its own. A write that skips model callbacks (update_all,
 # delete_all, insert_all) is not seen. Nothing reads the line back
 # (#changes-unseen).
