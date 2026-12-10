@@ -53,7 +53,7 @@ de:
       expected_income: Erwartete Einnahmen
       left: "%{amount} übrig"
       over: "%{amount} drüber"
-      spent: "%{amount} ausgegeben"
+      spent_html: "%{amount} ausgegeben"
     copy_previous:
       already_initialized: Dieses Budget ist bereits eingerichtet
       no_source: Kein früheres Budget zum Übernehmen gefunden

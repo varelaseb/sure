@@ -150,7 +150,7 @@ zh-CN:
     pay_period:
       paycheck_on: "发薪日 %{date}"
       before_next_paycheck: 下次发薪日前
-      due_before_date: "%{date} 前应付 %{amount}"
+      due_before_date_html: "%{date} 前应付 %{amount}"
     paycheck:
       unconvertible:
         one: "1 项支出未计入，无可用汇率"

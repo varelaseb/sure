@@ -146,7 +146,7 @@ nl:
     pay_period:
       paycheck_on: "Salaris %{date}"
       before_next_paycheck: "Vóór uw volgende salaris"
-      due_before_date: "%{amount} te betalen vóór %{date}"
+      due_before_date_html: "%{amount} te betalen vóór %{date}"
     paycheck:
       unconvertible:
         one: "1 verplichting is niet meegenomen, geen wisselkoers beschikbaar"

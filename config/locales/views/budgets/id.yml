@@ -26,7 +26,7 @@ id:
       earned: "%{amount} diperoleh"
       over: "%{amount} lebih"
       left: "sisa %{amount}"
-      spent: "%{amount} terpakai"
+      spent_html: "%{amount} terpakai"
     edit:
       setup_title: "Atur anggaran Anda"
       setup_description: "Masukkan pendapatan bulanan dan rencana pengeluaran Anda di bawah ini untuk mengatur anggaran."

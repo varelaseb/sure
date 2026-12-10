@@ -146,7 +146,7 @@ es:
     pay_period:
       paycheck_on: Nómina del %{date}
       before_next_paycheck: Antes de tu próxima nómina
-      due_before_date: "%{amount} vence antes del %{date}"
+      due_before_date_html: "%{amount} vence antes del %{date}"
     paycheck:
       unconvertible:
         one: 1 pago no está incluido porque no hay tipo de cambio disponible

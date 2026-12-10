@@ -4,8 +4,10 @@ class IncomeStatement::CategoryStats
 
   include IncomeStatement::ScopedTransactionsQuery
 
-  def initialize(family, interval: "month", account_ids: nil)
+  # `value` is which of a converted amount's two values (ExchangeRate.sure_rate).
+  def initialize(family, interval: "month", account_ids: nil, value: :conservative)
     @family = family
+    @value = value
     @interval = interval
     @account_ids = account_ids
   end
@@ -44,7 +46,7 @@ class IncomeStatement::CategoryStats
             c.id as category_id,
             date_trunc(:interval, ae.date) as period,
             #{classification_sql("t")} as classification,
-            SUM(#{converted_amount_sql("t")}) as total
+            SUM(#{converted_amount_sql("t", value: @value)}) as total
           FROM transactions t
           #{entries_join_sql("t")}
           #{accounts_join_sql}

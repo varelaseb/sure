@@ -13,7 +13,7 @@
       <%= render "bills/pay_period_marker",
                  period: marker[:period],
                  currency: Current.family.currency,
-                 due_total: marker[:due_total] %>
+                 due_totals: marker[:due_totals] %>
     <% end %>
     <%= render "bills/occurrence", occurrence: occurrence, suggestion: suggestions[occurrence.id] %>
   <% end %>

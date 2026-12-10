@@ -150,7 +150,7 @@ nb:
     pay_period:
       paycheck_on: Lønn %{date}
       before_next_paycheck: Før neste lønning
-      due_before_date: '%{amount} forfaller før %{date}'
+      due_before_date_html: '%{amount} forfaller før %{date}'
     paycheck:
       unconvertible:
         one: '%{count} forpliktelse er ikke tatt med fordi valutakurs mangler'

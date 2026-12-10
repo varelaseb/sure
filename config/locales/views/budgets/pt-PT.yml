@@ -26,7 +26,7 @@ pt-PT:
       earned: "%{amount} ganho"
       over: "%{amount} excedido"
       left: "%{amount} restante"
-      spent: "%{amount} gasto"
+      spent_html: "%{amount} gasto"
     edit:
       setup_title: "Configure o seu orçamento"
       setup_description: "Introduza os seus rendimentos mensais e os gastos planeados abaixo para configurar o seu orçamento."

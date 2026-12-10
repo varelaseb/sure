@@ -218,7 +218,7 @@ fr:
     partial_progress: "%{paid} sur %{expected} payés"
     pay_period:
       before_next_paycheck: Avant votre prochaine paie
-      due_before_date: "%{amount} à payer avant le %{date}"
+      due_before_date_html: "%{amount} à payer avant le %{date}"
       paycheck_on: Paie le %{date}
     paycheck:
       add_income: Ajouter un revenu

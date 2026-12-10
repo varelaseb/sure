@@ -313,6 +313,35 @@ class IncomeStatementTest < ActiveSupport::TestCase
     assert_in_delta 900, IncomeStatement.new(@family).median_income(value: :conservative), 0.001
   end
 
+  # docs/specs/currency-conversion.spec.html#where-everywhere
+  test "a statement reads its value, the user's primary unless given, and gives the other with .at" do
+    @family.update!(currency: "EUR")
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: market_rate_for(0.9))
+    period = Period.current_month
+
+    assert_equal :market, IncomeStatement.new(@family, user: User.new(converted_amounts: "market")).value
+    assert_equal :conservative, IncomeStatement.new(@family, user: nil).value
+
+    statement = IncomeStatement.new(@family, value: :market)
+    assert_in_delta 990, statement.income_totals(period: period).total, 0.001
+    assert_in_delta 900, statement.at(:conservative).income_totals(period: period).total, 0.001
+
+    totals = statement.at_each_value { |at| at.income_totals(period: period).total }
+    assert_in_delta 900, totals[:conservative], 0.001
+    assert_in_delta 990, totals[:market], 0.001
+  end
+
+  test "a category's median is kept at each value" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    @family.update!(currency: "EUR")
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: market_rate_for(0.9))
+    statement = IncomeStatement.new(@family, value: :conservative)
+
+    # 200 on checking, 700 owed on the credit card.
+    assert_in_delta 180 + 770, statement.median_expense(category: @groceries_category), 0.001
+    assert_in_delta (200 + 700) * 0.99, statement.at(:market).median_expense(category: @groceries_category), 0.001
+  end
+
   test "monthly totals refresh when an exchange rate changes" do
     Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
     @family.update!(currency: "EUR")

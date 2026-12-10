@@ -4,8 +4,10 @@ class IncomeStatement::Totals
 
   include IncomeStatement::ScopedTransactionsQuery
 
-  def initialize(family, transactions_scope:, date_range:, include_trades: true, included_account_ids: nil, group_by_month: false)
+  # `value` is which of a converted amount's two values (ExchangeRate.sure_rate).
+  def initialize(family, transactions_scope:, date_range:, include_trades: true, included_account_ids: nil, group_by_month: false, value: :conservative)
     @family = family
+    @value = value
     @transactions_scope = transactions_scope
     @date_range = date_range
     @include_trades = include_trades
@@ -88,7 +90,7 @@ class IncomeStatement::Totals
           c.id as category_id,
           c.parent_id as parent_category_id,
           #{classification_sql("at")} as classification,
-          ABS(SUM(#{converted_amount_sql("at")})) as total,
+          ABS(SUM(#{converted_amount_sql("at", value: @value)})) as total,
           COUNT(ae.id) as transactions_count,
           false as is_uncategorized_investment
         FROM (#{@transactions_scope.to_sql}) at
@@ -106,7 +108,7 @@ class IncomeStatement::Totals
           c.id as category_id,
           c.parent_id as parent_category_id,
           #{classification_sql("at")} as classification,
-          ABS(SUM(#{converted_amount_sql("at")})) as total,
+          ABS(SUM(#{converted_amount_sql("at", value: @value)})) as total,
           COUNT(ae.id) as entry_count,
           false as is_uncategorized_investment#{",\n          date_trunc('month', ae.date)::date as month" if @group_by_month}
         FROM (#{@transactions_scope.to_sql}) at

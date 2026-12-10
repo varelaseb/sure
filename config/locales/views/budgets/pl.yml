@@ -94,7 +94,7 @@ pl:
       expected_income: Oczekiwany przychód
       left: Pozostało %{amount}
       over: Przekroczono o %{amount}
-      spent: Wydano %{amount}
+      spent_html: Wydano %{amount}
     copy_previous:
       already_initialized: Ten budżet został już skonfigurowany
       no_source: Nie znaleziono poprzedniego budżetu do skopiowania

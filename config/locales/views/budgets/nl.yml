@@ -26,7 +26,7 @@ nl:
       earned: "%{amount} verdiend"
       over: "%{amount} over budget"
       left: "%{amount} over"
-      spent: "%{amount} uitgegeven"
+      spent_html: "%{amount} uitgegeven"
     edit:
       setup_title: "Stel uw budget in"
       setup_description: "Voer hieronder uw maandelijkse inkomsten en geplande uitgaven in om uw budget in te stellen."

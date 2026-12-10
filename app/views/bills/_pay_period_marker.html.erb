@@ -1,4 +1,4 @@
-<%# locals: (period:, due_total:, currency:) %>
+<%# locals: (period:, due_totals:, currency:) %>
 <%# A payday, drawn inside the month rather than beside it.
 
     The month is the right container for planning, but it is the wrong unit for
@@ -43,10 +43,10 @@
       </p>
     <% end %>
 
-    <% if due_total.positive? %>
+    <% if due_totals.values.any?(&:positive?) %>
       <p class="@lg:ml-auto text-xs text-subdued privacy-sensitive shrink-0">
-        <%= t("bills.pay_period.due_before_date",
-              amount: format_money(Money.new(due_total, currency)),
+        <%= t("bills.pay_period.due_before_date_html",
+              amount: render(DS::ValuePair.new(values: due_totals, size: :sm)),
               date: l(next_payday, format: :short)) %>
       </p>
     <% end %>

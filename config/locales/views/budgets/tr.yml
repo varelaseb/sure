@@ -83,7 +83,7 @@ tr:
       expected_income: Beklenen gelir
       left: "%{amount} kaldı"
       over: "%{amount} aşıldı"
-      spent: "%{amount} harcandı"
+      spent_html: "%{amount} harcandı"
     copy_previous:
       already_initialized: Bu bütçe zaten kuruldu
       no_source: Kopyalanacak önceki bütçe bulunamadı

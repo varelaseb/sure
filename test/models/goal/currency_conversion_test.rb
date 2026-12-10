@@ -45,13 +45,26 @@ class Goal::CurrencyConversionTest < ActiveSupport::TestCase
 
   test "missing rates exclude the unknown amount and report an incomplete total" do
     goal = goal_on("USD", [ [ cash("USD", 200), nil ], [ cash("EUR", 900), nil ] ])
-    ExchangeRate.expects(:find_or_fetch_rate).with(from: "EUR", to: "USD", date: Date.current).once.returns(nil)
+    ExchangeRate.expects(:find_or_fetch_rate).with(from: "EUR", to: "USD", date: Date.current, value: :conservative).once.returns(nil)
 
     assert_equal 200, goal.current_balance
     assert goal.currency_conversion_incomplete?
     assert_equal [ "EUR" ], goal.missing_exchange_rate_currencies.to_a
     assert_equal 200, goal.market_value_money.amount
     assert_equal 1, DebugLogEntry.where(category: "goal_currency_conversion").count
+  end
+
+  # docs/specs/currency-conversion.spec.html#primary-shows-figure
+  test "progress keeps both values and reads the user's primary" do
+    Current.stubs(:primary_value).returns(:market)
+    goal = goal_on("USD", [ [ cash("USD", 200), nil ], [ cash("EUR", 900), nil ] ])
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1))
+
+    values = goal.progress_amount_values
+
+    assert_equal Money.new(200 + 900, "USD"), values[:conservative]
+    assert_equal Money.new(200 + 990, "USD"), values[:market]
+    assert_equal 200 + 990, goal.current_balance
   end
 
   test "a missing rate is logged once a day, not on every page view" do

@@ -26,7 +26,7 @@ es:
       earned: '%{amount} ganado'
       over: '%{amount} de más'
       left: '%{amount} restante'
-      spent: '%{amount} gastado'
+      spent_html: '%{amount} gastado'
     edit:
       setup_title: Configura tu presupuesto
       setup_description: Introduce a continuación tus ingresos mensuales y el gasto previsto para configurar tu presupuesto.

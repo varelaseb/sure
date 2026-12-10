@@ -9,7 +9,7 @@
       <%= t(".current") %>
     </div>
     <div class="ml-auto privacy-sensitive">
-      <%= format_money(account.balance_money, precision: 0) %>
+      <%= format_money(account.balance_values.fetch(Current.primary_value), precision: 0) %>
     </div>
   </div>
   <div class="flex">
@@ -28,7 +28,7 @@
       <%= t(".projected") %>
     </div>
     <div class="font-bold ml-auto privacy-sensitive">
-      <%= format_money(account.projected_balance_money, precision: 0) %>
+      <%= render DS::ValuePair.new(values: account.projected_balance_values, size: :sm, format: { precision: 0 }, class: "justify-end") %>
     </div>
   </div>
 <% end %>

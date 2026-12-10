@@ -16,7 +16,7 @@
     <div class="tufte-metric-row">
       <div class="tufte-metric-card tufte-metric-card-sm">
         <span class="tufte-metric-card-label"><%= t("reports.print.summary.income") %></span>
-        <span class="tufte-metric-card-value tufte-income"><%= @summary_metrics[:current_income].format %></span>
+        <%= render DS::ValuePair.new(values: @summary_metrics[:income_values], size: :sm, primary_class: "tufte-metric-card-value tufte-income") %>
         <% if @summary_metrics[:income_change] && @summary_metrics[:income_change] != 0 %>
           <span class="tufte-metric-card-change <%= @summary_metrics[:income_change] >= 0 ? "tufte-up" : "tufte-down" %>">
             <%= t("reports.print.summary.vs_prior", percent: (@summary_metrics[:income_change] >= 0 ? "+#{@summary_metrics[:income_change]}" : @summary_metrics[:income_change].to_s)) %>
@@ -31,7 +31,7 @@
 
       <div class="tufte-metric-card tufte-metric-card-sm">
         <span class="tufte-metric-card-label"><%= t("reports.print.summary.expenses") %></span>
-        <span class="tufte-metric-card-value tufte-expense"><%= @summary_metrics[:current_expenses].format %></span>
+        <%= render DS::ValuePair.new(values: @summary_metrics[:expenses_values], size: :sm, primary_class: "tufte-metric-card-value tufte-expense") %>
         <% if @summary_metrics[:expense_change] && @summary_metrics[:expense_change] != 0 %>
           <span class="tufte-metric-card-change <%= @summary_metrics[:expense_change] >= 0 ? "tufte-down" : "tufte-up" %>">
             <%= t("reports.print.summary.vs_prior", percent: (@summary_metrics[:expense_change] >= 0 ? "+#{@summary_metrics[:expense_change]}" : @summary_metrics[:expense_change].to_s)) %>
@@ -46,7 +46,7 @@
 
       <div class="tufte-metric-card tufte-metric-card-sm">
         <span class="tufte-metric-card-label"><%= t("reports.print.summary.net_savings") %></span>
-        <span class="tufte-metric-card-value <%= @summary_metrics[:net_savings] >= 0 ? "tufte-income" : "tufte-expense" %>"><%= @summary_metrics[:net_savings].format %></span>
+        <%= render DS::ValuePair.new(values: @summary_metrics[:net_savings_values], size: :sm, primary_class: class_names("tufte-metric-card-value", @summary_metrics[:net_savings] >= 0 ? "tufte-income" : "tufte-expense")) %>
         <%
           # Calculate savings rate
           savings_rate = @summary_metrics[:current_income].amount > 0 ? ((@summary_metrics[:net_savings].amount / @summary_metrics[:current_income].amount) * 100).round(0) : 0
@@ -78,9 +78,7 @@
       <div class="tufte-metric-row">
         <div class="tufte-metric-card">
           <span class="tufte-metric-card-label"><%= t("reports.print.net_worth.current_balance") %></span>
-          <span class="tufte-metric-card-value <%= @net_worth_metrics[:current_net_worth] >= 0 ? "tufte-income" : "tufte-expense" %>">
-            <%= @net_worth_metrics[:current_net_worth].format %>
-          </span>
+          <%= render DS::ValuePair.new(values: @net_worth_metrics[:net_worth_values], size: :sm, primary_class: class_names("tufte-metric-card-value", @net_worth_metrics[:current_net_worth] >= 0 ? "tufte-income" : "tufte-expense")) %>
           <% if @net_worth_metrics[:trend] %>
             <% trend = @net_worth_metrics[:trend] %>
             <% unless trend.direction.flat? %>
@@ -103,14 +101,14 @@
 
       <div class="tufte-two-col">
         <div>
-          <h3 class="tufte-subsection"><%= t("reports.print.net_worth.assets") %> <span class="tufte-income"><%= @net_worth_metrics[:total_assets].format %></span></h3>
+          <h3 class="tufte-subsection"><%= t("reports.print.net_worth.assets") %> <%= render DS::ValuePair.new(values: @net_worth_metrics[:assets_values], size: :sm, primary_class: "tufte-income") %></h3>
           <% if @net_worth_metrics[:asset_groups].any? %>
             <table class="tufte-table tufte-compact">
               <tbody>
                 <% @net_worth_metrics[:asset_groups].each do |group| %>
                   <tr>
                     <td><%= group[:name] %></td>
-                    <td class="tufte-right"><%= group[:total].format %></td>
+                    <td class="tufte-right"><%= render DS::ValuePair.new(values: group[:totals], size: :sm, class: "justify-end") %></td>
                   </tr>
                 <% end %>
               </tbody>
@@ -118,14 +116,14 @@
           <% end %>
         </div>
         <div>
-          <h3 class="tufte-subsection"><%= t("reports.print.net_worth.liabilities") %> <span class="tufte-expense"><%= @net_worth_metrics[:total_liabilities].format %></span></h3>
+          <h3 class="tufte-subsection"><%= t("reports.print.net_worth.liabilities") %> <%= render DS::ValuePair.new(values: @net_worth_metrics[:liabilities_values], size: :sm, primary_class: "tufte-expense") %></h3>
           <% if @net_worth_metrics[:liability_groups].any? %>
             <table class="tufte-table tufte-compact">
               <tbody>
                 <% @net_worth_metrics[:liability_groups].each do |group| %>
                   <tr>
                     <td><%= group[:name] %></td>
-                    <td class="tufte-right"><%= group[:total].format %></td>
+                    <td class="tufte-right"><%= render DS::ValuePair.new(values: group[:totals], size: :sm, class: "justify-end") %></td>
                   </tr>
                 <% end %>
               </tbody>

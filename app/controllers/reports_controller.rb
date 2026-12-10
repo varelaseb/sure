@@ -526,18 +526,10 @@ class ReportsController < ApplicationController
     end
 
     def build_summary_metrics
-      # Ensure we always have Money objects
-      if filter_tags.any?
-        current = @income_statement.totals_for(@period, tag_ids: filter_tags.map(&:id))
-        previous = @income_statement.totals_for(@previous_period, tag_ids: filter_tags.map(&:id))
-        current_income, current_expenses = current.income_money, current.expense_money
-        previous_income, previous_expenses = previous.income_money, previous.expense_money
-      else
-        current_income = ensure_money(@current_income_totals.total)
-        current_expenses = ensure_money(@current_expense_totals.total)
-        previous_income = ensure_money(@previous_income_totals.total)
-        previous_expenses = ensure_money(@previous_expense_totals.total)
-      end
+      # Each total at both values, as DS::ValuePair draws it; the primary leads.
+      current = @income_statement.at_each_value { |statement| income_and_expenses(statement, @period) }
+      current_income, current_expenses = current.fetch(@income_statement.value)
+      previous_income, previous_expenses = income_and_expenses(@income_statement, @previous_period)
       net_savings = current_income - current_expenses
 
       # Calculate percentage changes. All time has no period before it to compare with.
@@ -551,12 +543,25 @@ class ReportsController < ApplicationController
 
       {
         current_income: current_income,
+        income_values: current.transform_values(&:first),
         income_change: income_change,
         current_expenses: current_expenses,
+        expenses_values: current.transform_values(&:last),
         expense_change: expense_change,
         net_savings: net_savings,
+        net_savings_values: current.transform_values { |income, expenses| income - expenses },
         budget_percent: budget_percent
       }
+    end
+
+    # A period's income and expense totals, as Money, from `statement`.
+    def income_and_expenses(statement, period)
+      if filter_tags.any?
+        totals = statement.totals_for(period, tag_ids: filter_tags.map(&:id))
+        [ totals.income_money, totals.expense_money ]
+      else
+        [ ensure_money(statement.income_totals(period: period).total), ensure_money(statement.expense_totals(period: period).total) ]
+      end
     end
 
     def calculate_percentage_change(previous_value, current_value)
@@ -638,7 +643,7 @@ class ReportsController < ApplicationController
     # than counted at 1. No provider is called.
     def report_amount_converter(family_currency)
       rates = {}
-      rate_query = "SELECT #{ExchangeRate.rate_sql(from: ':from', to: ':to', on: 'CAST(:on AS date)', owed: 'CAST(:owed AS boolean)')}"
+      rate_query = "SELECT #{ExchangeRate.rate_sql(from: ':from', to: ':to', on: 'CAST(:on AS date)', owed: 'CAST(:owed AS boolean)', value: Current.primary_value)}"
       lambda do |entry|
         amount = entry.amount.abs
         next amount if entry.currency == family_currency
@@ -903,12 +908,27 @@ class ReportsController < ApplicationController
       }
     end
 
+    # The gains card at the user's primary value, each total carrying its
+    # values at both (*_values), as DS::ValuePair draws them.
     def build_gains_by_tax_treatment(investment_statement)
+      by_value = ExchangeRate.at_each_value { |value| gains_by_tax_treatment_at(investment_statement, value) }
+      by_value.fetch(Current.primary_value).to_h do |treatment, data|
+        totals = %i[unrealized_gain realized_gain total_gain].to_h do |key|
+          [ :"#{key}_values", by_value.transform_values { |gains| gains.dig(treatment, key) || data[key] } ]
+        end
+        [ treatment, data.merge(totals) ]
+      end
+    end
+
+    # The gains card's figures at `value` (ExchangeRate.sure_rate).
+    def gains_by_tax_treatment_at(investment_statement, value)
       currency = Current.family.currency
-      # The card's holdings, average costs already read in one query (the trends
-      # below would otherwise run them per holding), plus each account's
+      # The card's holdings, average costs already read in one query at the
+      # primary value and in one more at any other (the trends below would
+      # otherwise run them per holding), plus each account's
       # accountable for its tax treatment.
       current_holdings = investment_statement.holdings_with_avg_costs
+      Holding.preload_avg_costs(current_holdings, value: value) unless value == Current.primary_value
       ActiveRecord::Associations::Preloader.new(records: current_holdings, associations: { account: :accountable }).call
 
       # Group holdings by tax treatment (from account)
@@ -938,7 +958,7 @@ class ReportsController < ApplicationController
       # cannot be converted is left out of the total and counted, so the card
       # can say the total is partial.
       foreign_holding_currencies = current_holdings.map(&:currency).compact.uniq.reject { |c| c == currency }
-      holding_rates = ExchangeRate.rates_for(foreign_holding_currencies, to: currency, date: Date.current)
+      holding_rates = ExchangeRate.rates_for(foreign_holding_currencies, to: currency, date: Date.current, value: value)
       convert_current = ->(amount, from) {
         numeric = to_numeric.call(amount)
         next numeric if from == currency
@@ -962,7 +982,7 @@ class ReportsController < ApplicationController
         sell_trades.map(&:preloaded_basis_currency)
       ).compact.uniq.reject { |c| c == currency }
       rates_by_trade_date = sell_trades.map { |t| t.entry.date }.uniq.each_with_object({}) do |date, memo|
-        memo[date] = ExchangeRate.rates_for(foreign_trade_currencies, to: currency, date: date)
+        memo[date] = ExchangeRate.rates_for(foreign_trade_currencies, to: currency, date: date, value: value)
       end
       convert_trade = ->(amount, from, date) {
         numeric = to_numeric.call(amount)
@@ -982,7 +1002,7 @@ class ReportsController < ApplicationController
         unconverted = 0
         unrealized_by_holding = {}
         unrealized = holdings.sum do |h|
-          trend = h.trend
+          trend = h.trend(value)
           next 0 unless trend
 
           converted = convert_current.call(trend.value, h.currency)
