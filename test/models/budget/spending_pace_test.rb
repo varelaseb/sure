@@ -93,6 +93,73 @@ class Budget::SpendingPaceTest < ActiveSupport::TestCase
     end
   end
 
+  # acceptance-debt-payment-out
+  test "a loan payment past a week's share stays out of pace" do
+    loan = @family.accounts.create!(name: "Car loan", currency: "USD", balance: 10_000, accountable: Loan.new)
+
+    travel_to TODAY do
+      transfer(to: loan, amount: 900, day: 2)
+      spend(@food, 3 => 300, 9 => 400, 15 => 100)
+
+      budget = Budget.find(@budget.id)
+      assert_equal 1_700, budget.actual_spending, "Budgets still counts the payment"
+      assert_equal [ 3_000, 800, "on_pace" ], [ budget.pace.flexible_budget, budget.pace.spent, budget.pace.verdict ]
+    end
+  end
+
+  test "money toward a debt a line budgets for comes out of that line's budget as paid" do
+    loan = @family.accounts.create!(name: "Car loan", currency: "USD", balance: 10_000, accountable: Loan.new)
+
+    travel_to TODAY do
+      transfer(to: loan, amount: 1_000, day: 2, category: @home)
+
+      budget = Budget.find(@budget.id)
+      home = budget.budget_categories.find { |bc| bc.category_id == @home.id }
+      assert_equal [ 600, 0 ], [ home.pace.flexible_budget, home.pace.spent ]
+      assert_equal [ 2_000, 0 ], [ budget.pace.flexible_budget, budget.pace.spent ]
+    end
+  end
+
+  # acceptance-goal-money-out
+  test "money into an account an active or paused goal links stays out of pace" do
+    @family.update!(investment_contributions_as_spending: true)
+    brokerage = @family.accounts.create!(name: "Brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+    goal = @family.goals.create!(name: "House", target_amount: 50_000, currency: "USD") { |g| g.goal_accounts.build(account: brokerage) }
+
+    travel_to TODAY do
+      transfer(to: brokerage, amount: 1_000, day: 2)
+      spend(@food, 3 => 300, 9 => 400, 15 => 100)
+
+      pace = Budget.find(@budget.id).pace
+      assert_equal [ 800, "on_pace" ], [ pace.spent, pace.verdict ]
+
+      goal.update_columns(state: "paused")
+      assert_equal 800, Budget.find(@budget.id).pace.spent
+
+      goal.update_columns(state: "completed")
+      assert_equal 1_800, Budget.find(@budget.id).pace.spent, "a completed goal links no account"
+    end
+  end
+
+  test "a bill paid toward a debt counts once" do
+    loan = @family.accounts.create!(name: "Mortgage", currency: "USD", balance: 100_000, accountable: Loan.new)
+
+    travel_to TODAY do
+      payment = transfer(to: loan, amount: 900, day: 1, category: @home)
+      bill = create_bill(category: @home, amount: 900, name: "Mortgage", account: @account)
+      occurrence = bill.recurring_occurrences.create!(
+        family: @family, original_due_on: payment.date, due_on: payment.date, currency: "USD",
+        expected_amount: 900, status: "paid", closed_at: Time.current, closed_source: "auto"
+      )
+      occurrence.allocations.create!(entry: payment, allocated_amount: 900, currency: "USD", source: "auto_matched")
+
+      budget = Budget.find(@budget.id)
+      home = budget.budget_categories.find { |bc| bc.category_id == @home.id }
+      assert_equal [ 700, 0 ], [ home.pace.flexible_budget, home.pace.spent ]
+      assert_equal [ 2_100, 0 ], [ budget.pace.flexible_budget, budget.pace.spent ]
+    end
+  end
+
   test "spending past this week's allowance reads behind" do
     travel_to TODAY.change(day: 9) do
       # A week's share is 700; week one spends its 600, week two one and a half shares past it.
@@ -178,6 +245,14 @@ class Budget::SpendingPaceTest < ActiveSupport::TestCase
       amounts_by_day.each do |day, amount|
         create_transaction(category: category, account: @account, amount: amount, date: TODAY.change(day: day))
       end
+    end
+
+    # A transfer from checking into `to`, as the app makes one; its paying entry.
+    def transfer(to:, amount:, day:, category: nil)
+      created = Transfer::Creator.new(family: @family, source_account_id: @account.id, destination_account_id: to.id,
+                                      date: TODAY.change(day: day), amount: amount).create
+      created.outflow_transaction.update!(category: category) if category
+      created.outflow_transaction.entry
     end
 
     # Pays an occurrence still due, as matching its payment does.
