@@ -66,7 +66,12 @@ the suite.
 sure-app, under `~deploy/sure` (mode 0700), and nowhere else: `.env` (0600)
 holds `SECRET_KEY_BASE`, the database password and the Active Record
 encryption keys, made once on first deploy and kept so sessions and encrypted
-data survive; `owner-password` (0600) holds the owner's email and generated
+data survive, and Sure's push keys (`WEB_PUSH_VAPID_PUBLIC_KEY`,
+`WEB_PUSH_VAPID_PRIVATE_KEY`, see [push notifications](push-notifications.md)),
+added by `app-init` on the first deploy that lacks them and kept so browsers'
+push subscriptions keep working (`compose.box.yml` passes them to the web
+slots and the worker, with `WEB_PUSH_VAPID_SUBJECT` set to
+`https://<address>`); `owner-password` (0600) holds the owner's email and generated
 password; `slots.env` records each slot's commit and the live slot. Data lives
 in the Compose project `sure`'s volumes (`sure_postgres-data`,
 `sure_app-storage`, `sure_redis-data`), certificates in `sure_caddy-data`.
