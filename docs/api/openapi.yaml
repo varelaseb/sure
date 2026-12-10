@@ -308,6 +308,224 @@ components:
           type: array
           items:
             "$ref": "#/components/schemas/AccountStatementToUpload"
+    FinancialTaskRef:
+      type: object
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null once the task kind was removed
+        name:
+          type: string
+    FinancialTaskRunBill:
+      type: object
+      required:
+      - id
+      - occurrence_id
+      - payee
+      - amount
+      - currency
+      - due_on
+      - account
+      properties:
+        id:
+          type: string
+          format: uuid
+        occurrence_id:
+          type: string
+          format: uuid
+          nullable: true
+        payee:
+          type: string
+        amount:
+          type: string
+          description: Amount left to pay on the occurrence
+        currency:
+          type: string
+        due_on:
+          type: string
+          format: date
+          nullable: true
+        account:
+          type: object
+          nullable: true
+          description: The account the bill is paid from
+          required:
+          - id
+          - name
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+    FinancialTaskReportStep:
+      type: object
+      required:
+      - kind
+      properties:
+        kind:
+          type: string
+          enum:
+          - step
+          - wait
+          - payment
+        text:
+          type: string
+        minutes:
+          type: integer
+          description: How long a wait on the owner took
+        amount:
+          type: string
+          description: Payment amount
+        currency:
+          type: string
+        payee:
+          type: string
+        account:
+          type: string
+          description: The paying account
+        approved_at:
+          type: string
+          format: date-time
+          description: When the owner approved the payment
+        decision:
+          type: string
+          description: Aside's signed decision for the owner's approval
+    FinancialTaskReport:
+      type: object
+      properties:
+        summary:
+          type: string
+        steps:
+          type: array
+          items:
+            "$ref": "#/components/schemas/FinancialTaskReportStep"
+        script_change:
+          type: string
+          description: What changed in the task kind's script
+        aside_url:
+          type: string
+          description: Link to the task in Aside, http(s) only
+        stopped_at:
+          type: string
+          description: The step a stopped run stopped at
+        need:
+          type: string
+          description: What Aside needs from the owner
+        unreachable:
+          type: boolean
+          description: Aside could not be reached
+    FinancialTaskRun:
+      type: object
+      required:
+      - id
+      - state
+      - kind
+      - first_run
+      - started_at
+      - taken_at
+      - finished_at
+      - bill
+      - report
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - with_aside
+          - done
+          - stopped
+        kind:
+          "$ref": "#/components/schemas/FinancialTaskRef"
+        first_run:
+          type: boolean
+          description: The kind has no done run before, so no script yet
+        started_at:
+          type: string
+          format: date-time
+        taken_at:
+          type: string
+          format: date-time
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        bill:
+          "$ref": "#/components/schemas/FinancialTaskRunBill"
+          nullable: true
+        report:
+          "$ref": "#/components/schemas/FinancialTaskReport"
+    FinancialTaskRunResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          "$ref": "#/components/schemas/FinancialTaskRun"
+    FinancialTaskRunCollection:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            "$ref": "#/components/schemas/FinancialTaskRun"
+    FinancialTaskComingDue:
+      type: object
+      required:
+      - occurrence_id
+      - bill
+      - amount
+      - currency
+      - due_on
+      - kind
+      - run_started
+      properties:
+        occurrence_id:
+          type: string
+          format: uuid
+        bill:
+          type: object
+          required:
+          - id
+          - name
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        amount:
+          type: string
+          description: Amount left to pay
+        currency:
+          type: string
+        due_on:
+          type: string
+          format: date
+        kind:
+          "$ref": "#/components/schemas/FinancialTaskRef"
+        run_started:
+          type: boolean
+          description: A run was started for this occurrence
+    FinancialTaskComingDueCollection:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            "$ref": "#/components/schemas/FinancialTaskComingDue"
     FamilyExportFile:
       type: object
       required:
@@ -8013,6 +8231,146 @@ paths:
             schema:
               "$ref": "#/components/schemas/FinancekitConflictResolution"
         required: true
+  "/api/v1/financial_tasks/runs/to_relay":
+    get:
+      summary: List runs to relay to Aside
+      description: The family's runs with Aside that the box's task relay has not
+        yet taken, oldest first, each with what its job needs. Requires a family admin.
+      tags:
+      - Financial Tasks
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: runs to relay
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FinancialTaskRunCollection"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: not a family admin
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/financial_tasks/runs/{id}/take":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Take a run to send Aside its job
+      description: Marks the run taken so Aside gets one job for it. Requires a family
+        admin and the read_write scope.
+      tags:
+      - Financial Tasks
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: run taken
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FinancialTaskRunResponse"
+        '409':
+          description: already taken or no longer with Aside
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: run not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/financial_tasks/runs/{id}/report":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Write a run's report
+      description: 'Ends a run with Aside: done or stopped with Aside''s report, or
+        stopped because Aside could not be reached (unreachable, which takes no report).
+        Requires a family admin and the read_write scope.'
+      tags:
+      - Financial Tasks
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: report written
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FinancialTaskRunResponse"
+        '409':
+          description: the run already ended
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: unknown outcome
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - outcome
+              properties:
+                outcome:
+                  type: string
+                  enum:
+                  - done
+                  - stopped
+                  - unreachable
+                report:
+                  "$ref": "#/components/schemas/FinancialTaskReport"
+        required: true
+  "/api/v1/financial_tasks/coming_due":
+    get:
+      summary: List bills coming due to pay by hand
+      description: Each open occurrence of a bill not on autopay that a task kind
+        pays, due within 14 days or past due and not paid, earliest first, with whether
+        a run was started for it. Requires a family admin.
+      tags:
+      - Financial Tasks
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: bills coming due
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FinancialTaskComingDueCollection"
+        '403':
+          description: not a family admin
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/holdings":
     get:
       summary: List holdings

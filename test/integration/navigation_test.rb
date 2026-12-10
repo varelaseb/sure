@@ -73,13 +73,13 @@ class NavigationTest < ActionDispatch::IntegrationTest
     get root_path
 
     desktop = css_select("ul li a").map { |link| link["href"] }
-    assert_equal [ root_path, transactions_path, bills_path, cash_forecast_path, reports_path, plan_path, portfolio_path ], desktop
+    assert_equal [ root_path, transactions_path, bills_path, financial_tasks_path, cash_forecast_path, reports_path, plan_path, portfolio_path ], desktop
 
     @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
     get root_path
 
     desktop = css_select("ul li a").map { |link| link["href"] }
-    assert_equal [ root_path, transactions_path, cash_forecast_path, reports_path, budgets_path ], desktop
+    assert_equal [ root_path, transactions_path, financial_tasks_path, cash_forecast_path, reports_path, budgets_path ], desktop
   end
 
   private

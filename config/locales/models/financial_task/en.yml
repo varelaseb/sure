@@ -1,0 +1,13 @@
+---
+en:
+  activerecord:
+    errors:
+      models:
+        financial_task_kind_bill:
+          attributes:
+            recurring_transaction:
+              autopay: is on autopay, so no task pays it
+        financial_task_run:
+          attributes:
+            base:
+              already_with_aside: This task is already with Aside

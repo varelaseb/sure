@@ -1,0 +1,39 @@
+# A run Aside finished, paying the card with the owner's signed approval.
+paid:
+  family: dylan_family
+  kind: pay_card
+  kind_name: Pay Bancolombia card
+  state: done
+  started_at: <%= 2.days.ago.change(hour: 19, min: 5) %>
+  finished_at: <%= 2.days.ago.change(hour: 19, min: 46) %>
+  report:
+    summary: Paid COP 1.756.900 from Bancolombia Ahorros, 41 minutes.
+    steps:
+      - kind: step
+        text: Opened Bancolombia Sucursal Virtual and signed in with the password kept in Apple Passwords
+      - kind: wait
+        text: the Clave Dinámica from your phone
+        minutes: 3
+      - kind: payment
+        amount: "1756900"
+        currency: COP
+        payee: Bancolombia Visa
+        account: Bancolombia Ahorros
+        approved_at: <%= 2.days.ago.change(hour: 19, min: 38).iso8601 %>
+        decision: aside-decision-1
+      - kind: step
+        text: Paid; confirmation 88214093
+    script_change: the Pay card button moved under Pagos.
+    aside_url: https://aside.example.com/tasks/1
+
+# A run that stopped at a step, naming what Aside needs.
+stopped:
+  family: dylan_family
+  kind: fetch_statement
+  kind_name: Fetch BMO statement
+  state: stopped
+  started_at: <%= 3.days.ago.change(hour: 9, min: 15) %>
+  finished_at: <%= 3.days.ago.change(hour: 9, min: 20) %>
+  report:
+    stopped_at: sign-in
+    need: the VPN was off. Turn it on, then press Do it again.

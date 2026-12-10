@@ -238,6 +238,107 @@ RSpec.configure do |config|
               }
             }
           },
+          FinancialTaskRef: {
+            type: :object,
+            required: %w[id name],
+            properties: {
+              id: { type: :string, format: :uuid, nullable: true, description: 'Null once the task kind was removed' },
+              name: { type: :string }
+            }
+          },
+          FinancialTaskRunBill: {
+            type: :object,
+            required: %w[id occurrence_id payee amount currency due_on account],
+            properties: {
+              id: { type: :string, format: :uuid },
+              occurrence_id: { type: :string, format: :uuid, nullable: true },
+              payee: { type: :string },
+              amount: { type: :string, description: 'Amount left to pay on the occurrence' },
+              currency: { type: :string },
+              due_on: { type: :string, format: :date, nullable: true },
+              account: {
+                type: :object,
+                nullable: true,
+                description: 'The account the bill is paid from',
+                required: %w[id name],
+                properties: { id: { type: :string, format: :uuid }, name: { type: :string } }
+              }
+            }
+          },
+          FinancialTaskReportStep: {
+            type: :object,
+            required: %w[kind],
+            properties: {
+              kind: { type: :string, enum: %w[step wait payment] },
+              text: { type: :string },
+              minutes: { type: :integer, description: 'How long a wait on the owner took' },
+              amount: { type: :string, description: 'Payment amount' },
+              currency: { type: :string },
+              payee: { type: :string },
+              account: { type: :string, description: 'The paying account' },
+              approved_at: { type: :string, format: :'date-time', description: "When the owner approved the payment" },
+              decision: { type: :string, description: "Aside's signed decision for the owner's approval" }
+            }
+          },
+          FinancialTaskReport: {
+            type: :object,
+            properties: {
+              summary: { type: :string },
+              steps: { type: :array, items: { '$ref' => '#/components/schemas/FinancialTaskReportStep' } },
+              script_change: { type: :string, description: "What changed in the task kind's script" },
+              aside_url: { type: :string, description: 'Link to the task in Aside, http(s) only' },
+              stopped_at: { type: :string, description: 'The step a stopped run stopped at' },
+              need: { type: :string, description: 'What Aside needs from the owner' },
+              unreachable: { type: :boolean, description: 'Aside could not be reached' }
+            }
+          },
+          FinancialTaskRun: {
+            type: :object,
+            required: %w[id state kind first_run started_at taken_at finished_at bill report],
+            properties: {
+              id: { type: :string, format: :uuid },
+              state: { type: :string, enum: %w[with_aside done stopped] },
+              kind: { '$ref' => '#/components/schemas/FinancialTaskRef' },
+              first_run: { type: :boolean, description: 'The kind has no done run before, so no script yet' },
+              started_at: { type: :string, format: :'date-time' },
+              taken_at: { type: :string, format: :'date-time', nullable: true },
+              finished_at: { type: :string, format: :'date-time', nullable: true },
+              bill: { '$ref' => '#/components/schemas/FinancialTaskRunBill', nullable: true },
+              report: { '$ref' => '#/components/schemas/FinancialTaskReport' }
+            }
+          },
+          FinancialTaskRunResponse: {
+            type: :object,
+            required: %w[data],
+            properties: { data: { '$ref' => '#/components/schemas/FinancialTaskRun' } }
+          },
+          FinancialTaskRunCollection: {
+            type: :object,
+            required: %w[data],
+            properties: { data: { type: :array, items: { '$ref' => '#/components/schemas/FinancialTaskRun' } } }
+          },
+          FinancialTaskComingDue: {
+            type: :object,
+            required: %w[occurrence_id bill amount currency due_on kind run_started],
+            properties: {
+              occurrence_id: { type: :string, format: :uuid },
+              bill: {
+                type: :object,
+                required: %w[id name],
+                properties: { id: { type: :string, format: :uuid }, name: { type: :string } }
+              },
+              amount: { type: :string, description: 'Amount left to pay' },
+              currency: { type: :string },
+              due_on: { type: :string, format: :date },
+              kind: { '$ref' => '#/components/schemas/FinancialTaskRef' },
+              run_started: { type: :boolean, description: 'A run was started for this occurrence' }
+            }
+          },
+          FinancialTaskComingDueCollection: {
+            type: :object,
+            required: %w[data],
+            properties: { data: { type: :array, items: { '$ref' => '#/components/schemas/FinancialTaskComingDue' } } }
+          },
           FamilyExportFile: {
             type: :object,
             required: %w[attached],

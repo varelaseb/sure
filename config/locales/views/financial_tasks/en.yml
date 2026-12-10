@@ -1,0 +1,58 @@
+---
+en:
+  financial_tasks:
+    do_it: Do it
+    formats:
+      clock: "%H:%M"
+      day: "%b %-d"
+      moment: "%{day}, %{clock}"
+      today: today
+    states:
+      done: Done
+      stopped: Stopped
+      with_aside: With Aside
+    kind:
+      last_run: Last run %{day}
+      last_run_stopped: Last run %{day}, stopped
+      never_run: Never run
+      never_run_hint: "Never run: Aside works it out with you the first time"
+      pays: Pays %{bills}
+    run:
+      open_in_aside: Open in Aside
+      payment: Your approval of %{amount} to %{payee} from %{account}, approved %{time}
+      payment_signed: "%{approval}, signed"
+      report: Report
+      script_changed: "Script changed: %{change}"
+      started: Started %{moment}
+      stopped_at: "Stopped at %{step}: %{need}"
+      unreachable: Aside could not be reached.
+      wait: "Waited on you for %{what}: %{duration}"
+      wait_untimed: Waited on you for %{what}
+    index:
+      add_task: Add task
+      coming_due: Coming due
+      due: Due %{date} · %{kind}
+      edit: Edit
+      no_runs: No runs yet.
+      no_tasks: No tasks yet.
+      nothing_due: Nothing is due to pay by hand.
+      remove: Remove
+      runs: Runs
+      tasks: Tasks
+      title: Financial tasks
+  financial_task_kinds:
+    edit:
+      title: Edit task
+    form:
+      add: Add task
+      bills: Bills it pays
+      name: Name
+      name_placeholder: Pay Bancolombia card
+      no_bills: No bills to pay by hand.
+      save: Save
+    new:
+      title: Add task
+  financial_task_runs:
+    create:
+      already_with_aside: This task is already with Aside.
+      not_paid_by_kind: This task does not pay that bill.
