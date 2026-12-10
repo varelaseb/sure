@@ -561,31 +561,6 @@ class TransactionsController < ApplicationController
     end
   end
 
-  def exchange_rate
-    account = Current.family.accounts.find(params[:account_id])
-    currency_from = params[:currency]
-    date = params[:date]&.to_date || Date.current
-
-    if account.currency == currency_from
-      render json: { same_currency: true, rate: 1.0 }
-    else
-      rate_obj = ExchangeRate.find_or_fetch_rate(
-        from: currency_from,
-        to: account.currency,
-        date: date,
-        owed: account.liability?
-      )
-
-      if rate_obj.nil?
-        return render json: { error: "Exchange rate not found" }, status: :not_found
-      end
-
-      rate_value = rate_obj.is_a?(Numeric) ? rate_obj : rate_obj.rate
-
-      render json: { rate: rate_value.to_f, account_currency: account.currency }
-    end
-  end
-
   def name_suggestions
     unknown_names = LanguagesHelper::SUPPORTED_LOCALES.map { |locale| I18n.t("transactions.unknown_name", locale: locale) }
     transactions = Current.family.transactions.merge(Account.accessible_by(Current.user)).where.not(entries: { name: unknown_names })

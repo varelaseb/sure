@@ -40,6 +40,29 @@ class Settings::PreferencesControllerTest < ActionDispatch::IntegrationTest
     assert_match I18n.t("settings.preferences.show.show_balance_updates"), response.body
   end
 
+  # docs/specs/currency-conversion.spec.html#acceptance-default-conservative
+  test "Converted amounts reads Conservative for a user who never picked" do
+    sign_in users(:family_member)
+    get settings_preferences_url
+
+    assert_response :success
+    assert_select "label[for=user_converted_amounts]", text: I18n.t("settings.preferences.show.converted_amounts")
+    assert_select "select[name='user[converted_amounts]'] option[selected]", text: I18n.t("settings.preferences.show.converted_amounts_options.conservative")
+    assert_select "#user_converted_amounts_help_text", text: I18n.t("settings.preferences.show.converted_amounts_hint")
+  end
+
+  # docs/specs/currency-conversion.spec.html#primary-setting
+  test "picking Market saves it for this user alone" do
+    patch user_url(users(:family_admin)), params: { user: { redirect_to: "preferences", converted_amounts: "market" } }
+
+    assert_redirected_to settings_preferences_url
+    assert users(:family_admin).reload.converted_amounts_market?
+    assert users(:family_member).reload.converted_amounts_conservative?
+
+    get settings_preferences_url
+    assert_select "select[name='user[converted_amounts]'] option[selected]", text: I18n.t("settings.preferences.show.converted_amounts_options.market")
+  end
+
   test "members do not see the investing-as-spending toggle" do
     sign_in users(:family_member)
     get settings_preferences_url

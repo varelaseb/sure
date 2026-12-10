@@ -1932,7 +1932,7 @@ end
 
   test "exchange_rate endpoint returns rate for different currencies" do
     ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "EUR", to: "USD", date: Date.current)
+                .with(from: "EUR", to: "USD", date: Date.current, value: :conservative)
                 .returns(1.2)
 
     get exchange_rate_url, params: {
@@ -1961,7 +1961,7 @@ end
   test "exchange_rate endpoint uses provided date" do
     custom_date = 3.days.ago.to_date
     ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "EUR", to: "USD", date: custom_date)
+                .with(from: "EUR", to: "USD", date: custom_date, value: :conservative)
                 .returns(1.25)
 
     get exchange_rate_url, params: {
@@ -2009,7 +2009,7 @@ end
 
   test "exchange_rate endpoint returns 404 when rate not found" do
     ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "EUR", to: "USD", date: Date.current)
+                .with(from: "EUR", to: "USD", date: Date.current, value: :conservative)
                 .returns(nil)
 
     get exchange_rate_url, params: {

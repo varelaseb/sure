@@ -6,6 +6,11 @@ en:
         show_balance_updates: Synced balance updates
         show_balance_updates_hint: Always list the daily balances that bank syncing records in the activity of linked accounts
         country: Country
+        converted_amounts: Converted amounts
+        converted_amounts_hint: Conservative counts money in another currency 10% against you. The other value shows smaller beside it.
+        converted_amounts_options:
+          conservative: Conservative
+          market: Market
         currency: Currency
         date_format: Date format
         general_subtitle: Configure your preferences

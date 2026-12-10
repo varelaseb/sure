@@ -20,6 +20,13 @@ class Current < ActiveSupport::CurrentAttributes
     session&.user
   end
 
+  # The value of converted amounts the signed-in user reads first, as
+  # ExchangeRate.sure_rate's `value` takes it; conservative with no user
+  # (docs/specs/currency-conversion.spec.html#primary).
+  def primary_value
+    user ? user.converted_amounts.to_sym : :conservative
+  end
+
   def accessible_accounts
     @accessible_accounts ||= (user ? user.accessible_accounts : family&.accounts)&.load
   end

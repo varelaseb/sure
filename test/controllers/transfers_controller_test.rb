@@ -312,6 +312,34 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  # docs/specs/currency-conversion.spec.html#acceptance-typed-rate
+  test "a typed rate stays the transfer's rate at either value" do
+    user = users(:family_admin)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "COP", date: Date.current, rate: 4000)
+    cop = user.family.accounts.create!(name: "COP", balance: 0, currency: "COP", accountable: Depository.new)
+
+    %w[conservative market].each do |value|
+      user.update!(converted_amounts: value)
+      post transfers_url, params: { transfer: { from_account_id: accounts(:depository).id, to_account_id: cop.id, date: Date.current, amount: 10, exchange_rate: 3900 } }
+
+      assert_in_delta(-39_000, cop.entries.order(:created_at).last.amount, 0.01, value)
+    end
+  end
+
+  # docs/specs/currency-conversion.spec.html#where-transfer
+  test "a transfer saved without a rate converts at the user's primary value" do
+    user = users(:family_admin)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "COP", date: Date.current, rate: 4000)
+    cop = user.family.accounts.create!(name: "COP", balance: 0, currency: "COP", accountable: Depository.new)
+
+    post transfers_url, params: { transfer: { from_account_id: accounts(:depository).id, to_account_id: cop.id, date: Date.current, amount: 11 } }
+    assert_in_delta(-40_000, cop.entries.order(:created_at).last.amount, 0.01)
+
+    user.update!(converted_amounts: "market")
+    post transfers_url, params: { transfer: { from_account_id: accounts(:depository).id, to_account_id: cop.id, date: Date.current, amount: 10 } }
+    assert_in_delta(-40_000, cop.entries.order(:created_at).last.amount, 0.01)
+  end
+
   test "can create transfer with custom exchange rate" do
     usd_account = accounts(:depository)
     eur_account = users(:family_admin).family.accounts.create!(
@@ -382,7 +410,7 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
   test "exchange_rate endpoint returns rate for different currencies" do
     ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "USD", to: "EUR", date: Date.current)
+                .with(from: "USD", to: "EUR", date: Date.current, value: :conservative)
                 .returns(OpenStruct.new(rate: 0.92))
 
     get exchange_rate_url, params: {
@@ -398,7 +426,7 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
   test "exchange_rate endpoint returns error when exchange rate unavailable" do
     ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "USD", to: "EUR", date: Date.current)
+                .with(from: "USD", to: "EUR", date: Date.current, value: :conservative)
                 .returns(nil)
 
     get exchange_rate_url, params: {
