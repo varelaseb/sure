@@ -1,0 +1,17 @@
+<%# locals: (forecast:) %>
+
+<%= render "cash_forecasts/summary", forecast: forecast %>
+
+<section class="bg-container rounded-xl shadow-border-xs p-4 space-y-3">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-xs font-medium uppercase text-secondary"><%= t("cash_forecasts.forecast.chart_title") %></h2>
+    <div class="flex flex-wrap gap-2">
+      <% forecast.months.uniq { |month| cash_forecast_month_status(month) }.each do |month| %>
+        <%= cash_forecast_month_pill(month) %>
+      <% end %>
+    </div>
+  </div>
+  <%= render "cash_forecasts/chart", forecast: forecast %>
+</section>
+
+<%= render "cash_forecasts/months", forecast: forecast %>

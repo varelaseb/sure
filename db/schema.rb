@@ -1662,6 +1662,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   end
 
   create_table "loans", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.decimal "available_credit", precision: 10, scale: 2
     t.datetime "created_at", null: false
     t.string "day_count_convention", default: "thirty_360", null: false
     t.decimal "down_payment", precision: 19, scale: 4
