@@ -58,6 +58,17 @@ class PagesControllerPaceCardTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "bills past the whole budget leave a full bar with nothing else spent" do
+    with_budget(budgeted: 500) do |budget|
+      budget.budget_categories.create!(category: categories(:one), budgeted_spending: 900, currency: "USD")
+      pay_bill(create_bill(category: categories(:one), amount: 900, name: "Rent"), date: TODAY.change(day: 1))
+      get root_path
+
+      assert_verdict "Over budget"
+      assert_equal 100, css_percent("[data-testid=pace-card-open] .h-full")
+    end
+  end
+
   test "a quarter of a week's share behind eases off" do
     with_budget do
       spend(2 => 700, 9 => 700, 16 => 875)
