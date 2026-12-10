@@ -272,6 +272,23 @@ class GoalsControllerRoadTest < ActionDispatch::IntegrationTest
     assert_select "select[name='goal[debt_account_id]'] option", text: "Taken", count: 0
   end
 
+  test "a debt goal's edit changes its name and target month, never what it started at" do
+    goal = create_debt_goal(create_loan(name: "Davivienda", owed: 10_000), target: Date.new(2027, 5, 1))
+
+    get edit_goal_url(goal)
+    assert_select "input[name='goal[name]'][value=Davivienda]"
+    assert_select "input[type=month][name='goal[target_month]'][value='2027-05']"
+    assert_select "select[name='goal[debt_account_id]']", 0
+
+    patch goal_url(goal), params: { goal: { name: "Car loan", target_month: "2027-09", target_amount: 1 } }
+
+    assert_redirected_to goal_path(goal)
+    goal.reload
+    assert_equal "Car loan", goal.name
+    assert_equal Date.new(2027, 9, 30), goal.target_date
+    assert_equal 10_000, goal.target_amount
+  end
+
   private
     def owned(account)
       account.update!(owner: @user)

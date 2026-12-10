@@ -113,6 +113,8 @@ class GoalsController < ApplicationController
   end
 
   def update
+    return update_debt_goal if @goal.debt?
+
     account_ids = params.dig(:goal, :account_ids)
     accounts_supplied = !account_ids.nil?
     accounts = accounts_supplied ? lookup_accounts(account_ids) : []
@@ -235,6 +237,24 @@ class GoalsController < ApplicationController
         @chosen_type = "debt"
         prepare_new
         render :new, status: :unprocessable_entity
+      end
+    end
+
+    # A debt goal's edit changes its name and target month only; what it
+    # started at stays locked.
+    def update_debt_goal
+      debt_params = params.require(:goal).permit(:name, :target_month)
+      @goal.name = debt_params[:name] if debt_params.key?(:name)
+      @goal.target_date = parse_target_month(debt_params[:target_month]) if debt_params.key?(:target_month)
+
+      if @goal.save
+        flash[:notice] = t(".success")
+        respond_to do |format|
+          format.html { redirect_to goal_path(@goal) }
+          format.turbo_stream { render turbo_stream: turbo_stream.action(:redirect, goal_path(@goal)) }
+        end
+      else
+        render :edit, status: :unprocessable_entity
       end
     end
 

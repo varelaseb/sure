@@ -877,7 +877,9 @@ class Goal < ApplicationRecord
   def progress_percent
     return @progress_percent if defined?(@progress_percent)
 
-    @progress_percent = if completed?
+    @progress_percent = if debt?
+      (debt_progress * 100).floor.to_i
+    elsif completed?
       100
     elsif target_amount.to_d.zero?
       0

@@ -1,19 +1,24 @@
-<%# locals: (goal:, debt_accounts:) %>
+<%# locals: (goal:, debt_accounts: []) %>
 <%# A debt goal asks for the debt and the target month, and nothing else:
-    its name, currency and starting amount come from the debt. %>
-<%= styled_form_with model: goal, url: goals_path, method: :post, class: "space-y-5" do |f| %>
+    its currency and starting amount come from the debt, and its name starts
+    as the debt's. Editing changes its name and target month only. %>
+<%= styled_form_with model: goal, url: goal.persisted? ? goal_path(goal) : goals_path, method: goal.persisted? ? :patch : :post, class: "space-y-5" do |f| %>
   <%= f.hidden_field :goal_type, value: "debt" %>
   <div class="flex flex-col sm:flex-row gap-3 sm:items-start">
     <div class="flex-1 min-w-0">
-      <%= f.select :debt_account_id, debt_account_options(debt_accounts, goal.debt_account_id),
-                   { label: t("goals.debt_form.debt"), required: true } %>
+      <% if goal.persisted? %>
+        <%= f.text_field :name, label: t("goals.form.fields.name"), required: true %>
+      <% else %>
+        <%= f.select :debt_account_id, debt_account_options(debt_accounts, goal.debt_account_id),
+                     { label: t("goals.debt_form.debt"), required: true } %>
+      <% end %>
     </div>
     <div class="flex-1 min-w-0">
       <%= f.month_field :target_month, label: t("goals.debt_form.target_month"), required: true, min: Date.current.strftime("%Y-%m") %>
     </div>
   </div>
-  <% %i[debt_account target_date].flat_map { |attribute| goal.errors.messages_for(attribute) }.each do |message| %>
+  <% %i[name debt_account target_date].flat_map { |attribute| goal.errors.messages_for(attribute) }.each do |message| %>
     <p class="text-xs text-destructive"><%= message %></p>
   <% end %>
-  <%= f.submit t("goals.form.create") %>
+  <%= f.submit goal.persisted? ? t("goals.form.save") : t("goals.form.create") %>
 <% end %>

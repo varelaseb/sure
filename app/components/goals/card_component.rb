@@ -28,7 +28,7 @@ class Goals::CardComponent < ApplicationComponent
   end
 
   def progress_percent
-    debt? ? (goal.debt_progress * 100).floor.to_i : goal.progress_percent.to_i.clamp(0, 100)
+    goal.progress_percent.to_i
   end
 
   def bar_tone_class
