@@ -53,7 +53,7 @@ class Assistant::Responder
         break
       end
 
-      function_tool_calls = function_tool_caller.fulfill_requests(response.function_requests)
+      function_tool_calls = function_tool_caller.fulfill_requests(response.function_requests, message: message)
       function_results = with_rounds_left(function_tool_calls.map(&:to_result), max_tool_call_iterations - iteration)
       # Tag each result with its round (see .group_by_round) and the turn that made it, for a
       # provider that sends that turn back as it came.
