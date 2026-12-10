@@ -7,19 +7,30 @@ class DeliverInsightNotificationJobWebPushTest < ActiveJob::TestCase
   setup do
     @user = users(:family_admin)
     enable_web_push_preview(@user)
-    @insight = insights(:cash_flow_warning)
     @subscription = register_web_push(user: @user)
+    @notification = @user.daily_notifications.create!(
+      sent_on: Date.current, send_hour: 8, time_zone: "UTC",
+      items: [ { "kind" => "payment_due", "bills" => [ { "name" => "Rent", "short_account" => nil } ], "path" => "/bills" } ]
+    )
     WebPush::Client.stubs(:configured?).returns(true)
     @client = mock
     WebPush::Client.stubs(:new).returns(@client)
   end
 
-  test "enqueues only once for a subscription and material insight version" do
-    assert_no_enqueued_jobs { PushDelivery.record_for_insight!(@insight) }
-    assert_enqueued_jobs 1, only: DeliverInsightNotificationJob do
-      2.times { PushDelivery.enqueue_insight_deliveries(@insight) }
+  test "enqueues only once for a subscription and day's notification" do
+    2.times do
+      assert_no_enqueued_jobs { PushDelivery.for_daily_notification(@subscription, @notification) }
     end
-    assert_equal 1, PushDelivery.where(subscription: @subscription, insight: @insight).count
+    assert_enqueued_jobs 1, only: DeliverInsightNotificationJob do
+      2.times { PushDelivery.enqueue_daily_deliveries(@notification) }
+    end
+    assert_equal 1, PushDelivery.where(subscription: @subscription, daily_notification: @notification).count
+  end
+
+  test "insights are not sent to browsers" do
+    assert_no_difference -> { PushDelivery.count } do
+      PushDelivery.record_for_insight!(insights(:cash_flow_warning))
+    end
   end
 
   test "an enqueue failure is recovered by the recovery sweep" do
@@ -37,94 +48,25 @@ class DeliverInsightNotificationJobWebPushTest < ActiveJob::TestCase
     assert_equal "accepted", delivery.reload.status
   end
 
-  test "delivers generic lock screen content and a same origin insight link" do
+  test "delivers the day's notification with the page it opens" do
     delivery = enqueue_delivery
     @client.expects(:deliver).with do |subscription:, payload:|
       subscription.id == @subscription.id &&
-        payload[:title] == "Sure" &&
-        payload[:body] == I18n.t("web_push.notification.body") &&
-        payload[:data][:path] == "/insights#insight_#{@insight.id}" &&
-        !payload.to_json.include?(@insight.title) && !payload.to_json.include?(@insight.body)
+        payload[:title] == "Payment due tomorrow: Rent" &&
+        payload[:data][:path] == "/bills" &&
+        DailyNotification.find_signed(payload[:data][:opened], purpose: :opened) == @notification
     end.returns(:accepted)
     2.times { DeliverInsightNotificationJob.perform_now(push_delivery_id: delivery.id) }
     assert_equal "accepted", delivery.reload.status
   end
 
-  test "localizes the generic payload with the family locale" do
-    @insight.family.update!(locale: "de")
+  test "a day's notification still undelivered after its send window is not delivered" do
     delivery = enqueue_delivery
-    @client.expects(:deliver).with do |subscription:, payload:|
-      payload[:body] == I18n.t("web_push.notification.body", locale: :de)
-    end.returns(:accepted)
-    DeliverInsightNotificationJob.perform_now(push_delivery_id: delivery.id)
-  end
-
-  test "a material version can be delivered again without replaying the old version" do
-    first = enqueue_delivery
-    @insight.increment!(:notification_version)
-    PushDelivery.record_for_insight!(@insight.reload)
-    assert_enqueued_jobs 1, only: DeliverInsightNotificationJob do
-      PushDelivery.enqueue_insight_deliveries(@insight.reload)
-    end
-    assert_equal 2, PushDelivery.where(insight: @insight).count
     @client.expects(:deliver).never
-    DeliverInsightNotificationJob.perform_now(push_delivery_id: first.id)
-  end
-
-  test "near-limit budget warnings require the opt in" do
-    @insight.update!(insight_type: "budget_at_risk", priority: "medium")
-    assert_no_enqueued_jobs do
-      PushDelivery.record_for_insight!(@insight)
-      PushDelivery.enqueue_insight_deliveries(@insight)
-    end
-    @user.update!(preferences: @user.preferences.merge("push_budget_warnings_enabled" => true))
-    PushDelivery.record_for_insight!(@insight)
-    assert_enqueued_jobs 1, only: DeliverInsightNotificationJob do
-      PushDelivery.enqueue_insight_deliveries(@insight)
-    end
-  end
-
-  test "over-budget warnings notify like any high priority insight" do
-    @insight.update!(insight_type: "budget_at_risk", priority: "high")
-    assert_enqueued_jobs 1, only: DeliverInsightNotificationJob do
-      PushDelivery.record_for_insight!(@insight)
-      PushDelivery.enqueue_insight_deliveries(@insight)
-    end
-  end
-
-  test "never sends budget on track or ordinary medium priority insights" do
-    @user.update!(preferences: @user.preferences.merge("push_budget_warnings_enabled" => true))
-    [ { insight_type: "budget_on_track", priority: "medium" },
-      { insight_type: "spending_anomaly", priority: "medium" },
-      { insight_type: "budget_at_risk", priority: "low" } ].each do |attributes|
-      @insight.update!(attributes)
-      assert_no_enqueued_jobs do
-        PushDelivery.record_for_insight!(@insight)
-        PushDelivery.enqueue_insight_deliveries(@insight)
-      end
-    end
-  end
-
-  test "budget opt out after enqueue prevents delivery" do
-    @insight.update!(insight_type: "budget_at_risk", priority: "medium")
-    @user.update!(preferences: @user.preferences.merge("push_budget_warnings_enabled" => true))
-    delivery = enqueue_delivery
-    @user.update!(preferences: @user.preferences.merge("push_budget_warnings_enabled" => false))
-    @client.expects(:deliver).never
-    DeliverInsightNotificationJob.perform_now(push_delivery_id: delivery.id)
-  end
-
-  [ { status: "read" }, { status: "dismissed" }, { status: "expired" },
-    { metadata: { account_id: "private_account" } }, { family_id: "other_family" } ].each do |attributes|
-    test "send rechecks insight eligibility after #{attributes.keys.first} changes to #{attributes.values.first}" do
-      delivery = enqueue_delivery
-      changed = attributes.deep_dup
-      changed[:metadata] = { account_id: accounts(:connected).id } if changed[:metadata]
-      changed[:family_id] = families(:empty).id if changed[:family_id]
-      @insight.update!(changed)
-      @client.expects(:deliver).never
+    travel DailyNotification::SEND_WINDOW + 1.minute do
       DeliverInsightNotificationJob.perform_now(push_delivery_id: delivery.id)
     end
+    assert_equal "skipped", delivery.reload.status
   end
 
   test "preview opt out after enqueue prevents delivery" do
@@ -191,7 +133,7 @@ class DeliverInsightNotificationJobWebPushTest < ActiveJob::TestCase
     assert_no_enqueued_jobs only: DeliverInsightNotificationJob do
       DeliverInsightNotificationJob.perform_now(push_delivery_id: delivery.id)
       RecoverPushDeliveriesJob.perform_now
-      PushDelivery.enqueue_insight_deliveries(@insight)
+      PushDelivery.enqueue_daily_deliveries(@notification)
     end
     assert_equal "failed", delivery.reload.status
   end
@@ -292,9 +234,7 @@ class DeliverInsightNotificationJobWebPushTest < ActiveJob::TestCase
   end
 
   test "an unclaimed pending delivery is recovered without waiting for the claim timeout" do
-    PushDelivery.record_for_insight!(@insight)
-    delivery = PushDelivery.find_by!(subscription: @subscription, insight: @insight,
-      insight_version: @insight.notification_version)
+    delivery = PushDelivery.for_daily_notification(@subscription, @notification)
     assert_nil delivery.enqueued_at
     assert_enqueued_jobs 1, only: DeliverInsightNotificationJob do
       RecoverPushDeliveriesJob.perform_now
@@ -306,7 +246,7 @@ class DeliverInsightNotificationJobWebPushTest < ActiveJob::TestCase
   test "recovery marks newly ineligible pending work skipped" do
     delivery = enqueue_delivery
     clear_enqueued_jobs
-    @insight.mark_read!
+    @user.update!(preferences: {})
     @client.expects(:deliver).never
     travel 16.minutes do
       assert_no_enqueued_jobs only: DeliverInsightNotificationJob do
@@ -325,7 +265,7 @@ class DeliverInsightNotificationJobWebPushTest < ActiveJob::TestCase
       @client.expects(:deliver).never
       assert_no_enqueued_jobs only: DeliverInsightNotificationJob do
         RecoverPushDeliveriesJob.perform_now
-        PushDelivery.enqueue_insight_deliveries(@insight)
+        PushDelivery.enqueue_daily_deliveries(@notification)
         DeliverInsightNotificationJob.perform_now(push_delivery_id: delivery.id)
       end
       assert_equal terminal_status, delivery.reload.status
@@ -373,9 +313,8 @@ class DeliverInsightNotificationJobWebPushTest < ActiveJob::TestCase
 
   private
     def enqueue_delivery
-      PushDelivery.record_for_insight!(@insight)
-      PushDelivery.enqueue_insight_deliveries(@insight)
-      PushDelivery.find_by!(subscription: @subscription, insight: @insight,
-        insight_version: @insight.notification_version)
+      PushDelivery.for_daily_notification(@subscription, @notification)
+      PushDelivery.enqueue_daily_deliveries(@notification)
+      PushDelivery.find_by!(subscription: @subscription, daily_notification: @notification)
     end
 end

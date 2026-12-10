@@ -2,7 +2,7 @@
 nb:
   web_push:
     title: "Nettleservarsler"
-    description: "Få nye innsikter med høy prioritet i denne nettleseren eller den installerte appen. Varslene skjuler økonomiske detaljer på låseskjermen."
+    description: "Få høyst ett varsel om dagen i denne nettleseren eller den installerte appen, om budsjettene, forbrukstempoet, regningene og målene dine. Låseskjermen viser aldri et beløp eller en saldo."
     enable: "Aktiver denne enheten"
     disable: "Deaktiver denne enheten"
     test: "Test denne enheten"

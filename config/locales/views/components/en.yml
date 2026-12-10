@@ -3,6 +3,36 @@ en:
   UI:
     period_picker:
       aria_label: "Time period: %{period}"
+    pace_card:
+      label: "%{month} spending"
+      verdicts:
+        on_pace: On pace
+        ease_off: Ease off
+        slow_down: Slow down
+        over_budget: Over budget
+      on_pace:
+        left_html: "%{amount} left this week"
+        carried: "last week took %{amount}"
+        per_week: "%{amount}/week to %{end_date}"
+      ease_off:
+        behind: "%{amount} behind"
+      slow_down:
+        behind:
+          one: "%{count} week behind"
+          other: "%{count} weeks behind"
+      per_week_left: "%{amount}/week left"
+      over_budget:
+        over: "%{amount} over"
+        until: "until %{end_date}"
+      bar_label: "Spent %{spent} of %{budget} after bills; this week's pace is %{should_have_spent}"
+      legend:
+        spent_html: "%{amount} spent"
+        pace_html: "This week's pace %{amount}"
+        budget_html: "%{amount} after bills"
+      income_over: "Budget %{amount} over income"
+      cash_short: "Cash runs short %{date}"
+      no_budget: "No budget for %{month}"
+      set_budget: Set a budget
     account:
       activity_feed:
         toggle_selection_checkboxes: Toggle selection

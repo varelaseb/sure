@@ -69,6 +69,12 @@ Turbo.StreamActions.redirect = function () {
   Turbo.visit(this.target, { action: "replace" });
 };
 
+// The phone's time zone, which sets the daily notification's send hour.
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+if (timeZone) {
+  document.cookie = `time_zone=${encodeURIComponent(timeZone)}; path=/; max-age=31536000; SameSite=Lax`;
+}
+
 // Register service worker for PWA offline support
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

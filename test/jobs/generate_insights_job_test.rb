@@ -1,9 +1,6 @@
 require "test_helper"
-require Rails.root.join("test/support/web_push_test_helper")
 
 class GenerateInsightsJobTest < ActiveJob::TestCase
-  include WebPushTestHelper
-
   setup do
     @family = families(:dylan_family)
     enable_preview_features(@family)
@@ -151,12 +148,10 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
       PushDelivery.apns.where(insight: @family.insights).pluck(:subscription_id)
   end
 
-  test "browser push uses new and materially resurfaced insights but not routine refreshes" do
-    require Rails.root.join("test/support/web_push_test_helper")
-    extend WebPushTestHelper
+  test "push uses new and materially resurfaced insights but not routine refreshes" do
     user = @family.users.first
-    register_web_push(user: user)
-    WebPush::Client.stubs(:configured?).returns(true)
+    register_apns(user: user)
+    Apns::Client.stubs(:available?).returns(true)
     stub_generated([ generated_insight(priority: "high") ])
     assert_enqueued_jobs 1, only: DeliverInsightNotificationJob do
       GenerateInsightsJob.perform_now(family_id: @family.id)
@@ -174,9 +169,9 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
     assert_equal original_version + 1, insight.reload.notification_version
   end
 
-  test "a material metadata change increments the browser delivery version" do
-    register_web_push(user: @family.users.first)
-    WebPush::Client.stubs(:configured?).returns(true)
+  test "a material metadata change increments the push delivery version" do
+    register_apns(user: @family.users.first)
+    Apns::Client.stubs(:available?).returns(true)
     stub_generated([ generated_insight(priority: "high") ])
     GenerateInsightsJob.perform_now(family_id: @family.id)
     insight = @family.insights.find_by!(dedup_key: "idle_cash:test-account:2026-07")
@@ -190,11 +185,11 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
   end
 
   test "deleting a device between eligibility and delivery recording preserves the insight" do
-    subscription = register_web_push(user: @family.users.first)
-    WebPush::Client.stubs(:configured?).returns(true)
+    subscription = register_apns(user: @family.users.first)
+    Apns::Client.stubs(:available?).returns(true)
     stub_generated([ generated_insight(priority: "high") ])
-    WebPushSubscription.any_instance.stubs(:eligible?).with do
-      WebPushSubscription.where(id: subscription.id).delete_all
+    PushSubscription.any_instance.stubs(:eligible?).with do
+      PushSubscription.where(id: subscription.id).delete_all
       true
     end.returns(true)
     assert_difference "Insight.count", 1 do
@@ -205,8 +200,8 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
   end
 
   test "a failed broadcast does not hold back the push and an unchanged rerun sends nothing new" do
-    subscription = register_web_push(user: @family.users.first)
-    WebPush::Client.stubs(:configured?).returns(true)
+    subscription = register_apns(user: @family.users.first)
+    Apns::Client.stubs(:available?).returns(true)
     stub_generated([ generated_insight(priority: "high") ])
     Turbo::StreamsChannel.stubs(:broadcast_replace_to).raises(StandardError, "Broadcast unavailable")
 
@@ -222,8 +217,8 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
   end
 
   test "a ledger failure rolls back a newly generated insight and its version" do
-    register_web_push(user: @family.users.first)
-    WebPush::Client.stubs(:configured?).returns(true)
+    register_apns(user: @family.users.first)
+    Apns::Client.stubs(:available?).returns(true)
     stub_generated([ generated_insight(priority: "high") ])
     PushDelivery.stubs(:for_subscription).raises(ActiveRecord::RecordInvalid.new(PushDelivery.new))
 
@@ -235,8 +230,8 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
   end
 
   test "a ledger failure rolls back a material insight change with its delivery records" do
-    register_web_push(user: @family.users.first)
-    WebPush::Client.stubs(:configured?).returns(true)
+    register_apns(user: @family.users.first)
+    Apns::Client.stubs(:available?).returns(true)
     stub_generated([ generated_insight(priority: "high") ])
     GenerateInsightsJob.perform_now(family_id: @family.id)
     insight = @family.insights.find_by!(dedup_key: "idle_cash:test-account:2026-07")
@@ -255,11 +250,11 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
   end
 
   test "a device registered after an insight event receives no backlog" do
-    WebPush::Client.stubs(:configured?).returns(true)
+    Apns::Client.stubs(:available?).returns(true)
     stub_generated([ generated_insight(priority: "high") ])
     GenerateInsightsJob.perform_now(family_id: @family.id)
     insight = @family.insights.find_by!(dedup_key: "idle_cash:test-account:2026-07")
-    subscription = register_web_push(user: @family.users.first)
+    subscription = register_apns(user: @family.users.first)
 
     assert_no_enqueued_jobs only: DeliverInsightNotificationJob do
       PushDelivery.enqueue_insight_deliveries(insight)
@@ -270,8 +265,8 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
 
   test "budget warning opt in after an insight event receives no backlog" do
     user = @family.users.first
-    subscription = register_web_push(user: user)
-    WebPush::Client.stubs(:configured?).returns(true)
+    subscription = register_apns(user: user)
+    Apns::Client.stubs(:available?).returns(true)
     generated = generated_insight(priority: "medium").with(insight_type: "budget_at_risk")
     stub_generated([ generated ])
     GenerateInsightsJob.perform_now(family_id: @family.id)
@@ -322,8 +317,8 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
 
   test "a body refreshed in place is not notified again" do
     user = @family.users.first
-    register_web_push(user: user)
-    WebPush::Client.stubs(:configured?).returns(true)
+    register_apns(user: user)
+    Apns::Client.stubs(:available?).returns(true)
     stub_generated([ generated_insight(priority: "high") ])
     GenerateInsightsJob.perform_now(family_id: @family.id)
     insight = @family.insights.find_by(dedup_key: "idle_cash:test-account:2026-07")
@@ -518,6 +513,12 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
   end
 
   private
+    def register_apns(user:)
+      @apns_tokens = @apns_tokens.to_i + 1
+      user.push_subscriptions.create!(token: format("%064x", @apns_tokens), environment: "sandbox",
+        platform: "ios", last_registered_at: Time.current)
+    end
+
     def enable_preview_features(family)
       family.users.each { |user| set_preview_features(user, true) }
     end

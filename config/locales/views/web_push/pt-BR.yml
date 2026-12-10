@@ -2,7 +2,7 @@
 pt-BR:
   web_push:
     title: Notificações do navegador
-    description: Receba novos insights de alta prioridade neste navegador ou no app instalado. As notificações ocultam detalhes financeiros na tela de bloqueio.
+    description: Receba no máximo uma notificação por dia neste navegador ou no app instalado, sobre seus orçamentos, ritmo de gastos, contas e metas. A tela de bloqueio nunca mostra um valor ou saldo.
     enable: Ativar este dispositivo
     disable: Desativar este dispositivo
     test: Testar este dispositivo

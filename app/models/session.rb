@@ -94,6 +94,17 @@ class Session < ApplicationRecord
     save!
   end
 
+  # The zone the browser reported on its last request; the daily
+  # notification's send hour follows it (DailyNotification.time_zone_for).
+  def remember_time_zone!(name)
+    return unless name.is_a?(String) && name.length <= 64
+
+    zone = ActiveSupport::TimeZone[name]
+    return unless zone && zone.tzinfo.name != data["time_zone"]
+
+    update!(data: data.merge("time_zone" => zone.tzinfo.name))
+  end
+
   def expired?
     updated_at < INACTIVITY_TIMEOUT.ago
   end

@@ -17,6 +17,7 @@ class ApplicationController < ActionController::Base
   before_action :detect_os
   before_action :set_default_chat
   before_action :set_active_storage_url_options
+  before_action :remember_time_zone
 
   helper_method :demo_config, :demo_host_match?, :show_demo_warning?, :current_sidekiq_health
 
@@ -99,6 +100,11 @@ class ApplicationController < ActionController::Base
         host: request.host,
         port: request.optional_port
       }
+    end
+
+    # application.js writes the browser's zone to this cookie on every load.
+    def remember_time_zone
+      Current.session&.remember_time_zone!(cookies[:time_zone])
     end
 
     def demo_config

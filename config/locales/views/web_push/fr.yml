@@ -2,7 +2,7 @@
 fr:
   web_push:
     title: Notifications du navigateur
-    description: Recevez les nouvelles analyses prioritaires sur ce navigateur ou cette application installée. Les notifications masquent les détails financiers sur votre écran de verrouillage.
+    description: Recevez au plus une notification par jour sur ce navigateur ou cette application installée, sur vos budgets, votre rythme de dépenses, vos factures et vos objectifs. L'écran de verrouillage n'affiche jamais de montant ni de solde.
     enable: Activer cet appareil
     disable: Désactiver cet appareil
     test: Tester cet appareil
