@@ -455,10 +455,13 @@ class Goal < ApplicationRecord
     )
   end
 
-  # The first goal in Goals' order that is neither paused nor done: the one
-  # Home's top goal card and the extra-money notice both name.
+  # The top goal (goals spec #order-top), prepared to render: the one Home's
+  # top goal card and the extra-money notice both name.
   def self.first_active_for(family)
-    active_prepared_for(family).find { |goal| goal.state == "active" }
+    top = Goal::Order.new(family).top_goal
+    return unless top
+
+    prepared_for(family, scope: family.goals.where(id: top.id).includes(debt_account: :accountable)).first
   end
 
   # Aggregates for a summary card over an already-prepared goal list. Money

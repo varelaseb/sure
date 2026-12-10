@@ -1,8 +1,8 @@
 # Once the first income of a month comes in after a month that left a surplus
 # (docs/specs/spending-pace.spec.html#term-surplus): there is extra to put
 # toward the first goal in Goals' order. Told once a month. It opens a new
-# transfer to the account that goal is paid into, filled with the surplus;
-# with no such account the user can open, the goal itself.
+# transfer to the goal's transfer account (goals spec #goal-transfer-account),
+# filled with the surplus; with none the user can open, the goal itself.
 class DailyNotification::ExtraMoney < DailyNotification::Row
   def self.advice? = true
 
@@ -24,7 +24,7 @@ class DailyNotification::ExtraMoney < DailyNotification::Row
     goal = Goal.first_active_for(family)
     return unless goal
 
-    account = paid_into(goal)
+    account = transfer_account(goal)
     path = account ? new_transfer_path(to_account_id: account.id, amount: surplus.to_s("F")) : goal_path(goal)
     { "kind" => self.class.kind, "goal_id" => goal.id, "goal_name" => goal.name, "account_id" => account&.id,
       "amount" => surplus.to_s, "currency" => @last_budget.currency, "path" => path }
@@ -43,9 +43,8 @@ class DailyNotification::ExtraMoney < DailyNotification::Row
       family.income_statement(user: user).income_totals(period: period).total.to_d.positive?
     end
 
-    def paid_into(goal)
-      account_ids = goal.goal_accounts.order(:created_at).pluck(:account_id)
-      accounts = family.accounts.accessible_by(user).active.where(id: account_ids).index_by(&:id)
-      account_ids.lazy.filter_map { |id| accounts[id] }.first
+    def transfer_account(goal)
+      account = goal.transfer_account
+      account if account && family.accounts.accessible_by(user).active.exists?(account.id)
     end
 end

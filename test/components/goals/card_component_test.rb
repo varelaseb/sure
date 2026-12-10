@@ -18,6 +18,18 @@ class Goals::CardComponentTest < ViewComponent::TestCase
     assert_selector "p", exact_text: I18n.t("goals.goal_card.target", target: "Apr 2027")
   end
 
+  test "Home's ring reads a paid-off debt as done and a debt with no plan as needing attention" do
+    loan = create_loan(owed: 10_000)
+    goal = create_debt_goal(loan)
+    assert_equal :warning, Goals::CardComponent.ring_tone(goal)
+
+    loan.update!(balance: 0)
+    goal = Goal.find(goal.id)
+    assert_equal :paid_off, goal.status
+    assert_equal :success, Goals::CardComponent.ring_tone(goal)
+    assert_equal 100, goal.progress_percent
+  end
+
   test "a debt goal's quarter marks fill as it passes them" do
     loan = create_loan(owed: 10_000)
     goal = create_debt_goal(loan)

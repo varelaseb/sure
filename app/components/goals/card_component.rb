@@ -34,7 +34,7 @@ class Goals::CardComponent < ApplicationComponent
   # Maps goal status to a DS::ProgressRing tone, for Home's goal card.
   def self.ring_tone(goal)
     case goal.status
-    when :reached, :on_track, :funded then :success
+    when :reached, :on_track, :funded, :paid_off then :success
     else goal.needs_attention? ? :warning : :neutral
     end
   end
