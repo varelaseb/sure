@@ -1,7 +1,8 @@
 class Holding < ApplicationRecord
-  include Monetizable, Gapfillable
+  include Monetizable, Gapfillable, MarketValued
 
   monetize :amount
+  market_valued :price, :amount
 
   # Cost basis source priority (higher = takes precedence)
   COST_BASIS_SOURCE_PRIORITY = {

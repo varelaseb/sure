@@ -329,8 +329,9 @@ class Goal < ApplicationRecord
   #
   # A fixed number of family-wide queries, none per goal, for the same N+1 reason as
   # pace_for. `transaction_pace` is pace_for's result, so accounts it already
-  # covers are not read again.
-  def self.balance_pace_for(family, transaction_pace = pace_for(family), account_ids: linked_account_ids_for(family))
+  # covers are not read again. Balances and excluded flows are read at `value`
+  # (MarketValued, ExchangeRate.sure_rate).
+  def self.balance_pace_for(family, transaction_pace = pace_for(family), account_ids: linked_account_ids_for(family), value: :conservative)
     account_ids -= transaction_pace.keys
     return { balance: {}, dormant: [] } if account_ids.empty?
 
@@ -349,14 +350,14 @@ class Goal < ApplicationRecord
 
       starts = in_account_currency
         .where("balances.date <= ?", cutoff)
-        .select("DISTINCT ON (balances.account_id) balances.account_id, balances.end_balance")
+        .select("DISTINCT ON (balances.account_id) balances.account_id, #{Balance.column_at_sql(:end_balance, value)} AS year_ago_balance")
         .order("balances.account_id, balances.date DESC")
-        .to_h { |row| [ row.account_id, row.end_balance ] }
+        .to_h { |row| [ row.account_id, row.year_ago_balance ] }
 
       flows = in_account_currency
         .where("balances.date > ?", cutoff)
         .group(:account_id)
-        .sum(:net_market_flows)
+        .sum(Arel.sql(Balance.column_at_sql(:net_market_flows, value)))
 
       # Read the way Balance::SyncCache builds the balance: split parents left
       # out (their children count instead), each amount converted to the
@@ -370,7 +371,7 @@ class Goal < ApplicationRecord
         .includes(:account, :entryable)
         .each do |entry|
           excluded_flows[entry.account_id] += entry.amount_money.exchange_to(
-            entry.account.currency, date: entry.date, custom_rate: entry.entryable.exchange_rate, **entry.account.conversion_terms
+            entry.account.currency, date: entry.date, custom_rate: entry.entryable.exchange_rate, **entry.account.conversion_terms(value: value)
           ).amount.to_d
         rescue Money::ConversionError
           next

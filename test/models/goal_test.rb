@@ -1807,6 +1807,30 @@ class GoalTest < ActiveSupport::TestCase
     ActiveSupport::Notifications.unsubscribe(sub) if sub
   end
 
+  # docs/specs/currency-conversion.spec.html#where-everywhere: a balance-paced
+  # account reads its balances and excluded flows at the value asked for.
+  test "balance pace reads each value's balances and excluded flows" do
+    account = @family.accounts.create!(name: "Savings", balance: 0, currency: "USD", accountable: Depository.new)
+    cutoff = Date.current - Goal::BALANCE_PACE_DAYS
+    account.balances.create!(date: cutoff - 1, balance: 1000, currency: "USD", start_cash_balance: 1000, market_end_balance: 1100)
+    account.balances.create!(date: Date.current, balance: 1000, currency: "USD", start_cash_balance: 1000,
+      net_market_flows: 10, market_net_market_flows: 12)
+    create_valuation(account: account, amount: 1000, date: 10.days.ago.to_date, kind: "reconciliation")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: 5.days.ago.to_date, rate: 1.5)
+    excluded = create_transaction(account: account, amount: 100, currency: "EUR", date: 5.days.ago.to_date)
+    excluded.update!(excluded: true)
+
+    conservative = Goal.balance_pace_for(@family, {}, account_ids: [ account.id ])[:balance][account.id]
+    market = Goal.balance_pace_for(@family, {}, account_ids: [ account.id ], value: :market)[:balance][account.id]
+
+    assert_equal 1000, conservative[:start]
+    assert_equal 10, conservative[:market_flows]
+    assert_in_delta 150 / 1.1, conservative[:excluded_flows], 0.001
+    assert_equal 1100, market[:start]
+    assert_equal 12, market[:market_flows]
+    assert_in_delta 150, market[:excluded_flows], 0.001
+  end
+
   private
     # A manual account whose value moves only through balance updates: a
     # balance row at `history_from`, a reconciliation valuation on

@@ -580,6 +580,12 @@ class ExchangeRateTest < ActiveSupport::TestCase
     assert_equal scope.maximum(:updated_at).to_f, version
   end
 
+  test "a cached converted figure's key names the value it is worked out at" do
+    refute_equal ExchangeRate.conversion_cache_key(:conservative), ExchangeRate.conversion_cache_key(:market)
+    assert_includes ExchangeRate.conversion_cache_key("market"), ExchangeRate::CONVERSION_CACHE_VERSION
+    assert_raises(ArgumentError) { ExchangeRate.conversion_cache_key(:other) }
+  end
+
   private
     def keyless_fallback(signed_in:, &block)
       ExchangeRate.unstub(:provider)

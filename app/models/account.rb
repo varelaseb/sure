@@ -1,5 +1,5 @@
 class Account < ApplicationRecord
-  include AASM, Syncable, Monetizable, Chartable, Linkable, Enrichable, Anchorable, Reconcileable, TaxTreatable, Logoable
+  include AASM, Syncable, Monetizable, Chartable, Linkable, Enrichable, Anchorable, Reconcileable, TaxTreatable, Logoable, MarketValued
 
   before_validation :assign_default_owner, if: -> { owner_id.blank? }
 
@@ -43,6 +43,7 @@ class Account < ApplicationRecord
            dependent: :destroy
 
   monetize :balance, :cash_balance
+  market_valued :balance, :cash_balance
 
   # Sum of scheduled (future-dated) entries, signed and converted the same way
   # Balance::BaseCalculator#signed_entry_flows treats real flows -- so the
@@ -87,8 +88,17 @@ class Account < ApplicationRecord
   # figures this account materializes (balances, holdings), each of which
   # reaches the family's figures in its currency, so a leg into another
   # currency stays market (docs/specs/currency-conversion.spec.html#where-once).
-  def conversion_terms
-    { owed: liability?, family_currency: family.currency }
+  # `value` is which of the amount's two values (ExchangeRate.sure_rate).
+  def conversion_terms(value: :conservative)
+    { owed: liability?, family_currency: family.currency, value: value }
+  end
+
+  # Whether any figure this account materializes may convert an amount, so
+  # its market value may differ from the conservative one: an entry or
+  # holding in another currency, or a holding whose price was converted.
+  def converts_amounts?
+    entries.excluding_pending.where.not(currency: currency).exists? ||
+      holdings.where.not(currency: currency).or(holdings.where.not(market_amount: nil)).exists?
   end
 
   enum :classification, { asset: "asset", liability: "liability" }, validate: { allow_nil: true }

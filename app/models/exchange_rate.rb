@@ -7,7 +7,8 @@ class ExchangeRate < ApplicationRecord
   # "fx2": a missing rate leaves an amount out rather than counting it at 1.
   # "fx3": CAD/COP converts at Sure's rate (.sure_rate).
   # "fx4": every pair converts at Sure's rate, owed amounts at OWED_DIVISOR.
-  CONVERSION_CACHE_VERSION = "fx4"
+  # "fx5": each key names the value its figure is worked out at.
+  CONVERSION_CACHE_VERSION = "fx5"
 
   # Sure's rate is the stored market rate divided by one of these
   # (docs/specs/currency-conversion.spec.html#formula).
@@ -23,6 +24,14 @@ class ExchangeRate < ApplicationRecord
     raise ArgumentError, "unknown conversion value: #{value.inspect}" unless VALUES.include?(value)
 
     value == "market"
+  end
+
+  # The part of a cached converted figure's key naming the conversion rule
+  # and `value`, one of VALUES, the value it is worked out at, so a figure is
+  # kept at each value and switching the primary rebuilds nothing.
+  def self.conversion_cache_key(value)
+    market_value?(value) # rejects an unknown value
+    "#{CONVERSION_CACHE_VERSION}-#{value}"
   end
 
   # The rate a conversion Sure looks up uses, from the stored market rate

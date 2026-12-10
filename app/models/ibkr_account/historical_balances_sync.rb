@@ -157,6 +157,11 @@ class IbkrAccount::HistoricalBalancesSync
           cash_adjustments: row[:cash] - start_cash_balance,
           non_cash_adjustments: non_cash_adj,
           flows_factor: 1,
+          # IBKR's own totals, the same at both values (MarketValued).
+          market_start_balance: nil,
+          market_end_balance: nil,
+          market_end_cash_balance: nil,
+          market_net_market_flows: nil,
           created_at: current_time,
           updated_at: current_time
         }

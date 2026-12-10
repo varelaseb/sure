@@ -220,7 +220,7 @@ class IncomeStatementTest < ActiveSupport::TestCase
     date_range = Period.last_30_days.date_range
     scope = @family.transactions.visible.excluding_pending.merge(Entry.excluding_scheduled)
     legacy_key = [
-      "income_statement", "totals_query", "v2", ExchangeRate::CONVERSION_CACHE_VERSION,
+      "income_statement", "totals_query", "v2", ExchangeRate.conversion_cache_key(:conservative),
       @family.id, statement.user&.id, statement.send(:included_account_ids_hash),
       Digest::MD5.hexdigest(scope.to_sql), date_range.begin, date_range.end,
       *statement.send(:cache_freshness_key)

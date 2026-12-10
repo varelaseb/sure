@@ -216,7 +216,7 @@ class Portfolio::Performance
   def cache_key
     @cache_key ||= family.build_cache_key(
       [
-        "portfolio_performance", CACHE_VERSION, ExchangeRate::CONVERSION_CACHE_VERSION, user&.id, family.currency,
+        "portfolio_performance", CACHE_VERSION, ExchangeRate.conversion_cache_key(:conservative), user&.id, family.currency,
         Digest::SHA256.hexdigest(
           [
             account_ids.sort.join(","),

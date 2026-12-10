@@ -36,7 +36,7 @@ class Balance::Materializer
       elsif holdings_from_trades?
         update_cash_balance
       elsif @had_derived_position
-        account.update!(cash_balance: account.balance)
+        account.update!(cash_balance: account.balance, market_cash_balance: account.market_balance)
       end
     end
   end
@@ -147,7 +147,7 @@ class Balance::Materializer
         scope = scope.where(security_id: security_ids) if security_ids
       end
 
-      scope.where(cost_basis_locked: true).update_all(qty: 0, amount: 0, updated_at: Time.current)
+      scope.where(cost_basis_locked: true).update_all(qty: 0, amount: 0, market_amount: nil, updated_at: Time.current)
       scope.where(cost_basis_locked: false).delete_all
       account.holdings.reset
     end
@@ -160,7 +160,7 @@ class Balance::Materializer
     # calculated holding keeps the provider's cash untouched.
     def update_cash_balance
       unless account.trades.exists?
-        account.update!(cash_balance: account.balance) if @had_derived_position || @had_calculated_position
+        account.update!(cash_balance: account.balance, market_cash_balance: account.market_balance) if @had_derived_position || @had_calculated_position
         return
       end
 
@@ -172,7 +172,7 @@ class Balance::Materializer
       return unless current_balance
 
       Rails.logger.info("Cash balance set from trade-derived holdings for account #{account.id}")
-      account.update!(cash_balance: current_balance.end_cash_balance)
+      account.update!(cash_balance: current_balance.end_cash_balance, market_cash_balance: current_balance.market_end_cash_balance)
     end
 
     def update_account_info
@@ -191,6 +191,8 @@ class Balance::Materializer
       if current_balance
         calculated_balance = current_balance.end_balance
         calculated_cash_balance = current_balance.end_cash_balance
+        market_balance = current_balance.market_end_balance
+        market_cash_balance = current_balance.market_end_cash_balance
       else
         # Fallback if no balance exists
         calculated_balance = 0
@@ -201,12 +203,37 @@ class Balance::Materializer
 
       account.update!(
         balance: calculated_balance,
-        cash_balance: calculated_cash_balance
+        cash_balance: calculated_cash_balance,
+        market_balance: market_balance,
+        market_cash_balance: market_cash_balance
       )
     end
 
     def calculate_balances
       @balances = calculator.calculate
+      keep_market_values
+    end
+
+    # Each balance at the market value too, kept where it differs
+    # (MarketValued). Only an account that converts an amount can differ. The
+    # market run covers the whole history, since an incremental one would
+    # start from a stored day's conservative figures.
+    def keep_market_values
+      return if @balances.empty? || !account.converts_amounts?
+
+      market = market_calculator.calculate.index_by(&:date)
+      @balances.each do |balance|
+        market_balance = market[balance.date]
+        balance.keep_market_values(market_balance) if market_balance
+      end
+    end
+
+    def market_calculator
+      if strategy == :reverse
+        Balance::ReverseCalculator.new(account, value: :market)
+      else
+        Balance::ForwardCalculator.new(account, value: :market)
+      end
     end
 
     def persist_balances

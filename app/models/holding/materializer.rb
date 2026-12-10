@@ -206,6 +206,8 @@ class Holding::Materializer
           "price" => holding.price,
           "amount" => holding.amount,
           "price_at_parity" => holding.price_at_parity,
+          "market_price" => holding.market_price,
+          "market_amount" => holding.market_amount,
           "security_id" => holding.security_id,
           "account_id" => account.id,
           "updated_at" => current_time

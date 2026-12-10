@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_170001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -114,6 +114,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_160000) do
     t.string "institution_name"
     t.jsonb "locked_attributes", default: {}
     t.string "logo_selection", default: "automatic", null: false
+    t.decimal "market_balance", precision: 19, scale: 4
+    t.decimal "market_cash_balance", precision: 19, scale: 4
     t.string "name"
     t.text "notes"
     t.uuid "owner_id"
@@ -305,6 +307,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_160000) do
     t.virtual "end_non_cash_balance", type: :decimal, precision: 19, scale: 4, as: "(((start_non_cash_balance + ((non_cash_inflows - non_cash_outflows) * (flows_factor)::numeric)) + net_market_flows) + non_cash_adjustments)", stored: true
     t.integer "flows_factor", default: 1, null: false
     t.boolean "holdings_valued_at_parity", default: false, null: false
+    t.decimal "market_end_balance", precision: 19, scale: 4
+    t.decimal "market_end_cash_balance", precision: 19, scale: 4
+    t.decimal "market_net_market_flows", precision: 19, scale: 4
+    t.decimal "market_start_balance", precision: 19, scale: 4
     t.decimal "net_market_flows", precision: 19, scale: 4, default: "0.0", null: false
     t.decimal "non_cash_adjustments", precision: 19, scale: 4, default: "0.0", null: false
     t.decimal "non_cash_inflows", precision: 19, scale: 4, default: "0.0", null: false
@@ -1275,6 +1281,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_160000) do
     t.string "currency", null: false
     t.date "date", null: false
     t.string "external_id"
+    t.decimal "market_amount", precision: 19, scale: 4
+    t.decimal "market_price", precision: 19, scale: 4
     t.decimal "price", precision: 19, scale: 4, null: false
     t.boolean "price_at_parity", default: false, null: false
     t.uuid "provider_security_id"

@@ -1,6 +1,6 @@
 module Account::Chartable
   extend ActiveSupport::Concern
-  SPARKLINE_CACHE_VERSION = "v4-#{ExchangeRate::CONVERSION_CACHE_VERSION}"
+  SPARKLINE_CACHE_VERSION = "v4-#{ExchangeRate.conversion_cache_key(:conservative)}"
 
   def favorable_direction
     classification == "asset" ? "up" : "down"

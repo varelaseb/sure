@@ -281,7 +281,7 @@ class Transaction::Search
       # old logic (or by the merged-in branch) must not be loaded into the
       # new Totals: the field sets differ, and a size mismatch makes
       # Marshal.load raise a TypeError that the cache store does not rescue.
-      Rails.cache.fetch("transaction_search_totals/v5/#{ExchangeRate::CONVERSION_CACHE_VERSION}/#{cache_key_base}") do
+      Rails.cache.fetch("transaction_search_totals/v5/#{ExchangeRate.conversion_cache_key(:conservative)}/#{cache_key_base}") do
         scope = transactions_scope
         excluded_scheduled_count = 0
 

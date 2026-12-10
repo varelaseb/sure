@@ -730,7 +730,7 @@ class InvestmentStatement
         # cached as zeros.
         "start-#{series_history_start}-own-history-empty-before",
         user&.id,
-        ExchangeRate::CONVERSION_CACHE_VERSION,
+        ExchangeRate.conversion_cache_key(:conservative),
         ExchangeRate.updated_at_version,
         family.date_format,
         I18n.locale,
@@ -1451,7 +1451,7 @@ class InvestmentStatement
       account_ids_hash = Digest::MD5.hexdigest("#{account_ids.sort.join(",")}|#{settlement_account_ids.sort.join(",")}")
 
       Rails.cache.fetch([
-        "investment_statement", "totals_query/v3", ExchangeRate::CONVERSION_CACHE_VERSION, family.id, user&.id, family.currency,
+        "investment_statement", "totals_query/v3", ExchangeRate.conversion_cache_key(:conservative), family.id, user&.id, family.currency,
         account_ids_hash, date_range.begin, date_range.end, family.entries_cache_version,
         # A rate stored later can complete totals that left an amount out.
         ExchangeRate.updated_at_version,

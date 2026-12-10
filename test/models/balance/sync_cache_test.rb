@@ -498,4 +498,16 @@ class Balance::SyncCacheTest < ActiveSupport::TestCase
     assert_in_delta 110 / 0.9, amount.call(card), 0.0001, "owed: market / 0.9"
     assert_in_delta 109.86, amount.call(gbp), 0.0001, "GBP figures convert again into USD"
   end
+
+  test "at the market value, a foreign holding converts at market and a converted one counts its market amount" do
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.5)
+    eur = Security.create!(ticker: "EURS", name: "Euro stock")
+    converted = Security.create!(ticker: "CONV", name: "Converted")
+    @account.holdings.create!(security: eur, date: Date.current, qty: 1, price: 100, amount: 100, currency: "EUR")
+    @account.holdings.create!(security: converted, date: Date.current, qty: 1, price: 50, amount: 50, currency: "USD",
+      market_price: 55, market_amount: 55)
+
+    assert_in_delta 150 / 1.1 + 50, Balance::SyncCache.new(@account).get_holdings_value(Date.current), 1e-9
+    assert_in_delta 150 + 55, Balance::SyncCache.new(@account, value: :market).get_holdings_value(Date.current), 1e-9
+  end
 end

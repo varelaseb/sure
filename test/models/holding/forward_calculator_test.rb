@@ -520,6 +520,37 @@ class Holding::ForwardCalculatorTest < ActiveSupport::TestCase
     assert_not today.cost_basis_unknown, "the transfer's mark is released once the position is closed"
   end
 
+  # docs/specs/currency-conversion.spec.html#where-everywhere: a price
+  # converted into the family currency keeps its market value beside it.
+  test "a price converted into the family currency keeps its market value" do
+    stock = Security.create!(ticker: "SAP", name: "SAP")
+    Security::Price.create!(security: stock, date: Date.current, price: 100, currency: "EUR")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 2.0)
+    create_trade(stock, qty: 10, date: Date.current, price: 100, currency: "EUR", account: @account)
+
+    current = Holding::ForwardCalculator.new(@account).calculate
+      .find { |h| h.security_id == stock.id && h.date == Date.current }
+
+    assert_in_delta 200 / 1.1, current.price, 0.001
+    assert_equal BigDecimal("200"), current.market_price
+    assert_equal BigDecimal("2000"), current.market_amount
+  end
+
+  test "a price converted at market both ways keeps no second value" do
+    family = Family.create!(name: "Smith", currency: "CAD")
+    account = family.accounts.create!(name: "USD brokerage", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    stock = Security.create!(ticker: "SAP", name: "SAP")
+    Security::Price.create!(security: stock, date: Date.current, price: 100, currency: "EUR")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 2.0)
+    create_trade(stock, qty: 10, date: Date.current, price: 100, currency: "EUR", account: account)
+
+    current = Holding::ForwardCalculator.new(account).calculate
+      .find { |h| h.security_id == stock.id && h.date == Date.current }
+
+    assert_nil current.market_price
+    assert_nil current.market_amount
+  end
+
   private
     def split_security(before:, after:)
       security = Security.create!(ticker: "SPLT", name: "Split Test")

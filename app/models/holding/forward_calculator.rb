@@ -82,6 +82,7 @@ class Holding::ForwardCalculator
           currency: price.currency,
           price_at_parity: portfolio_cache.price_at_parity?(security_id, date, source: price_source),
           amount: qty * price.price,
+          **market_values(security_id, date, qty, price.price, price_source),
           cost_basis: cost_basis_for(security_id, price.currency),
           cost_basis_unknown: cost_unknown?(security_id)
         )
