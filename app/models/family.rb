@@ -160,6 +160,7 @@ class Family < ApplicationRecord
   validates :month_start_day, inclusion: { in: 1..28 }
   validates :moniker, inclusion: { in: MONIKERS }
   validates :default_account_sharing, inclusion: { in: SHARING_DEFAULTS }
+  validates :debt_strategy, inclusion: { in: Goal::Order::DEBT_STRATEGIES }
   validates :personal_budgets, inclusion: { in: [ true, false ] }
   validates :household_budget_enabled, inclusion: { in: [ true, false ] }
   validates :auto_generate_transaction_names, inclusion: { in: [ true, false ] }
