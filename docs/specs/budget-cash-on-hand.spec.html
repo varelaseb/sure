@@ -30,6 +30,7 @@
 <p data-acceptance-criterion data-anchor="acceptance-bill-after-payday" data-story="story-free"><span data-acceptance-scenario>Given a family owner with preview features on, a checking account, a declared monthly income whose next payday is later this month, and an unpaid bill due after that payday (a fixture must be added to provide it), When the owner opens this month's budget,</span> <span data-acceptance-observable>Then Cash on hand shows nothing due before payday, and Really free is the cash available less the goal earmarks.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-overdue" data-story="story-free"><span data-acceptance-scenario>Given a family owner with preview features on, a checking account, a declared monthly income, and a bill whose due date has passed and that is not marked paid or skipped (a fixture must be added to provide it), When the owner opens this month's budget,</span> <span data-acceptance-observable>Then Cash on hand lists the overdue bill's amount as due before payday, and Really free is the cash available less the goal earmarks and that amount.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-no-income" data-story="story-free story-why"><span data-acceptance-scenario>Given a family owner with preview features on, a checking account, no declared income, and an unpaid bill due later this month (a fixture must be added to provide it), When the owner opens this month's budget,</span> <span data-acceptance-observable>Then Cash on hand lists the bill's amount as due by month end, and Really free is the cash available less the goal earmarks and that amount.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-bill-no-rate" data-story="story-free story-why"><span data-acceptance-scenario>Given a family owner with preview features on, a checking account in the family currency, a declared monthly income, and an unpaid bill in another currency due before the next payday, with no exchange rate stored for that currency (a fixture must be added to provide it), When the owner opens this month's budget,</span> <span data-acceptance-observable>Then Cash on hand shows no Really free figure and says bills in that currency could not be counted.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-owed-exceeds-cash" data-story="story-free"><span data-acceptance-scenario>Given a family owner with preview features on, a checking account, a declared monthly income, and unpaid bills due before the next payday that add up to more than the checking balance (a fixture must be added to provide it), When the owner opens this month's budget,</span> <span data-acceptance-observable>Then Really free reads zero.</span></p>
 </section>
 
@@ -56,7 +57,7 @@
 <tbody>
 <tr data-anchor="free-cash"><td>Available in cash</td><td>Today's balance of every checking and savings account the panel covers, converted into the budget's currency at Sure's rate (<a href="currency-conversion.spec.html#rule">currency conversion</a>).</td></tr>
 <tr data-anchor="free-earmarked"><td>Already earmarked for goals</td><td>What open goals hold in those same accounts.</td></tr>
-<tr data-anchor="free-due"><td>Due before payday</td><td>The unpaid part of each open bill, loan and credit card payments included, falling due before the next declared payday, overdue ones included.</td></tr>
+<tr data-anchor="free-due"><td>Due before payday</td><td>The unpaid part of each open bill paid from those same accounts, loan and credit card payments included, falling due before the next declared payday, overdue ones included.</td></tr>
 <tr data-anchor="free-total"><td>Really free</td><td>What is left; zero when the lines above take all of the cash.</td></tr>
 </tbody>
 </table>
@@ -64,6 +65,7 @@
 <p data-anchor="free-payday">The next payday is the next arrival of any income the family declared; income Sure only detected never sets one.</p>
 <p data-anchor="free-no-income">With no declared income, the line reads Due by month end and holds the bills falling due by the end of the budget month today falls in, overdue ones included.</p>
 <p data-anchor="free-overdue">An overdue bill is still owed, so it counts until it is marked paid or skipped; the <a href="cash-forecast.spec.html#month-overdue">cash forecast</a> leaves it out, as it projects months ahead rather than what is owed today.</p>
+<p data-anchor="free-no-rate">A bill in a currency with no rate to the budget's currency is never counted as nothing: Really free shows no figure, and the panel names that bill's currency as the reason.</p>
 <p data-anchor="free-today">The panel always reads today's cash and today's bills, whichever budget month is open.</p>
 </figure>
 
