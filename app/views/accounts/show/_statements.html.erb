@@ -9,9 +9,6 @@
         <p class="text-xs text-secondary"><%= account_statement_coverage_range(coverage) %></p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <% if can_manage_statements %>
-          <%= render "accounts/show/monthly_statement", account: account, direction: params[:due_direction].presence_in(%w[edit]) %>
-        <% end %>
         <%= form_with url: account_path(account), method: :get, data: { controller: "auto-submit-form" } do |form| %>
           <%= form.hidden_field :tab, value: "statements" %>
           <%= form.select :statement_year,
@@ -38,6 +35,12 @@
         </div>
       <% end %>
     </div>
+
+    <% if can_manage_statements %>
+      <div class="flex px-4 py-3 lg:justify-end">
+        <%= render "accounts/show/monthly_statement", account: account, direction: params[:due_direction].presence_in(%w[edit]) %>
+      </div>
+    <% end %>
   </div>
 
   <% if can_manage_statements %>
