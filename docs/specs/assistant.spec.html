@@ -13,7 +13,7 @@
 <header data-anchor="header">
 <h1 data-anchor="title">Sure's assistant plans its own steps, keeps a memory and a change log, and keeps the whole conversation</h1>
 <nav data-anchor="breadcrumbs">docs / specs / assistant.spec.html</nav>
-<p data-anchor="context">Owns how the chat assistant works a request: what its default prompt tells it, how many tool rounds it may take, what it remembers between chats, which account changes it can make, the server log of each change it makes, how much it thinks before it answers, how many tokens of a chat it sends its model, and what happens to a chat that outgrows that.</p>
+<p data-anchor="context">Owns how the chat assistant works a request: what its default prompt tells it, how many tool rounds it may take, which pages its answers link to, what it remembers between chats, which account changes it can make, the server log of each change it makes, how much it thinks before it answers, how many tokens of a chat it sends its model, and what happens to a chat that outgrows that.</p>
 <p data-anchor="non-goals">Which model and endpoint the assistant uses stays the instance's existing AI settings. What a family's own chat prompt says is that family's data, never this spec's. The chat shows every message as it does today; the one screen this spec adds is Memory in Settings.</p>
 </header>
 
@@ -51,6 +51,14 @@
 </div>
 <p data-anchor="plan-prompt">Sure's default prompt states this split plainly: Strategy holds principles only; which debt is paid first, when, and how much are bills on the debt accounts, never memory; a dated task with no money goes to Other.</p>
 <p data-anchor="plan-reads">The assistant can read every row of this table and change each part the user can change on its page.</p>
+</div>
+
+<div data-anchor="links">
+<h2 data-anchor="links-heading">Links to pages</h2>
+<p data-anchor="links-about">An answer about what a page of Sure shows links to that page, opened on what the answer covers where the page can show it, such as Transactions on the month asked about.</p>
+<p data-anchor="links-asked">Asked to see or go to a page, the assistant answers with a link to it. Every page the sidebar lists on a desktop can be linked, so on a phone the owner reaches any page no Home card opens by asking (<a href="./navigation.spec.html#reach-assistant">reaching a page</a>).</p>
+<p data-anchor="links-real">Each link opens a page that exists, in the state the answer says; the assistant links only pages the app names to it, never an address it guesses.</p>
+<p data-anchor="links-open">Pressing a link to a page of Sure opens it in Sure, in place of the chat, never in a new tab or window, so Back returns to the chat. A link elsewhere opens as it does today.</p>
 </div>
 
 <div data-anchor="steps">
@@ -127,6 +135,7 @@
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-notes">As the box's owner, I tell my assistant once how I want my money handled, such as paying the highest interest first, and every later chat knows it; I can read and fix what it remembers.</p>
 <p data-user-story data-user-facing="false" data-anchor="story-changes">As the operator of the box, I can trace each change the assistant made back to the chat that asked for it.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-plan">As the box's owner, my plan is my bills, income, budgets, and debts in the app, so when it changes I change it once, and the assistant answers from it.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-links">As the family's owner on my phone, I ask the assistant for a page no Home card opens, such as this month's transactions, and it links me there, so I reach every page without a menu.</p>
 <p data-user-story data-user-facing="false" data-anchor="story-local">As an operator running a small local model, the assistant still fits my model's small window without my setting one.</p>
 </section>
 
@@ -154,6 +163,10 @@
 <p data-acceptance-criterion data-anchor="acceptance-compacts" data-story="story-remembers"><span data-acceptance-scenario>Given the box's owner with a chat whose turns no longer fit the instance's window, an early turn holding a figure the assistant gave (a fixture must be added to provide it), When the owner asks a follow-up about that figure,</span> <span data-acceptance-observable>Then the model receives a summary holding that figure, followed by the newest turns word for word, and its answer uses the figure.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-summarized-once" data-story="story-remembers"><span data-acceptance-scenario>Given the box's owner with a chat whose turns no longer fit the instance's window (a fixture must be added to provide it), When the owner asks a follow-up, then asks another short one,</span> <span data-acceptance-observable>Then the second answer comes with no new summary written, since no more turns fell out of the window.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-chat-shows-all" data-story="story-remembers"><span data-acceptance-scenario>Given the box's owner with a chat whose oldest turns the assistant has summarized (a fixture must be added to provide it), When the owner opens that chat,</span> <span data-acceptance-observable>Then the chat shows every message of it, the oldest included, and no summary.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-links-answer" data-story="story-links"><span data-acceptance-scenario>Given the box's owner on a phone on Sure's default chat prompt, with transactions this month, When the owner asks the assistant to see this month's transactions,</span> <span data-acceptance-observable>Then the answer links to Transactions.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-links-month" data-story="story-links"><span data-acceptance-scenario>Given the box's owner on a phone on Sure's default chat prompt, with transactions this month and last month, When the owner asks the assistant to see this month's transactions, then presses the link in its answer,</span> <span data-acceptance-observable>Then Transactions shows in Sure with this month's transactions and none from last month.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-links-any-page" data-story="story-links"><span data-acceptance-scenario>Given the box's owner on a phone on Sure's default chat prompt, When the owner asks the assistant to go to Bills, then presses the link in its answer,</span> <span data-acceptance-observable>Then Bills shows in Sure, in place of the chat.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-links-back" data-story="story-links"><span data-acceptance-scenario>Given the box's owner on a phone on Sure's default chat prompt, When the owner asks the assistant to see this month's transactions, then presses the link in its answer, then presses Back,</span> <span data-acceptance-observable>Then the chat shows with that answer.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
@@ -175,6 +188,12 @@
 <span data-boundary-seam>Its seam is each one's own read and update paths, the ones its page uses, under the same check of who may see or manage it.</span>
 <span data-boundary-dependency>Direction is external-provider: the assistant depends on them, and they know nothing of the assistant.</span>
 <span data-boundary-scope>Observable scope: what their pages show after an assistant change.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-links">
+<span data-boundary-responsibility>Each page owns its address and which filters it takes; the assistant owns which page an answer links and writes the link into the answer.</span>
+<span data-boundary-seam>Its seam is the app's own routes: the assistant links only addresses the app names to it, and the chat renders the answer's links.</span>
+<span data-boundary-dependency>Direction is external-provider: the assistant depends on the pages' routes, and the pages know nothing of the assistant.</span>
+<span data-boundary-scope>Observable scope: the links in an answer and the page each opens.</span>
 </p>
 </section>
 

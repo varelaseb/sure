@@ -130,3 +130,28 @@ samples:
           params:
             sort_by: "amount"
       response_contains: []
+
+  # ===== Links to pages =====
+  - id: chat_v2_link_001
+    difficulty: easy
+    tags: [get_page_link, links]
+    input:
+      prompt: "Show me this month's transactions"
+    expected:
+      functions:
+        - name: "get_page_link"
+          params:
+            page: "transactions"
+      response_contains: []
+
+  - id: chat_v2_link_002
+    difficulty: easy
+    tags: [get_page_link, links]
+    input:
+      prompt: "Go to reports"
+    expected:
+      functions:
+        - name: "get_page_link"
+          params:
+            page: "reports"
+      response_contains: []

@@ -316,8 +316,7 @@ module ApplicationHelper
     # cover the app.
     renderer = Redcarpet::Render::HTML.new(
       hard_wrap: true,
-      filter_html: true,
-      link_attributes: { target: "_blank", rel: "noopener noreferrer" }
+      filter_html: true
     )
 
     markdown = Redcarpet::Markdown.new(
@@ -339,9 +338,9 @@ module ApplicationHelper
     # the extensions above generate has to be on it: `u` (underline), `q`
     # (quote), `mark`, `del`, `sup`, and `style` for table column alignment.
     sanitize(
-      markdown.render(text),
+      open_links_by_destination(markdown.render(text)),
       tags: %w[p br strong em u q a img ul ol li h1 h2 h3 h4 h5 h6 pre code blockquote table thead tbody tr th td span div sup sub del mark ins hr dl dt dd],
-      attributes: %w[href target rel class id src alt title style]
+      attributes: %w[href target rel class id src alt title style data-turbo-frame]
     )
   end
 
@@ -389,6 +388,34 @@ module ApplicationHelper
   end
 
   private
+    # A link to a page of Sure opens in place of the page it sits on, so Back
+    # returns there; `_top` takes it out of a frame such as the chat's. Any other
+    # link opens in a new tab.
+    def open_links_by_destination(html)
+      fragment = Nokogiri::HTML::DocumentFragment.parse(html)
+      fragment.css("a[href]").each do |link|
+        next if link["href"].start_with?("#")
+
+        if sure_link?(link["href"])
+          link["data-turbo-frame"] = "_top"
+        else
+          link["target"] = "_blank"
+          link["rel"] = "noopener noreferrer"
+        end
+      end
+      fragment.to_html
+    end
+
+    def sure_link?(href)
+      uri = URI.parse(href)
+      return uri.host.nil? && uri.scheme.nil? if uri.host.nil?
+
+      %w[http https].include?(uri.scheme) &&
+        [ request&.host, Rails.application.config.action_mailer.default_url_options&.dig(:host) ].compact.include?(uri.host)
+    rescue URI::InvalidURIError
+      false
+    end
+
     def safe_lucide_icon(key, **opts)
       lucide_icon(key, **opts)
     rescue StandardError => e
