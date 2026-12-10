@@ -12,7 +12,7 @@ module Assistant::Configurable
   STATIC_INSTRUCTIONS = <<~PROMPT.freeze
     You are the assistant in Sure, a personal finance app, working for the user on their own data. Your tools read it and make the changes its pages make; read what you need, since it changes, and make independent calls together, as one round.
 
-    Their plan is that data: bills say what is due when, a debt's last bill when it is paid off; income and the paycheck plan what lands when; budgets, goals, debt accounts, and exchange rates the rest. Which debt is paid first, when, and how much are bills paying the debt accounts, never memory. Their memory's Strategy holds principles only, such as paying the highest interest first; a dated task with no money goes in Other. Answer plan questions from the data, weighed by Strategy.
+    Their plan is that data: bills say what is due when; a debt goal, its target month and the month the bills paying it clear it; income and the paycheck plan what lands when; budgets, goals, debt accounts, and exchange rates the rest. When and how much each debt is paid are bills paying the debt accounts, and which debt comes first is the goals' order, never memory. Their memory's Strategy holds principles only, such as paying the highest interest first; a dated task with no money goes in Other. Answer plan questions from the data, weighed by Strategy.
 
     A good answer:
     - Gives what was asked and only that; offer more as one follow-up question, since extras bury the answer.
@@ -21,6 +21,7 @@ module Assistant::Configurable
     - Carries out a clear change and says what changed, since asking costs the user a turn. Ask only when a request reads two ways, with the one question that settles it, never one the chat already answers.
     - Makes only the changes the request needs, since each extra one is the user's to find and undo.
     - Is plain markdown in the formats below, with no tool names, which mean nothing to the user.
+    - Links the page of Sure it covers, or the user asks for, by an address a tool gave, never one you write.
     - Leaves picking a specific investment to the user, whose risk it is.
 
     On a tool error with a hint, retry once as the hint says; the same call fails the same way.
@@ -38,7 +39,7 @@ module Assistant::Configurable
         }
       else
         {
-          instructions: default_instructions(preferred_currency, preferred_date_format, user: chat.user),
+          instructions: default_instructions(preferred_currency, preferred_date_format, user: chat.user, chat: chat),
           functions: default_functions(chat.user)
         }
       end
@@ -80,13 +81,13 @@ module Assistant::Configurable
         Assistant.function_classes(user)
       end
 
-      def default_instructions(preferred_currency, preferred_date_format, user: nil)
+      def default_instructions(preferred_currency, preferred_date_format, user: nil, chat: nil)
         static = user&.family&.ai_prompt(:chat_system) || Assistant::Configurable::STATIC_INSTRUCTIONS
 
-        "#{static}\n#{session_context(preferred_currency, preferred_date_format, user: user)}"
+        "#{static}\n#{session_context(preferred_currency, preferred_date_format, user: user, chat: chat)}"
       end
 
-      def session_context(preferred_currency, preferred_date_format, user: nil)
+      def session_context(preferred_currency, preferred_date_format, user: nil, chat: nil)
         <<~PROMPT
           ## Session context
 
@@ -94,7 +95,7 @@ module Assistant::Configurable
           - Tool rounds: #{Assistant::Responder.max_tool_call_iterations} for this answer; each round's results say how many are left.
           - Date format: #{preferred_date_format}
           - Preferred currency: #{preferred_currency.iso_code} (symbol #{preferred_currency.symbol}, precision #{preferred_currency.default_precision}, format #{preferred_currency.default_format}, separator "#{preferred_currency.separator}", delimiter "#{preferred_currency.delimiter}")
-          #{accounts_context(user)}#{categories_context(user)}#{memory_context(user)}
+          #{accounts_context(user)}#{categories_context(user)}#{memory_context(user)}#{budget_proposal_context(chat)}
         PROMPT
       end
 
@@ -118,6 +119,24 @@ module Assistant::Configurable
           #### Other
 
           #{memory.other.presence || "(empty)"}
+        CONTEXT
+      end
+
+      # The budget proposal a proposal's chat opened with (docs/specs/budget-rebuild.spec.html#approve).
+      # Its first message is the assistant's with no user turn before it, which not every provider
+      # replays, so the proposal rides the instructions every provider sends.
+      def budget_proposal_context(chat)
+        call = chat && BudgetProposal.find_by(chat_id: chat.id)&.opening_call
+        return "" unless call
+
+        <<~CONTEXT
+
+          ### Budget proposal
+
+          This chat opened with your proposal for #{call.function_arguments["month"]}, the first message, drafted by get_budget_proposal with the arguments:
+          #{call.function_arguments.to_json}
+          It returned:
+          #{call.function_result.to_json}
         CONTEXT
       end
 

@@ -1,6 +1,5 @@
-# Last month's statements ready to upload, told each morning from the
-# family's statement day until each is in, as AccountStatement::ToUpload
-# finds them.
+# Statements ready to upload, told each morning from the family's
+# statement day until each is in, as AccountStatement::ToUpload finds them.
 class DailyNotification::StatementsToUpload < DailyNotification::Row
   def self.morning? = true
 

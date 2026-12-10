@@ -1,0 +1,18 @@
+<%= render DS::Card.new do %>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-xs font-medium uppercase text-secondary"><%= t("goals.show_debt.chart.heading") %></h2>
+    <div class="flex flex-wrap gap-3 text-xs text-secondary">
+      <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-subdued" aria-hidden="true"></span><%= t("goals.show_debt.chart.legend_bills") %></span>
+      <% if rolled_over? %>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-subdued opacity-50" aria-hidden="true"></span><%= t("goals.show_debt.chart.legend_rolled_over") %></span>
+      <% end %>
+      <span class="inline-flex items-center gap-1.5"><span class="w-0.5 h-3 bg-warning" aria-hidden="true"></span><%= t("goals.show_debt.chart.legend_target") %></span>
+    </div>
+  </div>
+  <div class="h-52 lg:h-60 mt-3 privacy-sensitive"
+       role="img"
+       aria-label="<%= aria_label %>"
+       data-controller="debt-projection-chart"
+       data-debt-projection-chart-data-value="<%= chart_data.to_json %>"
+       data-debt-projection-chart-target-label-value="<%= t("goals.show_debt.chart.target") %>"></div>
+<% end %>

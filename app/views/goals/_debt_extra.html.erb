@@ -1,0 +1,49 @@
+<%# An extra amount a month to try on a debt (goals spec #goals-extra). The
+    amount travels as a GET into this frame, so trying it saves nothing; the
+    range keeps its place while the frame redraws around it. %>
+<% what_if = trial.what_if %>
+<% sooner = what_if.months_sooner.to_i.positive? %>
+<%= turbo_frame_tag "debt_goal_extra", class: "block" do %>
+  <%= render DS::Card.new(class: "grid grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-8 gap-y-4") do %>
+    <%= form_with url: goal_path(goal), method: :get, class: "col-span-2 lg:col-span-1",
+                  data: { controller: "auto-submit-form", testid: "debt-extra-form" } do |form| %>
+      <div class="flex items-baseline justify-between gap-3">
+        <%= form.label :extra, t("goals.show_debt.extra.label"), for: dom_id(goal, :extra_amount), class: "text-xs font-medium uppercase text-secondary" %>
+        <p class="text-xl font-medium text-primary tabular-nums privacy-sensitive" aria-live="polite">
+          <%= t("goals.show_debt.extra.value_html", amount: trial.amount_money.format(precision: 0), a_month: tag.span(t("goals.show_debt.extra.a_month"), class: "text-sm font-normal text-secondary")) %>
+        </p>
+      </div>
+      <%= form.range_field :extra,
+            id: dom_id(goal, :extra_amount),
+            value: trial.amount.to_i, min: 0, max: trial.max.to_i, step: trial.step.to_i,
+            class: "w-full h-11 lg:h-6 mt-2 cursor-pointer accent-(--utility-button-bg-primary) focus-visible:outline-2 focus-visible:outline-offset-2 rounded-lg",
+            data: { turbo_permanent: true, auto_submit_form_target: "auto", autosubmit_debounce_timeout: 150 } %>
+      <div class="flex justify-between text-xs text-subdued tabular-nums privacy-sensitive">
+        <span><%= Money.new(0, goal.currency).format(precision: 0) %></span>
+        <span><%= trial.max_money.format(precision: 0) %></span>
+      </div>
+    <% end %>
+
+    <div data-testid="debt-extra-sooner">
+      <p class="text-xs text-secondary"><%= t("goals.show_debt.extra.paid_off") %></p>
+      <p class="text-2xl font-medium text-success tabular-nums">
+        <% if sooner %>
+          <%= t("goals.show_debt.extra.months_sooner", count: what_if.months_sooner) %>
+        <% elsif what_if.paid_off_in %>
+          <%= debt_goal_month(what_if.paid_off_in) %>
+        <% else %>
+          <%= t("goals.show_debt.not_within_horizon") %>
+        <% end %>
+      </p>
+      <% if sooner %>
+        <p class="text-xs text-secondary tabular-nums"><%= debt_goal_month(what_if.paid_off_in) %></p>
+      <% end %>
+    </div>
+
+    <div data-testid="debt-extra-interest">
+      <p class="text-xs text-secondary"><%= t("goals.show_debt.extra.interest_saved") %></p>
+      <p class="text-2xl font-medium text-success tabular-nums privacy-sensitive"><%= what_if.interest_saved.format(precision: 0) %></p>
+      <p class="text-xs text-secondary tabular-nums privacy-sensitive"><%= t("goals.show_debt.extra.of_interest", amount: trial.interest_total_money.format(precision: 0)) %></p>
+    </div>
+  <% end %>
+<% end %>

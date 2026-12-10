@@ -208,6 +208,26 @@ class ApplicationHelperTest < ActionView::TestCase
     assert_includes rendered, '<code class="ruby">'
   end
 
+  # A page of Sure opens in place of the chat, out of its frame, so Back
+  # returns to the chat; any other address keeps opening in a new tab.
+  test "markdown opens a link to a page of Sure in place, and any other in a new tab" do
+    in_app = Nokogiri::HTML::DocumentFragment.parse(markdown(<<~MD.strip))
+      [relative](/transactions?q%5Bstart_date%5D=2026-02-01) [absolute](http://#{request.host}/bills) [configured](https://example.com/goals/1)
+    MD
+    in_app.css("a").each do |link|
+      assert_equal "_top", link["data-turbo-frame"], link.text
+      assert_nil link["target"], link.text
+    end
+
+    outside = Nokogiri::HTML::DocumentFragment.parse(markdown("[x](https://elsewhere.example/a) //elsewhere.example/b https://elsewhere.example/c"))
+    outside.css("a").each do |link|
+      assert_equal "_blank", link["target"], link["href"]
+      assert_equal "noopener noreferrer", link["rel"]
+      assert_nil link["data-turbo-frame"]
+    end
+    assert_equal 2, outside.css("a").size
+  end
+
   test "markdown renders images written as markdown" do
     assert_match(%r{<img[^>]+src="https://example\.com/a\.png"}, markdown("![alt](https://example.com/a.png)"))
   end

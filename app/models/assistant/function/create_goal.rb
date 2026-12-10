@@ -8,17 +8,17 @@ class Assistant::Function::CreateGoal < Assistant::Function
 
     def description
       <<~INSTRUCTIONS
-        Creates a goal for the user's family.
+        Creates a goal for the user's family. It goes last in the goals' order.
 
-        Use when the user describes a target they want to save toward — e.g.
-        "vacation in 4 months for $5000", "downpayment for a car next year",
-        "build an emergency fund of $10k".
+        A debt goal (goal_type "debt") pays one loan or credit card to zero by
+        a month: pass debt_account_name and target_month, nothing else; its
+        name, currency and starting balance come from the debt.
 
-        Before calling, confirm the key details by paraphrasing back to the
-        user: the name, target amount, target date (if mentioned), and which
-        of their accounts will fund it. Only call once they've confirmed.
+        A savings goal (the default) is a target the user saves toward, e.g.
+        "vacation in 4 months for $5000", "build an emergency fund of $10k":
+        pass name, target_amount and linked_account_names.
 
-        Constraints:
+        Savings constraints:
         - The goal must link to at least one of the user's Depository
           accounts (checking, savings, HSA, CD, money-market).
         - The target is in the family's primary currency. Accounts in other
@@ -40,8 +40,20 @@ class Assistant::Function::CreateGoal < Assistant::Function
 
   def params_schema
     build_schema(
-      required: %w[name target_amount linked_account_names],
       properties: {
+        goal_type: {
+          type: "string",
+          enum: Goal::Debt::GOAL_TYPES,
+          description: "savings (default) or debt."
+        },
+        debt_account_name: {
+          type: "string",
+          description: "Debt goal: the loan or credit card to pay to zero, by exact name from get_accounts."
+        },
+        target_month: {
+          type: "string",
+          description: "Debt goal: YYYY-MM, the month the debt should owe nothing by."
+        },
         name: {
           type: "string",
           description: "Short goal name, e.g. 'Vacation in Italy'."
@@ -73,6 +85,8 @@ class Assistant::Function::CreateGoal < Assistant::Function
   end
 
   def call(params = {})
+    return create_debt_goal(params) if params["goal_type"] == "debt"
+
     name = params["name"].to_s.strip
     target_amount = parse_decimal(params["target_amount"])
     target_date = parse_date(params["target_date"])
@@ -155,26 +169,65 @@ class Assistant::Function::CreateGoal < Assistant::Function
       target_amount_formatted: goal.target_amount_money.format,
       currency: goal.currency,
       target_date: goal.target_date&.iso8601,
-      url: absolute_url_for(goal),
+      url: Assistant::PageLink.record(goal),
       linked_account_names: matched.map(&:name),
-      message: "Created goal '#{goal.name}' (target #{goal.target_amount_money.format}). View it at #{absolute_url_for(goal)}."
+      message: "Created goal '#{goal.name}' (target #{goal.target_amount_money.format}). View it at #{Assistant::PageLink.record(goal)}."
     }
   rescue ActiveRecord::RecordInvalid => e
     error("validation_failed", e.record.errors.full_messages.join("; "))
   end
 
   private
-    # Build an absolute URL for the new goal so chat clients (which render
-    # outside the request that produced the goal) can link directly. Falls
-    # back to the relative path when no host is configured (e.g. self-hosted
-    # in a job without ENV).
-    def absolute_url_for(goal)
-      host_opts = Rails.application.config.action_mailer.default_url_options || {}
-      if host_opts[:host].present?
-        Rails.application.routes.url_helpers.goal_url(goal, host_opts)
-      else
-        Rails.application.routes.url_helpers.goal_path(goal)
+    # As Goals' add goal does for a debt: the debt and its target month,
+    # nothing else (goals spec #goals-add).
+    def create_debt_goal(params)
+      debt_name = params["debt_account_name"].to_s.strip
+      target_month = parse_month(params["target_month"])
+      return error("target_month_invalid", "target_month must be YYYY-MM.") unless target_month
+
+      debts = debt_accounts.where(name: debt_name).to_a
+      return error("unknown_debt", "No loan or credit card named '#{debt_name}'.", available_debts: debt_account_payload) if debts.empty?
+      return error("ambiguous_debt", "More than one debt is named '#{debt_name}'. Ask the user which one.", available_debts: debt_account_payload) if debts.size > 1
+
+      goal = family.goals.create!(goal_type: "debt", debt_account: debts.first, target_date: target_month)
+      place = Goal::Order.new(family).goals.index(goal)
+
+      {
+        success: true,
+        goal_id: goal.id,
+        name: goal.name,
+        goal_type: "debt",
+        owed_formatted: goal.debt_owed_money.format,
+        target_month: goal.target_month.strftime("%Y-%m"),
+        place: place && place + 1,
+        url: Assistant::PageLink.record(goal)
+      }.compact
+    rescue ActiveRecord::RecordInvalid => e
+      error("validation_failed", e.record.errors.full_messages.join("; "))
+    end
+
+    def debt_accounts
+      user.accessible_accounts.visible.where(accountable_type: Goal::Debt::DEBT_ACCOUNT_TYPES)
+    end
+
+    def debt_account_payload
+      with_goal = family.goals.where(state: %w[active paused]).where.not(debt_account_id: nil).pluck(:debt_account_id).to_set
+      debt_accounts.map do |account|
+        {
+          name: account.name,
+          currency: account.currency,
+          owed_formatted: account.balance_money.format,
+          has_goal: with_goal.include?(account.id)
+        }
       end
+    end
+
+    def parse_month(value)
+      return nil unless value.to_s.match?(/\A\d{4}-\d{2}(-\d{2})?\z/)
+
+      Date.strptime(value.to_s[0, 7], "%Y-%m")
+    rescue Date::Error
+      nil
     end
 
     def parse_decimal(value)

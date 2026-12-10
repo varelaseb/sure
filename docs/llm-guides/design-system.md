@@ -8,6 +8,9 @@ and existing [`DS::*` components](../../app/components/DS/) before building UI.
 - Reach for `DS::Alert`, `DS::Button`, `DS::Disclosure`, `DS::Dialog`, `DS::Menu`
   and other existing primitives before making an alert, badge, button, disclosure,
   dialog or input shape.
+- Draw a panel with `DS::Card` (`flush: true` when its rows pad themselves), and
+  progress with `DS::ProgressBar` (a labelled linear bar, `tone:` and `size:`) or
+  `DS::ProgressRing` (`fill: true` to scale with a box its caller sizes).
 - If a diff contains the same hand-built shape at least twice and no DS equivalent
   exists, propose a new DS primitive before introducing the second copy.
 - Use the `icon` helper from [`ApplicationHelper`](../../app/helpers/application_helper.rb),

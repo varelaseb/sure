@@ -30,6 +30,8 @@ class DailyNotification < ApplicationRecord
   WORDING_WAIT = 5.minutes
 
   scope :unsettled, -> { where(settled_at: nil) }
+  # Sent means delivered: a notification still held or waiting for its words was not sent.
+  scope :delivered, -> { where.not(delivered_at: nil) }
 
   class << self
     # Writes a notification for each trigger that has fired, night or day, so

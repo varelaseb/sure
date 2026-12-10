@@ -1,6 +1,9 @@
 require "test_helper"
+require Rails.root.join("test/support/card_family").to_s
 
 class AccountStatementTest < ActiveSupport::TestCase
+  include CardFamily
+
   setup do
     @family = families(:dylan_family)
     @account = accounts(:depository)
@@ -386,6 +389,162 @@ class AccountStatementTest < ActiveSupport::TestCase
 
     assert_equal Date.new(2024, 1, 1), statement.period_start_on
     assert_equal Date.new(2024, 1, 31), statement.period_end_on
+  end
+
+  test "a file name's year and month give the period, never the day it was received" do
+    statement = upload_without_text("2025-12_period_received-2026-01-07_bancolombia-savings-0349_extracto.pdf")
+
+    assert_equal [ Date.new(2025, 12, 1), Date.new(2025, 12, 31) ], [ statement.period_start_on, statement.period_end_on ]
+  end
+
+  test "a file name's two full dates give the period, each read as year, month and day" do
+    statement = upload_without_text("2026-10_period_2026-10-01_2026-10-29_rappicard-8998_extracto.pdf")
+    neighbour = upload_without_text("2026-09_period_2026-08-29_2026-09-30_rappicard-8998_extracto.pdf", content: "%PDF-1.4 other")
+
+    assert_equal [ Date.new(2026, 10, 1), Date.new(2026, 10, 29) ], [ statement.period_start_on, statement.period_end_on ]
+    assert_equal [ Date.new(2026, 8, 29), Date.new(2026, 9, 30) ], [ neighbour.period_start_on, neighbour.period_end_on ]
+  end
+
+  test "a file name's one full date with no year and month gives that date's month" do
+    statement = upload_without_text("2026-11-30_bmo-chequing-0910_statement.pdf")
+
+    assert_equal [ Date.new(2026, 11, 1), Date.new(2026, 11, 30) ], [ statement.period_start_on, statement.period_end_on ]
+  end
+
+  test "on an account each quarter, the file name's month ends the statement's quarter" do
+    @account.update!(statement_cadence: "quarterly")
+
+    statement = upload_without_text("2026-09_period_received-2026-10-07_extracto.pdf")
+
+    assert_equal [ Date.new(2026, 7, 1), Date.new(2026, 9, 30) ], [ statement.period_start_on, statement.period_end_on ]
+  end
+
+  test "on an account each quarter, a file name's month in mid-quarter gives its calendar quarter" do
+    @account.update!(statement_cadence: "quarterly")
+
+    statement = upload_without_text("2026-08_extracto.pdf")
+
+    assert_equal [ Date.new(2026, 7, 1), Date.new(2026, 9, 30) ], [ statement.period_start_on, statement.period_end_on ]
+  end
+
+  test "changing an account's cadence re-reads each period its file names gave, and leaves an edited one" do
+    statement = upload_without_text("2026-08_extracto.pdf")
+    edited = upload_without_text("2026-05_extracto.pdf", content: "%PDF-1.4 edited")
+    edited.update!(period_start_on: Date.new(2026, 5, 3), period_end_on: Date.new(2026, 5, 30))
+
+    @account.update!(statement_cadence: "quarterly")
+    assert_equal [ Date.new(2026, 7, 1), Date.new(2026, 9, 30) ], [ statement.reload.period_start_on, statement.period_end_on ]
+    assert_equal [ Date.new(2026, 5, 3), Date.new(2026, 5, 30) ], [ edited.reload.period_start_on, edited.period_end_on ]
+
+    @account.update!(statement_cadence: "monthly")
+    assert_equal [ Date.new(2026, 8, 1), Date.new(2026, 8, 31) ], [ statement.reload.period_start_on, statement.period_end_on ]
+  end
+
+  test "the correction and a change to quarterly give the same periods in either order" do
+    card, savings = card_family.cop, accounts(:cop_savings)
+    filed_by_old_detector = ->(account, content) do
+      statement = upload_without_text("2026-08_period_received-2026-09-07_extracto.pdf", account:, family: account.family, content:)
+      statement.currency_parts.destroy_all
+      statement.update_columns(period_start_on: Date.new(2026, 9, 1), period_end_on: Date.new(2026, 9, 30),
+                               sanitized_parser_output: statement.sanitized_parser_output.except("filename_month"))
+      statement
+    end
+    corrected_first = filed_by_old_detector.(card, "%PDF-1.4 card")
+    quarterly_first = filed_by_old_detector.(savings, "%PDF-1.4 savings")
+
+    savings.update!(statement_cadence: "quarterly")
+    AccountStatement::Correction.run(AccountStatement.where(id: [ corrected_first.id, quarterly_first.id ]), dry_run: false)
+    card.update!(statement_cadence: "quarterly")
+
+    quarter = [ Date.new(2026, 7, 1), Date.new(2026, 9, 30) ]
+    assert_equal quarter, [ corrected_first.reload.period_start_on, corrected_first.period_end_on ]
+    assert_equal quarter, [ quarterly_first.reload.period_start_on, quarterly_first.period_end_on ]
+    assert_equal [ quarter ], corrected_first.currency_parts.map { [ _1.period_start_on, _1.period_end_on ] }
+    assert_empty AccountStatement::Correction.run(AccountStatement.where(id: [ corrected_first.id, quarterly_first.id ]))
+  end
+
+  test "a statement detected with no account takes the quarter once linked to an account each quarter" do
+    @account.update!(statement_cadence: "quarterly")
+    statement = upload_without_text("2026-09_period_received-2026-10-07_extracto.pdf", account: nil)
+    assert_equal [ Date.new(2026, 9, 1), Date.new(2026, 9, 30) ], [ statement.period_start_on, statement.period_end_on ]
+
+    statement.link_to_account!(@account)
+
+    assert_equal [ Date.new(2026, 7, 1), Date.new(2026, 9, 30) ], [ statement.period_start_on, statement.period_end_on ]
+  end
+
+  test "an edited period stays when the account changes" do
+    @account.update!(statement_cadence: "quarterly")
+    statement = upload_without_text("2026-09_period_received-2026-10-07_extracto.pdf", account: nil)
+    statement.update!(period_start_on: Date.new(2026, 9, 2), period_end_on: Date.new(2026, 9, 29))
+
+    statement.link_to_account!(@account)
+
+    assert_equal [ Date.new(2026, 9, 2), Date.new(2026, 9, 29) ], [ statement.period_start_on, statement.period_end_on ]
+  end
+
+  test "a card statement linked to one side files a part with no balances on the other" do
+    cop, usd = card_family.cop, card_family.usd
+    statement = upload_without_text("2026-11_bancolombia_extracto.pdf", account: nil, family: cop.family)
+    assert_empty statement.currency_parts
+
+    statement.link_to_account!(cop)
+
+    part = statement.currency_parts.sole
+    assert_equal [ usd, "USD" ], [ part.account, part.currency ]
+    assert_equal [ statement.period_start_on, statement.period_end_on ], [ part.period_start_on, part.period_end_on ]
+    assert_nil part.closing_balance
+
+    statement.unlink!
+    assert_empty statement.currency_parts.reload
+  end
+
+  test "a card statement named as the bank names it files its part on the card's other side" do
+    cop, usd = card_family.cop, card_family.usd
+
+    statement = upload_without_text("2026-11_period_received-2026-12-03_bancolombia-mastercard-1179_extracto.pdf", account: cop, family: cop.family)
+
+    assert_equal [ usd ], statement.currency_parts.map(&:account)
+  end
+
+  test "a statement with no balances on a savings account files no part on its other-currency namesake" do
+    savings = accounts(:cop_savings)
+    savings.family.accounts.create!(name: "USD Savings", currency: "USD", balance: 0, owner: savings.owner, accountable: Depository.new)
+
+    statement = upload_without_text("2026-11_extracto.pdf", account: savings, family: savings.family)
+
+    assert_empty statement.currency_parts
+  end
+
+  test "a statement on an account with no other-currency side files no part" do
+    statement = upload_without_text("2026-11_extracto.pdf", account: accounts(:cop_savings), family: families(:statements_family))
+
+    assert_empty statement.currency_parts
+  end
+
+  test "the correction reports file-name periods and missing parts in a dry run, then makes them" do
+    cop, usd = card_family.cop, card_family.usd
+    cop.update!(statement_cadence: "quarterly")
+    statement = upload_without_text("2026-09_period_received-2026-10-07_extracto.pdf", account: cop, family: cop.family)
+    # As the old detector filed it: the received day's month, and no part.
+    statement.currency_parts.destroy_all
+    statement.update_columns(period_start_on: Date.new(2026, 10, 1), period_end_on: Date.new(2026, 10, 31),
+                             sanitized_parser_output: statement.sanitized_parser_output.except("filename_month"))
+    scope = cop.family.account_statements
+
+    changes = AccountStatement::Correction.run(scope)
+
+    assert_equal [ [ :period, "2026-10-01..2026-10-31", "2026-07-01..2026-09-30" ], [ :part, nil, "#{usd.name} (USD)" ] ],
+                 changes.map { [ _1.kind, _1.from, _1.to ] }
+    assert_equal Date.new(2026, 10, 1), statement.reload.period_start_on
+    assert_empty statement.currency_parts
+
+    AccountStatement::Correction.run(scope, dry_run: false)
+
+    statement.reload
+    assert_equal [ Date.new(2026, 7, 1), Date.new(2026, 9, 30) ], [ statement.period_start_on, statement.period_end_on ]
+    assert_equal [ usd ], statement.currency_parts.map(&:account)
+    assert_empty AccountStatement::Correction.run(scope)
   end
 
   test "ignores unreasonable filename dates" do
@@ -1300,6 +1459,14 @@ class AccountStatementTest < ActiveSupport::TestCase
   end
 
   private
+    # A scanned statement: a PDF with no text layer, so its period comes from its name.
+    def upload_without_text(filename, account: @account, family: @family, content: "%PDF-1.4 scanned")
+      AccountStatement.create_from_upload!(
+        family:, account:,
+        file: uploaded_file(filename:, content_type: "application/pdf", content:)
+      )
+    end
+
 
     def upload_card_statement(account:, text: CARD_STATEMENT_TEXT)
       DocumentFile::TextLayer.stubs(:pages).returns([ text ])

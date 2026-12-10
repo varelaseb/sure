@@ -193,8 +193,9 @@ RSpec.describe 'API V1 Account Statements', type: :request do
 
   path '/api/v1/account_statements/to_upload' do
     get 'List statements ready to upload' do
-      description "From the family's statement day on, names last month's statement for each account on the monthly statements " \
-                  'that the caller can see, until a statement covering that month is in the vault. Requires an admin or member.'
+      description "From the family's statement day on, names the period that ended last month for each account on the monthly statements " \
+                  'that the caller can see, its month or, for an account each quarter, its quarter, until a statement covering ' \
+                  "that period's last month is in the vault. Requires an admin or member."
       tags 'Account Statements'
       security [ { apiKeyAuth: [] } ]
       produces 'application/json'
@@ -203,7 +204,7 @@ RSpec.describe 'API V1 Account Statements', type: :request do
         schema '$ref' => '#/components/schemas/AccountStatementToUploadCollection'
         before do
           family.update!(statement_day: 1)
-          account.update!(monthly_statement: true)
+          account.update!(statement_cadence: "monthly")
         end
         run_test!
       end

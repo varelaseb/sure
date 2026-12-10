@@ -1,0 +1,24 @@
+<%# Adding a goal asks first whether it is savings or a debt (goals spec
+    #goals-new-debt); each answer shows its own form. A kind with nothing to
+    link, no cash account or no debt owing, cannot be picked. %>
+<div class="space-y-5" data-controller="goal-type">
+  <%= fields model: @goal do |f| %>
+    <fieldset class="grid grid-cols-2 gap-2">
+      <legend class="sr-only"><%= t("goals.new.kind_legend") %></legend>
+      <% { "savings" => @linkable_accounts.empty?, "debt" => @debt_accounts.empty? }.each do |kind, unavailable| %>
+        <%= render "goals/radio_card", form: f, attribute: :goal_type, value: kind,
+                   label: t("goals.new.kinds.#{kind}.label"),
+                   hint: t("goals.new.kinds.#{kind}.hint"),
+                   disabled: unavailable,
+                   radio_options: { checked: @chosen_type == kind, data: { goal_type_target: "radio", action: "change->goal-type#refresh" } } %>
+      <% end %>
+    </fieldset>
+  <% end %>
+
+  <div data-goal-type-target="savings" <%= "hidden" unless @chosen_type == "savings" %>>
+    <%= render "form", goal: @goal, linkable_accounts: @linkable_accounts, currently_linked_account_ids: @currently_linked_account_ids, pooled_allocations: @pooled_allocations %>
+  </div>
+  <div data-goal-type-target="debt" <%= "hidden" unless @chosen_type == "debt" %>>
+    <%= render "debt_form", goal: @debt_goal, debt_accounts: @debt_accounts %>
+  </div>
+</div>

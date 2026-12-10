@@ -516,7 +516,14 @@ Rails.application.routes.draw do
   end
 
   resources :goals do
+    collection do
+      patch :debt_strategy
+    end
+
     member do
+      patch :move
+      patch :celebrate_payoff
+      patch :celebrate_quarter
       patch :pause
       patch :resume
       patch :complete

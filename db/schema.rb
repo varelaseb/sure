@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_200003) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -124,7 +124,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200003) do
     t.string "status", default: "active"
     t.string "subtype"
     t.datetime "updated_at", null: false
-    t.boolean "monthly_statement", default: false, null: false
+    t.string "statement_cadence"
     t.index ["accountable_id", "accountable_type"], name: "index_accounts_on_accountable_id_and_accountable_type"
     t.index ["accountable_type"], name: "index_accounts_on_accountable_type"
     t.index ["currency"], name: "index_accounts_on_currency"
@@ -138,6 +138,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200003) do
     t.index ["simplefin_account_id"], name: "index_accounts_on_simplefin_account_id"
     t.index ["status"], name: "index_accounts_on_status"
     t.check_constraint "cost_basis_method::text = ANY (ARRAY['average'::character varying::text, 'fifo'::character varying::text])", name: "accounts_cost_basis_method_known"
+    t.check_constraint "statement_cadence::text = ANY (ARRAY['monthly'::character varying::text, 'quarterly'::character varying::text])", name: "accounts_statement_cadence_known"
   end
 
   create_table "active_storage_attachments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -414,6 +415,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200003) do
     t.index ["budget_id", "category_id"], name: "index_budget_categories_on_budget_id_and_category_id", unique: true
     t.index ["category_id"], name: "index_budget_categories_on_category_id"
     t.check_constraint "rolled_over_amount >= 0::numeric", name: "chk_budget_categories_rolled_over_amount_non_negative"
+  end
+
+  create_table "budget_proposals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "chat_id"
+    t.datetime "created_at", null: false
+    t.datetime "drafted_at"
+    t.uuid "family_id", null: false
+    t.date "start_date", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["chat_id"], name: "index_budget_proposals_on_chat_id"
+    t.index ["family_id", "start_date"], name: "index_budget_proposals_on_family_id_and_start_date", unique: true
+    t.index ["user_id"], name: "index_budget_proposals_on_user_id"
   end
 
   create_table "budget_shares", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -907,6 +921,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200003) do
     t.string "currency", default: "USD"
     t.boolean "data_enrichment_enabled", default: false
     t.string "date_format", default: "%m-%d-%Y"
+    t.string "debt_strategy", default: "highest_rate", null: false
     t.string "default_account_sharing", default: "shared", null: false
     t.boolean "early_access", default: false
     t.string "enabled_currencies", array: true
@@ -931,6 +946,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200003) do
     t.index ["bills_feed_token"], name: "index_families_on_bills_feed_token", unique: true
     t.check_constraint "categorization_confidence_threshold >= 0::numeric AND categorization_confidence_threshold <= 1::numeric", name: "chk_families_categorization_confidence_threshold"
     t.check_constraint "categorization_shadow_rate >= 0::numeric AND categorization_shadow_rate <= 1::numeric", name: "chk_families_categorization_shadow_rate"
+    t.check_constraint "debt_strategy::text = ANY (ARRAY['highest_rate'::character varying::text, 'my_order'::character varying::text])", name: "chk_families_debt_strategy_enum"
     t.check_constraint "default_account_sharing::text = ANY (ARRAY['shared'::character varying::text, 'private'::character varying::text])", name: "chk_families_default_account_sharing"
     t.check_constraint "month_start_day >= 1 AND month_start_day <= 28", name: "month_start_day_range"
     t.check_constraint "statement_day >= 1 AND statement_day <= 31", name: "families_statement_day_in_month"
@@ -1244,24 +1260,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200003) do
     t.decimal "consumed_amount", precision: 19, scale: 4, default: "0.0", null: false
     t.datetime "created_at", null: false
     t.string "currency", null: false
+    t.uuid "debt_account_id"
     t.uuid "family_id", null: false
+    t.string "goal_type", default: "savings", null: false
     t.string "icon"
     t.string "kind", default: "one_off", null: false
     t.decimal "market_target_amount", precision: 19, scale: 4
     t.string "name", null: false
     t.text "notes"
+    t.date "paid_off_on"
+    t.datetime "payoff_celebrated_at"
+    t.integer "position"
     t.string "progress_basis", default: "balance", null: false
+    t.integer "quarters_celebrated", default: 0, null: false
     t.string "state", default: "active", null: false
     t.decimal "target_amount", precision: 19, scale: 4, null: false
     t.date "target_date"
     t.string "target_mode", default: "fixed", null: false
     t.integer "target_months"
     t.datetime "updated_at", null: false
+    t.index ["debt_account_id"], name: "index_goals_on_debt_account_id_live", unique: true, where: "(((state)::text = ANY ((ARRAY['active'::character varying, 'paused'::character varying])::text[])) AND (debt_account_id IS NOT NULL))"
+    t.index ["family_id", "position"], name: "index_goals_on_family_id_and_position"
     t.index ["family_id", "state"], name: "index_goals_on_family_id_and_state"
+    t.check_constraint "(goal_type::text = 'debt'::text) = (debt_account_id IS NOT NULL)", name: "chk_goals_debt_account_iff_debt"
     t.check_constraint "char_length(name::text) <= 255", name: "chk_savings_goals_name_length"
     t.check_constraint "consumed_amount >= 0::numeric", name: "chk_goals_consumed_amount_non_negative"
+    t.check_constraint "goal_type::text = ANY (ARRAY['savings'::character varying::text, 'debt'::character varying::text])", name: "chk_goals_goal_type_enum"
     t.check_constraint "kind::text = ANY (ARRAY['one_off'::character varying::text, 'maintained'::character varying::text])", name: "chk_goals_kind_enum"
     t.check_constraint "progress_basis::text = ANY (ARRAY['balance'::character varying::text, 'contributions'::character varying::text])", name: "chk_goals_progress_basis_enum"
+    t.check_constraint "quarters_celebrated >= 0 AND quarters_celebrated <= 4", name: "chk_goals_quarters_celebrated_range"
     t.check_constraint "state::text = ANY (ARRAY['active'::character varying::text, 'paused'::character varying::text, 'completed'::character varying::text, 'archived'::character varying::text])", name: "chk_savings_goals_state_enum"
     t.check_constraint "target_amount > 0::numeric", name: "chk_savings_goals_target_amount_positive"
     t.check_constraint "target_mode::text = ANY (ARRAY['fixed'::character varying::text, 'months_of_expenses'::character varying::text])", name: "chk_goals_target_mode_enum"
@@ -2173,9 +2200,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200003) do
     t.string "subscription_type", null: false
     t.datetime "updated_at", null: false
     t.uuid "daily_notification_id"
+    t.uuid "budget_proposal_id"
+    t.index ["budget_proposal_id"], name: "index_push_deliveries_on_budget_proposal_id"
     t.index ["daily_notification_id"], name: "index_push_deliveries_on_daily_notification_id"
     t.index ["insight_id"], name: "index_push_deliveries_on_insight_id"
     t.index ["status", "updated_at"], name: "index_push_deliveries_on_status_and_updated_at"
+    t.index ["subscription_type", "subscription_id", "budget_proposal_id"], name: "index_push_deliveries_on_channel_budget_proposal", unique: true, where: "(budget_proposal_id IS NOT NULL)"
     t.index ["subscription_type", "subscription_id", "daily_notification_id"], name: "index_push_deliveries_on_channel_daily_notification", unique: true, where: "(daily_notification_id IS NOT NULL)"
     t.index ["subscription_type", "subscription_id", "insight_id", "insight_version"], name: "index_push_deliveries_on_channel_insight_version", unique: true
     t.index ["subscription_type", "subscription_id"], name: "index_push_deliveries_on_subscription"
@@ -3411,6 +3441,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200003) do
   add_foreign_key "brex_items", "families"
   add_foreign_key "budget_categories", "budgets", on_delete: :cascade
   add_foreign_key "budget_categories", "categories"
+  add_foreign_key "budget_proposals", "chats", on_delete: :nullify
+  add_foreign_key "budget_proposals", "families", on_delete: :cascade
+  add_foreign_key "budget_proposals", "users", on_delete: :cascade
   add_foreign_key "budget_shares", "users", column: "owner_id"
   add_foreign_key "budget_shares", "users", column: "viewer_id"
   add_foreign_key "budgets", "families"
@@ -3477,6 +3510,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200003) do
   add_foreign_key "goal_pledges", "accounts", on_delete: :restrict
   add_foreign_key "goal_pledges", "goals", on_delete: :cascade
   add_foreign_key "goal_pledges", "transactions", column: "matched_transaction_id", on_delete: :nullify
+  add_foreign_key "goals", "accounts", column: "debt_account_id", on_delete: :cascade
   add_foreign_key "goals", "families", on_delete: :cascade
   add_foreign_key "holding_lot_disposals", "accounts", on_delete: :cascade
   add_foreign_key "holding_lot_disposals", "entries", column: "lot_source_entry_id", on_delete: :nullify
@@ -3534,6 +3568,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_200003) do
   add_foreign_key "plaid_items", "families"
   add_foreign_key "plaid_items", "users", column: "owner_id", on_delete: :nullify
   add_foreign_key "properties", "tags", column: "cost_tag_id", on_delete: :nullify
+  add_foreign_key "push_deliveries", "budget_proposals", on_delete: :cascade
   add_foreign_key "push_deliveries", "daily_notifications", on_delete: :cascade
   add_foreign_key "push_deliveries", "insights"
   add_foreign_key "push_subscriptions", "users"

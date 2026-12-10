@@ -115,11 +115,12 @@ class Budget < ApplicationRecord
         &.tap { |budget| budget.current_user = user }
     end
 
-    private
-      def owner_for(family, user:, household:)
-        (household || !family.personal_budgets?) ? nil : user
-      end
+    # The budget's user_id: nil for the household budget, else `user`'s own.
+    def owner_for(family, user:, household: false)
+      (household || !family.personal_budgets?) ? nil : user
+    end
 
+    private
       def oldest_valid_budget_date(family)
         two_years_ago = 2.years.ago.beginning_of_month
         oldest_entry_date = family.oldest_entry_date.beginning_of_month

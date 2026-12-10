@@ -1,5 +1,5 @@
 class Goal < ApplicationRecord
-  include AASM, Monetizable, MarketValued
+  include AASM, Monetizable, MarketValued, Goal::Debt
 
   COLORS = Category::COLORS
   ICONS = Category.icon_codes
@@ -109,6 +109,10 @@ class Goal < ApplicationRecord
   # transition clears them, or the instance the controller renders keeps
   # reporting the figure the user just switched away from.
   after_save :reset_state_dependent_caches!, if: :saved_change_to_progress_basis?
+
+  # The family's order (Goal::Order): a goal that becomes active goes last,
+  # and one that stops being active leaves the order.
+  before_save :take_place_in_order, if: -> { new_record? || will_save_change_to_state? }
 
   monetize :target_amount
   market_valued :target_amount
@@ -462,10 +466,13 @@ class Goal < ApplicationRecord
     )
   end
 
-  # The first goal in Goals' order that is neither paused nor done: the one
-  # Home's top goal card and the extra-money notice both name.
+  # The top goal (goals spec #order-top), prepared to render: the one Home's
+  # top goal card and the extra-money notice both name.
   def self.first_active_for(family)
-    active_prepared_for(family).find { |goal| goal.state == "active" }
+    top = Goal::Order.new(family).top_goal
+    return unless top
+
+    prepared_for(family, scope: family.goals.where(id: top.id).includes(debt_account: :accountable)).first
   end
 
   # Aggregates for a summary card over an already-prepared goal list. Money
@@ -623,8 +630,11 @@ class Goal < ApplicationRecord
   end
 
   # Runs the backing, pace and market-value conversions up front, so the
-  # warning can render above those figures instead of after them.
+  # warning can render above those figures instead of after them. A debt
+  # goal's are its payoff projection's.
   def currency_conversion_incomplete?
+    return payoff_conversion_incomplete? if debt?
+
     current_balance
     pace
     market_value_money
@@ -897,6 +907,11 @@ class Goal < ApplicationRecord
     @remaining_amount_money ||= Money.new(remaining_amount, currency)
   end
 
+  # remaining_amount at each value, as DS::ValuePair takes it.
+  def remaining_amount_values
+    progress_amount_values.to_h { |at, progress| [ at, Money.new([ target_amount_at(at).to_d - progress.amount, 0 ].max, currency) ] }
+  end
+
   # What progress actually counts: money still held for the goal, plus money
   # already taken out of it and spent on the thing it was for.
   #
@@ -927,7 +942,9 @@ class Goal < ApplicationRecord
   def progress_percent
     return @progress_percent if defined?(@progress_percent)
 
-    @progress_percent = if completed?
+    @progress_percent = if debt?
+      (debt_progress * 100).floor.to_i
+    elsif completed?
       100
     elsif target_amount.to_d.zero?
       0
@@ -1135,6 +1152,7 @@ class Goal < ApplicationRecord
   # :pace_unknown    → has target_date, but no measurable pace to compare
   def status
     return @status if defined?(@status)
+    return @status = debt_status if debt?
 
     # A reserve is never "reached": sitting at its floor is its steady state,
     # not an achievement to file away. It is either whole or short.
@@ -1224,6 +1242,20 @@ class Goal < ApplicationRecord
     end
   end
 
+  # Linked accounts as the goal lists them, the largest share first.
+  def listed_accounts
+    linked_accounts.sort_by { |account| -account_backing(account).amount.to_d }
+  end
+
+  # Where a transfer toward the goal goes (goals spec #goal-transfer-account):
+  # a debt goal's debt, else the first linked cash account as the goal lists
+  # them; nil when it has none.
+  def transfer_account
+    return debt_account if debt?
+
+    listed_accounts.find { |account| account.accountable_type == "Depository" }
+  end
+
   # Confirm dialog for deleting this goal, shared by the show-page kebab and
   # the index card kebab so the two can't drift. Spelled out rather than using
   # CustomConfirm.for_resource_deletion, whose generic "This is not reversible"
@@ -1258,10 +1290,8 @@ class Goal < ApplicationRecord
         I18n.t("goals.show.status_callout.behind_covered")
       end
     when :on_track
-      if target_date && pace.to_d.positive?
-        months = (remaining_amount.to_d / pace.to_d).ceil
-        I18n.t("goals.show.status_callout.on_track",
-               date: I18n.l(Date.current >> months.to_i, format: "%b %Y"))
+      if target_date && (reached_on = reached_at_pace_on)
+        I18n.t("goals.show.status_callout.on_track", date: I18n.l(reached_on, format: "%b %Y"))
       end
     when :no_target_date
       I18n.t("goals.show.status_callout.no_target_date")
@@ -1316,6 +1346,15 @@ class Goal < ApplicationRecord
     status.in?(%i[behind depleted])
   end
 
+  # The month a savings goal's saved amount, growing at its pace, reaches its
+  # target (goals spec #projection-savings); nil when it has reached it, is a
+  # reserve or a debt goal, or has no pace that gets there.
+  def reached_in
+    return if debt? || maintained? || completed?
+
+    reached_at_pace_on&.beginning_of_month
+  end
+
   def projection_summary
     return @projection_summary if defined?(@projection_summary)
 
@@ -1336,15 +1375,19 @@ class Goal < ApplicationRecord
         I18n.t("goals.show.projection.pace_unknown")
       elsif monthly_target_amount && pace.to_d < monthly_target_amount.to_d
         I18n.t("goals.show.projection.behind")
-      elsif pace.positive?
-        months = (remaining_amount.to_d / pace.to_d).ceil
-        I18n.t(
-          "goals.show.projection.on_track_html",
-          date: I18n.l(Date.current >> months.to_i, format: "%b %Y")
-        )
+      elsif (reached_on = reached_at_pace_on)
+        I18n.t("goals.show.projection.on_track_html", date: I18n.l(reached_on, format: "%b %Y"))
       else
         I18n.t("goals.show.projection.no_pace")
       end
+  end
+
+  # When the pace reaches the target, whole months from today; nil with
+  # nothing left or no positive, measured pace to reach it by.
+  def reached_at_pace_on
+    return unless remaining_amount.to_d.positive? && pace_measurable? && pace.to_d.positive?
+
+    Date.current >> (remaining_amount.to_d / pace.to_d).ceil.to_i
   end
 
   # Monthly extra needed beyond the current pace + currently-open pledges
@@ -1436,7 +1479,11 @@ class Goal < ApplicationRecord
       @market_market_flows ||= self.class.market_flows_for(family, value: value)
     end
 
+    # A debt goal's progress is what it has paid down, in the debt's own
+    # currency, one value.
     def current_balance_at(value)
+      return debt_paid_down if debt?
+
       linked_accounts.sum { |account| account_backing(account, value: value).amount }
     end
 
@@ -1480,7 +1527,7 @@ class Goal < ApplicationRecord
         # nothing, but its amount would still be recomputed from the live
         # balance — so spending the money would walk the finished goal back
         # down and rewrite its own history.
-        closing_balance = linked_accounts.sum { |account| convert_money!(account_native_backing(account, value: :conservative)).amount }
+        closing_balance = debt? ? debt_paid_down : linked_accounts.sum { |account| convert_money!(account_native_backing(account, value: :conservative)).amount }
         update_columns(completed_amount: closing_balance, completed_at: Time.current)
       elsif previous_state.in?(RELEASED_STATES) && !next_state.in?(RELEASED_STATES)
         thaw_completed_amount!
@@ -1592,6 +1639,7 @@ class Goal < ApplicationRecord
         @progress_percent @monthly_target_amount
         @progress_amount_money @consumed_amount_money
         @pace @pace_money @pace_measurable @status @pooled_allocations @missing_exchange_rate_currencies
+        @payoff_plan
       ].each do |ivar|
         remove_instance_variable(ivar) if instance_variable_defined?(ivar)
       end
@@ -1635,7 +1683,16 @@ class Goal < ApplicationRecord
       []
     end
 
+    def take_place_in_order
+      self.position = if active?
+        others = family.goals.where(state: "active")
+        others = others.where.not(id: id) if persisted?
+        (others.maximum(:position) || 0) + 1
+      end
+    end
+
     def must_have_at_least_one_linked_account
+      return if debt?
       return unless goal_accounts.reject(&:marked_for_destruction?).empty?
 
       errors.add(:base, :at_least_one_linked_account_required)

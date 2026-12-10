@@ -21,7 +21,7 @@ class Assistant::Function::GetSentNotifications < Assistant::Function
         Kinds: `way_over` (a category reached 1.5x its budget), `payment_due` (bills due the
         next day), `off_pace` (the month's pace verdict), `category_off_pace` (a category
         behind its own pace), `behind_on_savings`, `extra_money` (last month's surplus to put
-        toward the first goal), `weekly_recap`, `statements_to_upload` (last month's
+        toward the first goal), `weekly_recap`, `statements_to_upload` (the
         statements ready to upload, by account).
 
         Great for questions like:
@@ -50,7 +50,7 @@ class Assistant::Function::GetSentNotifications < Assistant::Function
     weeks = (params["weeks"] || DEFAULT_WEEKS).to_i.clamp(1, MAX_WEEKS)
     since = Date.current.beginning_of_week(:monday) - (weeks - 1).weeks
 
-    notifications = user.daily_notifications.where(sent_on: since..).where.not(delivered_at: nil).order(:delivered_at)
+    notifications = user.daily_notifications.where(sent_on: since..).delivered.order(:delivered_at)
     { notifications: notifications.map { |notification| serialize(notification) } }
   end
 

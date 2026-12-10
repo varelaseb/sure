@@ -282,6 +282,47 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t("imports.create.pdf_processing"), flash[:notice]
   end
 
+  test "a pdf goes to document search, not PDF import, when Sure cannot read PDFs" do
+    adapter = mock("vector_store_adapter")
+    adapter.stubs(:supported_extensions).returns(%w[.pdf .txt])
+    VectorStore::Registry.stubs(:adapter).returns(adapter)
+    use_ai_routes(extract_pdf: [])
+    Family.any_instance.expects(:upload_document_later).returns(true)
+
+    assert_no_difference "Import.count" do
+      post imports_url, params: { import: { type: "DocumentImport",
+                                            import_file: file_fixture_upload("imports/sample_bank_statement.pdf", "application/pdf") } }
+    end
+
+    assert_redirected_to new_import_url
+    assert_equal I18n.t("imports.create.document_uploaded"), flash[:notice]
+  end
+
+  test "offers PDF import when Sure can read PDFs and no document search is set up" do
+    VectorStore::Registry.stubs(:adapter).returns(nil)
+    use_ai_routes
+
+    get new_import_url
+
+    assert_select "input[type=file][name='import[import_file]'][accept='.pdf']"
+    assert_select "select[name='import[read_as]']"
+
+    assert_difference "Import.where(type: 'PdfImport').count", 1 do
+      post imports_url, params: { import: { type: "DocumentImport",
+                                            import_file: file_fixture_upload("imports/sample_bank_statement.pdf", "application/pdf") } }
+    end
+    assert_redirected_to import_url(PdfImport.order(:created_at).last)
+  end
+
+  test "offers no document upload when Sure can neither read PDFs nor search documents" do
+    VectorStore::Registry.stubs(:adapter).returns(nil)
+    use_no_ai
+
+    get new_import_url
+
+    assert_select "input[type=hidden][name='import[type]'][value=DocumentImport]", count: 0
+  end
+
   test "uploads pdf import through account statement" do
     assert_difference "AccountStatement.count", 1 do
       assert_difference "Import.where(type: 'PdfImport').count", 1 do

@@ -1,0 +1,14 @@
+<%# locals: (account:) %>
+
+<%= form_with url: account_monthly_statement_path(account), method: :patch, scope: :account,
+              class: "flex items-center gap-3",
+              data: { testid: "statement-cadence" } do %>
+  <span id="<%= dom_id(account, :statement_cadence) %>" class="text-sm text-primary"><%= t("account_statements.account_tab.statement_cadence.label") %></span>
+  <%= render DS::SegmentedControl.new(class: "bg-surface-inset", "aria-labelledby": dom_id(account, :statement_cadence)) do |control| %>
+    <% [ [ "none", "" ], [ "monthly", "monthly" ], [ "quarterly", "quarterly" ] ].each do |key, value| %>
+      <% control.with_segment(t("account_statements.account_tab.statement_cadence.#{key}"),
+                              active: account.statement_cadence.to_s == value,
+                              type: "submit", name: "account[statement_cadence]", value: value) %>
+    <% end %>
+  <% end %>
+<% end %>

@@ -1,12 +1,16 @@
 # frozen_string_literal: true
 
-# The statements to upload: from the family's statement day on, last month's
-# statement is ready to upload for each account on the monthly statements
-# until a statement covering that month is in Sure, mismatched or not. The
-# phone reminder, the API and the box's daily check all read these rows and
-# keep no date of their own.
+# The statements to upload: from the family's statement day on, the period
+# that ended last month is ready to upload for each account on the monthly
+# statements until a statement covering that period's last month is in Sure,
+# mismatched or not. An account each quarter has a period ending only on a
+# quarter's last month. The phone reminder, the API and the box's daily check
+# all read these rows and keep no date of their own.
 class AccountStatement::ToUpload
-  Row = Data.define(:account, :month, :ready_on)
+  # month is the period's last month.
+  Row = Data.define(:account, :period, :ready_on) do
+    def month = period.last.beginning_of_month
+  end
 
   attr_reader :family, :as_of
 
@@ -37,9 +41,13 @@ class AccountStatement::ToUpload
     end
 
     def rows_for(month)
-      in_ids = AccountStatement.for_month(month).where(account_id: monthly_accounts.map(&:id)).distinct.pluck(:account_id)
+      periods = monthly_accounts.filter_map do |account|
+        period = account.statement_period_ending(month)
+        [ account, period ] if period
+      end
+      in_ids = AccountStatement.for_month(month).where(account_id: periods.map { |account, _| account.id }).distinct.pluck(:account_id)
 
-      monthly_accounts.reject { |account| account.id.in?(in_ids) }
-        .map { |account| Row.new(account:, month:, ready_on:) }
+      periods.reject { |account, _| account.id.in?(in_ids) }
+        .map { |account, period| Row.new(account:, period:, ready_on:) }
     end
 end

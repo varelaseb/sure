@@ -23,7 +23,7 @@ class CashForecastsControllerTest < ActionDispatch::IntegrationTest
       assert_select "#cash-forecast-months tbody tr", text: /#{I18n.l(Date.current.beginning_of_month.advance(months: index), format: "%B %Y")}/
     end
     assert_select "#cash-forecast-months thead", text: /Money in.*Money out.*Cash at month end/m
-    assert_select "#cash-forecast-chart[data-controller='cash-forecast-chart']"
+    assert_select "[data-controller='cash-forecast-chart'] #cash-forecast-chart"
   end
 
   # acceptance-short
@@ -59,6 +59,33 @@ class CashForecastsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#cash-forecast-summary", text: /2,320\.00/
     assert_select "body", text: /2,200\.00/, count: 0
+  end
+
+  # acceptance-forecast-milestone
+  test "the month the first loan is paid off names it, the debt goal up next and the payment that moves to it" do
+    sign_in forecast_family(:forecast_debt_goals).user
+    paid_off = forecast_for(:forecast_debt_goals).milestones.all.sole
+
+    get cash_forecast_path
+
+    assert_select "#cash-forecast-months tbody tr", text: /Car Loan paid off/, count: 1 do |rows|
+      assert_match I18n.l(paid_off.finished_in, format: "%B %Y"), rows.first.text
+      assert_match "Up next: Student Loan · $500.00 a month moves to it", rows.first.text.squish
+    end
+    assert_select "#cash-forecast-milestone-keys li", text: /Car Loan/, count: 1
+  end
+
+  # acceptance-forecast-savings
+  test "the month a savings goal's pace reaches its target names it as reached" do
+    sign_in forecast_family(:forecast_savings_goal).user
+    reached = forecast_for(:forecast_savings_goal).milestones.all.sole
+
+    get cash_forecast_path
+
+    assert_select "#cash-forecast-months tbody tr", text: /Emergency fund reached/, count: 1 do |rows|
+      assert_match I18n.l(reached.finished_in, format: "%B %Y"), rows.first.text
+      assert_no_match(/Up next/, rows.first.text)
+    end
   end
 
   # acceptance-no-cash
