@@ -17,11 +17,6 @@ pl:
       dismiss: Odrzuć
       dismissed: Analiza odrzucona
       new: Nowa
-    feed:
-      acknowledge_aria: 'Rozumiem: %{title}'
-      header: Najnowsze
-      header_new: Nowe
-      view_all: Zobacz wszystkie analizy
     figures:
       days_overdue:
         few: "%{count} dni po terminie"

@@ -72,18 +72,6 @@ function notificationPath(value) {
   return "/insights";
 }
 
-// The daily notification carries a signed id; its press is reported so the
-// send-hour trial can tell which hour gets opened more.
-function reportOpened(token) {
-  if (typeof token !== "string" || !token) return Promise.resolve();
-  return fetch("/daily_notification_opens", {
-    method: "POST",
-    credentials: "omit",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token }),
-  }).catch(() => {});
-}
-
 self.addEventListener("push", (event) => {
   let payload = {};
   try {
@@ -98,7 +86,7 @@ self.addEventListener("push", (event) => {
       body: typeof payload.body === "string" ? payload.body : "",
       icon: "/android-chrome-192x192.png",
       tag: typeof payload.tag === "string" ? payload.tag : "sure-financial-alert",
-      data: { path: notificationPath(payload.data?.path), opened: payload.data?.opened },
+      data: { path: notificationPath(payload.data?.path) },
     }),
   );
 });
@@ -126,5 +114,5 @@ self.addEventListener("notificationclick", (event) => {
     return self.clients.openWindow(destination.href);
   });
 
-  event.waitUntil(Promise.all([opening, reportOpened(event.notification.data?.opened)]));
+  event.waitUntil(opening);
 });

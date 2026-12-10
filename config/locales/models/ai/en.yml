@@ -30,7 +30,7 @@ en:
       goal_names: Your goal names, in order
       looked_up_financial_data: The financial data the assistant looks up to answer
       merchant_names: Merchant names
-      notification_facts: What your daily notification tells, such as how many weeks behind, with no amounts
+      notification_facts: What your phone notifications tell, such as how many weeks behind, with no amounts
       provider_category_hints: Categories your bank suggests
       search_query: Your search text
       stored_document_text: The text of statements stored in your vault

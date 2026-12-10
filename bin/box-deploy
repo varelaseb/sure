@@ -13,14 +13,15 @@
 #                                         arguments also installs the box's units from the tooling
 #                                         clone when they changed or the statement or task timer is not enabled
 #   bin/box-deploy suite [<commit> [<repo>]]   full suite on a clean checkout of <commit> (default:
-#                                         the current checkout's HEAD, fetched from it), on its own
-#                                         test database (sure_deploy_test), apart from a developer's;
+#                                         the current checkout's HEAD, fetched from it), on a test
+#                                         database of its own, dropped after; it waits on no release;
 #                                         a pass is recorded for the commit's tree, so a merge with
 #                                         the same files deploys with no second run; it changes no
 #                                         commit's outcome and deploys nothing
 #   bin/box-deploy deploy <commit> [<repo>]  build on sure-dev, copy to and switch on sure-app, no suite
 #   bin/box-deploy owner <email>          create the owner account on sure-app
 #   bin/box-deploy status                 commit serving on sure-app, and the log's tail
+# Run by watch from the script it checked out: watched <commit>.
 # On sure-app, run by the above over SSH: app-init, app-load <commit>, app-deploy <commit>,
 # app-owner <email>, app-status.
 set -euo pipefail
@@ -42,31 +43,85 @@ app() { ssh -i "$APP_KEY" -o BatchMode=yes "$APP_SSH" "$@"; }
 # Heavy work waits its turn behind the box's other heavy jobs when the box has a lock.
 heavy() { if command -v octo-lite-lock >/dev/null; then octo-lite-lock "$@"; else "$@"; fi; }
 
+# deploy.lock: one release or deploy at a time, held for its whole run. clone.lock: held only
+# around the git steps that write the tooling clone or read its FETCH_HEAD, so suite runs share the
+# clone and run beside a release. The rest of a release only reads the clone: build's git archive
+# reads objects, ship tars the main checkout, which only a run holding deploy.lock moves. A run
+# holding both takes deploy.lock first.
+lock() { exec 9>"$STATE/deploy.lock"; flock 9; }
+clone_lock() { flock 8; }
+clone_unlock() { flock -u 8; }
+
+# init lock: also holds deploy.lock.
 init() {
   install -d -m 700 "$STATE"
+  [ -z "${1:-}" ] || lock
+  exec 8>>"$STATE/clone.lock"
+  clone_lock
   [ -d "$REPO/.git" ] || git clone --quiet "$ORIGIN" "$REPO"
+  clone_unlock
   touch "$LOG"
 }
 
-lock() { exec 9>"$STATE/deploy.lock"; flock 9; }
-
+# Sets SHA to <ref>'s commit, fetched from <from> when given.
+SHA=
 resolve() {
   local ref=$1 from=${2:-}
   # The fetch runs in the tooling clone, so a local path must be absolute.
   if [ -d "$from" ]; then from=$(cd "$from" && pwd); fi
+  clone_lock
   if [ -n "$from" ]; then git -C "$REPO" fetch --quiet "$from" "$ref"; ref=FETCH_HEAD; fi
-  git -C "$REPO" rev-parse --verify "$ref^{commit}"
+  SHA=$(git -C "$REPO" rev-parse --verify "$ref^{commit}")
+  clone_unlock
 }
 
-# The suite's checkout goes on any exit, an interrupted run's included.
+# The suite's checkout and databases go on any exit, an interrupted run's included. A checkout is
+# suite.<pid>, after its run's process, so a run killed before it dropped its own leaves one the
+# next suite run removes.
 SUITE_DIR=
 drop_checkout() {
   [ -n "$SUITE_DIR" ] || return 0
+  clone_lock
   git -C "$REPO" worktree remove --force "$SUITE_DIR" 2>/dev/null || rm -rf "$SUITE_DIR"
   git -C "$REPO" worktree prune
+  clone_unlock
   SUITE_DIR=
 }
-trap drop_checkout EXIT
+
+# Drops checkouts of runs that ended without dropping their own; one under this run's pid is a
+# dead run's too, since this run has made none yet. Called holding clone.lock.
+drop_dead_checkouts() {
+  local dir pid
+  for dir in "$STATE"/suite.*; do
+    [[ $dir =~ /suite\.([0-9]+)$ ]] || continue
+    pid=${BASH_REMATCH[1]}
+    [ "$pid" = $$ ] || [ ! -d "/proc/$pid" ] || continue
+    git -C "$REPO" worktree remove --force "$dir" 2>/dev/null || rm -rf "$dir"
+  done
+  git -C "$REPO" worktree prune
+}
+
+# Each suite run has its own test database, sure_deploy_test_p<pid>, which parallel workers suffix
+# (_0, _1, ...), so runs, and a developer's bin/rails test on sure_test, go on at once.
+DB_HOST=/var/run/postgresql
+DB_PREFIX=sure_deploy_test_p
+SUITE_DB=
+databases() { psql -h "$DB_HOST" -d postgres -XAtc 'SELECT datname FROM pg_database'; }
+
+# Drops this run's databases, and those of any run that ended without dropping its own.
+drop_databases() {
+  local name pid
+  [ -n "$SUITE_DB" ] || return 0
+  for name in $(databases); do
+    [[ $name =~ ^$DB_PREFIX([0-9]+)(_[0-9]+)?$ ]] || continue
+    pid=${BASH_REMATCH[1]}
+    if [ "$pid" = $$ ] || [ ! -d "/proc/$pid" ]; then dropdb -h "$DB_HOST" --if-exists --force "$name" || true; fi
+  done
+  SUITE_DB=
+}
+# Databases first: they take no lock.
+cleanup() { drop_databases; drop_checkout; }
+trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
@@ -74,23 +129,42 @@ trap 'exit 143' TERM HUP
 # no deploy: only release, on main's path, does.
 suite() {
   local sha=$1 t0=$SECONDS
-  SUITE_DIR=$(mktemp -d "$STATE/suite.XXXXXX")
   log "$sha suite: running the full suite on sure-dev"
+  clone_lock
+  drop_dead_checkouts
+  SUITE_DIR=$STATE/suite.$$
   git -C "$REPO" worktree add --quiet --detach "$SUITE_DIR" "$sha"
-  echo 'DB_HOST=/var/run/postgresql' > "$SUITE_DIR/.env.test"
+  clone_unlock
+  echo "DB_HOST=$DB_HOST" > "$SUITE_DIR/.env.test"
   local out=$STATE/suite-$sha.log ok=0
-  # A provider setting in the caller's env changes what the tests read. Its own database, which
-  # parallel workers suffix (_0, _1, ...), lets a developer's bin/rails test run meanwhile.
-  local run=(env -u ANTHROPIC_BASE_URL POSTGRES_DB=sure_deploy_test)
-  (cd "$SUITE_DIR" && bundle install --quiet && "${run[@]}" RAILS_ENV=test bin/rails db:test:prepare &&
+  SUITE_DB=$DB_PREFIX$$
+  # A provider setting in the caller's env changes what the tests read.
+  local run=(env -u ANTHROPIC_BASE_URL POSTGRES_DB="$SUITE_DB")
+  # Controller tests render the layout, which needs the built stylesheet (gitignored).
+  (cd "$SUITE_DIR" && bundle install --quiet && bin/rails tailwindcss:build &&
+    "${run[@]}" RAILS_ENV=test bin/rails db:test:prepare &&
     heavy "${run[@]}" bin/rails test) > "$out" 2>&1 || ok=$?
+  drop_databases
   drop_checkout
+  local summary
+  summary=$(suite_summary "$out")
   if [ "$ok" -ne 0 ]; then
-    log "$sha SUITE FAILED in $((SECONDS - t0))s, see $out; $(tail -n 3 "$out" | command grep -m1 'runs,' || echo 'no summary')"
+    log "$sha SUITE FAILED in $((SECONDS - t0))s, see $out; ${summary:-no summary}"
     return 1
   fi
+  # A run with no tests proves nothing, whatever its exit code.
+  case $summary in
+    '' | '0 runs,'*)
+      log "$sha SUITE FAILED in $((SECONDS - t0))s: zero tests ran, see $out; ${summary:-no summary}"
+      return 1 ;;
+  esac
   passed "$sha" "$sha"
-  log "$sha suite passed in $((SECONDS - t0))s: $(command grep -m1 'runs,' "$out" || true)"
+  log "$sha suite passed in $((SECONDS - t0))s: $summary"
+}
+
+# The Minitest summary line of a suite log ("N runs, N assertions, ..."), empty when it has none.
+suite_summary() {
+  command grep -E '^[0-9]+ runs, ' "$1" | tail -n 1 || true
 }
 
 # A suite pass is kept per tree, the commit's files, in pass-<tree>, naming the commit that ran it;
@@ -228,17 +302,29 @@ release() {
 }
 
 watch() {
-  if [ $# -gt 0 ]; then local sha; sha=$(resolve "$@"); release "$sha"; return; fi
-  git -C "$REPO" fetch --quiet origin main
+  if [ $# -gt 0 ]; then resolve "$@"; release "$SHA"; return; fi
   local sha final=
+  clone_lock
+  git -C "$REPO" fetch --quiet origin main
   sha=$(git -C "$REPO" rev-parse origin/main)
   case $(outcome "$sha") in ''|suite-passed|unreached) ;; *) final=1 ;; esac
-  # Deploy tooling follows main once main carries it.
+  # Deploy tooling follows main once main carries it. Bash has already read this script, so the
+  # rest of the run is handed to the script just checked out, never mixing two tooling versions;
+  # it inherits fd 9, so deploy.lock stays held throughout, and takes clone.lock as this run does.
   if [ -z "$final" ] && git -C "$REPO" cat-file -e "$sha:compose.box.yml" 2>/dev/null; then
     git -C "$REPO" checkout --quiet --detach "$sha"
+    clone_unlock
+    exec "$REPO/bin/box-deploy" watched "$sha"
   fi
+  clone_unlock
   box_units
   [ -n "$final" ] || release "$sha"
+}
+
+# The run after watch's checkout, under the lock watch holds.
+watched() {
+  box_units
+  release "$1"
 }
 
 # The box's units follow the tooling clone: each watcher run installs those the clone carries when
@@ -455,11 +541,13 @@ app_status() {
 
 cmd=${1:-}; shift || true
 case $cmd in
-  watch) init; lock; watch "$@" ;;
+  watch) init lock; watch "$@" ;;
+  # deploy.lock comes held on fd 9 from watch; reopening it would drop it.
+  watched) init; watched "$@" ;;
   suite)
     [ $# -gt 0 ] || set -- HEAD "$(git rev-parse --show-toplevel)"
-    init; lock; suite "$(resolve "$@")" ;;
-  deploy) init; lock; deploy "$(resolve "$@")" ;;
+    init; resolve "$@"; suite "$SHA" ;;
+  deploy) init lock; resolve "$@"; deploy "$SHA" ;;
   owner) app "$APP_TOOL app-owner $(printf '%q' "$1")" ;;
   status) status ;;
   app-init) app_init ;;

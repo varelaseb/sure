@@ -1,0 +1,20 @@
+<%# locals: (freshness:) %>
+<%# When the family's data was last brought in, by its oldest source, or a
+    warning naming each source older than three days
+    (docs/specs/home.spec.html#card-fresh). With no source, nothing. %>
+<% oldest = freshness.oldest %>
+<% if oldest %>
+  <% stale = freshness.stale_sources %>
+  <%= link_to accounts_path,
+        class: class_names("-ml-2 mt-1 inline-flex items-center gap-1.5 min-h-11 lg:min-h-0 px-2 py-1 rounded-lg text-sm hover:bg-surface-hover hover:text-primary active:bg-surface-inset transition-colors focus-ring",
+                           stale.any? ? "font-medium text-primary" : "text-secondary"),
+        data: { testid: "home-data-line" } do %>
+    <% if stale.any? %>
+      <%= icon "triangle-alert", size: "sm", color: "warning" %>
+      <%= safe_join(stale.map { |source| t("pages.dashboard.fresh.stale", name: source.name, count: source.days_old) }, ", ") %>
+    <% else %>
+      <%= fresh_updated_line(oldest.updated_at) %>
+    <% end %>
+    <%= icon "chevron-right", size: "sm" %>
+  <% end %>
+<% end %>

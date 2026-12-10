@@ -19,11 +19,6 @@ pt-PT:
       acknowledge: Percebido
       acknowledge_title: Ocultar isto até os números mudarem
       new: Novo
-    feed:
-      view_all: Ver todos os indicadores
-      header: Mais recentes
-      header_new: Novos
-      acknowledge_aria: "Percebido: %{title}"
     types:
       spending_anomaly: Gastos
       cash_flow_warning: Fluxo de caixa

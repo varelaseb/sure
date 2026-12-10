@@ -862,68 +862,6 @@ class User < ApplicationRecord
     nil
   end
 
-  # Dashboard preferences management
-  def dashboard_section_collapsed?(section_key)
-    preferences&.dig("collapsed_sections", section_key) == true
-  end
-
-  def dashboard_section_order
-    preferences&.[]("section_order") || default_dashboard_section_order
-  end
-
-  def dashboard_hidden_sections
-    preferences&.[]("hidden_sections") || []
-  end
-
-  # Adds or removes one key rather than taking the whole list, so a stale tab
-  # hiding one widget can't bring back another hidden elsewhere.
-  def update_dashboard_section_hidden(section_key, hidden)
-    with_locked_preferences do |prefs|
-      keys = dashboard_hidden_sections - [ section_key ]
-      keys << section_key if hidden
-      prefs["hidden_sections"] = keys
-    end
-  end
-
-  # Per-widget height preset override ("compact" | "auto" | "tall"); nil = use default.
-  def dashboard_section_height(section_key)
-    preferences&.dig("dashboard_section_layout", section_key, "height")
-  end
-
-  CASHFLOW_SANKEY_GROUPINGS = IncomeStatement::CashFlowGraph::GROUPINGS.keys.freeze
-
-  # Preview cash-flow Sankey: flows by category (default) or through each account.
-  def cashflow_sankey_group_by
-    group_by = preferences&.dig("cashflow_sankey_group_by")
-    CASHFLOW_SANKEY_GROUPINGS.include?(group_by) ? group_by : "category"
-  end
-
-  # Per-widget column-span override ("single" | "full"); nil = use default.
-  def dashboard_section_width(section_key)
-    preferences&.dig("dashboard_section_layout", section_key, "col_span")
-  end
-
-  # laid_out_order is the order the dashboard laid its widgets out in, which
-  # also places widgets the saved order doesn't list yet.
-  def update_dashboard_preferences(prefs, laid_out_order: nil)
-    # Locked so sections collapsed in quick succession don't overwrite each other.
-    with_locked_preferences do |updated_prefs|
-      if prefs["section_order"]
-        prefs = prefs.merge("section_order" => keep_hidden_sections_in_order(prefs["section_order"], laid_out_order || dashboard_section_order))
-      end
-      prefs.each do |key, value|
-        if value.is_a?(Hash)
-          updated_prefs[key] ||= {}
-          # deep_merge so a partial update of one nested dimension (e.g. a widget's
-          # col_span) doesn't clobber a sibling dimension (e.g. its height).
-          updated_prefs[key] = updated_prefs[key].deep_merge(value)
-        else
-          updated_prefs[key] = value
-        end
-      end
-    end
-  end
-
   # Section preferences for the pages built on the Reports section
   # framework (Reports, the portfolio hub). Each page is a namespace; its
   # order lives under "<namespace>_section_order" and its collapsed set under
@@ -1013,20 +951,15 @@ class User < ApplicationRecord
     preferences&.dig("show_split_grouped") != false
   end
 
-  # Returns whether the user has enabled the two-column dashboard layout.
-  def dashboard_two_column?
-    preferences&.dig("dashboard_two_column") == true
-  end
-
   # Returns the accountable keys (e.g. "depository", "credit_card") that should
-  # start expanded in the sidebar and dashboard balance sheet, or an empty
+  # start expanded in the account sidebar, or an empty
   # array when unset. Stored in the preferences JSONB column.
   def always_expanded_account_groups
     preferences&.dig("always_expanded_account_groups") || []
   end
 
   # Returns whether the given key (coerced to a string) is selected to start
-  # expanded in the sidebar and dashboard balance sheet.
+  # expanded in the account sidebar.
   def always_expanded_account_group?(account_group_key)
     always_expanded_account_groups.include?(account_group_key.to_s)
   end
@@ -1098,20 +1031,6 @@ class User < ApplicationRecord
       return if digest_was.present? && BCrypt::Password.new(digest_was).is_password?(password_challenge)
 
       errors.add(:password_challenge)
-    end
-
-    # The dashboard only sends the order of the widgets it rendered, so put
-    # each hidden widget back after the one it followed before.
-    def keep_hidden_sections_in_order(new_order, old_order)
-      hidden = dashboard_hidden_sections
-      (old_order & hidden).reduce(new_order - hidden) do |order, key|
-        predecessor = old_order[0...old_order.index(key)].reverse.find { |k| order.include?(k) }
-        order.insert(predecessor ? order.index(predecessor) + 1 : 0, key)
-      end
-    end
-
-    def default_dashboard_section_order
-      %w[insights_feed cashflow_sankey outflows_donut net_worth_chart balance_sheet]
     end
 
     def section_namespace!(namespace)

@@ -824,19 +824,6 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", portfolio_path, count: 0
   end
 
-  # The bars differ only by the desktop-only entries (Portfolio and Financial
-  # tasks) and the mobile-only Assistant; every other item reaches both.
-  test "every other nav item still renders in both bars" do
-    get root_path
-    assert_response :success
-
-    desktop = css_select("ul li a").map { |link| link["href"] }
-    mobile = css_select("nav[data-viewport-target=bottomNav] a").map { |link| link["href"] }
-
-    assert_equal [ portfolio_path, financial_tasks_path ].sort, (desktop - mobile).sort
-    assert_equal (@family.assistant_enabled? ? [ chats_path ] : []), mobile - desktop
-  end
-
   test "accounts grid links every countable investment account to its holdings tab and skips excluded shares" do
     other = users(:family_member)
     shared = @family.accounts.create!(name: "Shared brokerage", balance: 500, currency: "USD", accountable: Investment.new, owner: other)
