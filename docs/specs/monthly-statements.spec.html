@@ -22,14 +22,16 @@
 
 <section data-spec-section="user-stories" data-anchor="user-stories">
 <h2>User stories</h2>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-due">As the family's owner, I mark the accounts whose statements I bring in each month, and Sure shows me which statements are due until each one is in.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-due">As the family's owner, I set one statement day a month and mark the accounts whose statements I bring in each month, and Sure shows me which statements are due until each one is in.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-routine">As the family's owner, each due statement is fetched from my bank and imported for me, and I am asked only for a step only I can take, such as approving a sign-in on my phone.</p>
 </section>
 
 <section data-spec-section="acceptance" data-acceptance-scope="monthly-statements" data-anchor="acceptance">
 <h2>Acceptance criteria</h2>
-<p data-acceptance-criterion data-anchor="acceptance-set-day" data-story="story-due"><span data-acceptance-scenario>Given a family owner with a COP savings account that has no statement day, a fixture must be added to provide it, When the owner opens that account's Statements tab, then sets its statement day,</span> <span data-acceptance-observable>Then the tab shows the account's statement arrives monthly on that day.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-due-list" data-story="story-due"><span data-acceptance-scenario>Given a family owner with one account whose statement day this month has passed and another whose statement day this month is still ahead, neither holding a statement for last month, a fixture must be added to provide it, When the owner opens the Statements page,</span> <span data-acceptance-observable>Then the due statements list shows the first account for last month and does not show the second.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-set-day" data-story="story-due"><span data-acceptance-scenario>Given a family owner whose family has no statement day, a fixture must be added to provide it, When the owner opens the Statements page, then sets the statement day,</span> <span data-acceptance-observable>Then the page shows monthly statements are due on that day each month.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-join" data-story="story-due"><span data-acceptance-scenario>Given a family owner whose statement day this month has passed and whose COP savings account is not on the monthly statements and holds no statement for last month, a fixture must be added to provide it, When the owner opens that account's Statements tab, then turns on its monthly statement,</span> <span data-acceptance-observable>Then last month reads Due in the account's statement coverage.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-due-list" data-story="story-due"><span data-acceptance-scenario>Given a family owner whose statement day this month has passed, with one account on the monthly statements and one not, neither holding a statement for last month, a fixture must be added to provide it, When the owner opens the Statements page,</span> <span data-acceptance-observable>Then the due statements list shows the first account for last month and does not show the second.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-not-yet" data-story="story-due"><span data-acceptance-scenario>Given a family owner whose statement day this month is still ahead and whose account on the monthly statements holds no statement for last month, a fixture must be added to provide it, When the owner opens the Statements page,</span> <span data-acceptance-observable>Then the page names the coming statement day and lists no due statement.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-due-cell" data-story="story-due"><span data-acceptance-scenario>Given a family owner with an account whose statement for last month is due, When the owner opens that account's Statements tab,</span> <span data-acceptance-observable>Then last month reads Due in the account's statement coverage.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-upload-clears" data-story="story-due story-routine"><span data-acceptance-scenario>Given a family owner whose only due statement is last month's for one account, When the owner presses Upload on that due statement, then uploads that month's statement and publishes its import, then opens the Statements page,</span> <span data-acceptance-observable>Then the page says every monthly statement is in and lists no due statement.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-api" data-story="story-routine"><span data-acceptance-scenario>Given a family owner with an API key and an account whose statement for last month is due, When the owner's agent reads the due statements through Sure's API,</span> <span data-acceptance-observable>Then the answer names that account, last month, and the day it became due; no screen shows it.</span></p>
@@ -41,10 +43,10 @@
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-due-list">
-<span data-boundary-responsibility>Sure's due list owns each account's statement day and which month is due for it.</span>
+<span data-boundary-responsibility>Sure's due list owns the family's statement day, which accounts are on the monthly statements, and which month is due for each.</span>
 <span data-boundary-seam>The caller-facing seam is the Statements page, the account's Statements tab, and the due statements read of Sure's API.</span>
 <span data-boundary-dependency>Direction is self-contained: it reads account statements and their coverage, and depends on no fetcher or reminder.</span>
-<span data-boundary-scope>Observable scope: each account's statement day, the due statements list, and the Due month in coverage.</span>
+<span data-boundary-scope>Observable scope: the statement day, each account's monthly statement switch, the due statements list, and the Due month in coverage.</span>
 </p>
 <p data-modular-boundary data-anchor="boundary-check">
 <span data-boundary-responsibility>The box's daily statement check owns reminding the fleet operator of due statements.</span>
@@ -65,20 +67,21 @@
 <span class="sec-num">01</span>
 <h2 data-anchor="due-heading">What is due</h2>
 </div>
-<p data-anchor="due-day">An account whose statement is brought in each month has a statement day: the day of the month its bank makes the month before's statement available; an account with none is not on the due list.
+<p data-anchor="due-day">The family has one statement day: the day of each month by which every bank has made the month before's statement available; with none set, nothing is due.
 A statement day past a month's last day falls on that month's last day.</p>
-<p data-anchor="due-month">From its statement day on, the month before is due for that account until a statement covering that month is in Sure; a statement in but not agreeing with Sure's balances still counts as in, and its coverage shows it mismatched.</p>
+<p data-anchor="due-accounts">An account is on the monthly statements when its owner turns on its monthly statement; any other account is never on the due list.</p>
+<p data-anchor="due-month">From the statement day on, the month before is due for that account until a statement covering that month is in Sure; a statement in but not agreeing with Sure's balances still counts as in, and its coverage shows it mismatched.</p>
 <p data-anchor="due-row">The due list holds one row per account with a month due: the account, the month, and the day it became due; a month left missing before that shows only in the account's coverage.</p>
 <figure data-anchor="due-table">
 <h3 data-anchor="due-table-heading">Last month, by account state</h3>
 <div class="table-scroll">
 <table>
-<thead><tr><th>Statement day</th><th>Today</th><th>Last month's statement</th><th>Due list</th><th>Coverage of last month</th></tr></thead>
+<thead><tr><th>Account</th><th>Today</th><th>Last month's statement</th><th>Due list</th><th>Coverage of last month</th></tr></thead>
 <tbody>
-<tr data-anchor="due-none"><td>None</td><td>Any day</td><td>Any</td><td>No row</td><td>As coverage already shows it</td></tr>
-<tr data-anchor="due-ahead"><td>Set</td><td>Before it</td><td>Not in</td><td>No row</td><td>Missing</td></tr>
-<tr data-anchor="due-row-due"><td>Set</td><td>On or after it</td><td>Not in</td><td>Row: account, month, since</td><td>Due</td></tr>
-<tr data-anchor="due-in"><td>Set</td><td>Any day</td><td>In</td><td>No row</td><td>Covered, or mismatched</td></tr>
+<tr data-anchor="due-none"><td>Not on the monthly statements, or no statement day</td><td>Any day</td><td>Any</td><td>No row</td><td>As coverage already shows it</td></tr>
+<tr data-anchor="due-ahead"><td>On the monthly statements</td><td>Before the statement day</td><td>Not in</td><td>No row</td><td>Missing</td></tr>
+<tr data-anchor="due-row-due"><td>On the monthly statements</td><td>On or after the statement day</td><td>Not in</td><td>Row: account, month, since</td><td>Due</td></tr>
+<tr data-anchor="due-in"><td>On the monthly statements</td><td>Any day</td><td>In</td><td>No row</td><td>Covered, or mismatched</td></tr>
 </tbody>
 </table>
 </div>
@@ -94,8 +97,8 @@ A statement day past a month's last day falls on that month's last day.</p>
 <span class="sec-num">02</span>
 <h2 data-anchor="shows-heading">Where it shows</h2>
 </div>
-<p data-anchor="shows-page">The Statements page leads with the due statements list: each row names the account and the month, and its Upload opens PDF import for that account; with none due, it says every monthly statement is in.</p>
-<p data-anchor="shows-tab">An account's Statements tab sets its statement day, beside its coverage, and its coverage reads Due for the month due.</p>
+<p data-anchor="shows-page">The Statements page leads with the statement day and the due statements list: each row names the account and the month, and its Upload opens PDF import for that account; with none due, it says every monthly statement is in, and before the statement day it names the coming one.</p>
+<p data-anchor="shows-tab">An account's Statements tab turns its monthly statement on or off, beside its coverage, and its coverage reads Due for the month due.</p>
 <p data-anchor="shows-api">Sure's API reads the due list for an API key with read access, row for row as the Statements page shows it.</p>
 <figure data-anchor="routes">
 <h3 data-anchor="routes-heading">Prototype surfaces</h3>
@@ -103,8 +106,8 @@ A statement day past a month's last day falls on that month's last day.</p>
 <table>
 <thead><tr><th>Surface</th><th>Route or shipped component</th><th>Change</th></tr></thead>
 <tbody>
-<tr data-anchor="route-statements"><td>Statements page</td><td><code>/account_statements</code></td><td>Gains the due statements list</td></tr>
-<tr data-anchor="route-account-tab"><td>Account's Statements tab</td><td><code>/accounts/:id?tab=statements</code></td><td>Gains the statement day and the Due month</td></tr>
+<tr data-anchor="route-statements"><td>Statements page</td><td><code>/account_statements</code></td><td>Gains the statement day and the due statements list</td></tr>
+<tr data-anchor="route-account-tab"><td>Account's Statements tab</td><td><code>/accounts/:id?tab=statements</code></td><td>Gains the monthly statement switch and the Due month</td></tr>
 <tr data-anchor="route-pdf-import"><td>PDF import</td><td><code>/imports/new</code>, PDF import for one account</td><td>Opened from a due row with that account chosen</td></tr>
 </tbody>
 </table>

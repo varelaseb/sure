@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-prototype" content="/accounts/51000000-0000-4000-8000-000000000004?tab=statements">
+<title>Account monthly statement - mockup</title>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+<ul data-mockup-regions>
+  <li data-anchor="monthly-switch" data-select="[data-testid=monthly-statement]" data-illustrates="due-accounts shows-tab acceptance-join">Monthly statement</li>
+  <li data-anchor="coverage-due" data-select="[data-testid=coverage-due]" data-illustrates="acceptance-due-cell acceptance-join due-row-due">Due month in coverage</li>
+</ul>
+<ol data-mockup-steps>
+  <li data-step="off" data-illustrates="due-none">Bancolombia Visa Platinum, not on the monthly statements, November missing</li>
+  <li data-step="on" data-illustrates="acceptance-join">The owner turns on its monthly statement and November reads Due<ul><li data-press="[data-testid=monthly-statement] input[type=checkbox]"></li></ul></li>
+</ol>
+<ul data-mockup-directions data-anchor="directions">
+  <li data-direction="tab" data-gives-up="The account's other settings stay in its edit form, apart from this one." data-pick="The switch sits beside the coverage it changes, where the Due month shows.">On the Statements tab</li>
+  <li data-direction="edit-form" data-gives-up="Turning it on takes opening the edit form, away from the coverage it drives." data-route="/accounts/51000000-0000-4000-8000-000000000004?tab=statements&amp;due_direction=edit">In the account's edit form</li>
+</ul>
+</body>
+</html>

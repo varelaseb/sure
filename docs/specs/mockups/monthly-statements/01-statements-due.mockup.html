@@ -8,12 +8,14 @@
 </head>
 <body>
 <ul data-mockup-regions>
+  <li data-anchor="statement-day" data-select="[data-testid=statement-day]" data-illustrates="due-day acceptance-set-day">Statement day</li>
   <li data-anchor="due-list" data-select="[data-testid=due-statements]" data-illustrates="shows-page acceptance-due-list">Due statements</li>
   <li data-anchor="due-row" data-select="[data-testid=due-statement-row]" data-illustrates="due-row">Due statement row</li>
   <li data-anchor="due-upload" data-select="[data-testid=due-statement-upload]" data-illustrates="acceptance-upload-clears route-pdf-import">Upload</li>
 </ul>
 <ol data-mockup-steps>
-  <li data-step="due" data-illustrates="acceptance-due-list">Bancolombia Ahorros and RappiCard due for November; Visa Platinum not yet, its statement day ahead</li>
+  <li data-step="due" data-illustrates="acceptance-due-list">Statement day 5: Bancolombia Ahorros, Mastercard Black and RappiCard due for November</li>
+  <li data-step="set-day" data-illustrates="acceptance-set-day">The owner moves the statement day to 8<ul><li data-type="[data-testid=statement-day] input" data-text="8"></li><li data-press="[data-testid=statement-day] button[type=submit]"></li></ul></li>
   <li data-step="upload" data-illustrates="acceptance-upload-clears route-pdf-import">Upload opens PDF import for Bancolombia Ahorros<ul><li data-press="[data-testid=due-statement-upload]"></li></ul></li>
 </ol>
 <ul data-mockup-directions data-anchor="directions">
