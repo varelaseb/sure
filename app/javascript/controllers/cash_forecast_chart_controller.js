@@ -9,9 +9,17 @@ import SettledResize from "utils/settled_resize";
 
 // Cash at month end for each month of the forecast, one bar a month, below
 // the zero line when the month runs short and below the credit line when the
-// family's credit cannot cover it. Pointing at or tapping a month shows
-// what came in and went out that month.
+// family's credit cannot cover it. A month in which a goal finishes is
+// flagged, named over its bar where the names fit, else in the keys below the
+// chart. Pointing at or tapping a month shows what came in and went out that
+// month.
 const MARGIN = { top: 12, right: 4, bottom: 24, left: 4 };
+const FLAG_COLOR = "var(--color-success)";
+const FLAG_GAP_PX = 6;
+const FLAG_HEIGHT_PX = { named: 14, keyed: 6 };
+const FLAG_LABEL_GAP_PX = 4;
+const FLAG_LABEL_SIZE_PX = 12;
+const FLAG_LABELS_APART_PX = 8;
 const BAND_PADDING = 0.28;
 const LABEL_GAP_PX = 6;
 const STATUS_COLOR = {
@@ -24,6 +32,8 @@ const STATUS_TEXT = {
 };
 
 export default class extends Controller {
+  static targets = ["canvas", "keys"];
+
   static values = {
     data: Array,
     credit: Number,
@@ -39,7 +49,7 @@ export default class extends Controller {
   connect() {
     this._install();
     document.addEventListener("turbo:load", this._reinstall);
-    this._settledResize = new SettledResize(this.element, this._reinstall, {
+    this._settledResize = new SettledResize(this.canvasTarget, this._reinstall, {
       margins: { left: MARGIN.left, right: MARGIN.right },
     });
     this._settledResize.start();
@@ -58,20 +68,20 @@ export default class extends Controller {
   };
 
   _teardown() {
-    d3.select(this.element).selectAll("*").remove();
+    d3.select(this.canvasTarget).selectAll("*").remove();
   }
 
   _install() {
-    const width = this.element.clientWidth;
-    const height = this.element.clientHeight;
+    const canvas = this.canvasTarget;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
     const data = this.dataValue || [];
     if (width < 50 || height < 50 || data.length === 0) return;
 
     const innerWidth = width - MARGIN.left - MARGIN.right;
-    const innerHeight = height - MARGIN.top - MARGIN.bottom;
 
     const svg = d3
-      .select(this.element)
+      .select(canvas)
       .append("svg")
       .attr("width", width)
       .attr("height", height)
@@ -79,15 +89,27 @@ export default class extends Controller {
       .attr("role", "img")
       .attr("aria-label", this.labelValue);
 
-    const group = svg
-      .append("g")
-      .attr("transform", `translate(${MARGIN.left},${MARGIN.top})`);
-
     const x = d3
       .scaleBand()
       .domain(data.map((d) => d.index))
       .range([0, innerWidth])
       .padding(BAND_PADDING);
+
+    const flagged = data.filter((d) => d.milestone);
+    const flagLabels = this._flagLabels(svg, flagged, x, innerWidth);
+    if (this.hasKeysTarget) this.keysTarget.hidden = Boolean(flagLabels);
+    const flagLength = FLAG_HEIGHT_PX[flagLabels ? "named" : "keyed"];
+    const headroom = flagged.length
+      ? FLAG_GAP_PX +
+        flagLength +
+        (flagLabels ? FLAG_LABEL_GAP_PX + FLAG_LABEL_SIZE_PX : 0)
+      : 0;
+    const top = MARGIN.top + headroom;
+    const innerHeight = height - top - MARGIN.bottom;
+
+    const group = svg
+      .append("g")
+      .attr("transform", `translate(${MARGIN.left},${top})`);
 
     const low = Math.min(
       0,
@@ -104,7 +126,7 @@ export default class extends Controller {
     const zero = y(0);
 
     const tooltip = d3
-      .select(this.element)
+      .select(canvas)
       .append("div")
       .attr("class", `${CHART_TOOLTIP_CLASSES} opacity-0 top-0 left-0`);
 
@@ -135,7 +157,41 @@ export default class extends Controller {
       .attr("width", x.bandwidth())
       .attr("height", (d) => Math.max(2, Math.abs(y(d.end) - zero)))
       .attr("rx", 3)
-      .attr("fill", (d) => STATUS_COLOR[d.status] || "var(--color-gray-400)");
+      .attr(
+        "fill",
+        (d) =>
+          STATUS_COLOR[d.status] ||
+          (d.milestone ? FLAG_COLOR : "var(--color-gray-400)"),
+      );
+
+    // Each month a goal finishes: a flag over its bar, and its goals' names
+    // over the flag where they fit.
+    const flagFoot = (d) => Math.min(y(d.end), zero) - FLAG_GAP_PX;
+    const flagTop = (d) => flagFoot(d) - flagLength;
+    group
+      .selectAll("line.flag")
+      .data(flagged)
+      .join("line")
+      .attr("class", "flag")
+      .attr("x1", (d) => x(d.index) + x.bandwidth() / 2)
+      .attr("x2", (d) => x(d.index) + x.bandwidth() / 2)
+      .attr("y1", flagFoot)
+      .attr("y2", flagTop)
+      .attr("stroke", FLAG_COLOR)
+      .attr("stroke-width", 1.5);
+    if (flagLabels) {
+      group
+        .selectAll("text.flag-label")
+        .data(flagged)
+        .join("text")
+        .attr("class", "flag-label fill-current text-primary")
+        .attr("x", (d) => flagLabels.get(d.index).x)
+        .attr("y", (d) => flagTop(d) - FLAG_LABEL_GAP_PX)
+        .attr("text-anchor", (d) => flagLabels.get(d.index).anchor)
+        .style("font-size", `${FLAG_LABEL_SIZE_PX}px`)
+        .style("font-weight", 500)
+        .text((d) => d.milestone);
+    }
 
     group
       .append("line")
@@ -218,12 +274,57 @@ export default class extends Controller {
     }
   }
 
+  // Where each flagged month's name sits over its bar: centred, or held to
+  // the edge it would cross. Null when any name is wider than the chart or
+  // two would touch, so the keys below the chart name them instead.
+  _flagLabels(svg, flagged, x, innerWidth) {
+    if (flagged.length === 0) return null;
+
+    const probe = svg
+      .append("text")
+      .style("font-size", `${FLAG_LABEL_SIZE_PX}px`)
+      .style("font-weight", 500);
+    const placed = flagged.map((d) => {
+      const textWidth = probe.text(d.milestone).node().getComputedTextLength();
+      const barLeft = x(d.index);
+      const barRight = barLeft + x.bandwidth();
+      const centre = (barLeft + barRight) / 2;
+      if (centre - textWidth / 2 < 0) {
+        return { index: d.index, left: barLeft, right: barLeft + textWidth, x: barLeft, anchor: "start" };
+      }
+      if (centre + textWidth / 2 > innerWidth) {
+        return { index: d.index, left: barRight - textWidth, right: barRight, x: barRight, anchor: "end" };
+      }
+      return { index: d.index, left: centre - textWidth / 2, right: centre + textWidth / 2, x: centre, anchor: "middle" };
+    });
+    probe.remove();
+
+    const fits = placed.every(
+      (label, i) =>
+        label.left >= 0 &&
+        label.right <= innerWidth &&
+        (i === 0 || label.left >= placed[i - 1].right + FLAG_LABELS_APART_PX),
+    );
+    return fits ? new Map(placed.map((label) => [label.index, label])) : null;
+  }
+
+  // Goal names are the owner's own text, so they go in as text, never markup.
+  _milestoneNote(d) {
+    if (!d.milestone_text) return "";
+
+    const note = document.createElement("div");
+    note.className = "mb-1 font-medium text-success";
+    note.textContent = d.milestone_text;
+    return note.outerHTML;
+  }
+
   _tooltip(d) {
     const row = (label, value, tone = "text-primary") =>
       `<div class="flex justify-between gap-4"><span class="text-secondary">${label}</span><span class="${CHART_TOOLTIP_VALUE_CLASSES} ${tone}">${value}</span></div>`;
 
     return `
       <div class="${CHART_TOOLTIP_CONTEXT_CLASSES}">${d.label}${d.status_text ? ` · <span class="font-medium ${STATUS_TEXT[d.status]}">${d.status_text}</span>` : ""}</div>
+      ${this._milestoneNote(d)}
       <div class="space-y-0.5 min-w-44">
         ${row(this.moneyInLabelValue, d.in_text)}
         ${row(this.moneyOutLabelValue, d.out_text)}
