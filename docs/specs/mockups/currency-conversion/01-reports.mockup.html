@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="mockup-chrome" content="Sure">
 <meta name="mockup-design-source" content="app/assets/tailwind/sure-design-system/_generated.css@02ca68271 app/assets/tailwind/sure-design-system/components.css@4f14bc785">
-<title>Home - mockup</title>
+<title>Reports - mockup</title>
 <style>
   @font-face { font-family: 'Geist'; src: url('./geist.woff2') format('woff2-variations'); font-weight: 100 900; }
   [data-mockup-frame] {
@@ -76,18 +76,19 @@
     <div class="cc-side-row"><a href="#">Credit Cards</a><span>$1,250</span></div>
   </aside>
   <main class="cc-main">
-    <h1>Welcome back, Sebastian</h1>
+    <h1>Reports</h1>
     <div class="cc-card" data-anchor="desktop-net-worth" data-illustrates="acceptance-both-on-net-worth primary-shows-chart">
       <div class="cc-pad">
-        <p class="cc-label">Net worth</p>
+        <p class="cc-label">Current Net Worth</p>
         <p class="cc-pair"><span class="cc-big">$11,610.65</span><span class="cc-other">$12,054.72 market</span></p>
         <p class="cc-trend">+$642.10 (5.8%) vs. last month</p>
       </div>
       <svg class="cc-chart" viewBox="0 0 1000 180" preserveAspectRatio="none" aria-label="Net worth, last 30 days"><path d="M0,140 L80,132 L160,136 L240,120 L320,124 L400,104 L480,110 L560,92 L640,96 L720,78 L800,70 L880,64 L1000,48"/></svg>
-      <div class="cc-tabs"><button type="button" class="cc-tab">7D</button><button type="button" class="cc-tab" aria-pressed="true">30D</button><button type="button" class="cc-tab">90D</button><button type="button" class="cc-tab">1Y</button></div>
+      
     </div>
     <div class="cc-card cc-sheet" data-anchor="desktop-balance-sheet" data-illustrates="acceptance-group-total primary-shows-plain">
       <div class="cc-pad">
+        <h2>Assets vs Liabilities</h2>
         <h2>Assets <span class="cc-dim">&middot;</span> <span class="cc-pair"><span class="cc-dim">$12,861</span><span class="cc-other">$13,305 market</span></span></h2>
         <div class="cc-bar"><div style="width: 65%; background: var(--color-blue-500);"></div><div style="width: 35%; background: var(--color-indigo-500);"></div></div>
         <div class="cc-inset">
@@ -110,10 +111,10 @@
 </section>
 
 <section data-mockup-frame="phone" data-anchor="phone" data-illustrates="acceptance-phone-pair">
-  <h1 style="font-size: 20px; font-weight: 500; margin: 0 0 12px;">Welcome back, Sebastian</h1>
+  <h1 style="font-size: 20px; font-weight: 500; margin: 0 0 12px;">Reports</h1>
   <div class="cc-card" data-anchor="phone-net-worth" data-illustrates="acceptance-both-on-net-worth acceptance-phone-pair">
     <div class="cc-pad">
-      <p class="cc-label">Net worth</p>
+      <p class="cc-label">Current Net Worth</p>
       <p class="cc-pair"><span class="cc-big">$11,610.65</span><span class="cc-other">$12,054.72 market</span></p>
       <p class="cc-trend">+$642.10 (5.8%) vs. last month</p>
     </div>
@@ -131,42 +132,6 @@
     </div>
   </div>
 </section>
-
-<section data-mockup-frame="desktop" data-direction="beneath" data-anchor="beneath-desktop" data-illustrates="primary-shows-figure">
-  <aside class="cc-side" data-anchor="beneath-desktop-sidebar" data-illustrates="primary-shows-figure">
-    <h3>Assets</h3>
-    <div class="cc-side-row"><a href="#">Cash</a><p class="cc-pair cc-pair-stack" style="align-items: flex-end;"><span>$12,861</span><span class="cc-other-sm">$13,305 market</span></p></div>
-    <h3>Debts</h3>
-    <div class="cc-side-row"><a href="#">Credit Cards</a><span>$1,250</span></div>
-  </aside>
-  <main class="cc-main">
-    <h1>Welcome back, Sebastian</h1>
-    <div class="cc-card" data-anchor="beneath-desktop-net-worth" data-illustrates="acceptance-both-on-net-worth">
-      <div class="cc-pad">
-        <p class="cc-label">Net worth</p>
-        <p class="cc-pair cc-pair-stack"><span class="cc-big">$11,610.65</span><span class="cc-other">$12,054.72 market</span></p>
-        <p class="cc-trend">+$642.10 (5.8%) vs. last month</p>
-      </div>
-      <svg class="cc-chart" viewBox="0 0 1000 180" preserveAspectRatio="none" aria-label="Net worth, last 30 days"><path d="M0,140 L80,132 L160,136 L240,120 L320,124 L400,104 L480,110 L560,92 L640,96 L720,78 L800,70 L880,64 L1000,48"/></svg>
-    </div>
-  </main>
-</section>
-
-<section data-mockup-frame="phone" data-direction="beneath" data-anchor="beneath-phone" data-illustrates="acceptance-phone-pair">
-  <h1 style="font-size: 20px; font-weight: 500; margin: 0 0 12px;">Welcome back, Sebastian</h1>
-  <div class="cc-card" data-anchor="beneath-phone-net-worth" data-illustrates="acceptance-both-on-net-worth">
-    <div class="cc-pad">
-      <p class="cc-label">Net worth</p>
-      <p class="cc-pair cc-pair-stack"><span class="cc-big">$11,610.65</span><span class="cc-other">$12,054.72 market</span></p>
-      <p class="cc-trend">+$642.10 (5.8%) vs. last month</p>
-    </div>
-  </div>
-</section>
-
-<ul data-mockup-directions data-anchor="directions">
-  <li data-direction="beside" data-gives-up="On a narrow row the market value wraps under the primary rather than sitting beside it." data-pick="Your words: one smaller next to the first; it adds no height to any row, so Home keeps its shape.">Beside</li>
-  <li data-direction="beneath" data-gives-up="Every converted row grows a line taller, so the balance sheet and sidebar get longer.">Beneath</li>
-</ul>
 
 </body>
 </html>
