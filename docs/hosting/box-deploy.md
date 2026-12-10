@@ -39,7 +39,9 @@ in one is never tried again. Only a deploy whose SSH to sure-app fails (exit
 logged once as `NOT DEPLOYED YET`. A local failure on sure-dev, such as
 packing the tooling or building the image, is `FAILED`. A merge that lands meanwhile is taken up by
 the next run. The tooling clone follows `main`
-once `main` carries `compose.box.yml`.
+once `main` carries `compose.box.yml`; once a run checks the clone out at the
+commit, the rest of that run, units and release, runs the checked-out
+`bin/box-deploy`, so one run never mixes two tooling versions.
 
 A release:
 
