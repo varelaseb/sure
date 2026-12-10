@@ -1,5 +1,5 @@
 class Goal < ApplicationRecord
-  include AASM, Monetizable
+  include AASM, Monetizable, Goal::Debt
 
   COLORS = Category::COLORS
   ICONS = Category.icon_codes
@@ -107,6 +107,10 @@ class Goal < ApplicationRecord
   # transition clears them, or the instance the controller renders keeps
   # reporting the figure the user just switched away from.
   after_save :reset_state_dependent_caches!, if: :saved_change_to_progress_basis?
+
+  # The family's order (Goal::Order): a goal that becomes active goes last,
+  # and one that stops being active leaves the order.
+  before_save :take_place_in_order, if: -> { new_record? || will_save_change_to_state? }
 
   monetize :target_amount
 
@@ -513,7 +517,8 @@ class Goal < ApplicationRecord
     # shapes coexist in the database.
     return completed_amount.to_d if completed_amount.present?
 
-    @current_balance ||= linked_accounts.sum { |account| account_backing(account).amount }
+    # A debt goal's progress is what it has paid down.
+    @current_balance ||= debt? ? debt_paid_down : linked_accounts.sum { |account| account_backing(account).amount }
   end
 
   def current_balance_money
@@ -1080,6 +1085,7 @@ class Goal < ApplicationRecord
   # :pace_unknown    → has target_date, but no measurable pace to compare
   def status
     return @status if defined?(@status)
+    return @status = debt_status if debt?
 
     # A reserve is never "reached": sitting at its floor is its steady state,
     # not an achievement to file away. It is either whole or short.
@@ -1167,6 +1173,20 @@ class Goal < ApplicationRecord
         [ account.id, palette[i % palette.size] ]
       end
     end
+  end
+
+  # Linked accounts as the goal lists them, the largest share first.
+  def listed_accounts
+    linked_accounts.sort_by { |account| -account_backing(account).amount.to_d }
+  end
+
+  # Where a transfer toward the goal goes (goals spec #goal-transfer-account):
+  # a debt goal's debt, else the first linked cash account as the goal lists
+  # them; nil when it has none.
+  def transfer_account
+    return debt_account if debt?
+
+    listed_accounts.find { |account| account.accountable_type == "Depository" }
   end
 
   # Confirm dialog for deleting this goal, shared by the show-page kebab and
@@ -1417,7 +1437,7 @@ class Goal < ApplicationRecord
         # nothing, but its amount would still be recomputed from the live
         # balance — so spending the money would walk the finished goal back
         # down and rewrite its own history.
-        closing_balance = linked_accounts.sum { |account| convert_money!(account_native_backing(account)).amount }
+        closing_balance = debt? ? debt_paid_down : linked_accounts.sum { |account| convert_money!(account_native_backing(account)).amount }
         update_columns(completed_amount: closing_balance, completed_at: Time.current)
       elsif previous_state.in?(RELEASED_STATES) && !next_state.in?(RELEASED_STATES)
         thaw_completed_amount!
@@ -1526,6 +1546,7 @@ class Goal < ApplicationRecord
         @progress_percent @monthly_target_amount
         @progress_amount_money @consumed_amount_money
         @pace @pace_money @pace_measurable @status @pooled_allocations @missing_exchange_rate_currencies
+        @payoff_plan
       ].each do |ivar|
         remove_instance_variable(ivar) if instance_variable_defined?(ivar)
       end
@@ -1569,7 +1590,16 @@ class Goal < ApplicationRecord
       []
     end
 
+    def take_place_in_order
+      self.position = if active?
+        others = family.goals.where(state: "active")
+        others = others.where.not(id: id) if persisted?
+        (others.maximum(:position) || 0) + 1
+      end
+    end
+
     def must_have_at_least_one_linked_account
+      return if debt?
       return unless goal_accounts.reject(&:marked_for_destruction?).empty?
 
       errors.add(:base, :at_least_one_linked_account_required)
