@@ -151,7 +151,7 @@
   /* the pace card (DS::Card shell), exactly as spending-pace/01-home-pace draws it */
   .sp-pace { display: flex; flex-direction: column; background: var(--color-container); border-radius: var(--radius-xl); box-shadow: var(--utility-shadow-border-xs); }
   .sp-pace-main { display: block; padding: var(--space-5); border-radius: var(--radius-xl); transition: background-color var(--motion-duration-fast) var(--motion-ease); }
-  .sp-pace-main:hover { background: var(--color-container-inset); }
+  .sp-pace-main:hover { background: var(--color-surface-inset); }
   .sp-pace-main:active { background: var(--color-container-inset-hover); }
   .sp-pace-label { display: flex; align-items: center; justify-content: space-between; color: var(--utility-text-secondary); font-weight: var(--font-weight-medium); }
   .sp-verdict { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); font-size: var(--text-2xl); line-height: 1.3; font-weight: var(--font-weight-medium); }
@@ -173,7 +173,7 @@
              font-weight: var(--font-weight-medium); transition: background-color var(--motion-duration-fast) var(--motion-ease); }
   .sp-cash:last-child { border-radius: 0 0 var(--radius-xl) var(--radius-xl); }
   .sp-cash .sp-v-warn, .sp-cash .sp-v-ok { display: flex; }
-  .sp-cash:hover { background: var(--color-container-inset); }
+  .sp-cash:hover { background: var(--color-surface-inset); }
   .sp-cash:active { background: var(--color-container-inset-hover); }
   .sp-cash.sp-quiet { color: var(--utility-text-secondary); font-size: var(--text-sm, 0.875rem); }
   .sp-go { margin-left: auto; color: var(--utility-text-secondary); }
@@ -182,7 +182,7 @@
   .hm-cards { display: flex; flex-direction: column; gap: var(--space-3); }
   .hm-card { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); background: var(--color-container); border-radius: var(--radius-xl);
              box-shadow: var(--utility-shadow-border-xs); transition: background-color var(--motion-duration-fast) var(--motion-ease); }
-  a.hm-card:hover { background: var(--color-container-inset); }
+  a.hm-card:hover { background: var(--color-surface-inset); }
   a.hm-card:active { background: var(--color-container-inset-hover); }
   .hm-card-body { flex: 1; min-width: 0; }
   .hm-card-title { margin-top: var(--space-1); font-size: var(--text-base); font-weight: var(--font-weight-medium); }
@@ -198,7 +198,7 @@
              -webkit-mask: radial-gradient(circle, transparent 0 17px, var(--color-black) 18px); mask: radial-gradient(circle, transparent 0 17px, var(--color-black) 18px); }
   .hm-ring-wrap { position: relative; display: block; width: 44px; height: 44px; flex: none; }
   .hm-ring-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: var(--font-weight-medium); }
-  .hm-ai { width: 32px; height: 32px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-lg); color: var(--color-violet-500); background: var(--color-container-inset); }
+  .hm-ai { width: 32px; height: 32px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-lg); color: var(--color-violet-500); background: var(--color-surface-inset); }
 
   /* desktop: two columns, the pace card and tasks first */
   .hm-grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row dense; gap: var(--space-4); align-items: start; }
@@ -220,7 +220,7 @@
   .hm-goals-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
   .hm-goal { display: block; padding: var(--space-6); background: var(--color-container); border-radius: var(--radius-xl); box-shadow: var(--utility-shadow-border-xs);
              transition: background-color var(--motion-duration-fast) var(--motion-ease); }
-  .hm-goal:hover { background: var(--color-container-inset); }
+  .hm-goal:hover { background: var(--color-surface-inset); }
   .hm-goal-top { display: flex; align-items: flex-start; gap: var(--space-3); }
   .hm-goal-amt { margin-top: var(--space-5); font-size: var(--text-xl); font-weight: var(--font-weight-medium); }
   .hm-goal-amt span { font-size: var(--text-xs); color: var(--utility-text-subdued); font-weight: 400; }
@@ -277,7 +277,7 @@
   [data-at~="pressed"] .tp-to .sp-nav-name { color: var(--utility-text-primary); }
   .tp-skel { display: none; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
   .tp-skel-title { font-size: var(--text-xl); font-weight: var(--font-weight-medium); }
-  .tp-skel-row { height: 64px; border-radius: var(--radius-lg); background: var(--color-container-inset); }
+  .tp-skel-row { height: 64px; border-radius: var(--radius-lg); background: var(--color-surface-inset); }
   [data-at~="pressed"] .tp-skel { display: flex; }
   [data-at~="pressed"] .tp-skel ~ * { display: none; }
 </style>
