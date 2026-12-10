@@ -17,6 +17,25 @@ class Assistant::Function::UpdateBillTest < ActiveSupport::TestCase
       "a raw assignment would have flipped the paycheck into a bill")
   end
 
+  test "a destination turns a plain bill into a payment into that account" do
+    series = create_series(name: "Extra payment", amount: 300)
+
+    result = call_tool(series.id, "destination_account_name" => accounts(:loan).name)
+
+    assert result[:updated], result.inspect
+    series.reload
+    assert_equal accounts(:loan), series.destination_account
+    assert series.typed_transfer?
+    assert_includes @family.recurring_transactions.payable, series
+  end
+
+  test "income cannot pay into an account" do
+    income = create_series(name: "Paycheck", amount: -1200, bill_type: "income")
+
+    assert call_tool(income.id, "destination_account_name" => accounts(:loan).name)[:error].present?
+    assert_nil income.reload.destination_account_id
+  end
+
   test "a non-numeric amount is refused with a hint, not raised" do
     series = create_series(name: "Gym", amount: 40)
 
@@ -203,6 +222,85 @@ class Assistant::Function::UpdateBillTest < ActiveSupport::TestCase
     assert_includes series.recurring_occurrences.pluck(:due_on), current_due
     assert_not_includes series.recurring_occurrences.pluck(:due_on), stale_anchor
     assert_empty series.recurring_occurrences.where("due_on > ?", current_due)
+  end
+
+  test "due_on alone moves a one-off to a later date" do
+    series = create_series(name: "Card payoff", amount: 500)
+    assert call_tool(series.id, "frequency" => "once")[:updated]
+    later = series.reload.anchor_date + 10
+
+    result = call_tool(series.id, "due_on" => later.iso8601)
+
+    assert result[:updated], result[:error]
+    assert_equal later, series.reload.anchor_date
+    assert_equal [ later ], series.recurring_occurrences.open_status.pluck(:due_on)
+  end
+
+  test "due_on with a repeating frequency is refused" do
+    series = create_series(name: "Rent", amount: 2150)
+
+    result = call_tool(series.id, "frequency" => "monthly", "due_on" => (Date.current + 5).iso8601)
+
+    assert_match(/once only/, result[:error])
+  end
+
+  test "due_on on a repeating bill without frequency is refused" do
+    series = create_series(name: "Rent", amount: 2150)
+
+    assert_match(/need frequency/, call_tool(series.id, "due_on" => (Date.current + 5).iso8601)[:error])
+  end
+
+  test "a semimonthly bill takes its second day" do
+    series = create_series(name: "Support", amount: 300)
+
+    result = call_tool(series.id, "frequency" => "semimonthly", "due_day_of_month" => 1, "second_due_day_of_month" => 20)
+
+    assert result[:updated], result[:error]
+    detection = RecurringTransaction::FrequencyPreset.detect(series.reload)
+    assert_equal [ "semimonthly", 1, 20 ], [ detection.key, detection.day_of_month, detection.second_day_of_month ]
+  end
+
+  test "an interval cadence repeats every N units" do
+    series = create_series(name: "Water", amount: 90)
+
+    result = call_tool(series.id, "frequency" => "interval", "interval" => 5, "interval_unit" => "monthly")
+
+    assert result[:updated], result[:error]
+    detection = RecurringTransaction::FrequencyPreset.detect(series.reload)
+    assert_equal [ "interval", 5, "monthly" ], [ detection.key, detection.interval, detection.interval_unit ]
+  end
+
+  test "an interval cadence without its count is refused" do
+    series = create_series(name: "Water", amount: 90)
+
+    assert_match(/needs interval/, call_tool(series.id, "frequency" => "interval")[:error])
+  end
+
+  test "an installment plan ends after its payment count" do
+    series = create_series(name: "Sofa", amount: 100, bill_type: "installment")
+
+    result = call_tool(series.id, "installment_count" => 12)
+
+    assert result[:updated], result[:error]
+    series.reload
+    assert_equal [ "after_count", 12 ], [ series.end_mode, series.end_after_count ]
+  end
+
+  test "an installment count on another kind is refused" do
+    series = create_series(name: "Rent", amount: 2150)
+
+    assert_match(/installment plans only/, call_tool(series.id, "installment_count" => 12)[:error])
+  end
+
+  test "records a subscription's cancelled date and moves a bill to other" do
+    series = create_series(name: "Stream", amount: 15, bill_type: "subscription")
+    date = Date.current - 3
+
+    assert call_tool(series.id, "cancelled_on" => date.iso8601)[:updated]
+    assert_equal date, series.reload.cancelled_on
+    assert_match(/not a valid date/, call_tool(series.id, "cancelled_on" => "soon")[:error])
+    assert call_tool(series.id, "bill_type" => "other")[:updated]
+    assert series.reload.typed_other?
   end
 
   test "an unrecognized frequency is rejected before anything saves" do

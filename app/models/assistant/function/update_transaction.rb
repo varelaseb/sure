@@ -1,4 +1,6 @@
 class Assistant::Function::UpdateTransaction < Assistant::Function
+  self.changes_data = true
+
   class << self
     def name
       "update_transaction"

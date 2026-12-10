@@ -209,7 +209,7 @@ class Portfolio::IncomeTest < ActiveSupport::TestCase
     (@feb..@last_day).each do |date|
       cash = date == @mar ? 10 : 0
       lay_balance account: eur, date: date, opening: 1_000 + (date > @mar ? 10 : 0), closing: 1_000 + (date >= @mar ? 10 : 0), cash_flow: cash
-      set_rate from: "EUR", to: "USD", date: date, rate: date == @mar - 1 ? 1.5 : 2.0
+      set_rate from: "EUR", to: "USD", date: date, rate: market_rate_for(date == @mar - 1 ? 1.5 : 2.0)
     end
 
     income = Portfolio::Income.new(

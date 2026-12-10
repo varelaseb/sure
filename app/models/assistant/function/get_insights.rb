@@ -1,4 +1,6 @@
 class Assistant::Function::GetInsights < Assistant::Function
+  self.changes_data = false
+
   DEFAULT_LIMIT = 10
   MAX_LIMIT = 50
 

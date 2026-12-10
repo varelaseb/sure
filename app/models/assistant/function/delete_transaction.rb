@@ -17,6 +17,8 @@
 # whether the record exists.
 
 class Assistant::Function::DeleteTransaction < Assistant::Function
+  self.changes_data = true
+
   class << self
     # The tool's stable name; this is the MCP function identifier callers use.
     def name

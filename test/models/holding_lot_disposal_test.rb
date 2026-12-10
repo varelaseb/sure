@@ -742,8 +742,8 @@ class HoldingLotDisposalTest < ActiveSupport::TestCase
     travel_to TODAY do
       setup_account(method: "fifo")
       security = priced_security("FIFE", 30)
-      ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: d(2), rate: 1.5)
-      ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: d(6), rate: 2)
+      ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: d(2), rate: market_rate_for(1.5))
+      ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: d(6), rate: market_rate_for(2))
       create_trade(security, account: @account, qty: 10, price: 100, date: d(2), currency: "EUR")
       sale = create_trade(security, account: @account, qty: -10, price: 130, date: d(6), currency: "EUR")
       materialize(:forward)

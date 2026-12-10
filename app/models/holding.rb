@@ -145,11 +145,12 @@ class Holding < ApplicationRecord
   # The stored rates .lot_cost_in can need for these open lots, by
   # [from, to, date], in one query.
   def self.lot_rates(open_by_holding)
-    wanted = open_by_holding.flat_map do |holding, open|
-      Array(open).map { |lot| [ Money::Currency.new(lot.currency).iso_code, Money::Currency.new(holding.currency).iso_code, lot.acquired_on ] }
+    open_by_holding.group_by { |holding, _| holding.account.family.currency }.each_with_object({}) do |(family_currency, group), rates|
+      wanted = group.flat_map do |holding, open|
+        Array(open).map { |lot| [ Money::Currency.new(lot.currency).iso_code, Money::Currency.new(holding.currency).iso_code, lot.acquired_on ] }
+      end
+      rates.merge!(ExchangeRate.stored_rates_on(wanted, family_currency: family_currency))
     end
-
-    ExchangeRate.stored_rates_on(wanted)
   end
   private_class_method :lot_rates
 
@@ -192,7 +193,8 @@ class Holding < ApplicationRecord
     pending = holdings.reject { |holding| holding.known_cost_basis || holding.changed? }
     return if pending.empty?
 
-    unit_cost, internal_movement = avg_cost_row_sql(holding_currency: "cur.currency", account_currency: "accounts.currency")
+    unit_cost, internal_movement = avg_cost_row_sql(holding_currency: "cur.currency", account_currency: "accounts.currency",
+                                                    family_currency: ExchangeRate.family_currency_sql)
     lot_joins = avg_cost_lot_joins_sql(holding_currency: "cur.currency", account_currency: "accounts.currency")
     rows = Holding.from("holdings cur")
       .joins(<<~SQL.squish)
@@ -274,7 +276,7 @@ class Holding < ApplicationRecord
   # exponent or an absurd length included, is not cast. A number is held to 20
   # integer digits by size, so multiplying it by the price cannot overflow the
   # query. A rate of zero or less converts nothing, so it counts as missing.
-  def self.avg_cost_row_sql(holding_currency:, account_currency:)
+  def self.avg_cost_row_sql(holding_currency:, account_currency:, family_currency:)
     own_rate = <<~SQL.squish
       CASE jsonb_typeof(trades.extra->'exchange_rate')
         WHEN 'number' THEN CASE WHEN abs((trades.extra->>'exchange_rate')::numeric) < 1e20
@@ -283,10 +285,10 @@ class Holding < ApplicationRecord
                                 THEN (trades.extra->>'exchange_rate')::numeric END
       END
     SQL
-    stored_rate = ExchangeRate.sure_rate_sql("exchange_rates.rate", from: "trades.currency", to: holding_currency)
+    stored_rate = ExchangeRate.sure_rate_sql("exchange_rates.rate", from: "trades.currency", to: holding_currency, family_currency: family_currency)
     rate = "CASE WHEN #{holding_currency} = #{account_currency} THEN COALESCE(#{own_rate}, #{stored_rate}) ELSE #{stored_rate} END"
     factor = "CASE WHEN trades.currency <> #{holding_currency} THEN CASE WHEN #{rate} > 0 THEN #{rate} END ELSE 1 END"
-    lot_rate = ExchangeRate.sure_rate_sql("lot_rates.rate", from: account_currency, to: holding_currency)
+    lot_rate = ExchangeRate.sure_rate_sql("lot_rates.rate", from: account_currency, to: holding_currency, family_currency: family_currency)
     lot_factor = "CASE WHEN #{holding_currency} = #{account_currency} THEN 1 WHEN lot_rates.rate > 0 THEN #{lot_rate} END"
     unit_cost = <<~SQL.squish
       CASE
@@ -788,7 +790,7 @@ class Holding < ApplicationRecord
     def amount_in_account_currency(unconvertible: amount)
       return amount if currency == account.currency
 
-      Money.new(amount, currency).exchange_to(account.currency, date: date).amount
+      Money.new(amount, currency).exchange_to(account.currency, date: date, **account.conversion_terms).amount
     rescue Money::ConversionError
       unconvertible
     end
@@ -863,7 +865,7 @@ class Holding < ApplicationRecord
     # covers a sale beyond the position comes later.
     def avg_cost_trade_rows(through:, before:)
       quoted = { holding_currency: self.class.connection.quote(currency), account_currency: self.class.connection.quote(account.currency) }
-      unit_cost, internal_movement = self.class.avg_cost_row_sql(**quoted)
+      unit_cost, internal_movement = self.class.avg_cost_row_sql(**quoted, family_currency: self.class.connection.quote(account.family.currency))
       lot_joins = self.class.avg_cost_lot_joins_sql(**quoted)
 
       cutoff = ActiveRecord::Base.sanitize_sql_array(

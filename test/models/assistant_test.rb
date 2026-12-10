@@ -64,6 +64,7 @@ class AssistantTest < ActiveSupport::TestCase
       ai_model: "gpt-4.1"
     )
     @assistant = Assistant.for_chat(@chat)
+    Chat.stubs(:default_model).returns("gpt-4.1")
     @provider = mock
     @expected_session_id = @chat.id.to_s
     @expected_user_identifier = ::Digest::SHA256.hexdigest(@chat.user_id.to_s)
@@ -120,8 +121,8 @@ class AssistantTest < ActiveSupport::TestCase
     mock_registry.stubs(:providers).returns([ mock_provider ])
     @assistant.stubs(:registry).returns(mock_registry)
 
-    # Update message to use unsupported model
-    @message.update!(ai_model: "claude-3")
+    # The instance's chat model is one no configured provider supports
+    Chat.stubs(:default_model).returns("claude-3")
 
     @chat.expects(:add_error).with do |error|
       assert_includes error.message, "No LLM provider configured that supports model 'claude-3'"
@@ -134,6 +135,34 @@ class AssistantTest < ActiveSupport::TestCase
     assert_no_difference "AssistantMessage.count" do
       @assistant.respond_to(@message)
     end
+  end
+
+  test "a follow-up in a chat answered by a model the instance no longer uses comes from its current chat model" do
+    @chat.messages.create!(type: "AssistantMessage", content: "Your net worth is $1,000.", ai_model: "gpt-retired")
+    follow_up = @chat.messages.create!(type: "UserMessage", content: "And last month?", ai_model: "gpt-retired")
+    pending = AssistantMessage.create!(chat: @chat, content: "", ai_model: "gpt-retired", status: :pending)
+
+    @assistant.expects(:get_model_provider).with("gpt-4.1").returns(@provider)
+    function_request = provider_function_request(id: "1", call_id: "1", function_name: "get_accounts", function_args: "{}")
+    Assistant::Function::GetAccounts.any_instance.stubs(:call).returns("accounts")
+    models = []
+    @provider.stubs(:supports_responses_endpoint?).returns(true)
+    @provider.stubs(:chat_response).with do |_prompt, **options|
+      models << options[:model]
+      options[:streamer].call(provider_text_chunk("It was $900.")) if models.size == 2
+      true
+    end.returns(
+      provider_success_response(provider_response_chunk(id: "1", model: "gpt-4.1", messages: [], function_requests: [ function_request ]).data),
+      provider_success_response(provider_response_chunk(id: "2", model: "gpt-4.1", messages: [ provider_message(id: "2", text: "It was $900.") ], function_requests: []).data)
+    )
+
+    @assistant.respond_to(follow_up, assistant_message: pending)
+
+    assert_equal [ "gpt-4.1", "gpt-4.1" ], models
+    pending.reload
+    assert_equal "gpt-4.1", pending.ai_model
+    assert_equal "It was $900.", pending.content
+    assert_nil @chat.reload.error
   end
 
   test "responds to basic prompt" do
@@ -298,7 +327,7 @@ class AssistantTest < ActiveSupport::TestCase
     assert_equal 1, response.tool_calls.size
   end
 
-  test "cleans up the pending message when the tool-call limit is exceeded" do
+  test "a model that keeps calling tools past the round limit gets a worded answer in the chat, not an error" do
     @assistant.expects(:get_model_provider).with("gpt-4.1").returns(@provider).once
     Assistant::Function::GetAccounts.any_instance.stubs(:call).returns("accounts").once
 
@@ -326,8 +355,10 @@ class AssistantTest < ActiveSupport::TestCase
       @assistant.respond_to(@message, assistant_message: pending)
     end
 
-    assert_not AssistantMessage.exists?(pending.id)
-    assert_includes @chat.reload.technical_error_message, "tool-call limit"
+    pending.reload
+    assert_equal "complete", pending.status
+    assert_equal I18n.t("assistant.responder.round_limit"), pending.content
+    assert_nil @chat.reload.error
   end
 
   test "cleans up the pending message when the model returns no text or tools" do

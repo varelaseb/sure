@@ -1,4 +1,6 @@
 class Assistant::Function::GetDocumentText < Assistant::Function
+  self.changes_data = false
+
   include Assistant::Function::StatementVaultSupport
 
   # Roughly 4 characters per token, so this is about 3k tokens of document per

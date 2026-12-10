@@ -20,6 +20,12 @@
     <%= format_money account.balance_money %>
   <% end %>
 
+  <% if account.loan.line_of_credit? %>
+    <%= summary_card title: t(".available_credit") do %>
+      <span id="loan-available-credit"><%= account.loan.available_credit_money ? format_money(account.loan.available_credit_money) : t(".unknown") %></span>
+    <% end %>
+  <% end %>
+
   <%# The rate in force today, not the one the loan was written at. On a
       variable loan with a recorded change the Schedule tab beside this card
       re-amortises at that change; quoting `interest_rate` here showed the

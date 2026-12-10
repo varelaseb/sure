@@ -467,7 +467,7 @@ class BillsHelperTest < ActionView::TestCase
     rent = stub_occurrence("Rent", 900, id: "rent", due_on: Date.new(2026, 10, 28))
     gym = stub_occurrence("Gym", 40, id: "gym", due_on: Date.new(2026, 11, 2), currency: "EUR")
     tax = stub_occurrence("Tax", 500, id: "tax", due_on: Date.new(2026, 11, 9), currency: "JPY")
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 2)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(2))
 
     markers = bills_pay_period_markers([ rent ], [ period ], currency: "USD", counted: [ rent, gym, tax ])
 

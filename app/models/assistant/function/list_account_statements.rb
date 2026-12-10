@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Assistant::Function::ListAccountStatements < Assistant::Function
+  self.changes_data = false
+
   include Assistant::Function::StatementVaultSupport
 
   DEFAULT_LIMIT = 25

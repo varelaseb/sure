@@ -89,12 +89,14 @@ class BalanceSheet::AccountTotals
       end
     end
 
-    # Batch-fetches today's exchange rates for all foreign currencies present in accounts.
+    # Batch-fetches today's exchange rates for the foreign currencies of the
+    # accounts on one side: owed (liabilities) or owned.
     # @return [Hash{String => Numeric}] currency code to rate mapping
-    def exchange_rates
-      @exchange_rates ||= begin
-        foreign_currencies = accounts.filter_map { |a| a.currency if a.currency != family.currency }
-        ExchangeRate.rates_for(foreign_currencies, to: family.currency, date: Date.current)
+    def exchange_rates(owed)
+      @exchange_rates ||= {}
+      @exchange_rates[owed] ||= begin
+        foreign_currencies = accounts.filter_map { |a| a.currency if a.currency != family.currency && a.liability? == owed }
+        ExchangeRate.rates_for(foreign_currencies, to: family.currency, date: Date.current, owed: owed)
       end
     end
 
@@ -106,7 +108,7 @@ class BalanceSheet::AccountTotals
     def converted_balance_for(account)
       return account.balance if account.currency == family.currency
 
-      rate = exchange_rates[account.currency]
+      rate = exchange_rates(account.liability?)[account.currency]
       rate ? account.balance * rate : BigDecimal(0)
     end
 end

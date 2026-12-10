@@ -1510,7 +1510,7 @@ class GoalTest < ActiveSupport::TestCase
     assert_equal 0, goal.pace.to_d
     assert goal.currency_conversion_incomplete?
 
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", rate: 1.5, date: Date.current)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", rate: market_rate_for(1.5), date: Date.current)
     goal = Goal.find(goal.id)
     assert_equal 1500, goal.pace.to_d
     assert_not goal.currency_conversion_incomplete?
@@ -1630,7 +1630,7 @@ class GoalTest < ActiveSupport::TestCase
   # excluded sum taken back out of it has to be in that currency too.
   test "an excluded deposit in another currency comes out at its converted amount" do
     account = valuation_tracked_account(balance: 124_000, year_ago: 100_000)
-    ExchangeRate.create!(date: 10.days.ago.to_date, from_currency: "EUR", to_currency: "USD", rate: 2)
+    ExchangeRate.create!(date: 10.days.ago.to_date, from_currency: "EUR", to_currency: "USD", rate: market_rate_for(2))
     create_transaction(account: account, amount: -6_000, currency: "EUR", date: 10.days.ago.to_date, excluded: true)
 
     # (24,000 − 12,000) / 12; read raw, the 6,000 would leave 1,500.

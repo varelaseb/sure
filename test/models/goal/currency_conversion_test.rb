@@ -251,6 +251,6 @@ class Goal::CurrencyConversionTest < ActiveSupport::TestCase
     end
 
     def rate(from, to, value, date: Date.current)
-      ExchangeRate.create!(from_currency: from, to_currency: to, rate: value, date: date)
+      ExchangeRate.create!(from_currency: from, to_currency: to, rate: market_rate_for(value), date: date)
     end
 end

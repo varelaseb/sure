@@ -16,6 +16,7 @@ class RecurringTransaction
 
     def build
       account = Account.writable_by(user).find_by(id: attrs[:account_id])
+      destination = Account.writable_by(user).find_by(id: attrs[:destination_account_id]) if attrs[:destination_account_id].present?
       due = begin
         Date.parse(attrs[:first_due_on].to_s)
       rescue Date::Error
@@ -45,6 +46,8 @@ class RecurringTransaction
         # id is checked by the model's category_belongs_to_family validation.
         category_id: is_income ? nil : attrs[:category_id].presence,
         account: account,
+        # The account a transfer bill pays into, such as a loan; income pays none.
+        destination_account: (destination unless is_income),
         currency: chosen_currency || account&.currency || family.currency,
         payment_url: attrs[:payment_url],
         autopay: ActiveModel::Type::Boolean.new.cast(attrs[:autopay]) || false,
@@ -65,6 +68,11 @@ class RecurringTransaction
       # would otherwise become an accountless bill in the family currency.
       if attrs[:account_id].present? && account.nil?
         recurring.errors.add(:base, I18n.t("recurring_transactions.create.account_invalid"))
+        return recurring
+      end
+
+      if attrs[:destination_account_id].present? && destination.nil?
+        recurring.errors.add(:destination_account, :invalid)
         return recurring
       end
 

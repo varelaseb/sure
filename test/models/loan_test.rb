@@ -56,6 +56,23 @@ class LoanTest < ActiveSupport::TestCase
     assert_includes loan.errors[:insurance_rate_type], "is not included in the list"
   end
 
+  test "a line of credit's available credit is money in its account's currency" do
+    loan = accounts(:loan).loan
+    loan.update!(subtype: "line_of_credit")
+    assert_nil loan.available_credit_money
+
+    loan.update!(available_credit: 6_000)
+
+    assert_equal Money.new(6_000, "USD"), loan.available_credit_money
+  end
+
+  test "rejects negative available credit" do
+    loan = Loan.new(available_credit: -1)
+
+    assert_not loan.valid?
+    assert_includes loan.errors[:available_credit], "must be greater than or equal to 0"
+  end
+
   test "rejects invalid subtype" do
     loan = Loan.new(subtype: "invalid")
 

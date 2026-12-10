@@ -23,7 +23,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
       from_currency: "EUR",
       to_currency: "USD",
       date: Date.current,
-      rate: 1.1
+      rate: market_rate_for(1.1)
     )
 
     # 1921.92 + 1000 * 1.1 = 3021.92
@@ -45,7 +45,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
 
   test "portfolio_value uses the latest stored rate however old" do
     ExchangeRate.stubs(:provider).returns(nil)
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: 60.days.ago.to_date, rate: 1.1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: 60.days.ago.to_date, rate: market_rate_for(1.1))
     create_investment_account(balance: 1921.92, currency: "USD")
     create_investment_account(balance: 1000, currency: "EUR")
 
@@ -89,7 +89,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
 
     ExchangeRate.create!(
       from_currency: "EUR", to_currency: "USD",
-      date: Date.current, rate: 1.1
+      date: Date.current, rate: market_rate_for(1.1)
     )
 
     # 2000 EUR = 2200 USD > 2100 USD, so ASML outranks AAPL in family currency
@@ -378,7 +378,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
   test "top_holdings reports the same rows to its callers whatever allocation adds" do
     usd = create_investment_account(balance: 3000, cash_balance: 1000, currency: "USD")
     eur = create_investment_account(balance: 1000, cash_balance: 0, currency: "EUR")
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.1))
     voo = Security.create!(ticker: "VOO", name: "Vanguard S&P 500")
     nameless = Security.create!(ticker: "NONAME")
     Holding.create!(account: usd, security: voo, date: Date.current, qty: 5, price: 200, amount: 1000, currency: "USD")
@@ -443,7 +443,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
 
     ExchangeRate.create!(
       from_currency: "EUR", to_currency: "USD",
-      date: Date.current, rate: 1.1
+      date: Date.current, rate: market_rate_for(1.1)
     )
 
     # AAPL unrealized = 2100 - (10 * 200) = 100 USD
@@ -473,7 +473,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
 
     ExchangeRate.create!(
       from_currency: "EUR", to_currency: "USD",
-      date: Date.current, rate: 1.1
+      date: Date.current, rate: market_rate_for(1.1)
     )
 
     trend = @statement.unrealized_gains_trend
@@ -559,7 +559,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
                          currency: "EUR", start_non_cash_balance: 1000, net_market_flows: 0)
     eur.balances.create!(date: period.date_range.end, balance: 1100,
                          currency: "EUR", start_non_cash_balance: 1000, net_market_flows: 100)
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: period.date_range.begin - 30, rate: 2)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: period.date_range.begin - 30, rate: market_rate_for(2))
 
     trend = @statement.period_return_trend(period: period)
 
@@ -1114,7 +1114,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
   test "period_return_trend counts a first row in a currency other than the account's" do
     _held, arriving = opening_positions_accounts
     arriving.balances.create!(date: Date.new(2026, 3, 10), balance: 40, currency: "EUR", net_market_flows: 40)
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.new(2026, 3, 1), rate: 2)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.new(2026, 3, 1), rate: market_rate_for(2))
 
     trend = @statement.period_return_trend(period: opening_positions_period)
 
@@ -1304,7 +1304,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
       from_currency: "EUR",
       to_currency: "USD",
       date: period.start_date,
-      rate: 1.1
+      rate: market_rate_for(1.1)
     )
 
     create_income_trade(account: account, label: "Dividend", amount: 100, date: period.start_date)
@@ -1335,7 +1335,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
   test "a dividend with no rate on its day uses the nearest stored rate" do
     period = Period.custom(start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
     account = create_investment_account(balance: 500, currency: "EUR")
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: period.start_date - 60.days, rate: 1.2)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: period.start_date - 60.days, rate: market_rate_for(1.2))
 
     create_income_trade(account: account, label: "Dividend", amount: 100, date: period.start_date)
 
@@ -1499,7 +1499,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
   test "contributions convert foreign-currency flows into family currency" do
     period = Period.custom(start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
     account = create_investment_account(balance: 500, currency: "EUR")
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: period.start_date, rate: 1.1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: period.start_date, rate: market_rate_for(1.1))
 
     create_labelled_transaction(account: account, label: "Contribution", amount: -100, date: period.start_date)
 
@@ -1527,7 +1527,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
   test "a contribution with no rate on its day uses the nearest stored rate" do
     period = Period.custom(start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
     account = create_investment_account(balance: 500, currency: "EUR")
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: period.start_date - 60.days, rate: 1.2)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: period.start_date - 60.days, rate: market_rate_for(1.2))
 
     create_labelled_transaction(account: account, label: "Contribution", amount: -100, date: period.start_date)
     create_labelled_transaction(account: account, label: "Withdrawal", amount: 50, date: period.start_date)
@@ -2089,7 +2089,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     closed.update!(status: "disabled", disabled_at: 7.days.ago)
 
     (12.days.ago.to_date..Date.current).each do |date|
-      ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: date, rate: 1.2)
+      ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: date, rate: market_rate_for(1.2))
     end
 
     scope = @statement.historical_scope
@@ -2866,7 +2866,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     position = @statement.allocation_children("asset_sub_class", "cash", parent: "liquidity").sole
 
     [ liquidity, cash_sub, position ].each_with_index do |segment, level|
-      assert_equal 1100, segment.amount.amount, "level #{level}: EUR cash was not converted"
+      assert_in_delta 1100 / 1.1, segment.amount.amount, 0.001, "level #{level}: EUR cash was not converted"
     end
   end
 
@@ -2904,7 +2904,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
   test "a security held in two accounts and two currencies is one row of the summed value" do
     usd = create_investment_account(balance: 1000, cash_balance: 0, currency: "USD")
     eur = create_investment_account(balance: 1000, cash_balance: 0, currency: "EUR")
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.1))
     etf = create_classified_security(asset_class: "equity", asset_sub_class: "etf")
     Holding.create!(account: usd, security: etf, date: Date.current, qty: 1, price: 1000, amount: 1000, currency: "USD")
     Holding.create!(account: eur, security: etf, date: Date.current, qty: 1, price: 1000, amount: 1000, currency: "EUR")
@@ -3081,7 +3081,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
   # its account's is not a current holding.
   test "account cash is the residual, converted per account" do
     account = create_investment_account(balance: 1000, cash_balance: 0, currency: "EUR")
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.1))
     item = @family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     provider = AccountProvider.create!(account: account, provider: item.coinstats_accounts.create!(name: "Brokerage", currency: "EUR"))
     stock = create_classified_security(asset_class: "equity", asset_sub_class: "stock")
@@ -3203,7 +3203,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
   test "allocation_by groups the portfolio by account, currency and kind with weights summing to 100" do
     usd = create_investment_account(balance: 3000, cash_balance: 1000, currency: "USD")
     eur = create_investment_account(balance: 2000, cash_balance: -50, currency: "EUR")
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.1))
     stock = Security.create!(ticker: "AAPL", name: "Apple")
     coin = Security.create!(ticker: "BTCUSD", name: "Bitcoin", exchange_operating_mic: Provider::BinancePublic::BINANCE_MIC)
     cash_security = Security.cash_for(eur)
@@ -3248,7 +3248,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     usd = create_investment_account(balance: 2500, cash_balance: 500, currency: "USD")
     eur = create_investment_account(balance: 1200, cash_balance: 200, currency: "EUR")
     create_investment_account(balance: 0, cash_balance: -100, currency: "USD")
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.1))
     stock = create_classified_security(asset_class: "equity", asset_sub_class: "stock")
     coin = Security.create!(ticker: "BTCUSD", name: "Bitcoin", exchange_operating_mic: Provider::BinancePublic::BINANCE_MIC)
     euro_cash = Security.cash_for(eur)
@@ -3290,7 +3290,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     account = create_investment_account(balance: 1600, cash_balance: 500, currency: "USD")
     item = @family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     provider = AccountProvider.create!(account: account, provider: item.coinstats_accounts.create!(name: "Brokerage", currency: "USD"))
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.1))
     asml = create_classified_security(ticker: "ASML1")
     Holding.create!(account: account, security: asml, date: Date.current, qty: 2, price: 500, amount: 1000, currency: "EUR",
                     account_provider: provider)
@@ -3564,7 +3564,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     coinstats_item = @family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
     provider = AccountProvider.create!(account: account, provider: coinstats_item.coinstats_accounts.create!(name: "Brokerage", currency: "USD"))
     security = Security.create!(ticker: "DUAL", name: "Dual listed")
-    ExchangeRate.create!(from_currency: "CAD", to_currency: "USD", date: Date.current, rate: 0.5)
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "USD", date: Date.current, rate: market_rate_for(0.5))
     # The USD snapshot is older than the CAD one, so a lookup that ignored
     # currency would hand the USD row the newer CAD snapshot.
     { "USD" => [ 100, 130, 2 ], "CAD" => [ 200, 210, 1 ] }.each do |currency, (before, now, days_ago)|
@@ -3630,7 +3630,7 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     assert_equal 1, statement.unrealized_unconvertible_count
     assert_nil statement.unrealized_gains_trend
 
-    ExchangeRate.create!(from_currency: "JPY", to_currency: "USD", rate: 0.0067, date: Date.current)
+    ExchangeRate.create!(from_currency: "JPY", to_currency: "USD", rate: market_rate_for(0.0067), date: Date.current)
     assert_in_delta 1_200 * 0.0067, InvestmentStatement.new(@family, user: nil).unrealized_gains_trend.current.amount, 0.001
   end
 

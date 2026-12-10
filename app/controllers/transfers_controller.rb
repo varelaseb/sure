@@ -459,7 +459,7 @@ class TransfersController < ApplicationController
 
         inflow_entry = @transfer.inflow_transaction.entry
         converted = Money.new(@transfer.amount, @transfer.from_account.currency)
-                      .exchange_to(@transfer.to_account.currency, date: @transfer.date)
+                      .exchange_to(@transfer.to_account.currency, date: @transfer.date, debt_payment: @transfer.to_account.liability?)
         inflow_entry.amount = -(converted.amount)
         inflow_entry.save!
       end

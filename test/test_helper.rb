@@ -87,6 +87,26 @@ module ActiveSupport
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
 
+    # Fixtures render relative to the clock they load at (`<%= Date.current %>`,
+    # `3.days.ago`, unset created_at). A worker loads them once and keeps them,
+    # so tests running after midnight would see yesterday's fixtures: the
+    # family's sync reads as yesterday's and every request auto-syncs. Reload
+    # them once the day they rendered on has passed.
+    cattr_accessor :fixtures_rendered_on
+
+    def setup_fixtures(...)
+      if fixtures_rendered_on && fixtures_rendered_on != Date.current
+        ActiveRecord::FixtureSet.reset_cache
+        invalidate_already_loaded_fixtures
+      end
+      super
+    end
+
+    def load_fixtures(...)
+      self.fixtures_rendered_on = Date.current
+      super
+    end
+
     # rails-settings-cached keeps an in-memory cache that survives the per-test
     # transaction rollback, so a Setting.* value written in one test leaks into
     # later tests and causes order-dependent failures (e.g. Settings::Hostings
@@ -103,6 +123,13 @@ module ActiveSupport
     include AiTestHelper
 
     # Add more helper methods to be used by all tests here...
+
+    # The market rate to store so an owned amount converts at `rate`, Sure's
+    # rate (docs/specs/currency-conversion.spec.html#formula-owned).
+    def market_rate_for(rate)
+      rate.to_d * ExchangeRate::OWNED_DIVISOR
+    end
+
     def sign_in(user)
       post sessions_path, params: { email: user.email, password: user_password_test }
       Current.session = user.sessions.order(:created_at).last

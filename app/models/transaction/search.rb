@@ -309,7 +309,8 @@ class Transaction::Search
         rate = ExchangeRate.rate_sql(
           from: "entries.currency",
           to: ActiveRecord::Base.connection.quote(family.currency),
-          on: "entries.date"
+          on: "entries.date",
+          owed: ExchangeRate.owed_sql("accounts")
         )
 
         # The list shows excluded entries; the sums leave them out, as the

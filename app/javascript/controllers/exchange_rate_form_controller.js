@@ -213,6 +213,11 @@ export default class extends Controller {
       if (date) {
         url.searchParams.set("date", date);
       }
+      for (const [name, value] of Object.entries(this.exchangeRateParams())) {
+        if (value) {
+          url.searchParams.set(name, value);
+        }
+      }
 
       const response = await fetch(url, { signal });
       const data = await response.json();
@@ -308,5 +313,11 @@ export default class extends Controller {
 
   isCurrentExchangeRateState(_fromCurrency, _toCurrency, _date) {
     throw new Error("Subclasses must implement isCurrentExchangeRateState()");
+  }
+
+  // Extra query params naming the account the amount belongs to, so the
+  // server suggests that account's rate.
+  exchangeRateParams() {
+    return {};
   }
 }

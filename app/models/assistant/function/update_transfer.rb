@@ -8,6 +8,8 @@
 # Transfer#update_investment_contribution!, which locks the choice against
 # provider syncs.
 class Assistant::Function::UpdateTransfer < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::TransferSupport
 
   class << self

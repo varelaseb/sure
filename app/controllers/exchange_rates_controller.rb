@@ -21,7 +21,7 @@ class ExchangeRatesController < ApplicationController
     end
 
     begin
-      rate_obj = ExchangeRate.find_or_fetch_rate(from: from_currency, to: to_currency, date: date)
+      rate_obj = ExchangeRate.find_or_fetch_rate(from: from_currency, to: to_currency, date: date, **conversion_terms)
     rescue StandardError
       return render json: { error: "Failed to fetch exchange rate" }, status: :bad_request
     end
@@ -33,4 +33,22 @@ class ExchangeRatesController < ApplicationController
     rate_value = rate_obj.is_a?(Numeric) ? rate_obj : rate_obj.rate
     render json: { rate: rate_value.to_f }
   end
+
+  private
+    # The account the amount converts into, when the form names it: a
+    # transfer's receiving account, paid into when a liability, or the
+    # account a transaction is on, owed when a liability.
+    def conversion_terms
+      if (account = family_account(params[:to_account_id]))
+        { debt_payment: account.liability? }
+      elsif (account = family_account(params[:account_id]))
+        { owed: account.liability? }
+      else
+        {}
+      end
+    end
+
+    def family_account(id)
+      Current.family.accounts.find_by(id: id) if id.present?
+    end
 end

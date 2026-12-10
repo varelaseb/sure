@@ -1,4 +1,6 @@
 class Assistant::Function::UpdateTag < Assistant::Function
+  self.changes_data = true
+
   class << self
     def name
       "update_tag"

@@ -14,6 +14,12 @@ class Assistant::Function
   # tool that can't work by setup.
   class_attribute :ai_feature, instance_accessor: false
 
+  # Whether a call is a change to the app's data. Each tool sets it. Only a
+  # changing call's writes are logged (Assistant::ChangeLog); a read tool's own
+  # writes, such as a budget it bootstraps or a rate it caches, are not changes.
+  # Unset, a call is logged as a change is.
+  class_attribute :changes_data, instance_accessor: false
+
   MAX_PAGE_SIZE = 100
 
   def initialize(user)

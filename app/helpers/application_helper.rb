@@ -172,6 +172,17 @@ module ApplicationHelper
     end
   end
 
+  def cash_forecast_nav_item
+    {
+      name: t("layouts.application.nav.cash_forecast"),
+      path: cash_forecast_path,
+      icon: "trending-up",
+      icon_custom: false,
+      active: page_active?(cash_forecast_path),
+      id: "cash-forecast-nav"
+    }
+  end
+
   # The family-wide investment hub. Preview-gated (hidden entirely without the
   # flag) and desktop-only: the bottom bar already carries five entries at the
   # width it has, and the hub is a wide, multi-section page. `desktop_only`

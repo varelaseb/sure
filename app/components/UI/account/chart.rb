@@ -195,7 +195,7 @@ class UI::Account::Chart < ApplicationComponent
 
     begin
       base_money = view == "gains" ? gains_money : account.balance_money
-      base_money.exchange_to(account.family.currency)
+      base_money.exchange_to(account.family.currency, owed: account.liability?)
     rescue Money::ConversionError
       nil
     end

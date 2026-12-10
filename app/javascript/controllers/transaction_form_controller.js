@@ -91,6 +91,10 @@ export default class extends ExchangeRateFormController {
     };
   }
 
+  exchangeRateParams() {
+    return { account_id: this.accountTarget.value };
+  }
+
   isCurrentExchangeRateState(fromCurrency, toCurrency, date) {
     if (!this.hasRequiredExchangeRateTargets()) {
       return false;

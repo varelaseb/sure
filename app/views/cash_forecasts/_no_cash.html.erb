@@ -1,0 +1,10 @@
+<div class="bg-container rounded-xl shadow-border-xs">
+  <%= render DS::EmptyState.new(
+        icon: "landmark",
+        title: t("cash_forecasts.no_cash.title")
+      ) do |empty| %>
+    <% empty.with_action do %>
+      <%= render DS::Link.new(text: t("cash_forecasts.no_cash.add"), icon: "plus", variant: :primary, href: new_depository_path, frame: :modal) %>
+    <% end %>
+  <% end %>
+</div>

@@ -272,7 +272,7 @@ class SharesightAccount::ActivitiesProcessor
       elsif sharesight_rate && currency == portfolio_currency
         fee / sharesight_rate
       else
-        Money.new(fee, fee_currency).exchange_to(currency, date: date).amount
+        Money.new(fee, fee_currency).exchange_to(currency, date: date, **account.conversion_terms).amount
       end
     rescue Money::ConversionError
       DebugLogEntry.capture(
