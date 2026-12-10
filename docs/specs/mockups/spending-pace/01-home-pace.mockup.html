@@ -365,16 +365,6 @@
             </div>
           </div>
         </a>
-        <a class="sp-cash" href="#new-transfer" data-anchor="pace-surplus-line" data-illustrates="surplus-line acceptance-carry-under acceptance-surplus-opens acceptance-surplus-no-goal" data-show="home">
-          <span class="sp-v-ok"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/></svg></span>
-          $60 saved this month · toward Davivienda 40M
-          <svg class="sp-i sp-i-sm sp-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-        </a>
-        <a class="sp-cash" href="#budget" data-anchor="pace-income-line" data-illustrates="income-line acceptance-income-over" data-show="home ease-off slow-down over">
-          <span class="sp-v-warn"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg></span>
-          Budget $540 over income
-          <svg class="sp-i sp-i-sm sp-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-        </a>
         <a class="sp-cash" href="#cash-forecast" data-anchor="pace-cash-line" data-illustrates="cash-line-when acceptance-cash-short acceptance-cash-opens" data-show="home">
           <span class="sp-v-warn"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
           Cash runs short Dec 21
@@ -388,6 +378,7 @@
 
       <div class="sp-picker-row"><button type="button" class="sp-picker">Last 30 Days<svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
       <div class="sp-widgets">
+        <section class="sp-widget sp-collapsed"><div class="sp-widget-head"><span class="sp-chev"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><h2>Cashflow</h2></div></section>
         <section class="sp-widget">
           <div class="sp-widget-head"><span class="sp-chev"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><h2>Net Worth</h2></div>
           <div class="sp-widget-body">
@@ -397,7 +388,6 @@
             <svg class="sp-chart" viewBox="0 0 900 180" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="900" y1="179" y2="179"/><polyline points="0,120 60,118 120,124 180,110 240,112 300,96 360,104 420,90 480,92 540,80 600,86 660,70 720,74 780,62 840,58 900,52"/></svg>
           </div>
         </section>
-        <section class="sp-widget sp-collapsed"><div class="sp-widget-head"><span class="sp-chev"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><h2>Cashflow</h2></div></section>
         <section class="sp-widget sp-collapsed"><div class="sp-widget-head"><span class="sp-chev"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><h2>Balance Sheet</h2></div></section>
       </div>
     </div>
@@ -411,10 +401,11 @@
       <div class="sp-bud-grid">
         <div class="sp-widget sp-donut-card"><div class="sp-donut-wrap"><div class="sp-donut"></div><div class="sp-donut-text"><span class="sp-crumb-muted">Spent</span><span class="sp-donut-amt">$5,190.00</span><a class="sp-chip" href="#edit-budget">of $5,400.00<svg class="sp-i sp-i-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></a></div></div></div>
         <div class="sp-widget sp-sum">
-          <div class="sp-sum-row"><span>Expected income</span><span>$6,200.00</span></div>
+          <div class="sp-sum-row"><span>Expected income</span><span>$4,860.00</span></div>
           <div class="sp-sum-row"><span>Budgeted</span><span>$5,400.00</span></div>
           <div class="sp-sum-row"><span>Actual spending</span><span>$5,190.00</span></div>
           <div class="sp-sum-row"><span>Bills still due</span><span>$350.00</span></div>
+          <p class="sp-crumb-muted" data-anchor="budget-income-line" data-illustrates="income-line acceptance-income-over">$540 over expected income</p>
         </div>
       </div>
       <div class="sp-widget sp-cats">
@@ -483,16 +474,6 @@
             </div>
           </div>
         </a>
-        <a class="sp-cash" href="#new-transfer" data-anchor="phone-pace-surplus-line" data-illustrates="surplus-line acceptance-carry-under acceptance-surplus-opens acceptance-surplus-no-goal" data-show="home">
-          <span class="sp-v-ok"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/></svg></span>
-          $60 saved this month · toward Davivienda 40M
-          <svg class="sp-i sp-i-sm sp-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-        </a>
-        <a class="sp-cash" href="#budget" data-anchor="phone-pace-income-line" data-illustrates="income-line acceptance-income-over" data-show="home ease-off slow-down over">
-          <span class="sp-v-warn"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg></span>
-          Budget $540 over income
-          <svg class="sp-i sp-i-sm sp-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-        </a>
         <a class="sp-cash" href="#cash-forecast" data-anchor="phone-pace-cash-line" data-illustrates="cash-line-when acceptance-cash-short acceptance-cash-opens" data-show="home">
           <span class="sp-v-warn"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
           Cash runs short Dec 21
@@ -506,6 +487,7 @@
 
       <div class="sp-picker-row"><button type="button" class="sp-picker">Last 30 Days<svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
       <div class="sp-widgets">
+        <section class="sp-widget sp-collapsed"><div class="sp-widget-head"><span class="sp-chev"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><h2>Cashflow</h2></div></section>
         <section class="sp-widget">
           <div class="sp-widget-head"><span class="sp-chev"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><h2>Net Worth</h2></div>
           <div class="sp-widget-body">
@@ -514,7 +496,6 @@
             <svg class="sp-chart" viewBox="0 0 340 140" preserveAspectRatio="none" aria-hidden="true" style="height: 140px"><line x1="0" x2="340" y1="139" y2="139"/><polyline points="0,96 40,94 80,99 120,86 160,88 200,74 240,70 280,58 340,50"/></svg>
           </div>
         </section>
-        <section class="sp-widget sp-collapsed"><div class="sp-widget-head"><span class="sp-chev"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><h2>Cashflow</h2></div></section>
       </div>
     </div>
 
@@ -526,6 +507,7 @@
       </div>
       <div class="sp-bud-grid">
         <div class="sp-widget sp-donut-card"><div class="sp-donut-wrap"><div class="sp-donut"></div><div class="sp-donut-text"><span class="sp-crumb-muted">Spent</span><span class="sp-donut-amt">$5,190.00</span><a class="sp-chip" href="#edit-budget">of $5,400.00<svg class="sp-i sp-i-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></a></div></div></div>
+        <p class="sp-crumb-muted" data-anchor="phone-budget-income-line" data-illustrates="income-line acceptance-income-over">$540 over expected income</p>
       </div>
       <div class="sp-widget sp-cats">
         <div class="sp-cat"><span class="sp-cat-dot" style="background: var(--color-indigo-500)">H</span><div class="sp-cat-body"><div class="sp-cat-top"><span>Housing</span><span>$1,950 / $1,950</span></div><div class="sp-cat-bar"><span style="width: 100%"></span></div></div></div>
@@ -546,11 +528,11 @@
 
 
 <ol data-mockup-steps>
-  <li data-step="home" data-illustrates="verdict-on-pace surplus-line acceptance-carry-under acceptance-on-pace acceptance-bills-out acceptance-cash-short acceptance-income-over story-weekly">On pace, with what is left this week and per week to December's end, last week's $60 underspend saved toward the first goal, the budget over expected income, and the day cash runs short</li>
+  <li data-step="home" data-illustrates="verdict-on-pace surplus-line acceptance-carry-under acceptance-on-pace acceptance-bills-out acceptance-cash-short story-weekly">On pace, with what is left this week and per week to December's end, and the day cash runs short</li>
   <li data-step="ease-off" data-illustrates="verdict-ease-off acceptance-ease-off cash-line-quiet acceptance-cash-fine">$200 behind pace: Ease off, with what is left per week</li>
   <li data-step="slow-down" data-illustrates="verdict-slow-down verdict-carry term-behind acceptance-carry-behind acceptance-slow-down story-slow-down">Two weeks behind pace: Slow down, with what is left per week</li>
   <li data-step="over" data-illustrates="verdict-used-up acceptance-over">Spent past the budget after bills: Over budget, with how much, until the month's end</li>
-  <li data-step="budget" data-step-by="pace-card-open phone-pace-card-open" data-illustrates="verdict-opens acceptance-opens-budget">Pressing the card opens December's budget</li>
+  <li data-step="budget" data-step-by="pace-card-open phone-pace-card-open" data-illustrates="verdict-opens acceptance-opens-budget income-line acceptance-income-over">Pressing the card opens December's budget, which notes quietly that it is over expected income</li>
   <li data-step="no-budget" data-illustrates="verdict-no-budget acceptance-no-budget">With no budget for the month, the card asks to set one</li>
 </ol>
 
