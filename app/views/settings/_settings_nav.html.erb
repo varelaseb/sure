@@ -86,7 +86,7 @@ search_pages = nav_sections.flat_map { |section| section[:items] }
           <% if section[:folded] %>
             <%= render DS::Disclosure.new(open: section[:open], body_class: "mt-1 pl-3", summary_class: "flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer list-none focus-ring hover:bg-surface-hover") do |disclosure| %>
               <% disclosure.with_summary_content do %>
-                <%= icon("chevron-right", size: "sm", class: "[details[open]>summary_&]:rotate-90 motion-safe:transition-transform motion-safe:duration-150") %>
+                <%= disclosure_chevron %>
                 <h3 class="uppercase text-secondary font-medium text-xs"><%= section[:header] %></h3>
               <% end %>
               <ul class="space-y-1">
@@ -134,7 +134,7 @@ search_pages = nav_sections.flat_map { |section| section[:items] }
             <li>
               <%= render DS::Disclosure.new(variant: :bare, open: section[:open], class: "flex flex-nowrap space-x-1", summary_class: "flex items-center gap-2 whitespace-nowrap px-3 py-2 rounded-lg text-sm text-secondary cursor-pointer list-none focus-ring hover:bg-surface-hover") do |disclosure| %>
                 <% disclosure.with_summary_content do %>
-                  <%= icon("chevron-right", size: "sm", class: "[details[open]>summary_&]:rotate-90 motion-safe:transition-transform motion-safe:duration-150") %>
+                  <%= disclosure_chevron %>
                   <%= section[:header] %>
                 <% end %>
                 <ul class="flex flex-nowrap space-x-1">

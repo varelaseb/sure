@@ -6,7 +6,7 @@ class Settings::SettingsNavTest < ActionDispatch::IntegrationTest
   end
 
   test "the list shows General and Transactions and a closed Advanced group" do
-    Family.any_instance.stubs(:assignable_merchants_for).returns(Merchant.none)
+    Family.any_instance.stubs(:available_merchants_for).returns(Merchant.none)
 
     get accounts_path
 
@@ -42,6 +42,23 @@ class Settings::SettingsNavTest < ActionDispatch::IntegrationTest
     assert_select "#mobile-settings-nav a[href='#{family_merchants_path}']"
   end
 
+  test "Merchants is listed when its page lists only a recently unlinked merchant" do
+    family = @user.family
+    Transaction.joins(:entry).where(entries: { account_id: family.accounts.select(:id) }).update_all(merchant_id: nil)
+    RecurringTransaction.where(merchant_id: family.merchants.select(:id)).update_all(merchant_id: nil)
+    FamilyMerchantAssociation.where(merchant_id: family.merchants.select(:id)).delete_all
+    family.merchants.delete_all
+    assert_not family.available_merchants_for(@user).exists?, "precondition"
+    unlinked = ProviderMerchant.create!(name: "Unlinked provider merchant", source: "plaid")
+    FamilyMerchantAssociation.create!(family: family, merchant: unlinked, unlinked_at: 1.day.ago)
+
+    get accounts_path
+
+    within_desktop_nav do
+      assert_select "a[href='#{family_merchants_path}']"
+    end
+  end
+
   test "members see no Advanced group" do
     sign_in users(:family_member)
 
@@ -52,7 +69,7 @@ class Settings::SettingsNavTest < ActionDispatch::IntegrationTest
   end
 
   test "settings search still finds the pages left off the list" do
-    Family.any_instance.stubs(:assignable_merchants_for).returns(Merchant.none)
+    Family.any_instance.stubs(:available_merchants_for).returns(Merchant.none)
 
     get accounts_path
 
@@ -63,7 +80,7 @@ class Settings::SettingsNavTest < ActionDispatch::IntegrationTest
   end
 
   test "next and previous links skip pages left off the list" do
-    Family.any_instance.stubs(:assignable_merchants_for).returns(Merchant.none)
+    Family.any_instance.stubs(:available_merchants_for).returns(Merchant.none)
 
     get rules_path
 

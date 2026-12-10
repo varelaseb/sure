@@ -44,7 +44,7 @@ module SettingsHelper
 
   # Merchants is listed once its page lists a merchant.
   def merchants_listed?
-    @merchants_listed = Current.family.assignable_merchants_for(Current.user).exists? if @merchants_listed.nil?
+    @merchants_listed = Current.family.available_merchants_for(Current.user).exists? if @merchants_listed.nil?
     @merchants_listed
   end
 
