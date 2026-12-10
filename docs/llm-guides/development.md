@@ -86,11 +86,11 @@ databases. No step starts an app server. Run them in order from the clone's root
 6. `DB_HOST`, pointing Rails at the local socket, in the box's environment, never
    an env file, so every worktree and shell gets it: the systemd user manager's
    environment, for services it starts (its `environment.d` file read at the
-   manager's start, so also set in the running manager), and the top of `~/.bashrc`, above its
-   interactive guard, for every shell (`~/.profile` sources `~/.bashrc`). dotenv
-   never overrides a variable already set. Write no `.env.test`: the provider
-   settings `.env.test.example` lists, even blank, change what the tests read.
-   Open a new shell after.
+   manager's start, so also set in the running manager), and the top of
+   `~/.bashrc`, above its interactive guard, for every shell (`~/.profile`
+   sources `~/.bashrc`). dotenv never overrides a variable already set. Write no
+   `.env.test`: the provider settings `.env.test.example` lists, even blank,
+   change what the tests read. Open a new shell after.
 
    ```sh
    mkdir -p ~/.config/environment.d
