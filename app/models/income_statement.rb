@@ -224,11 +224,13 @@ class IncomeStatement
     end
   end
 
-  def median_expense(interval: "month", category: nil)
+  # `value` is which of a converted amount's two values (ExchangeRate.sure_rate);
+  # a category's median is conservative only.
+  def median_expense(interval: "month", category: nil, value: :conservative)
     if category.present?
       category_stats(interval: interval).find { |stat| stat.classification == "expense" && stat.category_id == category.id }&.median || 0
     else
-      family_stats(interval: interval).find { |stat| stat.classification == "expense" }&.median || 0
+      family_stats(interval: interval, value: value).find { |stat| stat.classification == "expense" }&.median || 0
     end
   end
 
@@ -240,8 +242,8 @@ class IncomeStatement
     end
   end
 
-  def median_income(interval: "month")
-    family_stats(interval: interval).find { |stat| stat.classification == "income" }&.median || 0
+  def median_income(interval: "month", value: :conservative)
+    family_stats(interval: interval, value: value).find { |stat| stat.classification == "income" }&.median || 0
   end
 
   def reportable_transactions(period:)
@@ -387,11 +389,11 @@ class IncomeStatement
       end
     end
 
-    def family_stats(interval: "month")
+    def family_stats(interval: "month", value: :conservative)
       @family_stats ||= {}
-      @family_stats[interval] ||= Rails.cache.fetch([
-        "income_statement", "family_stats", ExchangeRate.conversion_cache_key(:conservative), family.id, user&.id, interval, included_account_ids_hash, *cache_freshness_key
-      ]) { FamilyStats.new(family, interval:, account_ids: included_account_ids).call }
+      @family_stats[[ interval, value ]] ||= Rails.cache.fetch([
+        "income_statement", "family_stats", ExchangeRate.conversion_cache_key(value), family.id, user&.id, interval, included_account_ids_hash, *cache_freshness_key
+      ]) { FamilyStats.new(family, interval:, account_ids: included_account_ids, value:).call }
     end
 
     def category_stats(interval: "month")

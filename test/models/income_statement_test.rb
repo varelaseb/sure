@@ -302,6 +302,17 @@ class IncomeStatementTest < ActiveSupport::TestCase
     assert_in_delta 180 + 770, IncomeStatement.new(@family).monthly_income_expense_totals(period: period).fetch(month)[:expense], 0.001
   end
 
+  test "the family median is kept at each value" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    @family.update!(currency: "EUR")
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: market_rate_for(0.9))
+    statement = IncomeStatement.new(@family)
+
+    assert_in_delta 900, statement.median_income, 0.001
+    assert_in_delta 990, statement.median_income(value: :market), 0.001
+    assert_in_delta 900, IncomeStatement.new(@family).median_income(value: :conservative), 0.001
+  end
+
   test "monthly totals refresh when an exchange rate changes" do
     Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
     @family.update!(currency: "EUR")

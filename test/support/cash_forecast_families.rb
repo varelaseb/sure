@@ -39,6 +39,17 @@ module CashForecastFamilies
         savings: [ "COP Ahorros", 4_000_000, "COP", -> { Depository.new(subtype: "savings") } ]
       }
     },
+    # forecast_cop for an owner whose Converted amounts are on Market, with
+    # credit to fall back on in COP too.
+    forecast_cop_market: {
+      currency: "CAD",
+      converted_amounts: "market",
+      accounts: {
+        checking: [ "Market CAD Chequing", 1000, "CAD", -> { Depository.new(subtype: "checking") } ],
+        savings: [ "Market COP Ahorros", 4_000_000, "COP", -> { Depository.new(subtype: "savings") } ],
+        card: [ "Market COP Tarjeta", 0, "COP", -> { CreditCard.new(available_credit: 2_000_000) } ]
+      }
+    },
     # The card's available credit covers every month the family runs below zero.
     forecast_short: {
       accounts: {
@@ -87,7 +98,8 @@ module CashForecastFamilies
       user = family.users.create!(
         email: "#{name}@example.com", first_name: "Fran", last_name: name.to_s.camelize,
         password: user_password_test, role: "admin", onboarded_at: 3.days.ago,
-        show_sidebar: true, show_ai_sidebar: false, ui_layout: "dashboard"
+        show_sidebar: true, show_ai_sidebar: false, ui_layout: "dashboard",
+        converted_amounts: scenario.fetch(:converted_amounts, "conservative")
       )
       accounts = scenario.fetch(:accounts).transform_values do |(account_name, balance, currency, accountable)|
         family.accounts.create!(name: account_name, balance: balance, currency: currency, owner: user,

@@ -26,9 +26,10 @@ module IncomeStatement::ScopedTransactionsQuery
     # left out of a SUM rather than counted at 1. Totals wrap their SUM
     # in COALESCE so a group with nothing convertible reads 0; the stats leave
     # it NULL, so a period with nothing convertible is skipped by the median
-    # and average rather than counted as a period with no spending.
-    def converted_amount_sql(t)
-      rate = ExchangeRate.rate_sql(from: "ae.currency", to: ":target_currency", on: "ae.date", owed: ExchangeRate.owed_sql("a"))
+    # and average rather than counted as a period with no spending. `value` as
+    # ExchangeRate.rate_sql takes it.
+    def converted_amount_sql(t, value: :conservative)
+      rate = ExchangeRate.rate_sql(from: "ae.currency", to: ":target_currency", on: "ae.date", owed: ExchangeRate.owed_sql("a"), value: value)
       "CASE WHEN #{t}.kind IN ('investment_contribution', 'loan_payment') THEN ABS(ae.amount * #{rate}) ELSE ae.amount * #{rate} END"
     end
 
