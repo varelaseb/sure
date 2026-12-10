@@ -15,7 +15,7 @@ On sure-dev:
 | What | Where |
 | --- | --- |
 | Commit serving, and the log's tail | `bin/box-deploy status` |
-| Deploy log | `~/.local/share/sure-deploy/deploy.log`: per commit tried, `suite passed` or `SUITE FAILED`, or `suite already passed on its files ... as <commit>` naming the commit whose run passed, then `DEPLOYED` or `FAILED` (or `NOT DEPLOYED YET` while sure-app is unreachable), a failed boot's last log lines below it |
+| Deploy log | `~/.local/share/sure-deploy/deploy.log`: per commit tried, `suite passed`, or `SUITE FAILED` then `<commit> not deployed: its suite failed`, or `suite already passed on its files ... as <commit>` naming the commit whose run passed, then `DEPLOYED` or `FAILED` (or `NOT DEPLOYED YET` while sure-app is unreachable), a failed boot's last log lines below it |
 | A commit's suite output | `~/.local/share/sure-deploy/suite-<commit>.log` |
 | Suite passes, per tree | `~/.local/share/sure-deploy/pass-<tree>`: the commit whose run passed on that tree |
 | Watcher runs | `journalctl -u sure-box-deploy` |
@@ -75,11 +75,10 @@ checkout's `HEAD` into the tooling clone and runs step 1 on it; uncommitted
 changes are not part of it. `bin/box-deploy suite <commit> [<repo>]` names
 the commit, and the clone to fetch it from. Its pass is recorded for the
 candidate's tree, and nothing else: it sets no commit's outcome, so a main
-commit already deployed or failed stays so, and its `SUITE FAILED` line names
-only the commit and its suite output. So when the merge into `main` holds the same files, as a
-merge of a branch already up to date with `main` does, the merged commit
-deploys with no second run. If `main` moved on first, the merged tree differs
-and its suite runs before the deploy.
+commit already deployed or failed stays so. So when the merge into `main`
+holds the same files, as a merge of a branch already up to date with `main`
+does, the merged commit deploys with no second run. If `main` moved on first,
+the merged tree differs and its suite runs before the deploy.
 
 ## State outside the repository
 
