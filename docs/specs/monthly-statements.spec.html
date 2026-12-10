@@ -14,7 +14,7 @@
 <h1 data-anchor="title">Monthly statements reach Sure</h1>
 <nav data-anchor="breadcrumbs">docs / specs / monthly-statements.spec.html</nav>
 <p data-anchor="context">Owns the monthly routine that brings each account's bank statement into Sure when no provider syncs that account: which accounts take one, when each month's statement is ready to upload, who is reminded, and how it gets fetched.</p>
-<p data-anchor="context-words">A statement is never called due: due is for payments. A month's statement is ready to upload from the statement day until it is in.</p>
+<p data-anchor="context-words">A statement is never called due: due is for payments. A statement is ready to upload from the statement day after its period ends until it is in.</p>
 <p data-anchor="context-one-source">Sure's list of statements to upload is the one source of truth: the phone notification, the API, and the box's daily check all read it, and none keeps a date of its own.</p>
 <p data-anchor="context-existing">It extends account statements, their coverage, and PDF import, the way a statement already comes in (<a href="data-ingest.spec.html#flow-statements">data ingest</a>), and sends its reminder as one of Sure's phone notifications (<a href="spending-notifications.spec.html#set-statements">spending notifications</a>); it adds no second import path, store, or notification channel, and the box's daily check runs as the box's deploy watcher does (<a href="box-deploy.spec.html">box deploy</a>).</p>
 <p data-anchor="context-no-list">Sure shows no in-app reminder: no list or banner of statements to upload; the notification is the owner's reminder.</p>
@@ -25,6 +25,7 @@
 <section data-spec-section="user-stories" data-anchor="user-stories">
 <h2>User stories</h2>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-due">As the family's owner, I set one statement day a month and mark the accounts whose statements I bring in each month, and my phone reminds me each day until that month's statements are in.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-cadence">As the family's owner, I say for each account whether its bank issues a statement each month or each quarter, so Sure expects only the statements that bank issues, with their true periods.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-routine">As the family's owner, each statement ready to upload is fetched from my bank and imported for me, and I am asked only for a step only I can take, such as approving a sign-in on my phone.</p>
 </section>
 
@@ -32,13 +33,22 @@
 <h2>Acceptance criteria</h2>
 <p data-acceptance-criterion data-anchor="acceptance-set-day" data-story="story-due"><span data-acceptance-scenario>Given a family owner whose family has no statement day, a fixture must be added to provide it, When the owner opens the Statements page, then sets the statement day,</span> <span data-acceptance-observable>Then the page shows monthly statements are ready on that day each month.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-join" data-story="story-due"><span data-acceptance-scenario>Given a family owner whose COP savings account is not on the monthly statements, a fixture must be added to provide it, When the owner opens that account's Statements tab, then turns on its monthly statement,</span> <span data-acceptance-observable>Then the tab shows the account's statement comes in each month.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-cadence" data-story="story-cadence"><span data-acceptance-scenario>Given a family owner whose COP savings account is on the monthly statements each month, a fixture must be added to provide it, When the owner opens that account's Statements tab, then chooses each quarter for its statement,</span> <span data-acceptance-observable>Then the tab shows the account's statement comes in each quarter.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-quarter-coverage" data-story="story-cadence"><span data-acceptance-scenario>Given a family owner whose savings account is on the monthly statements each quarter and holds no statement for last month, which ends no quarter, a fixture must be added to provide it, When the owner opens that account's Statements tab,</span> <span data-acceptance-observable>Then last month shows not expected in the account's statement coverage.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-quarter-file-name" data-story="story-cadence"><span data-acceptance-scenario>Given a family owner whose savings account is on the monthly statements each quarter, a fixture must be added to provide it, When the owner uploads on that account's Statements tab a statement with no readable text whose file name gives a quarter's last month and the later day it was received,</span> <span data-acceptance-observable>Then the account's statements list it with that whole quarter as its period, and the quarter's three months show covered in the account's statement coverage.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-push" data-story="story-due"><span data-acceptance-scenario>Given a family owner with notifications on, whose statement day this month has passed and whose account on the monthly statements holds no statement for last month, a fixture must be added to provide it, When 8 am comes,</span> <span data-acceptance-observable>Then a notification on the phone names that account's statement as ready to upload, with no amount.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-push-daily" data-story="story-due"><span data-acceptance-scenario>Given a family owner with notifications on, reminded yesterday of a statement still not in, a fixture must be added to provide it, When 8 am comes,</span> <span data-acceptance-observable>Then a notification on the phone names that statement again.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-push-opens" data-story="story-due"><span data-acceptance-scenario>Given a family owner with a Statements to upload notification on the phone, a fixture must be added to provide it, When the owner presses it,</span> <span data-acceptance-observable>Then Sure opens on the Statements page.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-push-before" data-story="story-due"><span data-acceptance-scenario>Given a family owner with notifications on, whose statement day this month is still ahead and whose account on the monthly statements holds no statement for last month, a fixture must be added to provide it, When 8 am comes,</span> <span data-acceptance-observable>Then no statement notification goes that day; no screen shows it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-push-stops" data-story="story-due story-routine"><span data-acceptance-scenario>Given a family owner with notifications on, reminded of last month's statement for one account, a fixture must be added to provide it, When the owner uploads that statement in PDF import for that account and publishes its import, then 8 am the next day comes,</span> <span data-acceptance-observable>Then no statement notification goes that day; no screen shows it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-shared-statement" data-story="story-due story-routine"><span data-acceptance-scenario>Given a family owner whose card has a COP account and a USD account, both on the monthly statements, and a statement for last month covering both, a fixture must be added to provide it, When the owner uploads that statement in PDF import for the COP account and publishes its import, then opens the USD account's Statements tab,</span> <span data-acceptance-observable>Then last month shows covered in the account's statement coverage.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-shared-statement-tab" data-story="story-due story-routine"><span data-acceptance-scenario>Given a family owner whose card has a COP account and a USD account, both on the monthly statements each month, a fixture must be added to provide it, When the owner uploads last month's statement, which has no readable text, on the COP account's Statements tab, then opens the USD account's Statements tab,</span> <span data-acceptance-observable>Then last month shows covered in the account's statement coverage.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-file-name-range" data-story="story-cadence"><span data-acceptance-scenario>Given a family owner with a card on the monthly statements each month, a fixture must be added to provide it, When the owner uploads on its Statements tab a statement with no readable text whose file name gives its year and month and then its period as two full dates,</span> <span data-acceptance-observable>Then the account's statements list it with those two dates as its period.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-pdf-import-offered" data-story="story-routine"><span data-acceptance-scenario>Given a family owner whose Sure can read PDFs and has no document search set up, a fixture must be added to provide it, When the owner opens New Import,</span> <span data-acceptance-observable>Then it offers PDF import.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-api" data-story="story-routine"><span data-acceptance-scenario>Given a family owner with an API key and an account whose statement for last month is ready to upload, When the owner's agent reads the statements to upload through Sure's API,</span> <span data-acceptance-observable>Then the answer names that account, last month, and the day it became ready; no screen shows it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-api-quarter" data-story="story-cadence story-routine"><span data-acceptance-scenario>Given a family owner with an API key, whose statement day this month has passed and whose account on the monthly statements each quarter holds no statement for the quarter that ended last month, a fixture must be added to provide it, When the owner's agent reads the statements to upload through Sure's API,</span> <span data-acceptance-observable>Then the answer names that account, that quarter's first and last day, and the day it became ready; no screen shows it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-api-mid-quarter" data-story="story-cadence story-routine"><span data-acceptance-scenario>Given a family owner with an API key, whose statement day this month has passed and whose account on the monthly statements each quarter holds no statement for last month, which ends no quarter, a fixture must be added to provide it, When the owner's agent reads the statements to upload through Sure's API,</span> <span data-acceptance-observable>Then the answer names no statement for that account; no screen shows it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-reminder-quarter" data-story="story-cadence story-routine"><span data-acceptance-scenario>Given the box's daily statement check and a family owner whose account on the monthly statements each quarter had its quarter's statement become ready to upload today, When the day's check runs,</span> <span data-acceptance-observable>Then the fleet operator gets one message naming that account and quarter; no screen shows it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-reminder" data-story="story-routine"><span data-acceptance-scenario>Given the box's daily statement check and a family owner whose account's statement became ready to upload today, When the day's check runs,</span> <span data-acceptance-observable>Then the fleet operator gets one message naming that account and month; no screen shows it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-reminder-quiet" data-story="story-routine"><span data-acceptance-scenario>Given the box's daily statement check, which reminded the fleet operator yesterday of a statement still not in, When the day's check runs,</span> <span data-acceptance-observable>Then the fleet operator gets no message about it; no screen shows it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-reminder-week" data-story="story-routine"><span data-acceptance-scenario>Given the box's daily statement check, which first reminded the fleet operator of a statement seven days ago that is still not in, When the day's check runs,</span> <span data-acceptance-observable>Then the fleet operator gets one message naming that account and month again; no screen shows it.</span></p>
@@ -47,10 +57,10 @@
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-due-list">
-<span data-boundary-responsibility>Sure's statements to upload own the family's statement day, which accounts are on the monthly statements, and which month is ready to upload for each.</span>
-<span data-boundary-seam>The caller-facing seam is the statement day on the Statements page, the monthly statement switch on an account's Statements tab, and the statements to upload read of Sure's API.</span>
+<span data-boundary-responsibility>Sure's statements to upload own the family's statement day, which accounts are on the monthly statements and each one's statement cadence, and which period is ready to upload for each.</span>
+<span data-boundary-seam>The caller-facing seam is the statement day on the Statements page, the statement cadence choice on an account's Statements tab, and the statements to upload read of Sure's API.</span>
 <span data-boundary-dependency>Direction is self-contained: it reads account statements and their coverage, and depends on no notification, fetcher, or reminder.</span>
-<span data-boundary-scope>Observable scope: the statement day, each account's monthly statement switch, and the API's statements to upload.</span>
+<span data-boundary-scope>Observable scope: the statement day, each account's statement cadence, and the API's statements to upload.</span>
 </p>
 <p data-modular-boundary data-anchor="boundary-push">
 <span data-boundary-responsibility>Sure's phone notifications own reminding the owner, as their Statements to upload row states.</span>
@@ -79,24 +89,28 @@
 </div>
 <p data-anchor="due-day">The family has one statement day: the day of each month by which every bank has made the month before's statement available; with none set, nothing is ready to upload.
 A statement day past a month's last day falls on that month's last day.</p>
-<p data-anchor="due-accounts">An account is on the monthly statements when its owner turns on its monthly statement; any other account never has a statement to upload.</p>
-<p data-anchor="due-month">From the statement day on, the month before's statement is ready to upload for that account until a statement covering that month is in Sure; a statement in but not agreeing with Sure's balances still counts as in, and its coverage shows it mismatched.</p>
-<p data-anchor="due-row">The statements to upload hold one row per account with a month ready: the account, the month, and the day it became ready; a month left missing before that shows only in the account's coverage.</p>
+<p data-anchor="due-accounts">An account is on the monthly statements when its owner chooses its statement cadence, each month or each quarter, the way its bank issues statements; any other account never has a statement to upload.</p>
+<p data-anchor="due-cadence">A statement's period is a calendar month for an account each month, and a calendar quarter for an account each quarter: January to March, April to June, July to September, or October to December. The routine still runs each month; for an account each quarter, only the month after a quarter ends has a statement to become ready.</p>
+<p data-anchor="due-month">From the statement day on, the period that ended last month is ready to upload for that account until a statement covering that period's last month is in Sure; a statement in but not agreeing with Sure's balances still counts as in, and its coverage shows it mismatched.</p>
+<p data-anchor="due-row">The statements to upload hold one row per account with a period ready: the account, the period's first and last day, and the day it became ready; a period left missing before that shows only in the account's coverage.</p>
+<p data-anchor="due-coverage">An account's coverage expects only months of periods already ended: on an account each quarter, a month of a quarter not yet ended shows not expected, and a statement covering a quarter covers each of its three months.</p>
+<p data-anchor="due-file-name">A statement whose period comes from its file name, such as one with no readable text, takes it from the name's year and month, never from another date the name carries, such as the day it was received; a name giving its period as two full dates takes those two dates, each read as year, month, and day. On an account each quarter, that month is the last of the statement's quarter, and its period is the whole quarter.</p>
 <figure data-anchor="due-table">
-<h3 data-anchor="due-table-heading">Last month, by account state</h3>
+<h3 data-anchor="due-table-heading">The period that ended last month, by account state</h3>
 <div class="table-scroll">
 <table>
-<thead><tr><th>Account</th><th>Today</th><th>Last month's statement</th><th>Statements to upload</th><th>Coverage of last month</th></tr></thead>
+<thead><tr><th>Account</th><th>Today</th><th>That period's statement</th><th>Statements to upload</th><th>Coverage of last month</th></tr></thead>
 <tbody>
 <tr data-anchor="due-none"><td>Not on the monthly statements, or no statement day</td><td>Any day</td><td>Any</td><td>No row</td><td>As coverage already shows it</td></tr>
-<tr data-anchor="due-ahead"><td>On the monthly statements</td><td>Before the statement day</td><td>Not in</td><td>No row</td><td>Missing</td></tr>
-<tr data-anchor="due-row-due"><td>On the monthly statements</td><td>On or after the statement day</td><td>Not in</td><td>Row: account, month, ready since</td><td>Missing</td></tr>
-<tr data-anchor="due-in"><td>On the monthly statements</td><td>Any day</td><td>In</td><td>No row</td><td>Covered, or mismatched</td></tr>
+<tr data-anchor="due-mid-quarter"><td>Each quarter, last month ends no quarter</td><td>Any day</td><td>No period ended</td><td>No row</td><td>Not expected</td></tr>
+<tr data-anchor="due-ahead"><td>Each month, or each quarter with last month ending a quarter</td><td>Before the statement day</td><td>Not in</td><td>No row</td><td>Missing</td></tr>
+<tr data-anchor="due-row-due"><td>Each month, or each quarter with last month ending a quarter</td><td>On or after the statement day</td><td>Not in</td><td>Row: account, period, ready since</td><td>Missing</td></tr>
+<tr data-anchor="due-in"><td>Each month, or each quarter with last month ending a quarter</td><td>Any day</td><td>In</td><td>No row</td><td>Covered, or mismatched</td></tr>
 </tbody>
 </table>
 </div>
 </figure>
-<p data-anchor="due-shared-statement">A card statement that covers two of the family's accounts, one per currency, as a card with a COP and a USD side, is uploaded once: its import fills each account from that currency's part of the statement, and the month is in for both.</p>
+<p data-anchor="due-shared-statement">A card statement that covers two of the family's accounts, one per currency, as a card with a COP and a USD side, is uploaded once: its import fills each account from that currency's part of the statement, and the month is in for both. The same holds for such a statement uploaded on one side's Statements tab, or one with no readable text: its part on the other side then has no balances, and the month is still in for both.</p>
 </section>
 
 <section data-anchor="shows">
@@ -105,7 +119,7 @@ A statement day past a month's last day falls on that month's last day.</p>
 <h2 data-anchor="shows-heading">Where it shows</h2>
 </div>
 <p data-anchor="shows-page">The Statements page holds the statement day, saying monthly statements are ready on that day each month; with no account on the monthly statements, it says how to put one on.</p>
-<p data-anchor="shows-tab">An account's Statements tab turns its monthly statement on or off, beside its coverage.</p>
+<p data-anchor="shows-tab">An account's Statements tab chooses its statement cadence, none, each month, or each quarter, beside its coverage.</p>
 <p data-anchor="shows-push">Each <a href="spending-notifications.spec.html#when-morning">morning</a> while any statement is ready to upload, a notification on the owner's phone names those accounts' statements as ready to upload, with no amount, and opens the Statements page (<a href="spending-notifications.spec.html#set-statements">Statements to upload</a>).</p>
 <p data-anchor="shows-api">Sure's API reads the statements to upload for an API key with read access.</p>
 <figure data-anchor="routes">
@@ -115,7 +129,7 @@ A statement day past a month's last day falls on that month's last day.</p>
 <thead><tr><th>Surface</th><th>Route or shipped component</th><th>Change</th></tr></thead>
 <tbody>
 <tr data-anchor="route-statements"><td>Statements page</td><td><code>/account_statements</code></td><td>Gains the statement day</td></tr>
-<tr data-anchor="route-account-tab"><td>Account's Statements tab</td><td><code>/accounts/:id?tab=statements</code></td><td>Gains the monthly statement switch</td></tr>
+<tr data-anchor="route-account-tab"><td>Account's Statements tab</td><td><code>/accounts/:id?tab=statements</code></td><td>Gains the statement cadence choice</td></tr>
 </tbody>
 </table>
 </div>
@@ -129,8 +143,9 @@ A statement day past a month's last day falls on that month's last day.</p>
 </div>
 <ol data-anchor="routine-steps">
 <li data-anchor="routine-check">Each day, the box's statement check on sure-dev reads production Sure's statements to upload through its API.</li>
-<li data-anchor="routine-remind">It messages the fleet operator once for each statement on the day it becomes ready to upload, and again each week it stays not in, naming the account and the month.</li>
-<li data-anchor="routine-job">The fleet operator sends Aside one job per statement to upload: in the owner's browser, sign in to that bank, download that month's statement, upload it in Sure's PDF import for that account, and publish the import.</li>
+<li data-anchor="routine-remind">It messages the fleet operator once for each statement on the day it becomes ready to upload, and again each week it stays not in, naming the account and the period, its month or its quarter.</li>
+<li data-anchor="routine-job">The fleet operator sends Aside one job per statement to upload: in the owner's browser, sign in to that bank, download that period's statement, upload it in Sure's PDF import for that account, and publish the import.</li>
+<li data-anchor="routine-pdf-import">New Import offers PDF import whenever Sure can read PDFs, whether or not document search is set up.</li>
 <li data-anchor="routine-press">A step only the owner can take, such as approving a sign-in on his phone, reaches him from the fleet operator as the one press needed, and the job goes on once he has taken it.</li>
 <li data-anchor="routine-done">Once the statement is in, its row leaves the statements to upload, and the phone reminder stops once none is left; nothing else records it.</li>
 </ol>

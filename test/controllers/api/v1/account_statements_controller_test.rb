@@ -183,7 +183,7 @@ class Api::V1::AccountStatementsControllerTest < ActionDispatch::IntegrationTest
     owner = users(:statements_owner)
     account = accounts(:cop_savings)
     owner.family.update!(statement_day: 5)
-    account.update!(monthly_statement: true)
+    account.update!(statement_cadence: "monthly")
     @statements_api_key = create_api_key(owner, "read")
 
     travel_to Date.new(2026, 12, 9) do
@@ -193,15 +193,44 @@ class Api::V1::AccountStatementsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal(
       [ { "account" => { "id" => account.id, "name" => "COP Savings", "currency" => "COP" },
-          "month" => "2026-11", "ready_on" => "2026-12-05" } ],
+          "month" => "2026-11", "period_start" => "2026-11-01", "period_end" => "2026-11-30", "ready_on" => "2026-12-05" } ],
       JSON.parse(response.body)["data"]
     )
   end
 
+  test "reads a quarter's statement ready to upload with its first and last day" do
+    owner = users(:statements_owner)
+    account = accounts(:cop_savings)
+    owner.family.update!(statement_day: 5)
+    account.update!(statement_cadence: "quarterly")
+
+    travel_to Date.new(2026, 10, 9) do
+      get to_upload_api_v1_account_statements_url, headers: api_headers(create_api_key(owner, "read"))
+    end
+
+    assert_response :success
+    row = JSON.parse(response.body)["data"].sole
+    assert_equal account.id, row["account"]["id"]
+    assert_equal [ "2026-07-01", "2026-09-30", "2026-10-05" ], row.values_at("period_start", "period_end", "ready_on")
+  end
+
+  test "names no statement for an account each quarter mid-quarter" do
+    owner = users(:statements_owner)
+    owner.family.update!(statement_day: 5)
+    accounts(:cop_savings).update!(statement_cadence: "quarterly")
+
+    travel_to Date.new(2026, 12, 9) do
+      get to_upload_api_v1_account_statements_url, headers: api_headers(create_api_key(owner, "read"))
+    end
+
+    assert_response :success
+    assert_equal [], JSON.parse(response.body)["data"]
+  end
+
   test "statements to upload name only accounts the caller can see" do
     @family.update!(statement_day: 5)
-    @account.update!(monthly_statement: true)
-    accounts(:other_asset).update!(monthly_statement: true)
+    @account.update!(statement_cadence: "monthly")
+    accounts(:other_asset).update!(statement_cadence: "monthly")
 
     travel_to Date.new(2026, 12, 9) do
       get to_upload_api_v1_account_statements_url, headers: api_headers(@member_api_key)
@@ -213,7 +242,7 @@ class Api::V1::AccountStatementsControllerTest < ActionDispatch::IntegrationTest
 
   test "statements to upload are empty before the statement day" do
     @family.update!(statement_day: 5)
-    @account.update!(monthly_statement: true)
+    @account.update!(statement_cadence: "monthly")
 
     travel_to Date.new(2026, 12, 4) do
       get to_upload_api_v1_account_statements_url, headers: api_headers(@read_only_api_key)
