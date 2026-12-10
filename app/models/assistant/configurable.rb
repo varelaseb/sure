@@ -39,7 +39,7 @@ module Assistant::Configurable
         }
       else
         {
-          instructions: default_instructions(preferred_currency, preferred_date_format, user: chat.user),
+          instructions: default_instructions(preferred_currency, preferred_date_format, user: chat.user, chat: chat),
           functions: default_functions(chat.user)
         }
       end
@@ -81,13 +81,13 @@ module Assistant::Configurable
         Assistant.function_classes(user)
       end
 
-      def default_instructions(preferred_currency, preferred_date_format, user: nil)
+      def default_instructions(preferred_currency, preferred_date_format, user: nil, chat: nil)
         static = user&.family&.ai_prompt(:chat_system) || Assistant::Configurable::STATIC_INSTRUCTIONS
 
-        "#{static}\n#{session_context(preferred_currency, preferred_date_format, user: user)}"
+        "#{static}\n#{session_context(preferred_currency, preferred_date_format, user: user, chat: chat)}"
       end
 
-      def session_context(preferred_currency, preferred_date_format, user: nil)
+      def session_context(preferred_currency, preferred_date_format, user: nil, chat: nil)
         <<~PROMPT
           ## Session context
 
@@ -95,7 +95,7 @@ module Assistant::Configurable
           - Tool rounds: #{Assistant::Responder.max_tool_call_iterations} for this answer; each round's results say how many are left.
           - Date format: #{preferred_date_format}
           - Preferred currency: #{preferred_currency.iso_code} (symbol #{preferred_currency.symbol}, precision #{preferred_currency.default_precision}, format #{preferred_currency.default_format}, separator "#{preferred_currency.separator}", delimiter "#{preferred_currency.delimiter}")
-          #{accounts_context(user)}#{categories_context(user)}#{memory_context(user)}
+          #{accounts_context(user)}#{categories_context(user)}#{memory_context(user)}#{budget_proposal_context(chat)}
         PROMPT
       end
 
@@ -119,6 +119,24 @@ module Assistant::Configurable
           #### Other
 
           #{memory.other.presence || "(empty)"}
+        CONTEXT
+      end
+
+      # The budget proposal a proposal's chat opened with (docs/specs/budget-rebuild.spec.html#approve).
+      # Its first message is the assistant's with no user turn before it, which not every provider
+      # replays, so the proposal rides the instructions every provider sends.
+      def budget_proposal_context(chat)
+        call = chat && BudgetProposal.find_by(chat_id: chat.id)&.opening_call
+        return "" unless call
+
+        <<~CONTEXT
+
+          ### Budget proposal
+
+          This chat opened with your proposal for #{call.function_arguments["month"]}, the first message, drafted by get_budget_proposal with the arguments:
+          #{call.function_arguments.to_json}
+          It returned:
+          #{call.function_result.to_json}
         CONTEXT
       end
 

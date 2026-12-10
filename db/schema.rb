@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_190100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -408,6 +408,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_190100) do
     t.index ["budget_id", "category_id"], name: "index_budget_categories_on_budget_id_and_category_id", unique: true
     t.index ["category_id"], name: "index_budget_categories_on_category_id"
     t.check_constraint "rolled_over_amount >= 0::numeric", name: "chk_budget_categories_rolled_over_amount_non_negative"
+  end
+
+  create_table "budget_proposals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "chat_id"
+    t.datetime "created_at", null: false
+    t.datetime "drafted_at"
+    t.uuid "family_id", null: false
+    t.date "start_date", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["chat_id"], name: "index_budget_proposals_on_chat_id"
+    t.index ["family_id", "start_date"], name: "index_budget_proposals_on_family_id_and_start_date", unique: true
+    t.index ["user_id"], name: "index_budget_proposals_on_user_id"
   end
 
   create_table "budget_shares", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2177,9 +2190,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_190100) do
     t.string "subscription_type", null: false
     t.datetime "updated_at", null: false
     t.uuid "daily_notification_id"
+    t.uuid "budget_proposal_id"
+    t.index ["budget_proposal_id"], name: "index_push_deliveries_on_budget_proposal_id"
     t.index ["daily_notification_id"], name: "index_push_deliveries_on_daily_notification_id"
     t.index ["insight_id"], name: "index_push_deliveries_on_insight_id"
     t.index ["status", "updated_at"], name: "index_push_deliveries_on_status_and_updated_at"
+    t.index ["subscription_type", "subscription_id", "budget_proposal_id"], name: "index_push_deliveries_on_channel_budget_proposal", unique: true, where: "(budget_proposal_id IS NOT NULL)"
     t.index ["subscription_type", "subscription_id", "daily_notification_id"], name: "index_push_deliveries_on_channel_daily_notification", unique: true, where: "(daily_notification_id IS NOT NULL)"
     t.index ["subscription_type", "subscription_id", "insight_id", "insight_version"], name: "index_push_deliveries_on_channel_insight_version", unique: true
     t.index ["subscription_type", "subscription_id"], name: "index_push_deliveries_on_subscription"
@@ -3414,6 +3430,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_190100) do
   add_foreign_key "brex_items", "families"
   add_foreign_key "budget_categories", "budgets", on_delete: :cascade
   add_foreign_key "budget_categories", "categories"
+  add_foreign_key "budget_proposals", "chats", on_delete: :nullify
+  add_foreign_key "budget_proposals", "families", on_delete: :cascade
+  add_foreign_key "budget_proposals", "users", on_delete: :cascade
   add_foreign_key "budget_shares", "users", column: "owner_id"
   add_foreign_key "budget_shares", "users", column: "viewer_id"
   add_foreign_key "budgets", "families"
@@ -3538,6 +3557,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_190100) do
   add_foreign_key "plaid_items", "families"
   add_foreign_key "plaid_items", "users", column: "owner_id", on_delete: :nullify
   add_foreign_key "properties", "tags", column: "cost_tag_id", on_delete: :nullify
+  add_foreign_key "push_deliveries", "budget_proposals", on_delete: :cascade
   add_foreign_key "push_deliveries", "daily_notifications", on_delete: :cascade
   add_foreign_key "push_deliveries", "insights"
   add_foreign_key "push_subscriptions", "users"

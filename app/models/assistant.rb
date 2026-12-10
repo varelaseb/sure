@@ -138,6 +138,7 @@ module Assistant
         Function::GetTransferMatchCandidates,
         Function::MatchTransfer,
         Function::ReviewTransfer,
+        Function::GetBudgetProposal,
         Function::UpdateBudget,
         Function::UpdateMemory
       ]

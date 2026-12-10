@@ -25,12 +25,14 @@ en:
       bill_configuration: The bill's current settings
       bill_names: Your bill names and when they are next due
       category_names: Your category names
+      category_spending_by_month: What you spent in each category, month by month, outside bills
       chat_messages: Your chat messages
       depends_on_vector_store: Your uploaded documents, as whole files to a vector store or as text chunks to an embedding model
       goal_names: Your goal names, in order
       looked_up_financial_data: The financial data the assistant looks up to answer
       merchant_names: Merchant names
       notification_facts: What your phone notifications tell, such as how many weeks behind, with no amounts
+      pace_records: How your spending pace went each month, by category, such as how many weeks behind, with no amounts
       provider_category_hints: Categories your bank suggests
       search_query: Your search text
       stored_document_text: The text of statements stored in your vault
