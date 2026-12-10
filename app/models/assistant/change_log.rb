@@ -8,8 +8,12 @@
 class Assistant::ChangeLog
   LOG_TAG = "[assistant_change]"
 
-  # Derived state the app rewrites after a change, not a change anyone asked for.
-  UNLOGGED_MODELS = %w[Sync Balance DebugLogEntry].freeze
+  # Derived state, caches and usage records the app writes on its own, a read
+  # tool's included (a fetched exchange rate, a model call's usage), not a
+  # change anyone asked for.
+  UNLOGGED_MODELS = %w[
+    Sync Balance DebugLogEntry ExchangeRate ExchangeRatePair Security::Price LlmUsage PageCacheEntry
+  ].freeze
   UNLOGGED_ATTRIBUTES = %w[created_at updated_at].freeze
 
   # A part's changes go on the line of the thing it is part of: a transaction,
@@ -17,6 +21,9 @@ class Assistant::ChangeLog
   OWNERS = { "Transaction" => :entry, "Valuation" => :entry, "Trade" => :entry, "Tagging" => :taggable }.freeze
 
   Event = Struct.new(:record, :subject, :created, :destroyed, :changes, :discarded, keyword_init: true)
+
+  # A thing the log names that is not a record of its own, as a memory document.
+  Subject = Data.define(:type, :id, :name)
 
   class << self
     # Runs the block as one tool call of the chat message that asked for it,
@@ -57,22 +64,27 @@ class Assistant::ChangeLog
         record.saved_changes.transform_values(&:dup)
       end
     changes.except!(*UNLOGGED_ATTRIBUTES)
-    return if changes.empty?
+    memory = destroyed ? [] : memory_events(record, changes)
 
-    # A removed part's owner is read now, while it can still be found; a new
-    # part's at write time, once its owner is saved too.
-    event = Event.new(
-      record: record,
-      subject: (subject_of(record) if destroyed),
-      created: !destroyed && record.previously_new_record?,
-      destroyed: destroyed,
-      changes: changes
-    )
-    @events << event
+    events = memory
+    unless changes.empty?
+      # A removed part's owner is read now, while it can still be found; a new
+      # part's at write time, once its owner is saved too.
+      events += [ Event.new(
+        record: record,
+        subject: (subject_of(record) if destroyed),
+        created: !destroyed && record.previously_new_record?,
+        destroyed: destroyed,
+        changes: changes
+      ) ]
+    end
+    return if events.empty?
+
+    @events.concat(events)
 
     # A change rolled back inside the call never happened.
     transaction = record.class.current_transaction
-    transaction.after_rollback { event.discarded = true } if transaction.open?
+    transaction.after_rollback { events.each { |event| event.discarded = true } } if transaction.open?
   end
 
   def write
@@ -97,7 +109,30 @@ class Assistant::ChangeLog
     end
 
     def key(record)
+      return [ record.type, record.id, record.name ] if record.is_a?(Subject)
+
       [ record.class.base_class.name, record.id ]
+    end
+
+    # A user's memory documents ride in their preferences beside keys the
+    # assistant does not own: each changed document is a line of its own,
+    # named Memory, and of the rest only the keys that changed stay, each as
+    # "preferences.<key>".
+    def memory_events(record, changes)
+      return [] unless record.is_a?(User) && changes.key?("preferences")
+
+      before, after = changes.delete("preferences").map { |prefs| prefs.to_h }
+      (before.keys | after.keys).excluding(Assistant::Memory::PREFERENCES_KEY).each do |preference|
+        changes["preferences.#{preference}"] = [ before[preference], after[preference] ] unless before[preference] == after[preference]
+      end
+
+      Assistant::Memory::DOCUMENTS.filter_map do |document|
+        was, now = [ before, after ].map { |prefs| prefs.dig(Assistant::Memory::PREFERENCES_KEY, document).to_s }
+        next if was == now
+
+        subject = Subject.new(type: "Memory", id: record.id, name: document.titleize)
+        Event.new(record: subject, subject: subject, created: false, destroyed: false, changes: { "text" => [ was, now ] })
+      end
     end
 
     # Created or removed only when the thing itself was, not a part of it. A
@@ -116,7 +151,7 @@ class Assistant::ChangeLog
         at: Time.current.iso8601(3),
         tool: tool,
         change: created ? "created" : (removed ? "removed" : "updated"),
-        type: subject.class.name,
+        type: subject.is_a?(Subject) ? subject.type : subject.class.name,
         id: subject.id,
         name: name_of(subject),
         values: filter(values.transform_values { |(before, after)| shown(before, after, created:, removed:) }),

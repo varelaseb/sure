@@ -1,6 +1,9 @@
 require "test_helper"
+require "ostruct"
 
 class Assistant::ChangeLogTest < ActiveSupport::TestCase
+  include ProviderTestHelper
+
   FunctionRequest = Provider::LlmConcept::ChatFunctionRequest
 
   # Saves a tag's new name, then rolls it back, as a tool whose write fails does.
@@ -39,6 +42,28 @@ class Assistant::ChangeLogTest < ActiveSupport::TestCase
 
   test "a read-only tool writes no line" do
     assert_empty logged_lines("get_accounts", {})
+  end
+
+  test "a read tool that fetches and stores an exchange rate writes no line" do
+    ExchangeRate.delete_all
+    ExchangeRatePair.delete_all
+    provider = mock
+    ExchangeRate.stubs(:provider).returns(provider)
+    provider.expects(:fetch_exchange_rate)
+            .returns(provider_success_response(OpenStruct.new(from: "KZT", to: "RUB", date: Date.current, rate: 0.16)))
+
+    assert_difference [ "ExchangeRate.count", "ExchangeRatePair.count" ], 1 do
+      assert_empty logged_lines("get_exchange_rate", { "from" => "KZT", "to" => "RUB" })
+    end
+  end
+
+  test "a memory rewrite logs only that document, named as Memory" do
+    @user.update!(preferences: @user.preferences.merge("dashboard_section_order" => %w[a b]))
+
+    line = logged_lines("update_memory", { "document" => "strategy", "text" => "Pay the highest interest first." }).sole
+
+    assert_equal [ "updated", "Memory", @user.id, "Strategy" ], line.values_at("change", "type", "id", "name")
+    assert_equal({ "text" => { "before" => "", "after" => "Pay the highest interest first." } }, line["values"])
   end
 
   test "a created thing has no before" do
