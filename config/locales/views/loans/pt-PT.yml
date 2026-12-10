@@ -4,7 +4,6 @@ pt-PT:
     edit:
       edit: Editar %{account}
     form:
-      interest_rate: Taxa de juro
       interest_rate_placeholder: '5.25'
       initial_balance: Saldo inicial do empréstimo
       rate_type: Tipo de taxa

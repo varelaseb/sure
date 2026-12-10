@@ -6,7 +6,6 @@ ru:
     form:
       annual_fee: Годовая плата
       annual_fee_placeholder: '99'
-      apr: Годовая процентная ставка (APR)
       apr_placeholder: '15.99'
       available_credit: Доступный кредит
       available_credit_placeholder: '10000'

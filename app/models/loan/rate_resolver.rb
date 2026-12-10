@@ -3,7 +3,10 @@ class Loan
   # depend on the Loan model.
   #
   # A fixed loan answers the same rate for every date. A variable loan reads
-  # its recorded rate changes.
+  # its recorded rate changes. Each rate is answered as the nominal yearly
+  # percentage whose twelfth is the month's rate the loan's interest uses
+  # (DebtInterest#nominal_yearly_rate), so a rate stated effective a year (EA)
+  # charges the schedule what it charges as interest.
   #
   # ## Why two questions, not one
   #
@@ -32,6 +35,11 @@ class Loan
     # The rate in force on `date`: the latest change effective on or before it,
     # falling back to the loan's own rate before any change applies.
     def accrual_rate_for(date)
+      loan.nominal_yearly_rate(stated_rate_for(date))
+    end
+
+    # The rate in force on `date` as the owner typed it.
+    def stated_rate_for(date)
       return loan.interest_rate unless loan.variable_rate_type?
 
       rate_changes.reverse_each.find { |effective_date, _| effective_date <= date }&.last || loan.interest_rate
@@ -46,7 +54,7 @@ class Loan
       rate_changes.filter_map do |effective_date, rate|
         next unless effective_date >= from_date && effective_date <= to_date
 
-        { date: effective_date, rate: rate }
+        { date: effective_date, rate: loan.nominal_yearly_rate(rate) }
       end
     end
 
