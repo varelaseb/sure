@@ -37,6 +37,16 @@ class Assistant::Function::GetSentNotificationsTest < ActiveSupport::TestCase
     assert_equal({ kind: "extra_money", words: "Extra money to put toward Italy", goal: "Italy", amount: "$400.00" }, told)
   end
 
+  test "names the accounts whose statements were ready to upload" do
+    @user.daily_notifications.create!(
+      sent_on: Date.current, send_hour: 8, time_zone: "America/New_York",
+      items: [ { "kind" => "statements_to_upload", "names" => [ "Checking" ], "month" => "2026-11-01", "path" => "/account_statements" } ]
+    )
+
+    told = @function.call({})[:notifications].sole[:told].sole
+    assert_equal({ kind: "statements_to_upload", words: "Statements ready to upload: Checking", names: [ "Checking" ] }, told)
+  end
+
   test "reads only the user's own records, and only the ones that told something" do
     @user.daily_notifications.create!(sent_on: Date.current, send_hour: 8, time_zone: "America/New_York")
 

@@ -76,6 +76,43 @@ class DailyNotificationTest < ActiveJob::TestCase
     end
   end
 
+  test "a statement ready to upload is told each day by account, with no amount, and opens Statements" do
+    statements_ready_from(5)
+
+    at(TUESDAY, 8) do
+      notification = assert_sent
+      assert_equal [ "statements_to_upload" ], kinds(notification)
+      payload = notification.payload
+      assert_equal "Statements ready to upload: #{@checking.name}", payload[:title]
+      assert_equal "/account_statements", payload[:data][:path]
+      assert_no_match(/\d/, payload[:title])
+    end
+    at(TUESDAY + 1, 8) do
+      assert_equal "Statements ready to upload: #{@checking.name}", assert_sent.payload[:title]
+    end
+  end
+
+  test "nothing is told of a statement before the statement day" do
+    statements_ready_from(TUESDAY.day + 1)
+
+    at(TUESDAY, 8) { assert_not assert_checked.told? }
+  end
+
+  test "a statement is no longer told once it is in" do
+    statements_ready_from(5)
+    at(TUESDAY, 8) { assert_equal [ "statements_to_upload" ], kinds(assert_sent) }
+
+    october = TUESDAY.prev_month.beginning_of_month
+    statement = AccountStatement.create_from_upload!(
+      family: @family, account: @checking,
+      file: uploaded_file(filename: "statement.csv", content_type: "text/csv",
+                          content: "date,amount\n#{october},1\n#{october.end_of_month},2\n")
+    )
+    statement.update!(period_start_on: october, period_end_on: october.end_of_month)
+
+    at(TUESDAY + 1, 8) { assert_not assert_checked.told? }
+  end
+
   test "a goal that turns Behind is told once, and again only after it was back on track" do
     goal = goals(:vacation_italy)
     goal.update_columns(state: "active")
@@ -472,6 +509,11 @@ class DailyNotificationTest < ActiveJob::TestCase
       )
       series.recurring_occurrences.delete_all
       series.recurring_occurrences.create!(family: @family, original_due_on: due, due_on: due, currency: "USD")
+    end
+
+    def statements_ready_from(day)
+      @family.update!(statement_day: day)
+      @checking.update!(monthly_statement: true)
     end
 
     def history(first, hour, opened:)
