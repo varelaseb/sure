@@ -220,6 +220,24 @@ class BoxTasksTest < ActiveSupport::TestCase
     assert_equal 2, lines("taken").size
   end
 
+  test "a take retried after its run left Sure drops the run, never taking it again" do
+    FileUtils.touch(File.join(@dir, "take-lost"))
+    relay
+    assert File.directory?(File.join(@state, "task-runs", BILL_RUN[:id])), "the run stays for the next pass"
+
+    File.write(File.join(@dir, "take-status"), "404")
+    runs # Sure lists a run it no longer has no more.
+    _, status = relay
+    assert status.success?
+    relay
+
+    assert_empty Dir.children(File.join(@state, "task-runs"))
+    assert_empty Dir.children(File.join(@dir, "jobs"))
+    assert_empty Dir.children(File.join(@dir, "reports"))
+    assert_equal 2, lines("taken").size
+    assert_includes log, "run #{BILL_RUN[:id]}: no longer in Sure"
+  end
+
   test "a report Sure did not take is written back on the next pass" do
     File.write(File.join(@dir, "report-status"), "500")
     relay

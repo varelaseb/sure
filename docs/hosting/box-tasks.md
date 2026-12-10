@@ -51,7 +51,7 @@ question from the box is an open gap upstream,
 | What | Where |
 | --- | --- |
 | Runs taken, jobs sent, routes' exits, reports written back | `~/.local/share/sure-deploy/tasks.log` |
-| Runs being taken, or taken and not yet written back | `~/.local/share/sure-deploy/task-runs/<run id>/`: `run.json`, `job`, `pid`, and once Aside ended, `answer`, `route.err` and `exit` |
+| Runs being taken, or taken and not yet written back | `~/.local/share/sure-deploy/task-runs/<run id>/`: `taken` once Sure answered the take (a folder without it is a take with no answer, taken again next pass), `run.json`, `job`, `pid`, and once Aside ended, `answer`, `route.err` and `exit` |
 | Passes | `journalctl -u sure-box-tasks` |
 
 ## Installing
