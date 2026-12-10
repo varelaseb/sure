@@ -6,6 +6,7 @@ module SettingsHelper
     { name: -> { t("settings.settings_nav.preferences_label") }, path: :settings_preferences_path },
     { name: -> { t("settings.settings_nav.appearance_label") }, path: :settings_appearance_path },
     { name: -> { t("settings.settings_nav.profile_label") }, path: :settings_profile_path },
+    { name: -> { t("settings.settings_nav.memory_label") }, path: :settings_memory_path },
     { name: -> { t("settings.settings_nav.security_label") }, path: :settings_security_path },
     { name: -> { t("settings.settings_nav.payment_label") }, path: :settings_payment_path, condition: :not_self_hosted? },
     # Transactions section

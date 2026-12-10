@@ -4,6 +4,8 @@
 # Changing what an active rule matches or does deactivates it, so the new
 # version only runs after apply_rule against a fresh preview.
 class Assistant::Function::UpdateRule < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::RuleSupport
 
   class << self

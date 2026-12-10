@@ -1,4 +1,6 @@
 class Assistant::Function::UpdateCategory < Assistant::Function
+  self.changes_data = true
+
   class << self
     def name
       "update_category"

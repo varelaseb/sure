@@ -429,6 +429,7 @@ Rails.application.routes.draw do
     end
     resource :payment, only: :show
     resource :security, only: :show
+    resource :memory, only: %i[show update]
     resources :webauthn_credentials, only: %i[create destroy] do
       post :options, on: :collection
     end

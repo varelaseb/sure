@@ -1,6 +1,8 @@
 # Writes PROPOSALS, never classifications. A proposal changes nothing a user
 # sees until a person approves it; see Security::ClassificationProposal.
 class Assistant::Function::SuggestSecurityClassification < Assistant::Function
+  self.changes_data = true
+
   class << self
     def name
       "suggest_security_classification"

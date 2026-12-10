@@ -1,0 +1,16 @@
+---
+en:
+  settings:
+    memories:
+      show:
+        page_title: Memory
+        lead: What your assistant remembers about you. Only you see it.
+        strategy:
+          title: Strategy
+          subtitle: How you want your money handled.
+        other:
+          title: Other
+          subtitle: Anything else you asked it to remember.
+        save: Save
+      update:
+        success: Memory saved

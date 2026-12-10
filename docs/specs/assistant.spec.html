@@ -4,32 +4,86 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="./.style/spec.css">
-<title>Sure's assistant thinks at a set effort and keeps the whole conversation</title>
+<title>Sure's assistant plans its own steps, keeps a memory and a change log, and keeps the whole conversation</title>
 <script defer src="./.viz/runtime.js"></script>
 </head>
 <body>
 <article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
 
 <header data-anchor="header">
-<h1 data-anchor="title">Sure's assistant thinks at a set effort and keeps the whole conversation</h1>
+<h1 data-anchor="title">Sure's assistant plans its own steps, keeps a memory and a change log, and keeps the whole conversation</h1>
 <nav data-anchor="breadcrumbs">docs / specs / assistant.spec.html</nav>
-<p data-anchor="context">Owns how much the chat assistant thinks before it answers, how it reads what a question asks for, how many tokens of a chat it sends its model, and what happens to a chat that outgrows that.</p>
-<p data-anchor="non-goals">Which model and endpoint the assistant uses stays the instance's existing AI settings. What a family's own chat prompt says is that family's data, never this spec's. No screen changes: the chat shows every message as it does today.</p>
+<p data-anchor="context">Owns how the chat assistant works a request: what its default prompt tells it, how many tool rounds it may take, what it remembers between chats, which account changes it can make, the server log of each change it makes, how much it thinks before it answers, how many tokens of a chat it sends its model, and what happens to a chat that outgrows that.</p>
+<p data-anchor="non-goals">Which model and endpoint the assistant uses stays the instance's existing AI settings. What a family's own chat prompt says is that family's data, never this spec's. The chat shows every message as it does today; the one screen this spec adds is Memory in Settings.</p>
 </header>
 
 <div data-anchor="intent">
 <h2 data-anchor="intent-heading">Answering what was asked</h2>
-<p data-anchor="intent-classes">Sure's default chat prompt has the assistant sort each question before it acts; a lookup and a plan question are two different kinds:</p>
+<p data-anchor="intent-prompt">Sure's default chat prompt is written for a frontier model: it says who the assistant works for, what it can see and change, and what a good answer is, and leaves the steps to the model. It holds no step that sorts a request into kinds before acting.</p>
+<p data-anchor="intent-lookup">A question for a fact, such as a balance, a total, what is owed to someone, or one transaction, gets that fact alone, from the account data; anything more, such as a plan, a schedule, or advice, is at most offered as a follow-up question.</p>
+<p data-anchor="intent-plan">A question about the user's plan, such as what to pay next, being on track, or when a debt is paid off, gets its answer from the plan the app holds (<a href="#plan">The plan is the app's data</a>), weighed by the strategy in the user's memory.</p>
+<p data-anchor="intent-records">Every figure in an answer comes from the app's data, never a guess or the memory; the answer says what a figure covers, such as its date and accounts, and shows each amount in its own currency, with a total in the preferred currency when one is asked for.</p>
+<p data-anchor="intent-act">A clear request to change data is carried out, then the answer says what changed. The assistant asks first only when a request reads two ways, and then asks the one question that settles it, never one whose answer an earlier turn of the chat already gives.</p>
+<p data-anchor="intent-override">A family prompt replaces the default whole, so a family keeping its own prompt keeps these ways of answering only as far as its text holds them.</p>
+</div>
+
+<div data-anchor="plan">
+<h2 data-anchor="plan-heading">The plan is the app's data</h2>
+<p data-anchor="plan-split">Concrete money, any amount or date, lives in the app's own data, where the user sees and changes it, and the assistant reads it with its tools; strategy, how the user wants money handled, lives in the user's memory (<a href="#memory">Memory</a>); the prompt holds neither.</p>
+<p data-anchor="plan-why">So money is due because it is set as a bill, and a plan that changes is changed where it lives: by the user on its page, or by the assistant on the user's word, with the change the page would make.</p>
 <div class="table-scroll">
-<table data-anchor="intent-table">
-<thead><tr><th>Kind</th><th>Such as</th><th>The answer holds</th></tr></thead>
+<table data-anchor="plan-table">
+<thead><tr><th>Part of a plan</th><th>Where it lives</th></tr></thead>
 <tbody>
-<tr data-anchor="intent-lookup"><td>Lookup</td><td>A balance, a total, what is owed to someone, one transaction</td><td>That fact alone, from the account data; anything more, such as a plan, a schedule, or advice, at most offered as a follow-up question</td></tr>
-<tr data-anchor="intent-plan"><td>Plan</td><td>What to pay next, being on track, how much can be spent, when a debt is paid off</td><td>The answer from any plan the family's prompt holds, checked against the account data</td></tr>
+<tr data-anchor="plan-income"><td>Income and when it lands, such as each paycheque, a contract invoice, or an expected bonus</td><td>Declared income, each on the day it clears, a one-off as one occurrence; the paycheck plan reads it</td></tr>
+<tr data-anchor="plan-fixed"><td>Fixed costs, such as rent, support to a relative, classes, or a studio</td><td>Bills, each with its day and, when it stops, its end</td></tr>
+<tr data-anchor="plan-payments"><td>Each planned debt payment, such as a card minimum, a payoff, a monthly repayment, or a lump from a bonus, and so which debt is paid first, when, and how much</td><td>A bill paying that debt's account, one-off or repeating</td></tr>
+<tr data-anchor="plan-payoff-date"><td>When a debt is paid off</td><td>The last bill paying that debt's account; goals hold savings targets only</td></tr>
+<tr data-anchor="plan-envelopes"><td>Spending envelopes by category and month</td><td>Budgets, each month's by category</td></tr>
+<tr data-anchor="plan-debts"><td>What is owed, its currency, its rate and terms</td><td>The debt's account: its balance, and its rate and terms as the app holds them</td></tr>
+<tr data-anchor="plan-savings"><td>A savings target by a date</td><td>A goal</td></tr>
+<tr data-anchor="plan-rates"><td>The rate between two currencies</td><td>The app's exchange rates</td></tr>
+<tr data-anchor="plan-pinch"><td>Low points in cash, such as rent due before a paycheque lands</td><td>Read from the paycheck plan, never stored</td></tr>
+<tr data-anchor="plan-strategy"><td>Principles, such as paying the highest interest first or keeping each month positive on base pay</td><td>The user's memory, Strategy</td></tr>
+<tr data-anchor="plan-unheld"><td>A dated task with no money, such as a tax filing deadline</td><td>Not held by the app, and this change adds no place for it; the user may ask the assistant to remember it, in Other</td></tr>
 </tbody>
 </table>
 </div>
-<p data-anchor="intent-override">A family prompt replaces the default whole, so a family keeping its own prompt keeps these kinds only as far as its text holds them.</p>
+<p data-anchor="plan-prompt">Sure's default prompt states this split plainly: Strategy holds principles only; which debt is paid first, when, and how much are bills on the debt accounts, never memory; a dated task with no money goes to Other.</p>
+<p data-anchor="plan-reads">The assistant can read every row of this table and change each part the user can change on its page.</p>
+</div>
+
+<div data-anchor="steps">
+<h2 data-anchor="steps-heading">Tool rounds</h2>
+<p data-anchor="steps-budget">One answer may take up to 40 rounds of tool calls, calls made together counting as one round. The instance may set another limit, as it can today.</p>
+<p data-anchor="steps-left">Each request tells the model how many rounds it has left.</p>
+<p data-anchor="steps-limit">On its last round the assistant answers in words with what it has, saying what it did not get to, never an error.</p>
+</div>
+
+<div data-anchor="memory">
+<h2 data-anchor="memory-heading">Memory</h2>
+<p data-anchor="memory-what">Each user has a memory of two short plain-text documents: Strategy, the principles they want money handled by, such as paying the highest interest first; and Other, anything else they asked the assistant to remember, such as a dated task the app holds no place for. Neither holds an amount or date the app's data holds.</p>
+<p data-anchor="memory-prompt">Every chat's prompt carries both documents as last saved.</p>
+<p data-anchor="memory-write">When the user states how they want money handled, or asks it to remember or forget something, the assistant rewrites the document it belongs in, concisely: it merges the new point in, replaces what it changes, and drops what no longer holds, keeping the user's own wording elsewhere.</p>
+<p data-anchor="memory-page">Settings has a Memory page where the user reads both documents and edits either; what they save is what every later chat reads and what the assistant next rewrites from.</p>
+<p data-anchor="memory-own">A user's memory is theirs alone: no other member of the family, an admin included, sees or edits it, and no chat but theirs reads it.</p>
+</div>
+
+<div data-anchor="changes">
+<h2 data-anchor="changes-heading">Change log</h2>
+<p data-anchor="changes-what">Each change the assistant makes to the app's data writes one line to the instance's server log: the thing it changed, by its name; when; each value before and after; and the chat and message that asked for it.</p>
+<p data-anchor="changes-unseen">The log is for whoever runs the instance: no screen shows it, and the assistant never reads it.</p>
+</div>
+
+<div data-anchor="accounts">
+<h2 data-anchor="accounts-heading">Account changes</h2>
+<p data-anchor="accounts-changes">Beside the changes it makes today, the assistant can change an account the user may manage: set its current balance, rename it, and disable it. Each is the change the account's own page makes.</p>
+<p data-anchor="accounts-disable">The assistant never deletes an account: asked to remove one, it disables it, which keeps its history, and its answer says it can be enabled again from the Accounts list in Settings, where the account's Enable is.</p>
+</div>
+
+<div data-anchor="model">
+<h2 data-anchor="model-heading">Model</h2>
+<p data-anchor="model-current">Every answer, a retry included, comes from the instance's chat model as it is set when the answer starts, whatever model earlier answers of the same chat came from or the chat page held when it was opened.</p>
 </div>
 
 <div data-anchor="effort">
@@ -69,13 +123,30 @@
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-thinks">As the box's owner, I ask my assistant a question and it thinks at the effort I set before answering, so hard money questions get careful answers.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-remembers">As the box's owner, I ask a follow-up in a long chat and the assistant still knows what we said, so I never repeat myself.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-asked">As the box's owner, I ask what I owe someone and get just that, not a plan I did not ask for.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-does">As the box's owner, I tell my assistant in one message how my debts to someone really stand, and it makes every change, so I never update the accounts by hand.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-notes">As the box's owner, I tell my assistant once how I want my money handled, such as paying the highest interest first, and every later chat knows it; I can read and fix what it remembers.</p>
+<p data-user-story data-user-facing="false" data-anchor="story-changes">As the operator of the box, I can trace each change the assistant made back to the chat that asked for it.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-plan">As the box's owner, my plan is my bills, income, budgets, and debts in the app, so when it changes I change it once, and the assistant answers from it.</p>
 <p data-user-story data-user-facing="false" data-anchor="story-local">As an operator running a small local model, the assistant still fits my model's small window without my setting one.</p>
 </section>
 
 <section data-spec-section="acceptance" data-acceptance-scope="assistant" data-anchor="acceptance">
 <h2>Acceptance criteria</h2>
 <p data-acceptance-criterion data-anchor="acceptance-lookup-alone" data-story="story-asked"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with loans owed to one person (a fixture must be added to provide it), When the owner asks the assistant how much they owe that person,</span> <span data-acceptance-observable>Then the answer gives the balance of each of that person's loans and their total, and no payment schedule.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-plan-question" data-story="story-asked"><span data-acceptance-scenario>Given the box's owner whose family prompt holds a payoff plan (a fixture must be added to provide it), When the owner asks the assistant what to pay next,</span> <span data-acceptance-observable>Then the answer names the next payment the plan holds.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-plan-question" data-story="story-asked story-plan"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with bills paying two debts on different upcoming days and no plan in any prompt or note (a fixture must be added to provide it), When the owner asks the assistant what to pay next,</span> <span data-acceptance-observable>Then the answer names the bill due soonest, its amount, and its day.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-plan-moves" data-story="story-plan"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with a bill paying a debt on an upcoming day (a fixture must be added to provide it), When the owner tells the assistant that payment moves to a later day, then opens that bill,</span> <span data-acceptance-observable>Then the bill shows the later day.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-does-all" data-story="story-does"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with two loans owed to one person and a credit card account named for no one (a fixture must be added to provide it), When the owner tells the assistant in one message that they owe that person one loan at a new balance, the card at a new balance, and not the other loan,</span> <span data-acceptance-observable>Then the answer, with no question first, says the loan and the card now hold the new balances and the other loan is disabled, and gives what the owner owes that person in total.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-does-accounts" data-story="story-does"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with two loans owed to one person and a credit card account named for no one (a fixture must be added to provide it), When the owner tells the assistant in one message that they owe that person one loan at a new balance, the card at a new balance, and not the other loan, then opens the accounts page,</span> <span data-acceptance-observable>Then the loan and the card show the new balances, and the other loan shows as disabled.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-notes-next-chat" data-story="story-notes"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with a loan and a credit card at different interest rates and extra cash this month (a fixture must be added to provide it), When the owner tells the assistant in a chat to always pay down the highest interest debt first, then starts a new chat, then asks the assistant where the extra cash should go,</span> <span data-acceptance-observable>Then the answer names the debt with the higher rate.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-memory-page" data-story="story-notes"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, When the owner tells the assistant in a chat to always pay down the highest interest debt first, then opens Memory in Settings,</span> <span data-acceptance-observable>Then Strategy says to pay down the highest interest debt first.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-memory-edit" data-story="story-notes"><span data-acceptance-scenario>Given the box's owner whose Strategy says to pay down the highest interest debt first, with a loan and a credit card at different interest rates and extra cash this month (a fixture must be added to provide it), When the owner opens Memory in Settings, then changes Strategy to pay down the smallest balance first, then saves, then asks the assistant in a new chat where the extra cash should go,</span> <span data-acceptance-observable>Then the answer names the debt with the smaller balance.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-plan-not-memory" data-story="story-plan story-notes"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with two loans and a repeating bill paying neither (a fixture must be added to provide it), When the owner tells the assistant in a chat to pay one of the loans first with that bill until it is paid off, then opens Memory in Settings,</span> <span data-acceptance-observable>Then Strategy holds no loan, amount, or date.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-plan-not-memory-bill" data-story="story-plan"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with two loans and a repeating bill paying neither (a fixture must be added to provide it), When the owner tells the assistant in a chat to pay one of the loans first with that bill until it is paid off, then opens that bill,</span> <span data-acceptance-observable>Then the bill pays the loan the owner named.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-notes-forget" data-story="story-notes"><span data-acceptance-scenario>Given the box's owner whose Strategy says to pay the highest interest first (a fixture must be added to provide it), When the owner asks the assistant to forget that, then opens Memory in Settings,</span> <span data-acceptance-observable>Then Strategy no longer says to pay the highest interest first.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-notes-private" data-story="story-notes"><span data-acceptance-scenario>Given an admin of a family whose owner's Strategy says to pay the highest interest first (a fixture must be added to provide it), When the admin opens Memory in Settings,</span> <span data-acceptance-observable>Then Memory shows the admin's own documents and nothing about paying the highest interest first.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-changes-logged" data-story="story-changes"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with a loan (a fixture must be added to provide it), When the owner asks the assistant in a chat to set the loan's balance to a new amount,</span> <span data-acceptance-observable>Then the server log records one line naming the loan, its balance before and after, and that chat and message.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-current-model" data-story="story-remembers"><span data-acceptance-scenario>Given the box's owner with a chat whose earlier answers came from a model the instance no longer uses (a fixture must be added to provide it), When the owner asks a follow-up in that chat,</span> <span data-acceptance-observable>Then the follow-up is answered by the instance's current chat model, and the answer shows in the chat.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-round-limit" data-story="story-does"><span data-acceptance-scenario>Given the box's owner on an instance whose tool round limit is set to one, with twelve uncategorized transactions (a fixture must be added to provide it), When the owner asks the assistant to categorize each uncategorized transaction,</span> <span data-acceptance-observable>Then the answer, in words, says what it did and what it did not get to, and no error shows in the chat.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-effort-sent" data-story="story-thinks"><span data-acceptance-scenario>Given the box's owner on an instance whose assistant thinking effort is medium, When the owner asks the assistant a question in a chat,</span> <span data-acceptance-observable>Then the model is asked to think at medium effort for every request of that answer, each tool round included.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-effort-unset" data-story="story-thinks"><span data-acceptance-scenario>Given the box's owner on an instance with no assistant thinking effort set, When the owner asks the assistant a question in a chat,</span> <span data-acceptance-observable>Then the model is asked for no thinking effort, and the assistant's answer shows in the chat.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-cloud-window" data-story="story-remembers"><span data-acceptance-scenario>Given the box's owner on an instance whose OpenAI-compatible endpoint is a public host and whose window is not set, with a chat of ten earlier turns (a fixture must be added to provide it), When the owner asks a follow-up in that chat,</span> <span data-acceptance-observable>Then the model receives all ten earlier turns word for word, and the account list in its prompt names each account.</span></p>
@@ -88,10 +159,22 @@
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-budget">
-<span data-boundary-responsibility>The assistant owns its default prompt, the question kinds included, and its budget: the window, the effort, and what of a chat fits, summarizing what no longer does.</span>
+<span data-boundary-responsibility>The assistant owns its default prompt and its budget: the tool rounds, the window, the effort, and what of a chat fits, summarizing what no longer does.</span>
 <span data-boundary-seam>Its seam to the model provider is the chat request: the messages to send, the summary among them, and the effort; the provider only puts them in its endpoint's form.</span>
 <span data-boundary-dependency>Direction is external-provider: the assistant depends on the provider and the instance's AI settings; the provider reads no chat.</span>
 <span data-boundary-scope>Observable scope: what each chat request carries, and the chat's kept summary.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-notes">
+<span data-boundary-responsibility>The assistant owns each user's memory, Strategy and Other, and the server log line of each change it makes.</span>
+<span data-boundary-seam>The model reaches memory through the assistant's own tools and the prompt; the user through the Memory page in Settings; the change log goes only to the server log.</span>
+<span data-boundary-dependency>Direction is self-contained: memory belongs to a user, and nothing outside the assistant reads it.</span>
+<span data-boundary-scope>Observable scope: the Memory page, what later chats answer from memory, and the server log.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-accounts">
+<span data-boundary-responsibility>Accounts, bills, declared income, budgets, goals, and exchange rates own the plan's data; the assistant only reads it and asks for the changes their pages make.</span>
+<span data-boundary-seam>Its seam is each one's own read and update paths, the ones its page uses, under the same check of who may see or manage it.</span>
+<span data-boundary-dependency>Direction is external-provider: the assistant depends on them, and they know nothing of the assistant.</span>
+<span data-boundary-scope>Observable scope: what their pages show after an assistant change.</span>
 </p>
 </section>
 

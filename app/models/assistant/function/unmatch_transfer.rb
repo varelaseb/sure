@@ -14,6 +14,8 @@
 # Transfer fee transactions belong to the transfer and are deleted with it, as
 # in the UI; the result lists them and the affected accounts are resynced.
 class Assistant::Function::UnmatchTransfer < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::TransferSupport
 
   class << self

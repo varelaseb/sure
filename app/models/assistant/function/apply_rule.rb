@@ -5,6 +5,8 @@
 # from a preview of the rule as it is now, so a skipped, stale or edited
 # preview cannot be applied (see RuleSupport).
 class Assistant::Function::ApplyRule < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::RuleSupport
 
   class << self

@@ -1,4 +1,6 @@
 class Assistant::Function::GetAccounts < Assistant::Function
+  self.changes_data = false
+
   class << self
     def name
       "get_accounts"

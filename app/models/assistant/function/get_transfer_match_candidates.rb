@@ -5,6 +5,8 @@
 # awaiting review) and, if not, which existing transactions it could be
 # matched with. Same candidate rules as the "Match transfer" dialog.
 class Assistant::Function::GetTransferMatchCandidates < Assistant::Function
+  self.changes_data = false
+
   include Assistant::Function::TransferMatchSupport
 
   class << self
