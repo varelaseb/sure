@@ -18,10 +18,7 @@ class SettingsTest < ApplicationSystemTestCase
       [ "Categories", categories_path ],
       [ "Tags", tags_path ],
       [ "Rules", rules_path ],
-      [ "Merchants", family_merchants_path ],
-      [ "Guides", settings_guides_path ],
-      [ "What's new", changelog_path ],
-      [ "Feedback", feedback_path ]
+      [ "Merchants", family_merchants_path ]
     ]
 
     # Add admin settings if user is admin
@@ -42,6 +39,7 @@ class SettingsTest < ApplicationSystemTestCase
       assert_current_path accounts_path, ignore_query: true
 
       @settings_links.each do |name, path|
+        find("summary", text: /advanced/i, match: :first).click if name == "AI Prompts"
         click_link name, match: :first
         assert_selector "h1", text: name
         assert_current_path path
@@ -62,6 +60,7 @@ class SettingsTest < ApplicationSystemTestCase
     Provider::Registry.stubs(:get_provider).with(:terrascoutx).returns(nil)
     Provider::Registry.stubs(:get_provider).with(:github).returns(stub(fetch_latest_release_notes: nil, fetch_release_notes: nil))
     open_settings_from_sidebar
+    find("summary", text: /advanced/i, match: :first).click
     assert_selector "li", text: "Self-Hosting"
     click_link "Self-Hosting", match: :first
     assert_current_path settings_hosting_path

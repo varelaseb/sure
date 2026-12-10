@@ -95,6 +95,14 @@ class NavigationTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the profile menu keeps Feedback when not self-hosted" do
+    Rails.configuration.stubs(:app_mode).returns("managed".inquiry)
+
+    get root_path
+
+    assert_select "#{PHONE_TOP} a[href=?]", feedback_path, text: I18n.t("users.user_menu.feedback")
+  end
+
   test "the insights bulb shows with its unread count in both top bars only while an insight is unread" do
     unread = @user.family.insights.visible.active.count
     assert_operator unread, :>, 0, "fixtures need an unread insight"

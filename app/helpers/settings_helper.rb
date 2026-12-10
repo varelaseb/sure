@@ -13,8 +13,7 @@ module SettingsHelper
     { name: -> { t("settings.settings_nav.categories_label") }, path: :categories_path },
     { name: -> { t("settings.settings_nav.tags_label") }, path: :tags_path },
     { name: -> { t("settings.settings_nav.rules_label") }, path: :rules_path },
-    { name: -> { t("settings.settings_nav.merchants_label") }, path: :family_merchants_path },
-    { name: -> { t("settings.settings_nav.recurring_transactions_label") }, path: :recurring_transactions_path },
+    { name: -> { t("settings.settings_nav.merchants_label") }, path: :family_merchants_path, condition: :merchants_listed? },
     { name: -> { t("settings.settings_nav.statement_vault_label") }, path: :account_statements_path, condition: :admin_user? },
     # Advanced section
     { name: -> { t("settings.settings_nav.ai_prompts_label") }, path: :settings_ai_prompts_path, condition: :admin_user? },
@@ -23,11 +22,7 @@ module SettingsHelper
     { name: -> { t("settings.settings_nav.api_key_label") }, path: :settings_api_keys_path, condition: :admin_user? },
     { name: -> { t("settings.settings_nav.self_hosting_label") }, path: :settings_hosting_path, condition: :self_hosted_and_admin? },
     { name: -> { t("settings.settings_nav.imports_label") }, path: :imports_path, condition: :admin_user? },
-    { name: -> { t("settings.settings_nav.exports_label") }, path: :family_exports_path, condition: :admin_user? },
-    # More section
-    { name: -> { t("settings.settings_nav.guides_label") }, path: :settings_guides_path },
-    { name: -> { t("settings.settings_nav.whats_new_label") }, path: :changelog_path },
-    { name: -> { t("settings.settings_nav.feedback_label") }, path: :feedback_path }
+    { name: -> { t("settings.settings_nav.exports_label") }, path: :family_exports_path, condition: :admin_user? }
   ]
 
   def adjacent_setting(current_path, offset)
@@ -45,6 +40,12 @@ module SettingsHelper
       direction: offset > 0 ? "next" : "previous",
       title: setting_name(adjacent)
     }
+  end
+
+  # Merchants is listed once its page lists a merchant.
+  def merchants_listed?
+    @merchants_listed = Current.family.available_merchants_for(Current.user).exists? if @merchants_listed.nil?
+    @merchants_listed
   end
 
   def settings_section(title: nil, subtitle: nil, collapsible: false, open: true, auto_open_param: nil, status: nil, meta: nil, actions: nil, badge: nil, &block)

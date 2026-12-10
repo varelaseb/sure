@@ -1,4 +1,5 @@
 <%
+# An item with listed: false is left off the list but stays in settings search.
 nav_sections = [
   {
     header: t(".general_section_title"),
@@ -19,8 +20,8 @@ nav_sections = [
       { label: t(".categories_label"), path: categories_path, icon: "shapes" },
       { label: t(".tags_label"), path: tags_path, icon: "tags" },
       { label: t(".rules_label"), path: rules_path, icon: "git-branch" },
-      { label: t(".merchants_label"), path: family_merchants_path, icon: "store" },
-      { label: t(".recurring_transactions_label"), path: recurring_transactions_path, icon: "repeat" },
+      { label: t(".merchants_label"), path: family_merchants_path, icon: "store", listed: merchants_listed? },
+      { label: t(".recurring_transactions_label"), path: recurring_transactions_path, icon: "repeat", listed: false },
       { label: t(".auto_matches_label"), path: auto_matches_path, icon: "link-2" },
       { label: t(".statement_vault_label"), path: account_statements_path, icon: "archive", if: Current.user&.admin? }
     ]
@@ -28,6 +29,7 @@ nav_sections = [
   (
     Current.user&.admin? ? {
       header: t(".advanced_section_title"),
+      folded: true,
       items: [
         { label: t(".ai_prompts_label"), path: settings_ai_prompts_path, icon: "bot", searchable: true },
         { label: t(".classifier_label"), path: settings_classifier_path, icon: "sliders-horizontal", searchable: true },
@@ -46,16 +48,20 @@ nav_sections = [
     } : nil
   ),
   {
-    header: t(".other_section_title"),
     items: [
-      { label: t(".guides_label"), path: settings_guides_path, icon: "book-open" },
-      { label: t(".whats_new_label"), path: changelog_path, icon: "box" },
-      { label: t(".feedback_label"), path: feedback_path, icon: "megaphone" }
+      { label: t(".guides_label"), path: settings_guides_path, icon: "book-open", listed: false },
+      { label: t(".whats_new_label"), path: changelog_path, icon: "box", listed: false },
+      { label: t(".feedback_label"), path: feedback_path, icon: "megaphone", listed: false }
     ]
   }
-]
+].compact
 
-search_pages = nav_sections.compact.flat_map { |section| section[:items] }
+list_sections = nav_sections.filter_map do |section|
+  items = section[:items].select { |item| item[:if] != false && item[:listed] != false }
+  section.merge(items: items, open: items.any? { |item| page_active?(item[:path]) }) if items.any?
+end
+
+search_pages = nav_sections.flat_map { |section| section[:items] }
   .select { |item| item[:searchable] && item[:if] != false }
   .map { |item| { path: item[:path], label: item[:label] } }
 %>
@@ -75,20 +81,35 @@ search_pages = nav_sections.compact.flat_map { |section| section[:items] }
   <%= render "settings/settings_search", nav_sections: nav_sections %>
   <div class="space-y-4" data-settings-search-target="nav">
     <nav class="space-y-4 hidden md:block">
-      <% nav_sections.compact.each do |section| %>
+      <% list_sections.each do |section| %>
         <section class="space-y-2">
-          <div class="flex items-center gap-2 px-3">
-            <h3 class="uppercase text-secondary font-medium text-xs"><%= section[:header] %></h3>
-            <%= render "shared/ruler", classes: "w-full" %>
-          </div>
-          <ul class="space-y-1">
-            <% section[:items].each do |item| %>
-              <% next if item[:if] == false %>
-              <li>
-                <%= render "settings/settings_nav_item", name: item[:label], path: item[:path], icon: item[:icon] %>
-              </li>
+          <% if section[:folded] %>
+            <%= render DS::Disclosure.new(open: section[:open], body_class: "mt-1 pl-3", summary_class: "flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer list-none focus-ring hover:bg-surface-hover") do |disclosure| %>
+              <% disclosure.with_summary_content do %>
+                <%= disclosure_chevron %>
+                <h3 class="uppercase text-secondary font-medium text-xs"><%= section[:header] %></h3>
+              <% end %>
+              <ul class="space-y-1">
+                <% section[:items].each do |item| %>
+                  <li>
+                    <%= render "settings/settings_nav_item", name: item[:label], path: item[:path], icon: item[:icon] %>
+                  </li>
+                <% end %>
+              </ul>
             <% end %>
-          </ul>
+          <% else %>
+            <div class="flex items-center gap-2 px-3">
+              <h3 class="uppercase text-secondary font-medium text-xs"><%= section[:header] %></h3>
+              <%= render "shared/ruler", classes: "w-full" %>
+            </div>
+            <ul class="space-y-1">
+              <% section[:items].each do |item| %>
+                <li>
+                  <%= render "settings/settings_nav_item", name: item[:label], path: item[:path], icon: item[:icon] %>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
         </section>
       <% end %>
       <section>
@@ -108,12 +129,29 @@ search_pages = nav_sections.compact.flat_map { |section| section[:items] }
             variant: "ghost",
           ) %>
         </li>
-        <% nav_sections.compact.each do |section| %>
-          <% section[:items].each do |item| %>
-            <% next if item[:if] == false %>
+        <% list_sections.each do |section| %>
+          <% if section[:folded] %>
             <li>
-              <%= render "settings/settings_nav_item", name: item[:label], path: item[:path], icon: item[:icon] %>
+              <%= render DS::Disclosure.new(variant: :bare, open: section[:open], class: "flex flex-nowrap space-x-1", summary_class: "flex items-center gap-2 whitespace-nowrap px-3 py-2 rounded-lg text-sm text-secondary cursor-pointer list-none focus-ring hover:bg-surface-hover") do |disclosure| %>
+                <% disclosure.with_summary_content do %>
+                  <%= disclosure_chevron %>
+                  <%= section[:header] %>
+                <% end %>
+                <ul class="flex flex-nowrap space-x-1">
+                  <% section[:items].each do |item| %>
+                    <li>
+                      <%= render "settings/settings_nav_item", name: item[:label], path: item[:path], icon: item[:icon] %>
+                    </li>
+                  <% end %>
+                </ul>
+              <% end %>
             </li>
+          <% else %>
+            <% section[:items].each do |item| %>
+              <li>
+                <%= render "settings/settings_nav_item", name: item[:label], path: item[:path], icon: item[:icon] %>
+              </li>
+            <% end %>
           <% end %>
         <% end %>
         <li>
