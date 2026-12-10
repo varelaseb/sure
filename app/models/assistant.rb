@@ -107,6 +107,7 @@ module Assistant
         Function::CreateGoal,
         Function::GetGoals,
         Function::UpdateGoal,
+        Function::UpdateGoalOrder,
         Function::SetOpeningBalance,
         Function::UpdateAccount,
         Function::DisableAccount,

@@ -15,9 +15,11 @@ class Assistant::Function::UpdateGoal < Assistant::Function
 
     def description
       <<~INSTRUCTIONS
-        Change a savings goal: its name, target amount, target date or notes,
-        its funding accounts, or its state with event (pause, resume, complete,
-        archive, unarchive, reopen). Pass only what changes.
+        Change a goal: its name, target amount, target date or notes, its
+        funding accounts, or its state with event (pause, resume, complete,
+        archive, unarchive, reopen). Pass only what changes. A debt goal's
+        target_date is its target month, YYYY-MM; it has no target amount or
+        funding accounts. Its place in the order is update_goal_order's.
 
         linked_account_names is the whole new set of funding accounts, by exact
         name from get_accounts (depository, investment or crypto). earmarks
@@ -39,7 +41,7 @@ class Assistant::Function::UpdateGoal < Assistant::Function
         goal_id: { type: "string", description: "Goal ID from get_goals." },
         name: { type: "string" },
         target_amount: { type: "number", description: "In the goal's currency." },
-        target_date: { type: "string", description: "YYYY-MM-DD, or an empty string to clear it." },
+        target_date: { type: "string", description: "YYYY-MM-DD, YYYY-MM for a debt goal's month, or an empty string to clear it." },
         notes: { type: "string" },
         linked_account_names: { type: "array", items: { type: "string" }, description: "All funding accounts after the change. At least one." },
         earmarks: {
@@ -70,12 +72,14 @@ class Assistant::Function::UpdateGoal < Assistant::Function
       if params["target_date"].blank?
         attributes[:target_date] = nil
       else
+        raw = params["target_date"].to_s
+        raw = "#{raw}-01" if goal.debt? && raw.match?(/\A\d{4}-\d{2}\z/)
         date = begin
-          Date.iso8601(params["target_date"].to_s)
+          Date.iso8601(raw)
         rescue Date::Error
           nil
         end
-        return error("invalid_target_date", "target_date must be YYYY-MM-DD.") unless date
+        return error("invalid_target_date", "target_date must be YYYY-MM-DD#{" or YYYY-MM" if goal.debt?}.") unless date
         attributes[:target_date] = date
       end
     end
