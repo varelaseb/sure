@@ -6,7 +6,6 @@ nb:
     form:
       annual_fee: Årsgebyr
       annual_fee_placeholder: '99'
-      apr: Effektiv rente
       apr_placeholder: '15.99'
       available_credit: Tilgjengelig kreditt
       available_credit_placeholder: '10000'

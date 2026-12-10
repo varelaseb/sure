@@ -6,7 +6,6 @@ it:
     form:
       annual_fee: Quota annuale
       annual_fee_placeholder: '99'
-      apr: TAEG
       apr_placeholder: '15.99'
       available_credit: Credito disponibile
       available_credit_placeholder: '10000'

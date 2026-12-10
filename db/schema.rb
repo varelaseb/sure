@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -593,7 +593,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
     t.integer "statement_close_day"
     t.string "subtype"
     t.datetime "updated_at", null: false
+    t.string "rate_stated_as", default: "apr", null: false
+    t.integer "interest_day"
+    t.string "interest_paid"
+    t.datetime "interest_settings_saved_at"
+    t.date "interest_added_through"
     t.check_constraint "due_day >= 1 AND due_day <= 31", name: "chk_credit_cards_due_day"
+    t.check_constraint "interest_day >= 1 AND interest_day <= 31", name: "chk_credit_cards_interest_day"
+    t.check_constraint "interest_paid IS NULL OR (interest_paid::text = ANY (ARRAY['monthly'::character varying, 'added'::character varying, 'bank'::character varying]::text[]))", name: "chk_credit_cards_interest_paid"
+    t.check_constraint "rate_stated_as::text = ANY (ARRAY['apr'::character varying, 'ea'::character varying]::text[])", name: "chk_credit_cards_rate_stated_as"
     t.check_constraint "statement_close_day >= 1 AND statement_close_day <= 31", name: "chk_credit_cards_statement_close_day"
   end
 
@@ -1669,10 +1677,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
     t.integer "term_months"
     t.datetime "updated_at", null: false
     t.jsonb "variable_rate_schedule", default: {}, null: false
+    t.string "rate_stated_as", default: "apr", null: false
+    t.integer "interest_day"
+    t.string "interest_paid"
+    t.datetime "interest_settings_saved_at"
+    t.date "interest_added_through"
     t.check_constraint "day_count_convention::text = ANY (ARRAY['thirty_360'::character varying::text, 'actual_365'::character varying::text, 'actual_actual'::character varying::text])", name: "chk_loans_day_count_convention"
     t.check_constraint "down_payment IS NULL OR down_payment >= 0::numeric", name: "chk_loans_down_payment_non_negative"
     t.check_constraint "insurance_rate IS NULL OR insurance_rate >= 0::numeric", name: "chk_loans_insurance_rate_non_negative"
     t.check_constraint "insurance_rate_type IS NULL OR (insurance_rate_type::text = ANY (ARRAY['level_term'::character varying::text, 'decreasing_life'::character varying::text]))", name: "chk_loans_insurance_rate_type"
+    t.check_constraint "interest_day >= 1 AND interest_day <= 31", name: "chk_loans_interest_day"
+    t.check_constraint "interest_paid IS NULL OR (interest_paid::text = ANY (ARRAY['monthly'::character varying, 'added'::character varying, 'bank'::character varying]::text[]))", name: "chk_loans_interest_paid"
+    t.check_constraint "rate_stated_as::text = ANY (ARRAY['apr'::character varying, 'ea'::character varying]::text[])", name: "chk_loans_rate_stated_as"
   end
 
   create_table "lunchflow_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2270,6 +2286,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
     t.uuid "category_id"
     t.datetime "created_at", null: false
     t.string "currency", null: false
+    t.uuid "debt_account_id"
     t.date "declared_on"
     t.string "dedup_scope", default: "", null: false
     t.uuid "destination_account_id"
@@ -2310,6 +2327,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
     t.index ["family_id", "account_id", "merchant_id", "amount", "currency", "dedup_scope"], name: "idx_recurring_txns_acct_merchant", unique: true, where: "((merchant_id IS NOT NULL) AND (destination_account_id IS NULL))"
     t.index ["family_id", "account_id", "name", "amount", "currency", "dedup_scope"], name: "idx_recurring_txns_acct_name", unique: true, where: "((name IS NOT NULL) AND (merchant_id IS NULL) AND (destination_account_id IS NULL))"
     t.index ["family_id", "status"], name: "index_recurring_transactions_on_family_id_and_status"
+    t.index ["debt_account_id"], name: "index_recurring_transactions_on_live_debt_account", unique: true, where: "((status)::text <> 'ended'::text)"
     t.index ["merchant_id"], name: "index_recurring_transactions_on_merchant_id"
     t.index ["next_expected_date"], name: "index_recurring_transactions_on_next_expected_date"
     t.check_constraint "destination_account_id IS NULL OR account_id IS NOT NULL", name: "chk_recurring_txns_transfer_requires_source"
@@ -3435,6 +3453,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130000) do
   add_foreign_key "recurring_transaction_suggestions", "families", on_delete: :cascade
   add_foreign_key "recurring_transaction_suggestions", "recurring_transactions", on_delete: :cascade
   add_foreign_key "recurring_transaction_suggestions", "users", on_delete: :cascade
+  add_foreign_key "recurring_transactions", "accounts", column: "debt_account_id", on_delete: :cascade
   add_foreign_key "recurring_transactions", "accounts", column: "destination_account_id", on_delete: :cascade
   add_foreign_key "recurring_transactions", "accounts", on_delete: :cascade
   add_foreign_key "recurring_transactions", "categories", on_delete: :nullify

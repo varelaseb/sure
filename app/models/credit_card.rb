@@ -1,5 +1,8 @@
 class CreditCard < ApplicationRecord
   include Accountable
+  include DebtInterest
+
+  yearly_rate_from :apr
 
   DEFAULT_SUBTYPE = "credit_card"
 
@@ -153,8 +156,8 @@ class CreditCard < ApplicationRecord
       next_close: next_statement_close_date(as_of: as_of),
       status: statement_status(balance: balance, remaining: remaining, due_date: last_due_date, as_of: as_of),
       scheduled_payment: next_scheduled_payment(as_of: as_of, viewer: viewer),
-      estimated_interest: estimated_monthly_interest_money(remaining),
-      monthly_rate: monthly_rate
+      estimated_interest: monthly_interest(remaining),
+      monthly_rate: monthly_rate&.*(DebtInterest::PERCENT)
     )
   end
 
@@ -310,20 +313,6 @@ class CreditCard < ApplicationRecord
       return occurrence.effective_due_on if occurrence
 
       payment.next_expected_date if payment.next_expected_date >= as_of
-    end
-
-    def monthly_rate
-      apr / 12 if apr.present?
-    end
-
-    def estimated_monthly_interest_money(balance)
-      return nil if apr.blank? || balance.nil?
-      return Money.new(0, account.currency) unless balance.positive?
-
-      Money.new(
-        (balance.amount * apr / 100 / 12).round(balance.currency.default_precision || 2),
-        account.currency
-      )
     end
 
     def statement_settled?(as_of: Date.current)

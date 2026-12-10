@@ -6,7 +6,6 @@ ca:
     form:
       annual_fee: Quota anual
       annual_fee_placeholder: '99'
-      apr: TAE
       apr_placeholder: '15.99'
       available_credit: Crèdit disponible
       available_credit_placeholder: '10000'

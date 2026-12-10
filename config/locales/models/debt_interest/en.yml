@@ -1,0 +1,5 @@
+---
+en:
+  debt_interest:
+    bill:
+      name: "%{debt} interest"

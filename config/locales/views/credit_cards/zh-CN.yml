@@ -14,7 +14,6 @@ zh-CN:
     form:
       annual_fee: "年费"
       annual_fee_placeholder: "99"
-      apr: "年利率"
       apr_placeholder: "15.99"
       available_credit: "可用额度"
       available_credit_placeholder: "10000"

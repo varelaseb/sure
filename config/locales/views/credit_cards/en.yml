@@ -14,7 +14,6 @@ en:
     form:
       annual_fee: Annual fee
       annual_fee_placeholder: '99'
-      apr: APR
       apr_placeholder: '15.99'
       available_credit: Available credit
       available_credit_placeholder: '10000'
