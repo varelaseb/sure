@@ -833,6 +833,38 @@ class BudgetTest < ActiveSupport::TestCase
     end
   end
 
+  test "a personal budget leaves out bills on a debt its owner only has shared" do
+    travel_to Date.new(2026, 12, 10) do
+      @family.update!(personal_budgets: true)
+      owner = users(:empty)
+      budget = cash_on_hand_budget(cash: 5000)
+
+      joshs_card = Account.create!(family: @family, owner: users(:josh), accountable: CreditCard.new, name: "Josh card",
+                                   status: "active", currency: @family.currency, balance: 900)
+      AccountShare.create!(account: joshs_card, user: owner, permission: "read_only", include_in_finances: true)
+
+      declare_series(budget, name: "Josh card interest", amount: 30, due: Date.new(2026, 12, 15), account: nil, debt_account: joshs_card)
+
+      assert_equal 0, budget.due_before_payday
+    end
+  end
+
+  test "a bill naming no account counts on the household budget only" do
+    travel_to Date.new(2026, 12, 10) do
+      household = cash_on_hand_budget(cash: 5000)
+      assert_nil household.user_id
+      declare_series(household, name: "Lawn care", amount: 70, due: Date.new(2026, 12, 15), account: nil)
+
+      assert_equal 70, household.due_before_payday
+
+      @family.update!(personal_budgets: true)
+      personal = Budget.find_or_bootstrap(@family, start_date: Date.current.beginning_of_month, user: users(:empty))
+      assert_equal users(:empty).id, personal.user_id
+
+      assert_equal 0, personal.due_before_payday
+    end
+  end
+
   test "a bill with no rate to the budget currency leaves really free unknown" do
     travel_to Date.new(2026, 12, 10) do
       budget = cash_on_hand_budget(cash: 5000)
@@ -856,8 +888,9 @@ class BudgetTest < ActiveSupport::TestCase
       Budget.find_or_bootstrap(@family, start_date: Date.current.beginning_of_month, user: user)
     end
 
-    def declare_series(budget, name:, amount:, due:, preset: "monthly", income: false, account: @cash_account, currency: @family.currency)
+    def declare_series(budget, name:, amount:, due:, preset: "monthly", income: false, account: @cash_account, currency: @family.currency, **endpoints)
       series = @family.recurring_transactions.create!(
+        **endpoints,
         name: name, account: account, amount: amount, currency: currency,
         bill_type: income ? "income" : "bill", expected_day_of_month: due.day, anchor_date: due,
         last_occurrence_date: due, next_expected_date: due, status: "active", manual: true

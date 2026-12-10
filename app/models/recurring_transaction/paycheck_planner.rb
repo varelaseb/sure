@@ -125,13 +125,13 @@ class RecurringTransaction
     # Open bills with something left to pay that fall due before the next
     # declared payday, or through `through` when no income is declared.
     # Overdue ones count, as in the leading window: still owed until marked
-    # paid or skipped. Only bills paid from `paid_from`, an Account relation,
-    # count: see open_payable_occurrences.
-    def bills_due_before_next_payday(through:, paid_from:)
+    # paid or skipped. Only bills whose accounts all fall within `within`, an
+    # Account relation, count.
+    def bills_due_before_next_payday(through:, within:)
       next_payday = upcoming_income_occurrences.first&.due_on
       last_day = next_payday ? next_payday - 1 : through
 
-      open_payable_occurrences(last_day, paid_from: paid_from).select { |occurrence| occurrence.remaining_amount.positive? }
+      open_payable_occurrences(last_day, within: within).select { |occurrence| occurrence.remaining_amount.positive? }
     end
 
     private
@@ -259,25 +259,13 @@ class RecurringTransaction
         end
       end
 
-      # With `paid_from`, only bills paid out of those accounts, or from no
-      # account: a payment's other end, a card or loan it pays down, must still
-      # be a debt the user can see. A bill charged to a card is the card's,
-      # paid when the card is. Without it, every bill the user can see.
-      def open_payable_occurrences(through, paid_from: nil)
+      # Every bill the user can see, or with `within`, an Account relation, the
+      # ones whose accounts all fall within it.
+      def open_payable_occurrences(through, within: nil)
         # Family-scoped: an unbounded subquery here scans every account in the
         # installation.
         debt_accounts = Account.where(family_id: family.id, accountable_type: %w[CreditCard Loan]).select(:id)
-
-        visible =
-          if paid_from
-            visible_debts = family.accounts.visible.where(accountable_type: %w[CreditCard Loan]).accessible_by(user)
-
-            RecurringTransaction
-              .where("recurring_transactions.account_id IS NULL OR recurring_transactions.account_id IN (?)", paid_from.select(:id))
-              .within_accounts(Account.where(id: paid_from.select(:id)).or(Account.where(id: visible_debts.select(:id))))
-          else
-            RecurringTransaction.accessible_by(user)
-          end
+        visible = within ? RecurringTransaction.within_accounts(within) : RecurringTransaction.accessible_by(user)
 
         family.recurring_occurrences
               .open_status

@@ -238,15 +238,13 @@ class Budget < ApplicationRecord
   # accounts, the household one what the viewer can see — because a figure
   # labelled "available" must mean available to the person reading it.
   def cash_accounts
-    scope = family.accounts.visible.included_in_reports.where(accountable_type: "Depository")
+    for_reader(family_cash_accounts)
+  end
 
-    if user_id.present?
-      scope.where(owner_id: user_id)
-    elsif current_user
-      scope.accessible_by(current_user)
-    else
-      scope
-    end
+  # The accounts this panel covers, cash_accounts plus the credit cards and
+  # loans scoped the same way: a bill counts only when all its accounts are here.
+  def bill_accounts
+    for_reader(family_cash_accounts.or(family.accounts.visible.where(accountable_type: %w[CreditCard Loan])))
   end
 
   def available_cash
@@ -291,7 +289,7 @@ class Budget < ApplicationRecord
     @missing_cash_currencies
   end
 
-  # Bills `cash_accounts` must still pay before the next declared payday, or
+  # Bills on bill_accounts still owed before the next declared payday, or
   # by the end of today's budget period with no income declared. Always
   # today's, so every budget month reads the same cash and the same bills.
   #
@@ -307,7 +305,11 @@ class Budget < ApplicationRecord
       else
         _, period_end = Budget.period_for(Date.current, family: family)
 
-        total = paycheck_planner.bills_due_before_next_payday(through: period_end, paid_from: cash_accounts).sum(0.to_d) do |occurrence|
+        bills = paycheck_planner.bills_due_before_next_payday(through: period_end, within: bill_accounts)
+        # A bill naming no account is no one member's to pay.
+        bills = bills.select { |occurrence| occurrence.recurring_transaction.attributes.values_at("account_id", "destination_account_id", "debt_account_id").any? } if user_id.present?
+
+        total = bills.sum(0.to_d) do |occurrence|
           convert_to_budget_currency(occurrence.remaining_amount, occurrence.currency, unconverted: @uncounted_bill_currencies)
         end
         total if @uncounted_bill_currencies.empty?
@@ -679,9 +681,24 @@ class Budget < ApplicationRecord
   end
 
   private
+    def family_cash_accounts
+      family.accounts.visible.included_in_reports.where(accountable_type: "Depository")
+    end
+
+    # A personal budget's owner's accounts; on the household budget, the
+    # viewer's, or every account with no viewer.
+    def for_reader(accounts)
+      if user_id.present?
+        accounts.where(owner_id: user_id)
+      elsif current_user
+        accounts.accessible_by(current_user)
+      else
+        accounts
+      end
+    end
+
     # The reader cash_accounts reads for: a personal budget's owner, else the
-    # viewer. nil with neither. Its declared income sets the payday; its bills
-    # come only from cash_accounts.
+    # viewer. nil with neither. Its declared income sets the payday.
     def paycheck_planner
       return @paycheck_planner if defined?(@paycheck_planner)
 
