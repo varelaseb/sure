@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-prototype" content="/">
+<title>Home pace card - mockup</title>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+<ul data-mockup-regions>
+  <li data-anchor="pace-card" data-select="[data-testid=pace-card]" data-illustrates="verdict acceptance-on-pace acceptance-phone">Pace card</li>
+  <li data-anchor="pace-verdict" data-select="[data-testid=pace-verdict]" data-illustrates="verdict-table">Verdict and its line</li>
+  <li data-anchor="pace-bar" data-select="[data-testid=pace-bar]" data-illustrates="verdict-bar term-should">Spent against where it should be today</li>
+  <li data-anchor="pace-cash-line" data-select="[data-testid=pace-cash-line]" data-illustrates="cash-line acceptance-cash-short">Cash line</li>
+</ul>
+<ol data-mockup-steps>
+  <li data-step="home" data-illustrates="acceptance-on-pace acceptance-cash-short">Home opens with this month's pace, what is left per day, and the cash line</li>
+  <li data-step="budget" data-illustrates="acceptance-opens-budget">The pace card opens this month's budget<ul><li data-press="[data-testid=pace-card] [data-testid=pace-verdict]"></li></ul></li>
+</ol>
+<ul data-mockup-directions data-anchor="directions">
+  <li data-direction="pace" data-gives-up="It reads the budget, not the bank balance, so it says nothing about cash until the cash line shows." data-pick="Your budget is set to the end of 2027 and most spending is daily card spending, which pace counts and a cash figure misses.">Budget pace</li>
+  <li data-direction="payday" data-gives-up="Card spending only counts once paid off, so a card-heavy week reads fine until the statement." data-route="/?pace=payday">Left until payday</li>
+</ul>
+</body>
+</html>
