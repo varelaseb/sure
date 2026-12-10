@@ -2,6 +2,7 @@ module CashForecastsHelper
   def cash_forecast_chart_data(forecast)
     forecast.months.map do |month|
       status = cash_forecast_month_status(month)
+      milestones = forecast.milestones.in(month.starts_on)
       {
         index: month.index,
         label: l(month.starts_on, format: "%B %Y"),
@@ -13,9 +14,15 @@ module CashForecastsHelper
         status_text: status && t("cash_forecasts.months.#{status}"),
         in_text: format_money(month.money_in),
         out_text: format_money(month.money_out),
-        end_text: format_money(month.cash_at_end)
+        end_text: format_money(month.cash_at_end),
+        milestone: milestones.map { |milestone| milestone.goal.name }.to_sentence.presence,
+        milestone_text: milestones.map { |milestone| cash_forecast_milestone_label(milestone) }.to_sentence.presence
       }
     end
+  end
+
+  def cash_forecast_milestone_label(milestone)
+    t(milestone.paid_off? ? "cash_forecasts.milestones.paid_off" : "cash_forecasts.milestones.reached", name: milestone.goal.name)
   end
 
   def cash_forecast_month_status(month)

@@ -1223,10 +1223,8 @@ class Goal < ApplicationRecord
         I18n.t("goals.show.status_callout.behind_covered")
       end
     when :on_track
-      if target_date && pace.to_d.positive?
-        months = (remaining_amount.to_d / pace.to_d).ceil
-        I18n.t("goals.show.status_callout.on_track",
-               date: I18n.l(Date.current >> months.to_i, format: "%b %Y"))
+      if target_date && (reached_on = reached_at_pace_on)
+        I18n.t("goals.show.status_callout.on_track", date: I18n.l(reached_on, format: "%b %Y"))
       end
     when :no_target_date
       I18n.t("goals.show.status_callout.no_target_date")
@@ -1301,15 +1299,19 @@ class Goal < ApplicationRecord
         I18n.t("goals.show.projection.pace_unknown")
       elsif monthly_target_amount && pace.to_d < monthly_target_amount.to_d
         I18n.t("goals.show.projection.behind")
-      elsif pace.positive?
-        months = (remaining_amount.to_d / pace.to_d).ceil
-        I18n.t(
-          "goals.show.projection.on_track_html",
-          date: I18n.l(Date.current >> months.to_i, format: "%b %Y")
-        )
+      elsif (reached_on = reached_at_pace_on)
+        I18n.t("goals.show.projection.on_track_html", date: I18n.l(reached_on, format: "%b %Y"))
       else
         I18n.t("goals.show.projection.no_pace")
       end
+  end
+
+  # When the pace reaches the target, whole months from today; nil with
+  # nothing left or no positive, measured pace to reach it by.
+  def reached_at_pace_on
+    return unless remaining_amount.to_d.positive? && pace_measurable? && pace.to_d.positive?
+
+    Date.current >> (remaining_amount.to_d / pace.to_d).ceil.to_i
   end
 
   # Monthly extra needed beyond the current pace + currently-open pledges

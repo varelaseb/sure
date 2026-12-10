@@ -1,0 +1,21 @@
+<%# locals: (milestones:) %>
+
+<div class="mt-1.5 flex flex-col gap-1 text-xs font-normal text-secondary">
+  <% milestones.each do |milestone| %>
+    <p class="flex">
+      <%= render DS::Pill.new(
+            label: cash_forecast_milestone_label(milestone),
+            tone: :success, style: :outline, marker: false, icon: "circle-check-big"
+          ) %>
+    </p>
+    <% if milestone.up_next %>
+      <p class="[&_strong]:font-medium [&_strong]:text-primary">
+        <% if milestone.moves %>
+          <%= t("cash_forecasts.milestones.up_next_moves_html", name: milestone.up_next.name, amount: tag.span(format_money(milestone.moves), class: "privacy-sensitive")) %>
+        <% else %>
+          <%= t("cash_forecasts.milestones.up_next_html", name: milestone.up_next.name) %>
+        <% end %>
+      </p>
+    <% end %>
+  <% end %>
+</div>

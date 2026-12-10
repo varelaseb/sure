@@ -62,6 +62,13 @@ class CashForecast
     end
   end
 
+  # The goals finishing in the forecast's months (CashForecast::Milestones).
+  def milestones
+    @milestones ||= CashForecast::Milestones.new(
+      family, from: months.first.starts_on, through: months.last.starts_on, currency: currency, today: today
+    )
+  end
+
   def lowest_month
     months.min_by { |month| month.cash_at_end.amount }
   end
