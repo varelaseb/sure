@@ -231,7 +231,11 @@ class ReportsController < ApplicationController
       @spending_comparison = build_spending_comparison
 
       # Investment flows (contributions/withdrawals)
-      @investment_flows = InvestmentFlowStatement.new(Current.family, user: Current.user).period_totals(period: @period)
+      # at each value, as DS::ValuePair draws each figure; the primary one
+      # decides whether the card shows.
+      investment_flow_statement = InvestmentFlowStatement.new(Current.family, user: Current.user)
+      @investment_flows_values = investment_flow_statement.period_totals_values(period: @period)
+      @investment_flows = InvestmentFlowStatement::PeriodTotals.new(**@investment_flows_values.transform_values { |at| at.fetch(investment_flow_statement.value) })
 
       # Flags for view rendering
       @has_accounts = accessible_accounts.any?
@@ -401,7 +405,7 @@ class ReportsController < ApplicationController
           key: "investment_flows",
           title: "reports.investment_flows.title",
           partial: "reports/investment_flows",
-          locals: { investment_flows: @investment_flows },
+          locals: { investment_flows: @investment_flows, values: @investment_flows_values },
           visible: @investment_metrics[:has_investments] && (@investment_flows.contributions.amount > 0 || @investment_flows.withdrawals.amount > 0),
           collapsible: true
         },
@@ -919,13 +923,22 @@ class ReportsController < ApplicationController
       return { has_investments: false } unless investment_accounts.any? || period_sell_trades.exists?
 
       period_totals = investment_statement.totals(period: @period)
+      portfolio_value = investment_statement.portfolio_value_money
+      unrealized_trend = investment_statement.unrealized_gains_trend
+      period_return_trend = investment_statement.period_return_trend(period: @period)
       {
         has_investments: true,
-        portfolio_value: investment_statement.portfolio_value_money,
-        unrealized_trend: investment_statement.unrealized_gains_trend,
-        period_return_trend: investment_statement.period_return_trend(period: @period),
+        portfolio_value: portfolio_value,
+        unrealized_trend: unrealized_trend,
+        period_return_trend: period_return_trend,
         period_contributions: period_totals.contributions,
         period_withdrawals: period_totals.withdrawals,
+        # Each figure at each value, as DS::ValuePair draws it.
+        portfolio_value_values: investment_statement.figure_values(portfolio_value, &:portfolio_value_money),
+        unrealized_values: investment_statement.figure_values(unrealized_trend, &:unrealized_gains_trend),
+        period_return_values: investment_statement.figure_values(period_return_trend) { |at| at.period_return_trend(period: @period) },
+        period_contributions_values: investment_statement.figure_values(period_totals.contributions) { |at| at.totals(period: @period).contributions },
+        period_withdrawals_values: investment_statement.figure_values(period_totals.withdrawals) { |at| at.totals(period: @period).withdrawals },
         top_holdings: investment_statement.top_holdings(limit: 5),
         accounts: investment_accounts.to_a,
         gains_by_tax_treatment: build_gains_by_tax_treatment(investment_statement)
@@ -940,7 +953,12 @@ class ReportsController < ApplicationController
         totals = %i[unrealized_gain realized_gain total_gain].to_h do |key|
           [ :"#{key}_values", by_value.transform_values { |gains| gains.dig(treatment, key) || data[key] } ]
         end
-        [ treatment, data.merge(totals) ]
+        # Each line's gain at each value, for the lines with one at every value.
+        lines = %i[unrealized_gain_by_holding realized_gain_by_trade].to_h do |key|
+          [ :"#{key}_values", data[key].keys.select { |id| by_value.values.all? { |gains| gains.dig(treatment, key, id) } }
+                                         .index_with { |id| by_value.transform_values { |gains| gains.dig(treatment, key, id) } } ]
+        end
+        [ treatment, data.merge(totals, lines) ]
       end
     end
 

@@ -10,9 +10,7 @@
           <%= icon("briefcase", size: "sm") %>
           <span class="text-sm text-secondary"><%= t("reports.investment_performance.portfolio_value") %></span>
         </div>
-        <p class="text-xl font-semibold text-primary whitespace-nowrap privacy-sensitive">
-          <%= format_money(investment_metrics[:portfolio_value]) %>
-        </p>
+        <%= render DS::ValuePair.new(values: investment_metrics[:portfolio_value_values], tag: :p, class: "text-xl font-semibold text-primary privacy-sensitive") %>
       </div>
 
       <%# Total Return Card %>
@@ -22,8 +20,8 @@
           <span class="text-sm text-secondary"><%= t("reports.investment_performance.total_return") %></span>
         </div>
         <% if investment_metrics[:unrealized_trend] %>
-          <p class="text-xl font-semibold privacy-sensitive" style="color: <%= investment_metrics[:unrealized_trend].color %>">
-            <span class="whitespace-nowrap"><%= format_money(Money.new(investment_metrics[:unrealized_trend].value, Current.family.currency)) %></span>
+          <p class="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold privacy-sensitive" style="color: <%= investment_metrics[:unrealized_trend].color %>">
+            <%= render DS::ValuePair.new(values: investment_metrics[:unrealized_values]) %>
             <span class="whitespace-nowrap">(<%= investment_metrics[:unrealized_trend].percent_formatted %>)</span>
           </p>
         <% else %>
@@ -38,8 +36,8 @@
           <span class="text-sm text-secondary"><%= t("reports.investment_performance.period_return") %></span>
         </div>
         <% if investment_metrics[:period_return_trend] %>
-          <p class="text-xl font-semibold privacy-sensitive" style="color: <%= investment_metrics[:period_return_trend].color %>">
-            <span class="whitespace-nowrap"><%= format_money(Money.new(investment_metrics[:period_return_trend].value, Current.family.currency)) %></span>
+          <p class="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold privacy-sensitive" style="color: <%= investment_metrics[:period_return_trend].color %>">
+            <%= render DS::ValuePair.new(values: investment_metrics[:period_return_values]) %>
             <span class="whitespace-nowrap">(<%= investment_metrics[:period_return_trend].percent_formatted %>)</span>
           </p>
         <% else %>
@@ -53,9 +51,7 @@
           <%= icon("arrow-down-to-line", size: "sm") %>
           <span class="text-sm text-secondary"><%= t("reports.investment_performance.contributions") %></span>
         </div>
-        <p class="text-xl font-semibold text-primary whitespace-nowrap privacy-sensitive">
-          <%= format_money(investment_metrics[:period_contributions]) %>
-        </p>
+        <%= render DS::ValuePair.new(values: investment_metrics[:period_contributions_values], tag: :p, class: "text-xl font-semibold text-primary privacy-sensitive") %>
       </div>
 
       <%# Period Withdrawals Card %>
@@ -64,9 +60,7 @@
           <%= icon("arrow-up-from-line", size: "sm") %>
           <span class="text-sm text-secondary"><%= t("reports.investment_performance.withdrawals") %></span>
         </div>
-        <p class="text-xl font-semibold text-primary whitespace-nowrap privacy-sensitive">
-          <%= format_money(investment_metrics[:period_withdrawals]) %>
-        </p>
+        <%= render DS::ValuePair.new(values: investment_metrics[:period_withdrawals_values], tag: :p, class: "text-xl font-semibold text-primary privacy-sensitive") %>
       </div>
     </div>
 
@@ -169,7 +163,11 @@
                         <div class="flex justify-between pl-2">
                           <span class="text-primary"><%= holding.ticker %></span>
                           <span class="whitespace-nowrap <%= gain ? "" : "text-secondary" %>" style="<%= gain ? "color: #{holding.trend.color}" : "" %>">
-                            <%= gain ? format_money(gain) : t("reports.investment_performance.no_data") %>
+                            <% if (gain_values = data[:unrealized_gain_by_holding_values][holding.id]) %>
+                              <%= render DS::ValuePair.new(values: gain_values, size: :sm) %>
+                            <% else %>
+                              <%= gain ? format_money(gain) : t("reports.investment_performance.no_data") %>
+                            <% end %>
                           </span>
                         </div>
                       <% end %>
@@ -189,7 +187,11 @@
                         <div class="flex justify-between pl-2" data-testid="realized-gain-line">
                           <span class="text-primary"><%= trade.security.ticker %></span>
                           <span class="whitespace-nowrap <%= amount ? "" : "text-secondary" %>" style="<%= amount ? "color: #{gain.color}" : "" %>">
-                            <%= amount ? format_money(amount) : t("reports.investment_performance.no_data") %>
+                            <% if (amount_values = data[:realized_gain_by_trade_values][trade.id]) %>
+                              <%= render DS::ValuePair.new(values: amount_values, size: :sm) %>
+                            <% else %>
+                              <%= amount ? format_money(amount) : t("reports.investment_performance.no_data") %>
+                            <% end %>
                           </span>
                         </div>
                       <% end %>

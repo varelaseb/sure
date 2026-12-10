@@ -1,4 +1,4 @@
-<%# locals: (icon:, label:, money:, trend: nil, rate: nil, hint: nil) %>
+<%# locals: (icon:, label:, money:, trend: nil, rate: nil, hint: nil, values: nil) %>
 
 <%# Three value types, one card. `money` is a Money, `trend` a Trend that
     carries its own colour and percentage, and `rate` a BigDecimal FRACTION
@@ -11,7 +11,10 @@
     account holds two balance days and the money-weighted one when any
     account has a single day, and the money-weighted return when any account
     holding a balance in the period is valuation-tracked. All arrive here as
-    nil and must read as "no data" rather than as zero. %>
+    nil and must read as "no data" rather than as zero.
+
+    A money or trend figure holding a converted amount passes its amount at
+    each value as `values`, drawn as DS::ValuePair. %>
 
 <div class="bg-container-inset rounded-lg p-4">
   <div class="flex items-center gap-2 mb-3">
@@ -19,7 +22,9 @@
     <span class="text-sm text-secondary"><%= label %></span>
   </div>
 
-  <% if !money.nil? %>
+  <% if !money.nil? && values %>
+    <%= render DS::ValuePair.new(values: values, tag: :p, class: "text-xl font-semibold text-primary privacy-sensitive") %>
+  <% elsif !money.nil? %>
     <p class="text-xl font-semibold text-primary privacy-sensitive">
       <%= format_money(money) %>
     </p>
@@ -28,8 +33,12 @@
       <%= number_to_percentage(rate * 100, precision: 2) %>
     </p>
   <% elsif !trend.nil? %>
-    <p class="text-xl font-semibold privacy-sensitive" style="color: <%= trend.color %>">
-      <%= format_money(trend.value) %>
+    <p class="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold privacy-sensitive" style="color: <%= trend.color %>">
+      <% if values %>
+        <%= render DS::ValuePair.new(values: values) %>
+      <% else %>
+        <%= format_money(trend.value) %>
+      <% end %>
       <% unless trend.direction.flat? %>
         <span class="text-base font-normal">(<%= trend.percent_formatted %>)</span>
       <% end %>

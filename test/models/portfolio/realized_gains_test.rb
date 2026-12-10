@@ -79,6 +79,20 @@ class Portfolio::RealizedGainsTest < ActiveSupport::TestCase
     assert_empty gains.excluded_trades
   end
 
+  # docs/specs/currency-conversion.spec.html#rule-primary: at the market value
+  # the same gain converts at the market rate, 1.65 against the conservative 1.5.
+  test "at the market value a foreign gain converts at the market rate" do
+    account = create_account(currency: "EUR")
+    holding_snapshot account: account, date: @march, cost_basis: 100
+    sell_trade account: account, date: @march, qty: 2, price: 150
+    set_rate from: "EUR", to: "USD", date: @march, rate: market_rate_for(1.5)
+
+    gains = Portfolio::RealizedGains.new(accounts: [ account ], period: @period, currency: "USD", value: :market)
+
+    assert_equal BigDecimal(165), gains.net
+    assert_equal BigDecimal(150), build_gains(account).net
+  end
+
   # A sale on a day with no stored rate (a weekend, or before that day's rates
   # sync) converts at the nearest earlier rate, as ExchangeRate.find_or_fetch_rate
   # reuses one. The older of the two earlier rates would read 200, not 150.

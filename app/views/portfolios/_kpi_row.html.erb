@@ -8,6 +8,7 @@
         icon: "briefcase",
         label: t("portfolios.kpi_row.value"),
         money: kpis[:value],
+        values: kpis[:value_values],
         hint: kpi_hint(t("portfolios.kpi_row.as_of", date: l(as_of, format: :long)), kpis[:value_unconvertible]) %>
 
   <%= render "portfolios/kpi_card",
@@ -15,6 +16,7 @@
         label: t("portfolios.kpi_row.day_change"),
         money: nil,
         trend: kpis[:day_change],
+        values: kpis[:day_change_values],
         hint: kpi_day_change_hint(kpis[:day_change_coverage]) %>
 
   <%= render "portfolios/kpi_card",
@@ -22,6 +24,7 @@
         label: t("portfolios.kpi_row.unrealized_pnl"),
         money: nil,
         trend: kpis[:unrealized],
+        values: kpis[:unrealized_values],
         hint: kpi_unrealized_hint(kpis[:unrealized_missing_cost_basis], kpis[:unrealized_unconvertible]) %>
 
   <%# An account whose currency has no rate to the family currency is left
@@ -34,17 +37,20 @@
         label: t("portfolios.kpi_row.period_return"),
         money: nil,
         trend: kpis[:period_return],
+        values: kpis[:period_return_values],
         hint: kpi_hint(period.comparison_label, kpis[:period_return_unconvertible], kpis[:period_return_unpriced]) %>
 
   <%= render "portfolios/kpi_card",
         icon: "wallet",
         label: t("portfolios.kpi_row.net_contributions"),
         money: kpis[:net_contributions],
+        values: kpis[:net_contributions_values],
         hint: period.comparison_label %>
 
   <%= render "portfolios/kpi_card",
         icon: "coins",
         label: t("portfolios.kpi_row.income"),
         money: kpis[:income],
+        values: kpis[:income_values],
         hint: t("portfolios.kpi_row.income_hint") %>
 </div>
