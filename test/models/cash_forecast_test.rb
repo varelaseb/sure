@@ -204,6 +204,21 @@ class CashForecastTest < ActiveSupport::TestCase
     assert_equal before + Money.new(300, "USD"), forecast_for(:forecast).months[1].money_out
   end
 
+  # month-out, docs/specs/debt-interest.spec.html: a debt's monthly Interest bill is paid from cash
+  test "a debt's Interest bill is money out in its month" do
+    built = forecast_family(:forecast)
+    before = forecast_for(:forecast).months[1].money_out
+
+    card = built.family.accounts.create!(name: "Card", balance: 1000, currency: "USD", owner: built.user,
+                                         accountable: CreditCard.new)
+    card.credit_card.update!(apr: 24, rate_stated_as: "apr", interest_day: 15, interest_paid: "monthly")
+    bill = RecurringTransaction.find_by!(debt_account: card)
+    assert_nil bill.account_id
+    assert_nil bill.destination_account_id
+
+    assert_equal before + Money.new(20, "USD"), forecast_for(:forecast).months[1].money_out
+  end
+
   private
     def store_market_cop_to_cad
       ExchangeRate.create!(from_currency: "COP", to_currency: "CAD", date: Date.current, rate: MARKET_COP_TO_CAD)
