@@ -20,6 +20,8 @@ class Assistant::Function::CreateBill < Assistant::Function
         - destination_account_name makes the bill a transfer from account_name into
           that account, such as a payment to a loan or card: each payment lowers its
           balance. A planned debt payment is such a bill on the debt's account.
+        - currency is the ISO code the bill is charged in, such as COP; omitted, it is
+          the currency of account_name, else the family's.
         - category_name must exactly match a name returned by get_categories.
         - first_due_on seeds the schedule: its day of month (or weekday for weekly
           cadences) becomes the recurring due day. frequency "once" is a single
@@ -40,6 +42,7 @@ class Assistant::Function::CreateBill < Assistant::Function
       properties: {
         name: { type: "string", description: "What the user calls this bill." },
         amount: { type: "number", minimum: 0.01, description: "Positive magnitude per occurrence." },
+        currency: { type: "string", description: "ISO 4217 code of the amount, e.g. COP. Default: the paying account's currency." },
         first_due_on: { type: "string", description: "Next due date, YYYY-MM-DD." },
         frequency: {
           type: "string",
@@ -84,12 +87,16 @@ class Assistant::Function::CreateBill < Assistant::Function
     frequency, frequency_error = resolve_frequency(params["frequency"])
     return frequency_error if frequency_error
 
+    currency, currency_error = resolve_currency(params["currency"])
+    return currency_error if currency_error
+
     series = RecurringTransaction::DeclaredBill.new(
       family: family,
       user: user,
       attrs: {
         name: params["name"],
         amount: params["amount"],
+        currency: currency,
         first_due_on: params["first_due_on"],
         frequency_preset: frequency,
         is_income: is_income,
@@ -140,6 +147,20 @@ class Assistant::Function::CreateBill < Assistant::Function
         error: "#{value} is not a frequency this app recognizes",
         hint: "Use one of: #{RecurringTransaction::FrequencyPreset::PRESETS.join(', ')}. " \
               "Omit it entirely for monthly."
+      } ]
+    end
+
+    # DeclaredBill drops a code it does not know and falls back to the
+    # account's currency, which for a COP amount on a CAD account is a bill
+    # thousands of times too large, so an unknown code is refused here instead.
+    def resolve_currency(code)
+      return [ nil, nil ] if code.blank?
+
+      [ Money::Currency.new(code.to_s.strip).iso_code, nil ]
+    rescue Money::Currency::UnknownCurrencyError
+      [ nil, {
+        error: "#{code} is not a currency this app recognizes",
+        hint: "Pass an ISO 4217 code such as USD or COP, or omit it for the paying account's currency."
       } ]
     end
 

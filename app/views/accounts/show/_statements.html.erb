@@ -35,6 +35,12 @@
         </div>
       <% end %>
     </div>
+
+    <% if can_manage_statements %>
+      <div class="flex px-4 py-3 lg:justify-end">
+        <%= render "accounts/show/monthly_statement", account: account %>
+      </div>
+    <% end %>
   </div>
 
   <% if can_manage_statements %>

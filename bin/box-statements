@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# The box's daily statement check: reads production Sure's statements to upload and reminds the
+# fleet operator of each, on the day it first shows and every 7 days while it stays.
+# See docs/hosting/box-statements.md.
+#
+# On sure-dev:
+#   bin/box-statements check   read the statements to upload once and remind the operator of each one owed today
+set -euo pipefail
+export LC_ALL=C
+
+STATE=${SURE_DEPLOY_HOME:-$HOME/.local/share/sure-deploy}
+LOG=$STATE/statements.log
+KEY_FILE=${SURE_STATEMENTS_KEY_FILE:-$STATE/statements-api-key}
+# One line per statement still to upload: <account id> <month> <day last reminded>.
+REMINDED=$STATE/statements-reminded
+# The day the operator was last told the check has no working API key.
+KEY_ALERTED=$STATE/statements-key-alerted
+BASE_URL=${SURE_STATEMENTS_URL:-https://sure.50-116-46-9.sslip.io}
+TODAY=${SURE_STATEMENTS_TODAY:-$(date +%F)}
+EVERY_DAYS=7
+DOC=docs/hosting/box-statements.md
+
+# This run's temporary files go on any exit.
+TMP=
+trap '[ -z "$TMP" ] || rm -rf "$TMP"' EXIT
+
+log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$LOG"; }
+
+days_between() { echo $((($(date -ud "$2" +%s) - $(date -ud "$1" +%s)) / 86400)); }
+
+operator_file() {
+  local dir
+  dir=$(octo-lite-state 2>/dev/null) || return 0
+  echo "$dir/operator.toml"
+}
+
+# The operator's pane, or nothing when its file is missing or names none.
+operator_pane() {
+  [ -r "$1" ] || return 0
+  sed -n 's/^pane *= *"\(.*\)" *$/\1/p' "$1" | head -n 1
+}
+
+# Exit 0 is delivered; 69 means herdr-say keeps resending on its own, so this run sends no more.
+say() {
+  local pane=$1 message=$2 tries ok
+  for tries in 1 2 3; do
+    ok=0
+    herdr-say "$pane" "$message" || ok=$?
+    case $ok in 0 | 69) return 0 ;; esac
+    log "herdr-say to $pane exited $ok (send $tries of 3)"
+  done
+  return 1
+}
+
+# Without a working key nothing is read, so the operator hears of it, once a day.
+no_key() {
+  local what=$1 pane=$2
+  log "statements: $what; nothing read"
+  [ "$(cat "$KEY_ALERTED" 2>/dev/null)" != "$TODAY" ] || return 1
+  if [ -n "$pane" ] && say "$pane" "Sure statement check has no working API key: $what, see $DOC"; then
+    echo "$TODAY" > "$KEY_ALERTED"
+    log "statements: told $pane the check has no working API key"
+  else
+    log "statements: could not tell the operator the check has no working API key${pane:+ at $pane}; the next check tries again"
+  fi
+  return 1
+}
+
+check() {
+  install -d -m 700 "$STATE"
+  touch "$LOG" "$REMINDED"
+  TMP=$(mktemp -d "$STATE/statements.XXXXXX")
+
+  local file pane
+  file=$(operator_file)
+  pane=$(operator_pane "$file")
+  [ -n "$pane" ] || log "statements: no operator pane in ${file:-the operator file (octo-lite-state failed)}; no reminder can be sent"
+
+  if [ ! -r "$KEY_FILE" ] || [ ! -s "$KEY_FILE" ]; then
+    no_key "no readable key at $KEY_FILE; make a read-only API key in Sure and put it there" "$pane"
+    return
+  fi
+
+  # The key goes to curl in a file only this user reads, never in its arguments.
+  (umask 077 && printf 'X-Api-Key: %s\n' "$(<"$KEY_FILE")" > "$TMP/headers")
+  local code ok=0
+  code=$(curl -sS --max-time 60 -H @"$TMP/headers" -H 'Accept: application/json' -o "$TMP/answer" -w '%{http_code}' \
+    "$BASE_URL/api/v1/account_statements/to_upload") || ok=$?
+  case $ok,$code in
+    0,2??) ;;
+    0,401 | 0,403)
+      no_key "Sure refused the key at $KEY_FILE (HTTP $code); make a new read-only API key in Sure and put it there" "$pane"
+      return ;;
+    0,*)
+      log "statements: reading $BASE_URL answered HTTP $code; nothing sent, tomorrow's check reads again"
+      return 1 ;;
+    *)
+      log "statements: reading $BASE_URL failed (curl exit $ok); nothing sent, tomorrow's check reads again"
+      return 1 ;;
+  esac
+  rm -f "$KEY_ALERTED"
+
+  local rows
+  if ! rows=$(jq -r '.data[] | [.account.id, .month, .account.name, .account.currency] | @tsv' "$TMP/answer"); then
+    log "statements: $BASE_URL answered no statements list; nothing sent, tomorrow's check reads again"
+    return 1
+  fi
+
+  local next=$TMP/reminded id month name currency last message
+  : > "$next"
+  while IFS=$'\t' read -r id month name currency; do
+    [ -n "$id" ] || continue
+    last=$(awk -v id="$id" -v m="$month" '$1 == id && $2 == m { print $3 }' "$REMINDED")
+    if [ -n "$last" ] && [ "$(days_between "$last" "$TODAY")" -lt "$EVERY_DAYS" ]; then
+      echo "$id $month $last" >> "$next"
+      continue
+    fi
+    message="Sure: the $(date -ud "$month-01" '+%B %Y') statement for $name ($currency) is ready to upload."
+    if [ -n "$pane" ] && say "$pane" "$message"; then
+      log "statements: reminded $pane of $name ($currency) $month"
+      echo "$id $month $TODAY" >> "$next"
+    else
+      log "statements: could not remind the operator of $name ($currency) $month${pane:+ at $pane}; tomorrow's check tries again"
+      [ -z "$last" ] || echo "$id $month $last" >> "$next"
+    fi
+  done <<<"$rows"
+  # Rows gone from the answer are in Sure now, so their record goes with them.
+  mv "$next" "$REMINDED"
+}
+
+case ${1:-} in
+  check) check ;;
+  *) sed -n '2,7p' "$0" >&2; exit 2 ;;
+esac

@@ -196,6 +196,27 @@ class Insight::Generators::CashFlowWarningGeneratorTest < ActiveSupport::TestCas
     assert_empty generate
   end
 
+  test "the day cash runs short is the warning's projected low" do
+    clear_schedule
+    IncomeStatement.any_instance.stubs(:median_expense).returns(0)
+    accounts(:depository).update_columns(balance: 1_000)
+    schedule("Insurance", 2_000, Date.current + 6)
+    schedule("Salary", -5_000, Date.current + 7)
+
+    generator = Insight::Generators::CashFlowWarningGenerator.new(@family)
+    assert_equal Date.current + 6, generator.short_on
+    assert_equal I18n.l(Date.current + 6), generator.generate.first.facts[:projected_low_date]
+  end
+
+  test "no short day while the warning finds cash enough" do
+    clear_schedule
+    IncomeStatement.any_instance.stubs(:median_expense).returns(0)
+    accounts(:depository).update_columns(balance: 1_000)
+    schedule("Insurance", 400, Date.current + 6)
+
+    assert_nil Insight::Generators::CashFlowWarningGenerator.new(@family).short_on
+  end
+
   private
     def generate
       Insight::Generators::CashFlowWarningGenerator.new(@family).generate

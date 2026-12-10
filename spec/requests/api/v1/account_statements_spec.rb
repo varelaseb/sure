@@ -191,6 +191,37 @@ RSpec.describe 'API V1 Account Statements', type: :request do
     end
   end
 
+  path '/api/v1/account_statements/to_upload' do
+    get 'List statements ready to upload' do
+      description "From the family's statement day on, names last month's statement for each account on the monthly statements " \
+                  'that the caller can see, until a statement covering that month is in the vault. Requires an admin or member.'
+      tags 'Account Statements'
+      security [ { apiKeyAuth: [] } ]
+      produces 'application/json'
+
+      response '200', 'statements ready to upload' do
+        schema '$ref' => '#/components/schemas/AccountStatementToUploadCollection'
+        before do
+          family.update!(statement_day: 1)
+          account.update!(monthly_statement: true)
+        end
+        run_test!
+      end
+
+      response '401', 'unauthorized' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:'X-Api-Key') { nil }
+        run_test!
+      end
+
+      response '403', 'guests cannot use the Statement Vault' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:'X-Api-Key') { guest_api_key.plain_key }
+        run_test!
+      end
+    end
+  end
+
   path '/api/v1/account_statements/{id}' do
     parameter name: :id, in: :path, type: :string, format: :uuid, required: true
 

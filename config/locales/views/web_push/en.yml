@@ -1,7 +1,7 @@
 en:
   web_push:
     title: Browser notifications
-    description: Receive new high-priority insights on this browser or installed app. Notifications hide financial details on your lock screen.
+    description: Get at most one notification a day on this browser or installed app, about your budgets, pace, bills, and goals. The lock screen never shows an amount or a balance.
     enable: Enable this device
     disable: Disable this device
     test: Test this device

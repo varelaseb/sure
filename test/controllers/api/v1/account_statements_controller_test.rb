@@ -19,7 +19,7 @@ class Api::V1::AccountStatementsControllerTest < ActionDispatch::IntegrationTest
 
   teardown do
     redis = Redis.new
-    [ @api_key, @read_only_api_key, @member_api_key, @guest_api_key ].compact.each do |key|
+    [ @api_key, @read_only_api_key, @member_api_key, @guest_api_key, @statements_api_key ].compact.each do |key|
       redis.del("api_rate_limit:#{key.id}")
     end
     redis.close
@@ -177,6 +177,59 @@ class Api::V1::AccountStatementsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :forbidden
     refute_includes response.body, statement.id
+  end
+
+  test "reads last month's statement ready to upload with a read key" do
+    owner = users(:statements_owner)
+    account = accounts(:cop_savings)
+    owner.family.update!(statement_day: 5)
+    account.update!(monthly_statement: true)
+    @statements_api_key = create_api_key(owner, "read")
+
+    travel_to Date.new(2026, 12, 9) do
+      get to_upload_api_v1_account_statements_url, headers: api_headers(@statements_api_key)
+    end
+
+    assert_response :success
+    assert_equal(
+      [ { "account" => { "id" => account.id, "name" => "COP Savings", "currency" => "COP" },
+          "month" => "2026-11", "ready_on" => "2026-12-05" } ],
+      JSON.parse(response.body)["data"]
+    )
+  end
+
+  test "statements to upload name only accounts the caller can see" do
+    @family.update!(statement_day: 5)
+    @account.update!(monthly_statement: true)
+    accounts(:other_asset).update!(monthly_statement: true)
+
+    travel_to Date.new(2026, 12, 9) do
+      get to_upload_api_v1_account_statements_url, headers: api_headers(@member_api_key)
+    end
+
+    assert_response :success
+    assert_equal [ @account.id ], JSON.parse(response.body)["data"].map { |row| row["account"]["id"] }
+  end
+
+  test "statements to upload are empty before the statement day" do
+    @family.update!(statement_day: 5)
+    @account.update!(monthly_statement: true)
+
+    travel_to Date.new(2026, 12, 4) do
+      get to_upload_api_v1_account_statements_url, headers: api_headers(@read_only_api_key)
+    end
+
+    assert_response :success
+    assert_equal [], JSON.parse(response.body)["data"]
+  end
+
+  test "statements to upload need a vault role and a key" do
+    get to_upload_api_v1_account_statements_url
+    assert_response :unauthorized
+
+    @guest_api_key = create_api_key(family_guest, "read")
+    get to_upload_api_v1_account_statements_url, headers: api_headers(@guest_api_key)
+    assert_response :forbidden
   end
 
   test "lists statements the caller can see" do

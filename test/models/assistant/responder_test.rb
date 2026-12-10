@@ -86,6 +86,36 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     assert_equal "\n Hello there", streamed.join
   end
 
+  test "text a later round streams starts a new paragraph after an earlier round's text" do
+    function_request = Provider::LlmConcept::ChatFunctionRequest.new(
+      id: "1", call_id: "1", function_name: "echo", function_args: "{}"
+    )
+    tool_response = Provider::LlmConcept::ChatResponse.new(
+      id: "1", model: "gpt-4.1",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "1", output_text: "I'm undoing it now.") ],
+      function_requests: [ function_request ]
+    )
+    text_response = Provider::LlmConcept::ChatResponse.new(
+      id: "2", model: "gpt-4.1",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "2", output_text: "I've pointed it back.") ],
+      function_requests: []
+    )
+    rounds = [ [ "I'm undoing", " it now." ], [ " ", "I've pointed", " it back." ] ]
+
+    @llm.stubs(:chat_response).with do |_prompt, **kwargs|
+      rounds.shift.each do |text|
+        kwargs[:streamer].call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: text, usage: nil))
+      end
+      true
+    end.returns(provider_success_response(tool_response), provider_success_response(text_response))
+
+    streamed = []
+    @responder.on(:output_text) { |text| streamed << text }
+    @responder.respond
+
+    assert_equal "I'm undoing it now.\n\nI've pointed it back.", streamed.join
+  end
+
   test "final round requests forbid tool calls via tool_choice while keeping tool definitions" do
     function_request = Provider::LlmConcept::ChatFunctionRequest.new(
       id: "1", call_id: "1", function_name: "echo", function_args: "{}"
