@@ -62,6 +62,12 @@
   [data-at~="sent"] .ft-unsent { display: none; }
   [data-at~="sent"] .ft-run-new { display: flex; }
   .ft-run-new { display: none; }
+  .ft-detail { display: none; padding: 4px 0 12px; color: var(--color-gray-900); }
+  .ft-detail ol { margin: 0 0 8px; padding-left: 20px; }
+  .ft-detail p { margin: 0; color: var(--color-gray-500); }
+  .ft-detail a { color: var(--color-blue-700); }
+  .ft-detail a:focus-visible { outline: 2px solid var(--color-blue-600); outline-offset: 2px; }
+  [data-at~="report"] .ft-detail { display: block; }
   .ft-tabs { display: flex; gap: 4px; background: var(--color-gray-100); padding: 4px; border-radius: 10px; margin-bottom: 16px; width: max-content; }
   .ft-tab { min-height: 32px; padding: 0 12px; border-radius: 8px; border: 0; background: transparent; color: var(--color-gray-500); font: inherit; cursor: pointer; }
   .ft-tab[aria-selected="true"] { background: var(--color-white); color: var(--color-gray-900); font-weight: 500; }
@@ -113,6 +119,22 @@
         <div class="ft-what"><b>Binance withdrawal</b><span>Dec 8, 09:15</span>
           <div class="ft-report">Stopped at sign-in: the Colombia VPN was off. Turn it on, then press Do it again.</div></div>
         <span class="ft-pill stopped">Stopped</span>
+      </div>
+      <div class="ft-row" data-anchor="desktop-run-paid" data-illustrates="acceptance-done state-done">
+        <div class="ft-what"><b>Pay Bancolombia card</b><span>Bancolombia Visa · Nov 12, 19:05</span>
+          <div class="ft-report">Paid COP 1.756.900 from Bancolombia Ahorros, 41 minutes.</div></div>
+        <button type="button" class="ft-ghost" data-anchor="desktop-open-run">Report</button>
+        <span class="ft-pill done">Done</span>
+      </div>
+      <div class="ft-detail" data-anchor="desktop-run-detail" data-illustrates="run-detail acceptance-run-detail">
+        <ol>
+          <li>Opened Bancolombia Sucursal Virtual and signed in with the password kept in Apple Passwords</li>
+          <li>Waited on you for the Clave Dinámica from your phone: 3 minutes</li>
+          <li>Chose Pay card, Visa ending 4417, total due COP 1.756.900</li>
+          <li>Your approval: COP 1.756.900 to Bancolombia Visa from Bancolombia Ahorros, approved 19:38, signed</li>
+          <li>Paid; confirmation 88214093</li>
+        </ol>
+        <p>Script changed: the Pay card button moved under Pagos. <a href="#">Open in Aside</a></p>
       </div>
       <div class="ft-row" data-anchor="desktop-run-done" data-illustrates="acceptance-done state-done">
         <div class="ft-what"><b>Fetch BMO statement</b><span>Dec 2, 08:30</span>
@@ -179,6 +201,7 @@
 <ol data-mockup-steps>
   <li data-step="list" data-illustrates="what-coming-due what-kinds-list what-runs">Two bills coming due, four task kinds, and the last runs</li>
   <li data-step="sent" data-step-by="desktop-doit-bill" data-illustrates="acceptance-do-it state-with-aside run-press">Do it on Bancolombia Visa: the bill and its task read With Aside, and the run tops Runs</li>
+  <li data-step="report" data-step-by="desktop-open-run" data-illustrates="run-detail acceptance-run-detail">Report on the November card payment: each step, the wait on you, the approved payment, and what changed in the script</li>
 </ol>
 
 <aside data-mockup-questions>

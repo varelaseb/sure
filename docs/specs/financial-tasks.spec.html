@@ -38,7 +38,8 @@
 <p data-acceptance-criterion data-anchor="acceptance-autopay-off" data-story="story-start"><span data-acceptance-scenario>Given a family owner whose only bill coming due is on autopay, a fixture must be added to provide it, When the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then Coming due says nothing is due to pay by hand.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-do-it" data-story="story-start"><span data-acceptance-scenario>Given a family owner on a computer with a bill coming due, paid by a task kind, a fixture must be added to provide it, When the owner opens the Financial tasks page, then presses that bill's Do it,</span> <span data-acceptance-observable>Then the bill's row reads With Aside in place of its Do it button, and Runs lists the run as with Aside since that minute.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-job" data-story="story-start story-approve story-script"><span data-acceptance-scenario>Given the box's task relay and a run the owner started by a bill's Do it, When the relay takes the run,</span> <span data-acceptance-observable>Then Aside gets one job naming the task kind, the bill's payee, amount, due date, and paying account, whether the kind has run before, and that the payment waits for the owner's approval; no screen shows it.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-done" data-story="story-start story-script"><span data-acceptance-scenario>Given a family owner whose run is with Aside, and Aside's report that the task is done and its script written, a fixture must be added to provide it, When the box's task relay takes the report in, then the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then Runs shows the run as done with Aside's report, and its task kind as last run that day.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-done" data-story="story-start story-script"><span data-acceptance-scenario>Given a family owner whose run is with Aside, and Aside's report that the task is done and its script written, a fixture must be added to provide it, When the box's task relay takes the report in, then the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then Runs shows the run as done with its report's summary, and its task kind as last run that day.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-run-detail" data-story="story-start story-approve story-script"><span data-acceptance-scenario>Given a family owner with a done run that paid a bill, a fixture must be added to provide it, When the owner opens the Financial tasks page, then presses that run,</span> <span data-acceptance-observable>Then its report shows each step, each wait on the owner with how long it took, the payment with its amount, payee, paying account, and the owner's approval, what changed in the script, and a link to the task in Aside.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-stopped" data-story="story-script"><span data-acceptance-scenario>Given a family owner whose run is with Aside, and Aside's report that it stopped at a step that failed, naming what it needs from the owner, a fixture must be added to provide it, When the box's task relay takes the report in, then the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then Runs shows the run as stopped with the step and what Aside needs, and the task's Do it button is back.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-unreachable" data-story="story-start"><span data-acceptance-scenario>Given a family owner whose run is with Aside while the Mac stays asleep past the route's bound, needs an induced failure: Aside's host offline, When the box's task relay gives up on the run, then the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then Runs shows the run as stopped because Aside could not be reached, and the task's Do it button is back.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-phone" data-story="story-glance"><span data-acceptance-scenario>Given a family owner on a phone with a bill coming due and a run done yesterday, a fixture must be added to provide it, When the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then the page shows the bill under Coming due and the run under Runs, with no Do it button.</span></p>
@@ -83,7 +84,9 @@
 <p data-anchor="what-pays">A task kind may pay one or more bills, chosen on the kind; a bill on autopay is never paid by a task.</p>
 <p data-anchor="what-coming-due">Coming due lists each open occurrence of a bill not on autopay that a task kind pays, due within the next 14 days or past due and not paid, earliest first, with its due date, amount, and task kind.</p>
 <p data-anchor="what-kinds-list">Tasks lists every task kind with when it last ran, or never run, and its Do it button.</p>
-<p data-anchor="what-runs">Runs lists the last 30 days of runs, newest first: the task kind, the bill when it paid one, when it started, its state, and Aside's report once in.</p>
+<p data-anchor="what-runs">Runs is the log of every run started from Sure, newest first, kept: the task kind, the bill when it paid one, when it started, its state, and the report's one-line summary once in.</p>
+<p data-anchor="run-detail">Pressing a run opens its report: each step and how it went, each wait on the owner and how long it took, each payment with its amount, payee, paying account, and the owner's signed approval, what changed in the task kind's script, and a link to the task in Aside.</p>
+<p data-anchor="run-live">While a run is with Aside, Sure shows only that it is with Aside and since when; its steps arrive with the report at its end.</p>
 <p data-anchor="what-paid">A bill occurrence is marked paid by its matching transaction, as the Bills page already matches it, never by Aside's report.</p>
 
 <figure data-anchor="states">
@@ -93,7 +96,7 @@
 <thead><tr><th>State</th><th>Reached when</th><th>Its row shows</th><th>Do it</th></tr></thead>
 <tbody>
 <tr data-anchor="state-with-aside"><td>With Aside</td><td>The owner presses Do it</td><td>With Aside since the minute it started</td><td>Replaced by With Aside</td></tr>
-<tr data-anchor="state-done"><td>Done</td><td>Aside reports the task done</td><td>Done, with Aside's report</td><td>Back</td></tr>
+<tr data-anchor="state-done"><td>Done</td><td>Aside reports the task done</td><td>Done, with the report's summary</td><td>Back</td></tr>
 <tr data-anchor="state-stopped"><td>Stopped</td><td>Aside reports a step failed or the owner declined a payment, or Aside could not be reached</td><td>Stopped, with the step and what Aside needs, or that Aside could not be reached</td><td>Back</td></tr>
 </tbody>
 </table>
@@ -114,7 +117,7 @@
 <li data-anchor="run-relay">Within a minute the box's task relay takes the run from Sure's API and sends Aside its job through the browser-job route.</li>
 <li data-anchor="run-setup">Aside starts a task on the Mac: it sets up what the script says, such as a VPN, and asks the owner at each touch point, such as an authenticator code, a device password, or a bank's phone code.</li>
 <li data-anchor="run-approve">Before any step that moves money, Aside shows the owner the amount, payee, and paying account and waits for his approval of that one payment; on a decline it moves nothing and the run ends stopped.</li>
-<li data-anchor="run-report">Aside reports done or stopped; the relay writes the report to the run.</li>
+<li data-anchor="run-report">Aside reports done or stopped, with everything a run's report holds; the relay writes the report to the run.</li>
 </ol>
 
 <figure data-anchor="job">
@@ -130,6 +133,7 @@
 </table>
 </div>
 </figure>
+<p data-anchor="job-report">Every job asks Aside to end with a report holding what a run's report shows (<a href="#run-detail">run report</a>).</p>
 <p data-anchor="job-secrets">A script names each password or code by where the owner keeps it, never its value.</p>
 <p data-anchor="job-approval-enforced">Aside asks for each payment's approval as a card on the Mac showing the amount, payee, and paying account, and keeps the owner's answer as a decision it signs (<a href="https://github.com/varelaseb/octo-lite/blob/main/spec/domains/aside.spec.html#aside-signed">Aside signed decisions</a>); its report names that decision for every payment it made.
 Aside's own stop before acting is advice it may skip, so the job and the script each ask for that card; the bank's own code on the owner's phone stays the last step of every payment.</p>
