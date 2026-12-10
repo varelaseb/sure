@@ -702,6 +702,30 @@ class BudgetCategoryRolloverTest < ActiveSupport::TestCase
     assert_equal 170, budget_category_for(second).available_to_spend
   end
 
+  # docs/specs/currency-conversion.spec.html#where-everywhere
+  # 30 EUR spent at 1 USD conservative, 1.1 market: 70 carries at the
+  # conservative value and 67 at the market one, stored side by side.
+  test "carries a surplus at each value of converted spending" do
+    first = initialized_budget(2.months.ago)
+    allocate(first, 100)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: first.start_date, rate: market_rate_for(1))
+    create_transaction(account: @account, date: first.start_date, amount: 30, currency: "EUR", category: @category)
+
+    second = initialized_budget(1.month.ago)
+    allocate(second, 100)
+
+    recompute!
+
+    assert_equal 70, stored_rollover(second)
+    assert_equal 67, budget_category_for(second)[:market_rolled_over_amount]
+
+    line = budget_category_for(second)
+    line.budget.value = :market
+    assert_equal 67, line.rolled_over_amount
+    line.budget.value = :conservative
+    assert_equal 70, line.rolled_over_amount
+  end
+
   test "an overspent month rolls over nothing rather than a negative" do
     first = initialized_budget(2.months.ago)
     allocate(first, 100)

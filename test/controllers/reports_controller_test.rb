@@ -1388,7 +1388,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "tr[data-category='category-other_investments']", count: 0
     assert_select "tr[data-category='category-#{salary.id}']", text: /\$100\.00/
-    income_total = css_select("span.text-success.privacy-sensitive").map { |node| node.text.strip }
+    income_total = css_select("span.privacy-sensitive > span.text-success").map { |node| node.text.strip }
     assert_includes income_total, "$100.00"
     assert_not_includes income_total, "$1,100.00"
   end

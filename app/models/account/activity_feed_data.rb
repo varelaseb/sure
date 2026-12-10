@@ -2,7 +2,7 @@
 # This data object is useful for avoiding N+1 queries and having an easy way to pass around the required data to the
 # activity feed component in controllers and background jobs that refresh it.
 class Account::ActivityFeedData
-  ActivityDateData = Data.define(:date, :entries, :balance, :projected_balance_money, :transfers, :split_parents)
+  ActivityDateData = Data.define(:date, :entries, :balance, :projected_balance_values, :transfers, :split_parents)
 
   attr_reader :account, :entries, :split_parents
 
@@ -24,7 +24,7 @@ class Account::ActivityFeedData
           # Scheduled (future-dated) entries have no Balance row yet -- see
           # Entry#scheduled?. Project one instead of leaving the date group
           # with nothing to show.
-          projected_balance_money: balance ? nil : projected_balance_money_for(date),
+          projected_balance_values: balance ? nil : projected_balance_values_for(date),
           transfers: transfers_for_date(date),
           split_parents: split_parents
         )
@@ -37,11 +37,13 @@ class Account::ActivityFeedData
       balances_by_date[date]
     end
 
-    def projected_balance_money_for(date)
+    # The projected balance at each value, as DS::ValuePair takes it.
+    def projected_balance_values_for(date)
       return nil unless date > Date.current
 
-      value = Current.primary_value
-      account.balance_money_at(value) + account.scheduled_entries_total_money(through_date: date, value: value)
+      ExchangeRate.at_each_value do |value|
+        account.balance_money_at(value) + account.scheduled_entries_total_money(through_date: date, value: value)
+      end
     end
 
     def transfers_for_date(date)

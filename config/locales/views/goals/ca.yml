@@ -174,7 +174,7 @@ ca:
         of: de %{target}
         to_go: Falten %{amount}
         of_target: de l'objectiu
-        market_value: 'Valor de mercat: %{amount}'
+        market_value_html: 'Valor de mercat: %{amount}'
         aria_label: Objectiu completat al %{percent}%. %{amount} estalviats de %{target}.
         aria_label_with_used: Objectiu completat al %{percent}%. %{amount} de %{target}, incloent-hi %{used} ja utilitzats.
         basis:

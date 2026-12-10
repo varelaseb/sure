@@ -13,7 +13,7 @@ class BalanceSheet
   # The value every figure here reads first: the user's primary value
   # (docs/specs/currency-conversion.spec.html#primary).
   def value
-    user ? user.primary_value : :conservative
+    ExchangeRate.primary_value_of(user)
   end
 
   def assets

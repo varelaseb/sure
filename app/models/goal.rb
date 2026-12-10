@@ -1,5 +1,5 @@
 class Goal < ApplicationRecord
-  include AASM, Monetizable
+  include AASM, Monetizable, MarketValued
 
   COLORS = Category::COLORS
   ICONS = Category.icon_codes
@@ -55,6 +55,8 @@ class Goal < ApplicationRecord
   # callback that fills it ever ran. The form makes the field read-only in this
   # mode, so there was no way to satisfy the validation by hand either: the
   # months mode could not be created from the UI at all.
+  # A typed target has one value.
+  before_validation -> { self.market_target_amount = nil }, unless: :months_of_expenses_target?
   before_validation :apply_months_of_expenses_target,
                     if: -> {
                       months_of_expenses_target? && (
@@ -109,6 +111,14 @@ class Goal < ApplicationRecord
   after_save :reset_state_dependent_caches!, if: :saved_change_to_progress_basis?
 
   monetize :target_amount
+  market_valued :target_amount
+
+  # The target at the goal's value. A months-of-expenses floor is worked out
+  # from converted spending, so it is kept at each value
+  # (#apply_months_of_expenses_target); a typed one has one value.
+  def target_amount
+    target_amount_at(value)
+  end
 
   # Account types that can back a goal (see linked_accounts_must_be_fundable).
   FUNDABLE_ACCOUNT_TYPES = %w[Depository Investment Crypto].freeze
@@ -682,10 +692,13 @@ class Goal < ApplicationRecord
   # target standing is the safe failure: it is a number the user has been
   # saving against, where zero would silently declare the reserve complete.
   def refresh_target_from_expenses!
-    computed = months_of_expenses_amount
-    return nil if computed.nil? || computed == target_amount.to_d
+    computed = months_of_expenses_amount(:conservative)
+    return nil if computed.nil?
 
-    update!(target_amount: computed)
+    market = market_target_for(computed)
+    return nil if computed == self[:target_amount].to_d && market == self[:market_target_amount]
+
+    update!(target_amount: computed, market_target_amount: market)
     computed
   end
 
@@ -716,17 +729,19 @@ class Goal < ApplicationRecord
     # exactly this and had to be pinned the same way.
     # Deliberately not memoized. The refresh job derives again on an instance
     # it has already saved through, and a median frozen on first read would
-    # hand it back the figure it started with.
-    def median_monthly_expense
-      IncomeStatement.new(family, accounts: family.accounts.visible.included_in_reports, value: :conservative)
+    # hand it back the figure it started with. `value` is which of a
+    # converted amount's two values (ExchangeRate.sure_rate).
+    def median_monthly_expense(value = self.value)
+      IncomeStatement.new(family, accounts: family.accounts.visible.included_in_reports, value: value)
                      .median_expense(interval: "month").to_d
     end
 
-    # The balance this reserve should hold, or nil when it cannot be computed.
-    def months_of_expenses_amount
+    # The balance this reserve should hold at `value`, or nil when it cannot
+    # be computed.
+    def months_of_expenses_amount(value)
       return nil unless maintained? && months_of_expenses_target? && target_months.to_i.positive?
 
-      median = median_monthly_expense
+      median = median_monthly_expense(value)
       return nil unless median.positive?
 
       computed = (median * target_months).round(2)
@@ -735,18 +750,25 @@ class Goal < ApplicationRecord
       # The median comes back in FAMILY currency; `target_amount` is stored in
       # the GOAL's. A EUR reserve in a USD family would otherwise read a 3,000
       # dollar floor as 3,000 euros, and rewrite it that way every month.
-      converted = convert_to_goal_currency(computed)
+      converted = convert_to_goal_currency(computed, value)
       converted&.positive? ? converted : nil
+    end
+
+    # The market target stored beside `conservative`: nil where it equals it,
+    # or where it cannot be worked out, so the target reads one value.
+    def market_target_for(conservative)
+      market = months_of_expenses_amount(:market)
+      market unless market.nil? || market == conservative
     end
 
     # nil when there is no rate for the day. That is the same safe failure as
     # a family with no spending history: the previous target stands, because
     # it is a number the user has been saving against and a wrong one is worse
     # than a stale one.
-    def convert_to_goal_currency(amount)
+    def convert_to_goal_currency(amount, value = self.value)
       return amount if currency == family.currency
 
-      Money.new(amount, family.currency).exchange_to(currency).amount.round(2)
+      Money.new(amount, family.currency).exchange_to(currency, value: value).amount.round(2)
     rescue Money::ConversionError
       nil
     end
@@ -756,11 +778,16 @@ class Goal < ApplicationRecord
   # Market value of the goal's backing (balance basis), regardless of the
   # progress basis — the "what it's worth today" figure shown next to
   # contributions on an investment-backed goal.
-  def market_value_money
+  def market_value_money(value = self.value)
     amount = linked_accounts.sum do |account|
-      convert_money(Money.new(backing_share_for(account, account.balance_at(value).to_d), account.currency)).amount
+      convert_money(Money.new(backing_share_for(account, account.balance_at(value).to_d), account.currency), value: value).amount
     end
     Money.new(amount, currency)
+  end
+
+  # market_value_money at each value, as DS::ValuePair takes it.
+  def market_value_values
+    ExchangeRate.at_each_value { |at| market_value_money(at) }
   end
 
   # What is still to be found. Money already SPENT on the thing the goal was
@@ -1519,8 +1546,11 @@ class Goal < ApplicationRecord
     # "six months of expenses" while holding a figure someone typed is
     # untrue on its face, and would stay untrue until the next monthly run.
     def apply_months_of_expenses_target
-      computed = months_of_expenses_amount
-      return self.target_amount = computed if computed
+      computed = months_of_expenses_amount(:conservative)
+      if computed
+        self.market_target_amount = market_target_for(computed)
+        return self.target_amount = computed
+      end
 
       # Nothing to derive from and a typed figure on its way in: keep the one
       # the reserve already had. Same reasoning as the refresh job — a stale

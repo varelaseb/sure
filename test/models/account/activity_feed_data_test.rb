@@ -49,7 +49,7 @@ class Account::ActivityFeedDataTest < ActiveSupport::TestCase
 
     assert_not_nil day1_activity
     assert_nil day1_activity.balance
-    assert_nil day1_activity.projected_balance_money
+    assert_nil day1_activity.projected_balance_values
   end
 
   test "projects a balance for a scheduled (future-dated) entry with no Balance row" do
@@ -64,7 +64,7 @@ class Account::ActivityFeedDataTest < ActiveSupport::TestCase
 
     assert_not_nil scheduled_activity
     assert_nil scheduled_activity.balance
-    assert_equal @checking.balance_money - Money.new(150, "USD"), scheduled_activity.projected_balance_money
+    assert_equal @checking.balance_money - Money.new(150, "USD"), scheduled_activity.projected_balance_values[:conservative]
   end
 
   test "returns cash and holdings data for investment accounts" do

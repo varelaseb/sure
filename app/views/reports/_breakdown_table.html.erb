@@ -1,5 +1,5 @@
 <%# Renders a breakdown table for income or expense groups %>
-<%# Local variables: groups, total, type (:income or :expense), amount_sort_params, current_sort_by, current_sort_direction, start_date, end_date, filter_tags %>
+<%# Local variables: groups, total, totals, type (:income or :expense), amount_sort_params, current_sort_by, current_sort_direction, start_date, end_date, filter_tags %>
 
 <%
   color_class = type == :income ? "text-success" : "text-primary"
@@ -11,7 +11,7 @@
   <div class="text-large mb-4 flex items-center gap-2 text-lg">
     <%= icon(icon_name, class: "w-5 h-5") %>
     <span><%= t(title_key) %>:</span>
-    <span class="font-medium text-secondary <%= color_class %> whitespace-nowrap privacy-sensitive"> <%= Money.new(total, Current.family.currency).format %></span>
+    <%= render DS::ValuePair.new(values: report_money_values(totals), size: :sm, primary_class: "font-medium text-secondary #{color_class} whitespace-nowrap", class: "privacy-sensitive") %>
   </div>
 
   <%
@@ -36,7 +36,7 @@
       <%= render "reports/category_name", item: item %>
     <% end %>
     <% table.with_column(amount_header, numeric: true) do |item| %>
-      <%= link_to_if item[:href], tag.span(Money.new(item[:total], Current.family.currency).format, class: "#{color_class} privacy-sensitive"), item[:href], link_options %>
+      <%= link_to_if item[:href], render(DS::ValuePair.new(values: report_money_values(item[:totals]), size: :sm, primary_class: color_class, class: "justify-end privacy-sensitive")), item[:href], link_options %>
     <% end %>
     <% table.with_column(t("reports.transactions_breakdown.table.percentage"), numeric: true) do |item| %>
       <%= link_to_if item[:href], "#{total.zero? ? 0 : (item[:total].to_f / total * 100).round(1)}%", item[:href], link_options %>

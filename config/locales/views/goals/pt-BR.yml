@@ -188,7 +188,7 @@ pt-BR:
         of: de %{target}
         to_go: faltam %{amount}
         of_target: do objetivo
-        market_value: "Valor de mercado: %{amount}"
+        market_value_html: "Valor de mercado: %{amount}"
         basis:
           balance: Considera quanto as contas valem hoje
           contributions: Considera apenas o que você aportou

@@ -471,11 +471,13 @@ class Budget < ApplicationRecord
   end
 
   # Which of a converted amount's two values every figure reads
-  # (ExchangeRate.sure_rate): the viewer's primary value, conservative with
-  # none, so a figure the household chain stores (Budget::RolloverCalculator)
-  # never depends on who triggered it.
+  # (ExchangeRate.sure_rate): the viewer's primary value unless set.
+  # Budget::RolloverCalculator sets it, working out the carry it stores at
+  # each value, so the stored figure never depends on who triggered it.
+  attr_writer :value
+
   def value
-    current_user ? current_user.primary_value : :conservative
+    @value || ExchangeRate.primary_value_of(current_user)
   end
 
   # The part of budget_category_actual_spending that paid bills. Gross of
@@ -499,6 +501,16 @@ class Budget < ApplicationRecord
 
   def category_avg_monthly_expense(category)
     income_statement.avg_expense(category: category)
+  end
+
+  # category_median_monthly_expense and category_avg_monthly_expense at each
+  # value, as DS::ValuePair takes them.
+  def category_median_monthly_expense_values(category)
+    income_statement.at_each_value { |statement| Money.new(statement.median_expense(category: category), currency) }
+  end
+
+  def category_avg_monthly_expense_values(category)
+    income_statement.at_each_value { |statement| Money.new(statement.avg_expense(category: category), currency) }
   end
 
   def available_to_spend

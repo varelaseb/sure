@@ -307,7 +307,7 @@ tr:
       ring:
         aria_label: "Hedef %{percent}% tamamlandı. %{target} hedefinin %{amount} kadarı
           biriktirildi."
-        market_value: Piyasa değeri %{amount}
+        market_value_html: Piyasa değeri %{amount}
         of: "%{target} içinden"
         of_target: hedeften
         saved: Biriktirilen

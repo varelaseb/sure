@@ -26,7 +26,7 @@
       </div>
     <% end %>
     <% table.with_column(t("reports.biggest_expenses.table.amount"), numeric: true) do |expense| %>
-      <span class="text-primary whitespace-nowrap privacy-sensitive"><%= expense[:amount].format %></span>
+      <%= render DS::ValuePair.new(values: expense[:amount_values], size: :sm, primary_class: "text-primary whitespace-nowrap", class: "justify-end privacy-sensitive") %>
     <% end %>
   <% end %>
 </div>

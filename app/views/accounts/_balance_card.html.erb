@@ -11,5 +11,5 @@
       <p class="<%= class_names("text-xs text-secondary", "truncate" => truncate) %>"><%= account.short_subtype_label %></p>
     </div>
   </div>
-  <p class="font-medium text-primary whitespace-nowrap privacy-sensitive"><%= format_money(account.balance_money) %></p>
+  <%= render DS::ValuePair.new(values: account.balance_values, size: :sm, tag: :p, primary_class: "whitespace-nowrap", class: "justify-end font-medium text-primary privacy-sensitive") %>
 <% end %>

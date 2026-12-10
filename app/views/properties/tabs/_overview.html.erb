@@ -2,7 +2,7 @@
 
 <div class="grid grid-cols-3 gap-2">
   <%= summary_card title: t(".market_value") do %>
-    <%= format_money(account.balance_money) %>
+    <%= render DS::ValuePair.new(values: account.balance_values) %>
   <% end %>
 
   <%= summary_card title: t(".purchase_price") do %>

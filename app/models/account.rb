@@ -86,6 +86,11 @@ class Account < ApplicationRecord
     balance_money_at(value) + scheduled_entries_total_money(value: value)
   end
 
+  # scheduled_entries_total_money at each value, as DS::ValuePair takes it.
+  def scheduled_entries_total_values
+    ExchangeRate.at_each_value { |value| scheduled_entries_total_money(value: value) }
+  end
+
   # projected_balance_money at each value, as DS::ValuePair takes it.
   def projected_balance_values
     ExchangeRate.at_each_value { |value| projected_balance_money(value) }

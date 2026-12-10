@@ -62,6 +62,33 @@ class ConvertedValuePairTest < ActionDispatch::IntegrationTest
     assert_no_match(/ market\b/, response.body)
   end
 
+  # docs/specs/currency-conversion.spec.html#primary-shows-figure
+  test "a converted expense shows both values in the breakdown, the month's trend and biggest expenses" do
+    cop = create_account("Ahorros", 0, "COP")
+    create_transaction(account: cop, currency: "COP", amount: 1_000_000, name: "Rent")
+    market = COP_RATE * 1_000_000
+    conservative = market / BigDecimal("1.1")
+
+    get reports_path
+
+    # The setup's 10 CAD expense is uncategorized too, so it is in the row and the totals.
+    assert_select "[data-section-key=transactions_breakdown] span", text: "#{cad(conservative + 10)} #{market_word(market + 10)}"
+    assert_select "[data-section-key=biggest_expenses] span", text: "#{cad(conservative)} #{market_word(market)}"
+    assert_select "[data-section-key=trends_insights] td span", text: "#{cad(conservative + 10)} #{market_word(market + 10)}"
+  end
+
+  test "after picking Market, a converted expense leads with market in the breakdown" do
+    cop = create_account("Ahorros", 0, "COP")
+    create_transaction(account: cop, currency: "COP", amount: 1_000_000, name: "Rent")
+    @user.update!(converted_amounts: "market")
+    market = COP_RATE * 1_000_000
+
+    get reports_path
+
+    assert_select "[data-section-key=biggest_expenses] span",
+                  text: "#{cad(market)} #{I18n.t("ds.value_pair.other.conservative", amount: cad(market / BigDecimal("1.1")))}"
+  end
+
   private
     def accounts_in_cad_and_cop
       create_account("Chequing", 500, "CAD")

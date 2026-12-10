@@ -17,7 +17,7 @@ class IncomeStatement
     @family = family
     @user = user || Current.user
     @accounts = accounts
-    @value = (value || @user&.primary_value || :conservative).to_sym
+    @value = (value || ExchangeRate.primary_value_of(@user)).to_sym
   end
 
   # This statement at another value, sharing its scope.

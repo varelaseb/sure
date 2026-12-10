@@ -184,7 +184,7 @@ nl:
         of: "van %{target}"
         to_go: "nog %{amount} te gaan"
         of_target: "van doel"
-        market_value: "Marktwaarde %{amount}"
+        market_value_html: "Marktwaarde %{amount}"
         aria_label: "Doel %{percent}% voltooid. %{amount} van %{target} gespaard."
         aria_label_with_used: "Doel %{percent}% voltooid. %{amount} van %{target}, inclusief %{used} al gebruikt."
       projection:

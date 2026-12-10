@@ -152,7 +152,7 @@
       <% basis_caption = @goal.completed_amount.present? ? "basis_at_completion" : "basis" %>
       <p class="text-xs text-subdued mt-0.5"><%= t(".ring.#{basis_caption}.#{@goal.contributions_basis? ? "contributions" : "balance"}") %></p>
       <% if @goal.contributions_basis? %>
-        <p class="text-xs text-secondary tabular-nums mt-0.5 privacy-sensitive"><%= t(".ring.market_value", amount: @goal.market_value_money.format(precision: 0)) %></p>
+        <p class="text-xs text-secondary tabular-nums mt-0.5 privacy-sensitive"><%= t(".ring.market_value_html", amount: render(DS::ValuePair.new(values: @goal.market_value_values, primary: @goal.value, size: :sm, format: { precision: 0 }))) %></p>
       <% end %>
       <% unless @goal.completed? %>
         <p class="text-xs text-subdued tabular-nums mt-0.5 privacy-sensitive"><%= t(".ring.to_go", amount: @goal.remaining_amount_money.format(precision: 0)) %></p>

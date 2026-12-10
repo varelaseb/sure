@@ -38,6 +38,53 @@ class HoldingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal trade_queries.first, trade_queries.last
   end
 
+  # A basis worked out from trades converted into the family currency is the
+  # conservative one, so the market value is worked out again from the
+  # trades: for every row together, never once per row.
+  test "the holdings list reads every row's average cost together with a stored calculated basis" do
+    users(:family_admin).update!(converted_amounts: "market")
+
+    trade_queries = [ 2, 4 ].map do |count|
+      account = @account.family.accounts.create!(name: "Calculated #{count}", balance: 0, cash_balance: 0, currency: "USD",
+                                                 accountable: Investment.new)
+      count.times do |i|
+        security = Security.create!(ticker: "HC#{count}#{i}", name: "HC#{count}#{i}")
+        date = (i + 2).days.ago.to_date
+        ExchangeRate.find_or_create_by!(from_currency: "CAD", to_currency: "USD", date: date) { |rate| rate.rate = 0.8 }
+        account.entries.create!(name: "Buy", date: date, amount: 100, currency: "CAD",
+                                entryable: Trade.new(security: security, qty: 10, price: 10, currency: "CAD"))
+        account.holdings.create!(security: security, date: Date.current, qty: 10, price: 12, amount: 120, currency: "USD",
+                                 cost_basis: 7, cost_basis_source: "calculated")
+      end
+
+      queries = capture_sql_queries { get holdings_url(account_id: account.id) }
+      assert_response :success
+      assert_select "[id^='holding_']", text: /conservative/, minimum: count
+      queries.count { |sql| sql.include?('FROM "trades"') || sql.include?('FROM "holding_lots"') }
+    end
+
+    assert_equal trade_queries.first, trade_queries.last
+  end
+
+  # docs/specs/currency-conversion.spec.html#rule-primary
+  test "a holding's value leads with the user's primary value" do
+    users(:family_admin).update!(converted_amounts: "market")
+    @holding = @account.current_holdings.first
+    @holding.update_columns(amount: 1000, market_amount: 1100)
+
+    get holdings_url(account_id: @account.id)
+    assert_select "##{dom_id(@holding)}" do
+      assert_select "span", text: Money.new(1100, @holding.currency).format
+      assert_select "span", text: "#{Money.new(1000, @holding.currency).format} conservative"
+    end
+
+    get holding_path(@holding)
+    assert_select "##{dom_id(@holding, :market_value)}" do
+      assert_select "span", text: Money.new(1100, @holding.currency).format
+      assert_select "span", text: "#{Money.new(1000, @holding.currency).format} conservative"
+    end
+  end
+
   test "gets holding" do
     get holding_path(@holding)
 

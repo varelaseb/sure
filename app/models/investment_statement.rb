@@ -101,6 +101,14 @@ class InvestmentStatement
     @holdings_with_avg_costs ||= current_holdings.to_a.tap { |holdings| Holding.preload_avg_costs(holdings) }
   end
 
+  # holdings_with_avg_costs with the cost at every value read too, one more
+  # batched query per value, for figures that show both (DS::ValuePair).
+  def holdings_with_avg_costs_at_each_value
+    @holdings_with_avg_costs_at_each_value ||= holdings_with_avg_costs.tap do |holdings|
+      (ExchangeRate::VALUES.map(&:to_sym) - [ Current.primary_value ]).each { |value| Holding.preload_avg_costs(holdings, value: value) }
+    end
+  end
+
   # Top investments rolled up by security across accounts, ranked by
   # family-currency value. Weight is % of total portfolio (including cash).
   # Presence is gated on holdings totals — not Account#balance — so a stale
@@ -124,7 +132,8 @@ class InvestmentStatement
           security: security,
           amount: Money.new(value, family.currency),
           weight: (value / total * 100).round(2),
-          trend: combined_holding_trend(holdings)
+          trend: combined_holding_trend(holdings),
+          amount_values: holdings_amount_values(holdings)
         )
       end
   end
@@ -150,7 +159,8 @@ class InvestmentStatement
         security: security,
         amount: Money.new(value, family.currency),
         weight: (value / total * 100).round(2),
-        trend: combined_holding_trend(holdings)
+        trend: combined_holding_trend(holdings),
+        amount_values: holdings_amount_values(holdings)
       )
     end
 
@@ -160,7 +170,8 @@ class InvestmentStatement
         security: nil,
         amount: Money.new(cash, family.currency),
         weight: (cash / total * 100).round(2),
-        trend: nil
+        trend: nil,
+        amount_values: ExchangeRate.at_each_value { Money.new(cash, family.currency) }
       )
     end
 
@@ -249,6 +260,8 @@ class InvestmentStatement
   def holdings_table_rows(sort: "value", dir: "desc")
     rolled_up = holdings_rolled_up_by_security
     return [] if rolled_up.empty?
+
+    holdings_with_avg_costs_at_each_value
 
     total = weight_denominator(rolled_up.sum { |_, value, _| value })
 
@@ -769,16 +782,17 @@ class InvestmentStatement
     end
 
     # Today's rates for every currency present on the family's investment
-    # accounts and their holdings. Mirrors BalanceSheet::AccountTotals#exchange_rates.
-    def exchange_rates
-      @exchange_rates ||= begin
+    # accounts and their holdings, at `value` (ExchangeRate.sure_rate).
+    # Mirrors BalanceSheet::AccountTotals#exchange_rates.
+    def exchange_rates(value = :conservative)
+      (@exchange_rates ||= {})[value.to_sym] ||= begin
         account_currencies = investment_accounts.map(&:currency)
         holding_currencies = Holding.where(account_id: investment_account_ids).distinct.pluck(:currency)
         foreign = (account_currencies + holding_currencies)
                     .compact
                     .uniq
                     .reject { |c| c == family.currency }
-        ExchangeRate.rates_for(foreign, to: family.currency, date: Date.current)
+        ExchangeRate.rates_for(foreign, to: family.currency, date: Date.current, value: value)
       end
     end
 
@@ -791,11 +805,11 @@ class InvestmentStatement
     # A currency with no rate at all converts to 0: the amount is left out of
     # every sum here rather than counted at 1. Both sides of a trend
     # come from the same holding, so they drop out together.
-    def convert_to_family_currency(amount, from_currency)
+    def convert_to_family_currency(amount, from_currency, value: :conservative)
       return amount if amount.nil?
       numeric = amount.is_a?(Money) ? amount.amount : amount
       return numeric if from_currency == family.currency
-      rate = exchange_rates[from_currency]
+      rate = exchange_rates(value)[from_currency]
       rate ? numeric * rate : 0
     end
 
@@ -835,7 +849,8 @@ class InvestmentStatement
     end
 
     # `security` is nil only for the cash row #allocation appends.
-    HoldingAllocation = Data.define(:security, :amount, :weight, :trend) do
+    # `amount_values` is the amount at each value, as DS::ValuePair draws it.
+    HoldingAllocation = Data.define(:security, :amount, :weight, :trend, :amount_values) do
       def cash? = security.nil?
       def ticker = cash? ? CASH_TICKER : security.ticker
       def name = cash? ? I18n.t("models.investment_statement.cash") : (security.name.presence || ticker)
@@ -1052,9 +1067,13 @@ class InvestmentStatement
 
     # One row of #holdings_table_rows: a security rolled up across the
     # accounts that hold it, in family currency.
+    # `amount_values`, `avg_cost_values` and `unrealized_values` are the
+    # row's value, average cost and return at each value, as DS::ValuePair
+    # draws them (docs/specs/currency-conversion.spec.html#primary-shows-figure).
     HoldingsTableRow = Data.define(
       :security, :positions, :accounts_count, :qty, :avg_cost, :amount, :weight,
-      :unrealized, :day_change, :day_change_positions, :missing_cost_basis
+      :unrealized, :day_change, :day_change_positions, :missing_cost_basis,
+      :amount_values, :avg_cost_values, :unrealized_values
     ) do
       def ticker = security.ticker
       # The Day change sums only the positions with a previous snapshot, while
@@ -1101,6 +1120,9 @@ class InvestmentStatement
         )
       end
 
+      at_values = ExchangeRate.at_each_value { |at| holdings_row_figures(positions, at) }
+      all_known = ->(key) { at_values.transform_values { |figures| figures[key] } if at_values.values.all? { |figures| figures[key] } }
+
       HoldingsTableRow.new(
         security: security,
         positions: positions,
@@ -1112,8 +1134,37 @@ class InvestmentStatement
         unrealized: unrealized,
         day_change: day_change,
         day_change_positions: day_changes.size,
-        missing_cost_basis: missing_cost_basis
+        missing_cost_basis: missing_cost_basis,
+        amount_values: at_values.transform_values { |figures| figures[:amount] },
+        avg_cost_values: all_known.call(:avg_cost),
+        unrealized_values: all_known.call(:unrealized)
       )
+    end
+
+    # The value of `holdings` at each value, as DS::ValuePair draws it.
+    def holdings_amount_values(holdings)
+      ExchangeRate.at_each_value do |value|
+        Money.new(holdings.sum { |holding| convert_to_family_currency(holding.amount_at(value), holding.currency, value: value) }, family.currency)
+      end
+    end
+
+    # A holdings table row's value, average cost and return over `positions`
+    # at `value`, by the rules build_holdings_table_row applies, each holding
+    # read at that value (MarketValued, Holding#avg_cost) and converted at it.
+    def holdings_row_figures(positions, value)
+      convert = ->(holding, amount) { convert_to_family_currency(amount, holding.currency, value: value) }
+      amount = positions.sum { |holding| convert.call(holding, holding.amount_at(value)) }
+      known = positions.select { |holding| holding.avg_cost(value) }
+      known_qty = known.sum(&:qty)
+      return { amount: Money.new(amount, family.currency) } if known.empty?
+
+      cost = known.sum { |holding| convert.call(holding, holding.qty * holding.avg_cost(value).amount) }
+      known_value = known.sum { |holding| convert.call(holding, holding.amount_at(value)) }
+      {
+        amount: Money.new(amount, family.currency),
+        avg_cost: (Money.new(cost / known_qty, family.currency) if known_qty.positive?),
+        unrealized: Money.new(known_value - cost, family.currency)
+      }
     end
 
     def sort_holdings_table_rows(rows, sort:, dir:)

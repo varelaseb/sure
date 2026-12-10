@@ -142,7 +142,7 @@ it:
         of: "di %{target}"
         to_go: "%{amount} mancanti"
         of_target: dell'obiettivo
-        market_value: "Valore di mercato %{amount}"
+        market_value_html: "Valore di mercato %{amount}"
         aria_label: "Obiettivo %{percent}%% completato. %{amount} di %{target} risparmiati."
         basis:
           balance: Conta ciò che valgono oggi i conti
