@@ -82,7 +82,7 @@
 <h2 data-anchor="projection-heading">The payoff projection</h2>
 <p class="sec-note" data-anchor="projection-note">Each debt goal's balance, month by month, from what is planned.</p>
 </div>
-<p data-anchor="projection-formula"><code>owed at month end = owed at month start + interest added - payments into the debt</code></p>
+<p data-anchor="projection-formula"><code>owed at month end = owed at month start + interest added - payments into the debt - rolled over</code></p>
 <div class="table-scroll">
 <table data-anchor="projection-lines">
 <thead><tr><th>Line</th><th>What it holds</th></tr></thead>
@@ -90,10 +90,7 @@
 <tr data-anchor="projection-start"><td>Owed at month start</td><td>For this month, what the debt owes today; for each later month, the month before's owed at month end.</td></tr>
 <tr data-anchor="projection-interest"><td>Interest added</td><td>The month's interest at the debt's rate when its interest is added to the balance or is in the bank's records; none when it is paid each month or the debt has no rate (<a href="./debt-interest.spec.html#paid-how">debt interest</a>).</td></tr>
 <tr data-anchor="projection-payments"><td>Payments into the debt</td><td>Each bill paying the debt's account due in the month, at its own frequency; this month counts only those not yet paid.</td></tr>
-<tr data-anchor="projection-rollover" data-spec-tbd>Rolled over<br>
-  <button type="button" data-spec-choice="Roll over">From the month after an earlier goal in the order is paid off, its payments go to the next debt goal in the order (recommended)</button>
-  <button type="button" data-spec-choice="No rollover">Nothing: each debt counts only its own bills</button>
-</tr>
+<tr data-anchor="projection-rollover"><td>Rolled over</td><td>From the month after a debt goal earlier in the order is paid off, its bills' payments, and any it had rolled over, count toward the next debt goal in the order not yet paid off, marked planned, since no bill pays it yet.</td></tr>
 </tbody>
 </table>
 </div>
@@ -172,7 +169,7 @@
 <p data-modular-boundary data-anchor="boundary-goals">
 <span data-boundary-responsibility>Goals owns savings and debt goals, their order, each goal's progress and status, the payoff projection, the payoff moment, and the account a transfer toward a goal goes to.</span>
 <span data-boundary-seam>The caller-facing seam is the Goals page and each goal's page, the order with its top goal, the transfer account, and each goal's finishing month, which the cash forecast, spending pace, and the assistant read.</span>
-<span data-boundary-dependency>Direction: goals read accounts' balances, debts' interest settings, bills paying debt accounts, and currency conversion; the cash forecast, spending pace, and the assistant depend on goals, and goals depend on none of them.</span>
+<span data-boundary-dependency>Direction is self-contained: goals read accounts' balances, debts' interest settings, bills paying debt accounts, and currency conversion; the cash forecast, spending pace, and the assistant depend on goals, and goals depend on none of them.</span>
 <span data-boundary-scope>Observable scope: the Goals page and goal pages, the cash forecast's month rows and chart for finishing goals, and the assistant's goal answers and changes; no balance, bill, or transaction changes.</span>
 </p>
 </section>
