@@ -1,6 +1,7 @@
 # One delivery ledger for every push channel. A row is the durable record of
-# "this subscription was a recipient of this insight version": created at the
-# event, claimed before provider IO, completed with the provider outcome. The
+# "this subscription was a recipient of this insight version" (or of this
+# day's notification): created at the event, claimed before provider IO,
+# completed with the provider outcome. The
 # channel only decides how a payload is built and how a delivery call reports
 # back; the idempotency, attempt budget and recovery live here. (Rule email
 # deliveries keep their own NotificationDelivery ledger; their dedup domain is
@@ -8,6 +9,7 @@
 class PushDelivery < ApplicationRecord
   belongs_to :subscription, polymorphic: true
   belongs_to :insight, optional: true
+  belongs_to :daily_notification, optional: true
 
   enum :status, { pending: "pending", accepted: "accepted", skipped: "skipped",
     rejected: "rejected", failed: "failed", enqueue_failed: "enqueue_failed" }, prefix: true
@@ -20,6 +22,9 @@ class PushDelivery < ApplicationRecord
   # device can still receive) and #deliver(delivery), which returns a result
   # symbol or raises TransientError. Adding a channel means adding its model here.
   CHANNELS = %w[PushSubscription WebPushSubscription].freeze
+  # A phone's Home Screen app hears about spending only through its one daily
+  # notification (DailyNotification), so insights go out on native APNs alone.
+  INSIGHT_CHANNELS = %w[PushSubscription].freeze
 
   class TransientError < StandardError; end
 
@@ -31,7 +36,7 @@ class PushDelivery < ApplicationRecord
   def self.record_for_insight!(insight)
     return unless insight.active?
 
-    CHANNELS.map(&:constantize).select(&:channel_ready?).each do |channel|
+    INSIGHT_CHANNELS.map(&:constantize).select(&:channel_ready?).each do |channel|
       channel.joins(:user).where(users: { family_id: insight.family_id, active: true })
         .includes(:user).find_each do |subscription|
         for_subscription(subscription, insight) if subscription.eligible? && insight.notifies?(subscription.user)
@@ -40,20 +45,35 @@ class PushDelivery < ApplicationRecord
   end
 
   def self.for_subscription(subscription, insight)
+    record_for(subscription, insight: insight, insight_version: insight.notification_version)
+  end
+
+  def self.for_daily_notification(subscription, daily_notification)
+    record_for(subscription, daily_notification: daily_notification)
+  end
+
+  def self.record_for(subscription, **event)
     transaction do
       # The device can disappear after event-time eligibility was read. Lock
       # the parent before inserting its ledger row so deletion cannot race it.
       locked = subscription.class.lock.find_by(id: subscription.id)
       next unless locked
-      create_or_find_by!(subscription: locked, insight: insight,
-        insight_version: insight.notification_version)
+      create_or_find_by!(subscription: locked, **event)
     end
+  end
+  private_class_method :record_for
+
+  def self.enqueue_insight_deliveries(insight)
+    enqueue_unclaimed(where(insight: insight, insight_version: insight.notification_version))
+  end
+
+  def self.enqueue_daily_deliveries(daily_notification)
+    enqueue_unclaimed(where(daily_notification: daily_notification))
   end
 
   # Every channel enqueues from the same event: unclaimed pending rows and rows
   # whose enqueue failed get one claim each.
-  def self.enqueue_insight_deliveries(insight)
-    deliveries = where(insight: insight, insight_version: insight.notification_version)
+  def self.enqueue_unclaimed(deliveries)
     deliveries.where(status: :enqueue_failed)
       .or(deliveries.where(status: :pending, enqueued_at: nil))
       .find_each do |delivery|
@@ -178,6 +198,8 @@ class PushDelivery < ApplicationRecord
 
     if insight
       insight.notification_version == insight_version && insight.notifies?(subscription.user)
+    elsif daily_notification
+      subscription.user.preview_features_enabled? && daily_notification.created_at > DailyNotification::SEND_WINDOW.ago
     else
       # Diagnostic test sends expire quickly.
       subscription.user.preview_features_enabled? && created_at > TEST_SEND_WINDOW.ago
