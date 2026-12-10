@@ -392,6 +392,21 @@ class BudgetCategory < ApplicationRecord
   # the bills query for lines nowhere near the limit. For a subcategory
   # sharing its parent's budget, available_to_spend is the shared pool, so the
   # measure is approximate there.
+  # This line's pace by the month's terms, over its own budget less its own
+  # bills, paid and still due; nil for a line with no budget of its own.
+  def pace
+    return @pace if defined?(@pace)
+    return @pace = nil if category_id.nil? || inherits_parent_budget? || self[:budgeted_spending].to_d <= 0
+
+    bills_due = ([ self ] + subcategories).sum { |bc| bc.bills_reserved.amount }
+    @pace = Budget::Pace.new(
+      flexible_budget: self[:budgeted_spending] - [ bills_paid, actual_spending ].min - bills_due,
+      start_date: budget.start_date,
+      end_date: budget.end_date,
+      spent_through: ->(date) { budget.spending_outside_bills_through(date, budget_category: self) }
+    )
+  end
+
   def near_limit?
     !over_budget? && percent_of_budget_spent >= NEAR_LIMIT_PERCENT &&
       self.class.near_limit_outside_bills?(spent: actual_spending, bills_paid: bills_paid, available: available_to_spend)

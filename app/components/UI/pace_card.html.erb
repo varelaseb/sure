@@ -1,0 +1,49 @@
+<%= render DS::Card.new(flush: true, class: "mb-6", data: { testid: "pace-card" }) do %>
+  <% if pace %>
+    <%= link_to helpers.budget_path(budget), class: "block p-4 lg:p-5 rounded-xl hover:bg-container-inset active:bg-container-inset-hover transition-colors focus-ring", data: { testid: "pace-card-open" } do %>
+      <div class="flex items-center justify-between text-sm font-medium text-secondary">
+        <span><%= label %></span>
+        <%= helpers.icon "chevron-right", size: "sm" %>
+      </div>
+
+      <p class="mt-2 flex items-center gap-2 text-2xl font-medium text-primary" data-testid="pace-verdict">
+        <%= helpers.icon verdict_icon.first, size: "lg", color: verdict_icon.last %>
+        <span><%= verdict_word %></span>
+      </p>
+      <% lead, rest = line %>
+      <p class="mt-1 text-base text-secondary privacy-sensitive" data-testid="pace-line">
+        <strong class="font-medium text-primary"><%= lead %></strong><%= rest %>
+      </p>
+
+      <div class="relative mt-4" role="img" aria-label="<%= t("UI.pace_card.bar_label", spent: spent_money, should_have_spent: should_have_spent_money, budget: flexible_budget_money) %>">
+        <div class="h-1.5 rounded-full bg-container-inset overflow-hidden">
+          <div class="h-full rounded-full <%= fill_class %>" style="width: <%= spent_percent %>%"></div>
+        </div>
+        <div class="absolute -top-1 -ml-px w-0.5 h-3.5 rounded-full bg-inverse" style="left: <%= mark_percent %>%" data-testid="pace-mark"></div>
+        <div class="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-secondary privacy-sensitive" aria-hidden="true">
+          <span><%= t("UI.pace_card.legend.spent_html", amount: tag.strong(spent_money, class: "font-medium text-primary")) %></span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-0.5 h-2.5 rounded-full bg-inverse"></span>
+            <%= t("UI.pace_card.legend.pace_html", amount: tag.strong(should_have_spent_money, class: "font-medium text-primary")) %>
+          </span>
+          <span><%= t("UI.pace_card.legend.budget_html", amount: tag.strong(flexible_budget_money, class: "font-medium text-primary")) %></span>
+        </div>
+      </div>
+    <% end %>
+
+    <% if income_over_money %>
+      <%= link_to helpers.budget_path(budget), class: "flex items-center gap-2 px-4 lg:px-5 py-3 min-h-12 lg:min-h-0 border-t border-tertiary rounded-b-xl text-sm font-medium text-secondary hover:bg-container-inset active:bg-container-inset-hover transition-colors focus-ring privacy-sensitive", data: { testid: "pace-income-line" } do %>
+        <%= t("UI.pace_card.income_over", amount: income_over_money) %>
+        <%= helpers.icon "chevron-right", size: "sm", class: "ml-auto" %>
+      <% end %>
+    <% end %>
+  <% else %>
+    <div class="flex flex-col items-stretch gap-4 p-4 lg:flex-row lg:items-center lg:justify-between lg:p-5" data-testid="pace-no-budget">
+      <div>
+        <p class="text-sm font-medium text-secondary"><%= label %></p>
+        <p class="mt-1 text-base font-medium text-primary"><%= t("UI.pace_card.no_budget", month: I18n.l(month, format: "%B")) %></p>
+      </div>
+      <%= render DS::Link.new(text: t("UI.pace_card.set_budget"), icon: "plus", href: helpers.budgets_path, class: "justify-center") %>
+    </div>
+  <% end %>
+<% end %>

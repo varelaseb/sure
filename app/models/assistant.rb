@@ -101,6 +101,7 @@ module Assistant
         Function::GetBalanceSheet,
         Function::GetIncomeStatement,
         Function::GetBudget,
+        Function::GetSpendingPace,
         Function::ImportBankStatement,
         Function::SearchFamilyFiles,
         Function::CreateGoal,

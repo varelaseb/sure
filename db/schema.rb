@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2011,6 +2011,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "pace_verdicts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.uuid "budget_id", null: false
+    t.uuid "category_id"
+    t.date "week_start_date", null: false
+    t.string "verdict", null: false
+    t.decimal "behind", precision: 19, scale: 4, default: "0.0", null: false
+    t.integer "weeks_behind", default: 0, null: false
+    t.string "currency", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id", "category_id", "created_at"], name: "idx_on_budget_id_category_id_created_at_282b1555a7"
+    t.index ["family_id"], name: "index_pace_verdicts_on_family_id"
+    t.check_constraint "verdict::text = ANY (ARRAY['on_pace'::character varying, 'ease_off'::character varying, 'slow_down'::character varying, 'over_budget'::character varying]::text[])", name: "chk_pace_verdicts_verdict"
+  end
+
   create_table "page_cache_entries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.integer "bytes", null: false
     t.datetime "created_at", null: false
@@ -3448,6 +3464,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   add_foreign_key "oidc_identities", "users"
   add_foreign_key "onchain_wallet_accounts", "onchain_wallet_items"
   add_foreign_key "onchain_wallet_items", "families"
+  add_foreign_key "pace_verdicts", "budgets", on_delete: :cascade
+  add_foreign_key "pace_verdicts", "categories", on_delete: :cascade
+  add_foreign_key "pace_verdicts", "families", on_delete: :cascade
   add_foreign_key "page_cache_entries", "families", on_delete: :cascade
   add_foreign_key "plaid_accounts", "plaid_items"
   add_foreign_key "plaid_items", "families"
