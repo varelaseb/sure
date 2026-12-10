@@ -331,10 +331,11 @@ class AccountStatement < ApplicationRecord
   end
 
   # The account's other side in another currency, which this statement covers too, as a card's
-  # dollar account beside its peso account. Its bank is the one the file names, else the
-  # account's institution, else the account's name without its currency.
+  # dollar account beside its peso account. Only a card statement has one, as nothing in a
+  # statement with no balances shows another currency. Its bank is the one the file names, else
+  # the account's institution, else the account's name without its currency.
   def currency_sibling
-    return if account.blank?
+    return unless account&.credit_card?
 
     banks = [ institution_name_hint, account.institution_name, account.name.to_s.gsub(/\(?\b#{Regexp.escape(account.currency.to_s)}\b\)?/i, " ") ]
     banks.lazy.filter_map { Account::CurrencySibling.find(account, bank: _1, last4: account_last4_hint) }.first
@@ -346,7 +347,19 @@ class AccountStatement < ApplicationRecord
     return if period.nil?
     return period.first..period.last if period.month.nil? || account.nil?
 
-    account.statement_period_ending_in(period.month)
+    account.statement_period_holding(period.month)
+  end
+
+  # Re-reads the period the file name gave on this statement's account, unless someone edited it,
+  # and gives its parts the same period.
+  def follow_filename_period!
+    follow_filename_period
+    return unless period_start_on_changed? || period_end_on_changed?
+
+    transaction do
+      save!
+      currency_parts.each { _1.update!(period_start_on:, period_end_on:) }
+    end
   end
 
   # Files this statement's part on the account's other side, with no balances, so the month is
@@ -631,16 +644,14 @@ class AccountStatement < ApplicationRecord
       changed.present?
     end
 
-    # A period the file name gave as one month ends the account's statement period, the whole
-    # quarter on an account each quarter, until someone edits it.
+    # A period the file name gave as one month is the account's statement period holding it, the
+    # whole calendar quarter on an account each quarter, until someone edits it.
     def follow_filename_period
       month = filename_month
       return if month.nil?
+      return unless (period_start_on..period_end_on).in?([ month.all_month, month.all_quarter ])
 
-      unedited = [ month.all_month, month.advance(months: 1 - Account::StatementCadence::QUARTER_MONTHS)..month.end_of_month ]
-      return unless (period_start_on..period_end_on).in?(unedited)
-
-      period = account ? account.statement_period_ending_in(month) : month.all_month
+      period = account ? account.statement_period_holding(month) : month.all_month
       self.period_start_on = period.begin
       self.period_end_on = period.end
     end

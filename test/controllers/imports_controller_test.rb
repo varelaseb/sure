@@ -282,6 +282,22 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t("imports.create.pdf_processing"), flash[:notice]
   end
 
+  test "a pdf goes to document search, not PDF import, when Sure cannot read PDFs" do
+    adapter = mock("vector_store_adapter")
+    adapter.stubs(:supported_extensions).returns(%w[.pdf .txt])
+    VectorStore::Registry.stubs(:adapter).returns(adapter)
+    use_ai_routes(extract_pdf: [])
+    Family.any_instance.expects(:upload_document_later).returns(true)
+
+    assert_no_difference "Import.count" do
+      post imports_url, params: { import: { type: "DocumentImport",
+                                            import_file: file_fixture_upload("imports/sample_bank_statement.pdf", "application/pdf") } }
+    end
+
+    assert_redirected_to new_import_url
+    assert_equal I18n.t("imports.create.document_uploaded"), flash[:notice]
+  end
+
   test "offers PDF import when Sure can read PDFs and no document search is set up" do
     VectorStore::Registry.stubs(:adapter).returns(nil)
     use_ai_routes

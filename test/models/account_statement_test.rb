@@ -416,6 +416,50 @@ class AccountStatementTest < ActiveSupport::TestCase
     assert_equal [ Date.new(2026, 7, 1), Date.new(2026, 9, 30) ], [ statement.period_start_on, statement.period_end_on ]
   end
 
+  test "on an account each quarter, a file name's month in mid-quarter gives its calendar quarter" do
+    @account.update!(statement_cadence: "quarterly")
+
+    statement = upload_without_text("2026-08_extracto.pdf")
+
+    assert_equal [ Date.new(2026, 7, 1), Date.new(2026, 9, 30) ], [ statement.period_start_on, statement.period_end_on ]
+  end
+
+  test "changing an account's cadence re-reads each period its file names gave, and leaves an edited one" do
+    statement = upload_without_text("2026-08_extracto.pdf")
+    edited = upload_without_text("2026-05_extracto.pdf", content: "%PDF-1.4 edited")
+    edited.update!(period_start_on: Date.new(2026, 5, 3), period_end_on: Date.new(2026, 5, 30))
+
+    @account.update!(statement_cadence: "quarterly")
+    assert_equal [ Date.new(2026, 7, 1), Date.new(2026, 9, 30) ], [ statement.reload.period_start_on, statement.period_end_on ]
+    assert_equal [ Date.new(2026, 5, 3), Date.new(2026, 5, 30) ], [ edited.reload.period_start_on, edited.period_end_on ]
+
+    @account.update!(statement_cadence: "monthly")
+    assert_equal [ Date.new(2026, 8, 1), Date.new(2026, 8, 31) ], [ statement.reload.period_start_on, statement.period_end_on ]
+  end
+
+  test "the correction and a change to quarterly give the same periods in either order" do
+    card, savings = accounts(:cop_card), accounts(:cop_savings)
+    filed_by_old_detector = ->(account, content) do
+      statement = upload_without_text("2026-08_period_received-2026-09-07_extracto.pdf", account:, family: account.family, content:)
+      statement.currency_parts.destroy_all
+      statement.update_columns(period_start_on: Date.new(2026, 9, 1), period_end_on: Date.new(2026, 9, 30),
+                               sanitized_parser_output: statement.sanitized_parser_output.except("filename_month"))
+      statement
+    end
+    corrected_first = filed_by_old_detector.(card, "%PDF-1.4 card")
+    quarterly_first = filed_by_old_detector.(savings, "%PDF-1.4 savings")
+
+    savings.update!(statement_cadence: "quarterly")
+    AccountStatement::Correction.run(AccountStatement.where(id: [ corrected_first.id, quarterly_first.id ]), dry_run: false)
+    card.update!(statement_cadence: "quarterly")
+
+    quarter = [ Date.new(2026, 7, 1), Date.new(2026, 9, 30) ]
+    assert_equal quarter, [ corrected_first.reload.period_start_on, corrected_first.period_end_on ]
+    assert_equal quarter, [ quarterly_first.reload.period_start_on, quarterly_first.period_end_on ]
+    assert_equal [ quarter ], corrected_first.currency_parts.map { [ _1.period_start_on, _1.period_end_on ] }
+    assert_empty AccountStatement::Correction.run(AccountStatement.where(id: [ corrected_first.id, quarterly_first.id ]))
+  end
+
   test "a statement detected with no account takes the quarter once linked to an account each quarter" do
     @account.update!(statement_cadence: "quarterly")
     statement = upload_without_text("2026-09_period_received-2026-10-07_extracto.pdf", account: nil)
@@ -450,6 +494,23 @@ class AccountStatementTest < ActiveSupport::TestCase
 
     statement.unlink!
     assert_empty statement.currency_parts.reload
+  end
+
+  test "a card statement named as the bank names it files its part on the card's other side" do
+    cop, usd = accounts(:cop_card), accounts(:usd_card)
+
+    statement = upload_without_text("2026-11_period_received-2026-12-03_bancolombia-mastercard-1179_extracto.pdf", account: cop, family: cop.family)
+
+    assert_equal [ usd ], statement.currency_parts.map(&:account)
+  end
+
+  test "a statement with no balances on a savings account files no part on its other-currency namesake" do
+    savings = accounts(:cop_savings)
+    savings.family.accounts.create!(name: "USD Savings", currency: "USD", balance: 0, owner: savings.owner, accountable: Depository.new)
+
+    statement = upload_without_text("2026-11_extracto.pdf", account: savings, family: savings.family)
+
+    assert_empty statement.currency_parts
   end
 
   test "a statement on an account with no other-currency side files no part" do

@@ -325,16 +325,6 @@ class ImportsController < ApplicationController
         return
       end
 
-      if ext == ".pdf"
-        unless valid_pdf_file?(file)
-          redirect_to new_import_path, alert: t("imports.create.invalid_pdf")
-          return
-        end
-
-        create_pdf_import(file)
-        return
-      end
-
       if Current.family.upload_document_later(file, uploader: Current.user)
         redirect_to new_import_path, notice: t("imports.create.document_uploaded")
       else
