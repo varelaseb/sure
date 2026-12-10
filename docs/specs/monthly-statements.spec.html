@@ -34,6 +34,7 @@
 <p data-acceptance-criterion data-anchor="acceptance-not-yet" data-story="story-due"><span data-acceptance-scenario>Given a family owner whose statement day this month is still ahead and whose account on the monthly statements holds no statement for last month, a fixture must be added to provide it, When the owner opens the Statements page,</span> <span data-acceptance-observable>Then the page names the coming statement day and lists no due statement.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-due-cell" data-story="story-due"><span data-acceptance-scenario>Given a family owner with an account whose statement for last month is due, When the owner opens that account's Statements tab,</span> <span data-acceptance-observable>Then last month reads Due in the account's statement coverage.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-upload-clears" data-story="story-due story-routine"><span data-acceptance-scenario>Given a family owner whose only due statement is last month's for one account, When the owner presses Upload on that due statement, then uploads that month's statement and publishes its import, then opens the Statements page,</span> <span data-acceptance-observable>Then the page says every monthly statement is in and lists no due statement.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-shared-statement" data-story="story-due story-routine"><span data-acceptance-scenario>Given a family owner whose card has a COP account and a USD account, both on the monthly statements and both due for last month, and a statement for last month covering both, a fixture must be added to provide it, When the owner presses Upload on the COP account's due statement, then uploads that statement and publishes its import, then opens the Statements page,</span> <span data-acceptance-observable>Then neither of the card's accounts shows on the due statements list.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-api" data-story="story-routine"><span data-acceptance-scenario>Given a family owner with an API key and an account whose statement for last month is due, When the owner's agent reads the due statements through Sure's API,</span> <span data-acceptance-observable>Then the answer names that account, last month, and the day it became due; no screen shows it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-reminder" data-story="story-routine"><span data-acceptance-scenario>Given the box's daily statement check and a family owner whose account's statement became due today, When the day's check runs,</span> <span data-acceptance-observable>Then the fleet operator gets one message naming that account and month; no screen shows it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-reminder-quiet" data-story="story-routine"><span data-acceptance-scenario>Given the box's daily statement check, which reminded the fleet operator yesterday of a statement still due, When the day's check runs,</span> <span data-acceptance-observable>Then the fleet operator gets no message about it; no screen shows it.</span></p>
@@ -86,10 +87,7 @@ A statement day past a month's last day falls on that month's last day.</p>
 </table>
 </div>
 </figure>
-<p data-anchor="due-shared-statement" data-spec-tbd>One Bancolombia card statement covers two Sure accounts, the card's COP and USD sides. How does it come in?
-<button type="button" data-spec-choice="One upload fills both accounts">One upload fills both accounts (recommended)</button>
-<button type="button" data-spec-choice="Only the COP side is on the due list">Only the COP side is on the due list; the USD side stays manual</button>
-</p>
+<p data-anchor="due-shared-statement">A card statement that covers two of the family's accounts, one per currency, as a card with a COP and a USD side, is uploaded once: its import fills each account from that currency's part of the statement, and the month is in for both.</p>
 </section>
 
 <section data-anchor="shows">
@@ -123,15 +121,12 @@ A statement day past a month's last day falls on that month's last day.</p>
 <ol data-anchor="routine-steps">
 <li data-anchor="routine-check">Each day, the box's statement check on sure-dev reads production Sure's due list through its API.</li>
 <li data-anchor="routine-remind">It messages the fleet operator once for each statement on the day it becomes due, and again each week it stays due, naming the account and the month.</li>
+<li data-anchor="routine-tell">The fleet operator tells the owner which statements are due and that Aside is fetching them, so the owner is reminded too.</li>
 <li data-anchor="routine-job">The fleet operator sends Aside one job per due statement: in the owner's browser, sign in to that bank, download that month's statement, upload it in Sure's PDF import for that account, and publish the import.</li>
 <li data-anchor="routine-press">A step only the owner can take, such as approving a sign-in on his phone, reaches him from the fleet operator as the one press needed, and the job goes on once he has taken it.</li>
 <li data-anchor="routine-done">Once the statement is in, the row leaves the due list; nothing else records it.</li>
 </ol>
 <p data-anchor="routine-any-order">Each step is safe in any order: every step reads the due list fresh, so a statement uploaded before its reminder leaves nothing to remind, and a job for a statement already in finds no row and stops.</p>
-<p data-anchor="routine-who" data-spec-tbd>Who does the box's daily check remind?
-<button type="button" data-spec-choice="The fleet operator">The fleet operator, who sends the Aside job (recommended)</button>
-<button type="button" data-spec-choice="The owner by email">The owner, by email from Sure; he tells the fleet operator</button>
-</p>
 </section>
 
 </article>
