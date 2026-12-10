@@ -7,6 +7,11 @@ en:
         one: "No %{from} → %{to} exchange rate is available yet, so %{from} balances are left out of this total."
         other: "No exchange rates from %{from} to %{to} are available yet, so those balances are left out of this total."
       settings_link: Exchange rate provider settings
+      debt:
+        title: Some payments aren't counted
+        body:
+          one: "No %{from} → %{to} exchange rate is available yet, so %{from} payments are left out of this projection."
+          other: "No exchange rates from %{from} to %{to} are available yet, so those payments are left out of this projection."
     color_picker:
       trigger_label: Choose color and icon
       color_heading: Color
@@ -315,6 +320,7 @@ en:
       add_account: Add an account
     goal_card:
       partial_total: Some balances aren't counted (no exchange rate yet)
+      partial_payments: Some payments aren't counted (no exchange rate yet)
       past_due: Past due
       days_left:
         one: 1 day left

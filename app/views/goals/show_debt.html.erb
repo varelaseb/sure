@@ -52,6 +52,7 @@
     </div>
   </header>
 
+  <%= render "goals/currency_warning", goal: @goal %>
   <%= render "goals/debt_status_callout", goal: @goal %>
 
   <section class="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-3">
@@ -64,11 +65,8 @@
           <p class="text-xs text-subdued tabular-nums privacy-sensitive"><%= t(".in_family_currency", amount: in_family_currency) %></p>
         <% end %>
         <% percent = (@goal.debt_progress * 100).floor %>
-        <div class="relative h-2 mt-3 rounded-full bg-(--budget-unused-fill) overflow-hidden"
-             role="progressbar" aria-valuenow="<%= percent %>" aria-valuemin="0" aria-valuemax="100"
-             aria-label="<%= t(".progress_aria", percent: percent) %>">
-          <span class="block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500 <%= @goal.debt_status == :behind ? "bg-warning" : "bg-success" %>" style="width: <%= percent %>%"></span>
-        </div>
+        <%= render DS::ProgressBar.new(percent: percent, label: t(".progress_aria", percent: percent),
+                                       tone: @goal.debt_status == :behind ? :warning : :success, class: "mt-3") %>
         <div class="flex justify-between gap-3 mt-2 text-xs text-secondary tabular-nums">
           <span class="privacy-sensitive"><%= t(".paid_down_html", amount: tag.strong(@goal.debt_paid_down_money.format(precision: 0), class: "font-medium text-primary")) %></span>
           <span><%= t(".percent", percent: percent) %></span>

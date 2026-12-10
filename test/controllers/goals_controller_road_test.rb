@@ -174,6 +174,11 @@ class GoalsControllerRoadTest < ActionDispatch::IntegrationTest
       assert_select "span.bg-success[style='left: 50%']"
       assert_select "span.bg-container[style='left: 75%']"
     end
+    assert_select "#goals-road article[data-goal-card-motion-record-url-value=?]", celebrate_quarter_goal_path(goal)
+    assert_equal 0, goal.reload.quarters_celebrated, "opening Goals alone records nothing, so a prefetch never spends it"
+
+    patch celebrate_quarter_goal_url(goal)
+    assert_response :no_content
     assert_equal 2, goal.reload.quarters_celebrated
 
     get goals_url

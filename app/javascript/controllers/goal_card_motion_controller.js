@@ -3,16 +3,27 @@ import { Controller } from "@hotwired/stimulus";
 // One-off motion on a Goals card: a moved card flashes its new place, and a
 // debt goal passing a quarter of the way to zero pops its mark, bursts, and
 // shows its pill. Web Animations, so no stylesheet rules; skipped under
-// reduced motion, where the card simply shows its end state.
+// reduced motion, where the card simply shows its end state. A quarter is
+// recorded as shown once the card is on screen, so a prefetch of Goals never spends it.
 export default class extends Controller {
   static targets = ["mark", "pill"];
-  static values = { kind: String };
+  static values = { kind: String, recordUrl: String };
 
   connect() {
+    if (this.hasRecordUrlValue) this.#record();
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     if (this.kindValue === "moved") this.#moved();
     if (this.kindValue === "quarter") this.#quarter();
+  }
+
+  #record() {
+    const token = document.querySelector('meta[name="csrf-token"]')?.content;
+    fetch(this.recordUrlValue, {
+      method: "PATCH",
+      headers: { "X-CSRF-Token": token, Accept: "application/json" },
+      credentials: "same-origin",
+    }).catch(() => {});
   }
 
   #moved() {

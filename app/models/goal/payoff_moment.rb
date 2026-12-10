@@ -81,10 +81,9 @@ class Goal::PayoffMoment
     return @unlock = nil unless following
 
     rolling = paid_run_before(goals, goals.index(following))
-    rolled = rolling.sum(Money.new(0, following.currency)) do |paid|
-      plan.convert(plan.planned_monthly_payment(paid), following.currency)
-    end
-    without = Goal::PayoffPlan.new(plan.family, debt_goals: goals - rolling, today: plan.today)
+    rolled = plan.sum_in(following.currency, rolling.map { |paid| plan.planned_monthly_payment(paid) })
+    without = Goal::PayoffPlan.new(plan.family, debt_goals: goals - rolling, today: plan.today,
+                                   missing_rate_currencies: plan.missing_rate_currencies)
 
     @unlock = Unlock.new(
       goal: following,

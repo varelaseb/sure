@@ -44,6 +44,29 @@ class CashForecast::MilestonesTest < ActiveSupport::TestCase
     assert_nil paid_off.moves
   end
 
+  # Goals guide, Currencies: an unavailable rate never becomes 0 or 1:1.
+  test "a payment no rate converts is left out of the milestones, which say they are incomplete" do
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    built = forecast_family(:forecast_debt_goals)
+    built.family.recurring_transactions.create!(
+      name: "Euro car payment", account: built.accounts.fetch(:checking), destination_account: built.accounts.fetch(:car),
+      amount: 500, currency: "EUR", expected_day_of_month: 20, last_occurrence_date: Date.current,
+      next_expected_date: Date.current, status: "active", manual: true
+    )
+
+    milestones = forecast_for(:forecast_debt_goals).milestones
+    paid_off = milestones.all.sole
+
+    assert_equal Date.new(2027, 4, 1), paid_off.finished_in
+    assert_equal Money.new(500, "USD"), paid_off.moves
+    assert milestones.conversion_incomplete?
+    assert_equal Set["EUR"], milestones.missing_rate_currencies
+  end
+
+  test "milestones every rate converts are complete" do
+    assert_not forecast_for(:forecast_debt_goals).milestones.conversion_incomplete?
+  end
+
   test "a paused goal never finishes on the forecast" do
     built = forecast_family(:forecast_savings_goal)
     built.goals.fetch(:emergency).pause!

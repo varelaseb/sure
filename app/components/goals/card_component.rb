@@ -31,8 +31,8 @@ class Goals::CardComponent < ApplicationComponent
     goal.progress_percent.to_i
   end
 
-  def bar_tone_class
-    goal.needs_attention? ? "bg-warning" : "bg-success"
+  def bar_tone
+    goal.needs_attention? ? :warning : :success
   end
 
   def format_money(money)

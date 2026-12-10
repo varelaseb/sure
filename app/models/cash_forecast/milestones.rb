@@ -5,7 +5,8 @@
 #
 # A paid-off debt names the goal up next: the next debt goal in the order not
 # yet paid off, which its payments roll over to, with the payment a month that
-# moves to it; with none, the next goal in the order not yet finished.
+# moves to it; with none, the next goal in the order not yet finished. A
+# payment no rate converts is left out, as the payoff plan leaves it out.
 class CashForecast::Milestones
   Milestone = Data.define(:goal, :finished_in, :up_next, :moves) do
     def paid_off? = goal.debt?
@@ -31,6 +32,15 @@ class CashForecast::Milestones
     all.select { |milestone| milestone.finished_in == month_start }
   end
 
+  # Whether a payment no rate converts was left out of when goals finish or
+  # what moves; its currencies are missing_rate_currencies.
+  def conversion_incomplete?
+    all
+    plan.conversion_incomplete?
+  end
+
+  delegate :missing_rate_currencies, to: :plan
+
   private
     def milestone_for(goal, month)
       return Milestone.new(goal:, finished_in: month, up_next: nil, moves: nil) unless goal.debt?
@@ -49,7 +59,7 @@ class CashForecast::Milestones
     def moving_to(goal, month)
       before = plan.debt_goals.take_while { |debt_goal| debt_goal.id != goal.id }
       rolling = before.reverse.take_while { |debt_goal| finished_by?(debt_goal, month) }
-      total = rolling.sum(Money.new(0, currency)) { |debt_goal| convert(plan.planned_monthly_payment(debt_goal)) }
+      total = plan.sum_in(currency, rolling.map { |debt_goal| plan.planned_monthly_payment(debt_goal) })
       total if total.positive?
     end
 
@@ -72,15 +82,5 @@ class CashForecast::Milestones
 
     def plan
       @plan ||= Goal::PayoffPlan.new(family, today: today)
-    end
-
-    def convert(money)
-      converter.convert(money, to: currency)
-    rescue Money::ConversionError
-      Money.new(0, currency)
-    end
-
-    def converter
-      @converter ||= Goal::CurrencyConverter.new
     end
 end

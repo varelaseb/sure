@@ -14,7 +14,7 @@
       <% end %>
     </div>
     <div class="flex-1 min-w-0">
-      <%= f.month_field :target_month, label: t("goals.debt_form.target_month"), required: true, min: Date.current.strftime("%Y-%m") %>
+      <%= f.month_field :target_month, label: t("goals.debt_form.target_month"), required: true, min: debt_target_month_min(goal) %>
     </div>
   </div>
   <% %i[name debt_account target_date].flat_map { |attribute| goal.errors.messages_for(attribute) }.each do |message| %>

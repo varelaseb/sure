@@ -12,7 +12,8 @@
 # #paid-how). From the month after a debt goal earlier in the order is paid
 # off, its bills' payments, and any it had rolled over, count toward the next
 # debt goal in the order not yet paid off. The projection counts planned
-# payments alone.
+# payments alone. A payment no rate converts is left out, and the plan says it
+# is incomplete (goals guide, Currencies).
 class Goal::PayoffPlan
   HORIZON_MONTHS = 60
 
@@ -32,17 +33,18 @@ class Goal::PayoffPlan
     (to_month.year * 12 + to_month.month) - (from_month.year * 12 + from_month.month)
   end
 
-  attr_reader :family, :today
+  attr_reader :family, :today, :missing_rate_currencies
 
   # `debt_goals` is the plan in order; by default the family's paid-off debt
   # goals still rolling their bills over, then its active debt goals in order.
   # `extra` adds an amount a month (in the goal's currency) to a goal's
-  # payments.
-  def initialize(family, debt_goals: nil, extra: {}, today: Date.current)
+  # payments. Plans run from this one share its `missing_rate_currencies`.
+  def initialize(family, debt_goals: nil, extra: {}, today: Date.current, missing_rate_currencies: Set.new)
     @family = family
     @debt_goals = debt_goals
     @extra = extra
     @today = today
+    @missing_rate_currencies = missing_rate_currencies
   end
 
   def debt_goals
@@ -54,7 +56,7 @@ class Goal::PayoffPlan
     return projections[goal.id] if projections.key?(goal.id)
     return unless goal.debt?
 
-    self.class.new(family, debt_goals: [ goal ], extra: @extra, today: today).projection_for(goal)
+    self.class.new(family, debt_goals: [ goal ], extra: @extra, today:, missing_rate_currencies:).projection_for(goal)
   end
 
   # The month the last debt goal in the order is paid off; nil when any of
@@ -71,12 +73,20 @@ class Goal::PayoffPlan
     self.class.months_between(first_month, month) if month
   end
 
-  # What paying `amount` more a month into `goal` does: how much sooner it
-  # reaches zero and how much interest that saves. Changes nothing.
+  # Whether the plan left out a payment no rate converts.
+  def conversion_incomplete?
+    projections
+    missing_rate_currencies.any?
+  end
+
+  # What paying `amount` more a month (in the goal's currency) into `goal`
+  # does: how much sooner it reaches zero and how much interest that saves.
+  # Changes nothing.
   def with_extra(goal, amount)
-    amount = amount.is_a?(Money) ? convert(amount, goal.currency) : Money.new(amount, goal.currency)
+    amount = Money.new(amount, goal.currency)
     base = projection_for(goal)
-    tried = self.class.new(family, debt_goals: plan_for(goal), extra: @extra.merge(goal.id => amount.amount), today: today)
+    tried = self.class.new(family, debt_goals: plan_for(goal), extra: @extra.merge(goal.id => amount.amount), today:,
+                                   missing_rate_currencies:)
                 .projection_for(goal)
 
     WhatIf.new(
@@ -89,16 +99,13 @@ class Goal::PayoffPlan
 
   # The goal's bills' payments in a typical month, in its currency.
   def planned_monthly_payment(goal)
-    bills_into(goal.debt_account_id).sum(Money.new(0, goal.currency)) do |bill|
-      convert(Money.new(bill.monthly_equivalent_amount.amount.abs, bill.currency), goal.currency)
-    end
+    sum_in(goal.currency, bills_into(goal.debt_account_id).map { |bill| Money.new(bill.monthly_equivalent_amount.amount.abs, bill.currency) })
   end
 
-  # `money` in `currency`; zero when no rate converts it.
-  def convert(money, currency)
-    converter.convert(money, to: currency)
-  rescue Money::ConversionError
-    Money.new(0, currency)
+  # The amounts' total in `currency`, leaving out (and noting) any no rate
+  # converts.
+  def sum_in(currency, amounts)
+    amounts.filter_map { |money| convert(money, currency) }.sum(Money.new(0, currency))
   end
 
   private
@@ -134,17 +141,17 @@ class Goal::PayoffPlan
 
       HORIZON_MONTHS.times do |index|
         starts_on = first_month.advance(months: index)
-        carry = Money.new(0, family.currency)
+        carry = []
 
         debt_goals.each do |goal|
           done_in = paid_off_in[goal.id]
           if done_in && done_in < starts_on
-            carry += convert(payments(goal, starts_on), family.currency)
+            carry << payments(goal, starts_on)
             next
           end
 
-          rolled = convert(carry, goal.currency)
-          carry = Money.new(0, family.currency)
+          rolled = sum_in(goal.currency, carry)
+          carry = []
           month = project_month(goal, starts_on, owed[goal.id], rolled)
           months[goal.id] << month
           owed[goal.id] = month.owed_end
@@ -169,11 +176,11 @@ class Goal::PayoffPlan
     # The bills paying the goal's debt due in the month, and any extra being
     # tried, in the goal's currency.
     def payments(goal, starts_on)
-      due = bills_into(goal.debt_account_id).sum(Money.new(0, goal.currency)) do |bill|
+      due = sum_in(goal.currency, bills_into(goal.debt_account_id).flat_map do |bill|
         dues.for_series(bill)
             .select { |one| one.due_on.beginning_of_month == starts_on }
-            .sum(Money.new(0, goal.currency)) { |one| convert(Money.new(one.amount, bill.currency), goal.currency) }
-      end
+            .map { |one| Money.new(one.amount, bill.currency) }
+      end)
       extra = @extra[goal.id]
       extra ? due + Money.new(extra, goal.currency) : due
     end
@@ -210,6 +217,13 @@ class Goal::PayoffPlan
 
     def dues
       @dues ||= RecurringTransaction::Dues.new(bills.values.flatten, from: today, through: last_day)
+    end
+
+    def convert(money, currency)
+      converter.convert(money, to: currency)
+    rescue Money::ConversionError
+      missing_rate_currencies << money.currency.iso_code
+      nil
     end
 
     def converter

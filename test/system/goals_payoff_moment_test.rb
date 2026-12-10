@@ -57,5 +57,11 @@ class GoalsPayoffMomentSystemTest < ApplicationSystemTestCase
       [...document.querySelectorAll("#goals-payoff-moment section, #goals-payoff-moment dl")]
         .every((part) => part.getBoundingClientRect().right <= window.innerWidth)
     JS
+    ring, seal, name = page.evaluate_script(<<~JS)
+      ["[data-goal-payoff-moment-target=ring] svg", "[data-goal-payoff-moment-target=seal]", "#goals-payoff-moment-name"]
+        .map((selector) => { const r = document.querySelector(selector).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, width: r.width }; })
+    JS
+    assert_equal seal["width"], ring["width"], "the ring does not fill its seal"
+    assert_operator ring["bottom"], :<=, name["top"], "the ring covers the debt's name"
   end
 end

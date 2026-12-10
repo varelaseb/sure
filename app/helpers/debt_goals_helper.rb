@@ -15,6 +15,12 @@ module DebtGoalsHelper
     nil
   end
 
+  # The earliest target month the debt form offers: this month, or the goal's
+  # own target month once it has passed, so editing keeps it.
+  def debt_target_month_min(goal)
+    [ Date.current.beginning_of_month, goal.target_month ].compact.min
+  end
+
   def debt_goal_month(month, format: "%B %Y")
     l(month, format: format)
   end

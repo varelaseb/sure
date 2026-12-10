@@ -31,6 +31,30 @@ class Goal::PayoffPlanTest < ActiveSupport::TestCase
     assert_equal Date.new(2027, 6, 1), goal.paid_off_in
   end
 
+  # Goals guide, Currencies: an unavailable rate never becomes 0 or 1:1.
+  test "a payment no rate converts is left out, and the projection says it is incomplete" do
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    loan = create_loan(owed: 10_000)
+    pay_monthly(loan, 2_000)
+    debt_family.recurring_transactions.create!(
+      name: "Euro top-up", account: checking, destination_account: loan, amount: 1_000, currency: "EUR",
+      expected_day_of_month: 20, last_occurrence_date: Date.current, next_expected_date: Date.current,
+      status: "active", manual: true
+    )
+    goal = create_debt_goal(loan)
+
+    assert_equal Money.new(2_000, "USD"), goal.payoff_projection.months.first.payments
+    assert_equal Date.new(2027, 5, 1), goal.paid_off_in
+    assert goal.currency_conversion_incomplete?
+    assert_equal Set["EUR"], goal.missing_exchange_rate_currencies
+  end
+
+  test "a projection every rate converts is complete" do
+    goal = create_debt_goal(create_loan(owed: 10_000).tap { |loan| pay_monthly(loan, 2_000) })
+
+    assert_not goal.currency_conversion_incomplete?
+  end
+
   test "this month counts no interest once its interest day has passed, and only bills not yet paid" do
     loan = create_loan(owed: 10_000, rate: 12, paid: "added", day: 5)
     bill = pay_monthly(loan, 2_000)

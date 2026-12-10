@@ -15,6 +15,7 @@ class GoalMultiCurrencyTest < ApplicationSystemTestCase
     click_link I18n.t("goals.index.new_goal")
 
     within "turbo-frame#modal" do
+      choose I18n.t("goals.new.kinds.savings.label")
       fill_in I18n.t("goals.form.fields.name"), with: "Travel reserve"
       fill_in I18n.t("goals.form.fields.target_amount"), with: "2000"
       check "goal_account_ids_#{@usd.id}"

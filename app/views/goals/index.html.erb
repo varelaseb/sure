@@ -95,11 +95,11 @@
               <span class="tabular-nums"><%= goals.size %></span>
             </span>
           <% end %>
-          <div class="bg-container rounded-xl shadow-border-xs divide-y divide-subdued">
+          <%= render DS::Card.new(flush: true, class: "divide-y divide-subdued") do %>
             <% goals.each do |goal| %>
               <%= render "goals/closed_goal_row", goal: goal %>
             <% end %>
-          </div>
+          <% end %>
         <% end %>
       </section>
     <% end %>

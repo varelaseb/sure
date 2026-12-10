@@ -1,6 +1,6 @@
 class GoalsController < ApplicationController
   before_action :require_preview_features!
-  before_action :set_goal, only: %i[show edit update destroy move celebrate_payoff pause resume complete archive unarchive reopen consume record_consumption]
+  before_action :set_goal, only: %i[show edit update destroy move celebrate_payoff celebrate_quarter pause resume complete archive unarchive reopen consume record_consumption]
 
   FUNDABLE_TYPES = Goal::FUNDABLE_ACCOUNT_TYPES
   rescue_from ActiveRecord::RecordNotFound, with: :goal_not_found
@@ -21,12 +21,11 @@ class GoalsController < ApplicationController
 
     @debt_free_in = @payoff_plan.debt_free_in if @ordered_goals.any?(&:debt?)
     @payoff_moment = Goal::PayoffMoment.due(@ordered_goals, @payoff_plan)
-    # Each quarter of the way to zero is celebrated on the first visit past it.
+    # Each quarter of the way to zero is celebrated until a card records it as
+    # shown (celebrate_quarter).
     @quarters_to_celebrate = @ordered_goals.select(&:debt?).each_with_object({}) do |goal, celebrating|
-      next unless (quarter = goal.uncelebrated_quarter)
-
-      celebrating[goal.id] = quarter
-      goal.celebrate_quarter!
+      quarter = goal.uncelebrated_quarter
+      celebrating[goal.id] = quarter if quarter
     end
     @moved_goal_id = flash[:moved_goal_id]
 
@@ -49,6 +48,14 @@ class GoalsController < ApplicationController
   # calls it once it is on screen, so a prefetch of Goals never spends it.
   def celebrate_payoff
     @goal.celebrate_payoff!
+    head :no_content
+  end
+
+  # Records a debt goal's quarter celebration as shown (goals spec
+  # #quarter-milestones); the card calls it once it plays, as the payoff
+  # moment does.
+  def celebrate_quarter
+    @goal.celebrate_quarter!
     head :no_content
   end
 

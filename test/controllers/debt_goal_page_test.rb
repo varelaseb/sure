@@ -59,6 +59,30 @@ class DebtGoalPageTest < ActionDispatch::IntegrationTest
     assert_select "a[href='#{new_recurring_transaction_path}']", text: "Add a bill paying it"
   end
 
+  test "a payment no rate converts is left out, and the page says the projection is incomplete" do
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    debt_family.recurring_transactions.create!(
+      name: "Euro top-up", account: checking, destination_account: @loan, amount: 500, currency: "EUR",
+      expected_day_of_month: 20, last_occurrence_date: Date.current, next_expected_date: Date.current,
+      status: "active", manual: true
+    )
+
+    get goal_url(@goal)
+
+    assert_response :success
+    assert_select "p", text: /#{Regexp.escape(I18n.t("goals.currency_warning.debt.title"))}/
+    assert_equal "$2,000", css_select("table tbody tr").first.css("td").first.text.strip
+  end
+
+  test "editing a goal whose target month passed keeps that month on offer" do
+    @goal.update_columns(target_date: Date.new(2026, 11, 30))
+
+    get edit_goal_url(@goal)
+
+    assert_response :success
+    assert_equal "2026-11", css_select("input[name='goal[target_month]']").sole["min"]
+  end
+
   test "another family's debt goal is not found" do
     other = users(:family_admin)
     other.update!(preferences: (other.preferences || {}).merge("preview_features_enabled" => true))

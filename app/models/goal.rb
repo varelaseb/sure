@@ -590,8 +590,11 @@ class Goal < ApplicationRecord
   end
 
   # Runs the backing, pace and market-value conversions up front, so the
-  # warning can render above those figures instead of after them.
+  # warning can render above those figures instead of after them. A debt
+  # goal's are its payoff projection's.
   def currency_conversion_incomplete?
+    return payoff_conversion_incomplete? if debt?
+
     current_balance
     pace
     market_value_money

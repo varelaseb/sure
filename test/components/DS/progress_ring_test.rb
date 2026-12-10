@@ -35,6 +35,14 @@ class DS::ProgressRingTest < ViewComponent::TestCase
     assert_equal "var(--color-gray-400)", DS::ProgressRing.new(percent: 1, tone: :bogus).stroke_color
   end
 
+  test "fill: true scales the ring to its container instead of a fixed size" do
+    render_inline(DS::ProgressRing.new(percent: 100, size: 168, fill: true))
+    assert_selector "div.size-full:not([style]) > svg[width='100%'][height='100%']"
+
+    render_inline(DS::ProgressRing.new(percent: 100, size: 168))
+    assert_selector "div[style*='width: 168px'] > svg[width='168']"
+  end
+
   test "dash offset runs from full circumference at 0% to zero at 100%" do
     ring = DS::ProgressRing.new(percent: 0)
     assert_in_delta ring.circumference, ring.dash_offset, 0.001

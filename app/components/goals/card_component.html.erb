@@ -6,6 +6,9 @@
          <% if moved? || celebrating_quarter %>
            data-controller="goal-card-motion"
            data-goal-card-motion-kind-value="<%= celebrating_quarter ? "quarter" : "moved" %>"
+           <% if celebrating_quarter %>
+             data-goal-card-motion-record-url-value="<%= celebrate_quarter_goal_path(goal) %>"
+           <% end %>
          <% end %>>
   <div class="flex items-start gap-3">
     <%= render Goals::AvatarComponent.new(goal: goal, size: avatar_size) %>
@@ -51,13 +54,7 @@
     </div>
 
     <div class="<%= class_names("relative", top? ? "mt-4" : "mt-3") %>">
-      <div class="<%= class_names("relative rounded-full bg-[var(--budget-unused-fill)] overflow-hidden", top? ? "h-2.5" : "h-2") %>"
-           role="progressbar"
-           aria-valuenow="<%= progress_percent %>" aria-valuemin="0" aria-valuemax="100"
-           aria-label="<%= progress_label %>">
-        <span class="<%= class_names("block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-1000 ease-out", bar_tone_class) %>"
-              style="width: <%= progress_percent %>%"></span>
-      </div>
+      <%= render DS::ProgressBar.new(percent: progress_percent, label: progress_label, tone: bar_tone, size: top? ? :lg : :md) %>
       <% if debt? %>
         <% QUARTER_MARKS.each do |mark| %>
           <%= tag.span class: class_names("absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
@@ -82,7 +79,7 @@
     <%# A marker, not an alert: the full explanation lives on the goal page. %>
     <% if goal.currency_conversion_incomplete? %>
       <p class="mt-1 flex items-center gap-1 text-xs text-secondary">
-        <%= helpers.icon "alert-triangle", size: "xs", color: "warning" %><%= t("goals.goal_card.partial_total") %>
+        <%= helpers.icon "alert-triangle", size: "xs", color: "warning" %><%= t(debt? ? "goals.goal_card.partial_payments" : "goals.goal_card.partial_total") %>
       </p>
     <% end %>
   </div>

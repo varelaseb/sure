@@ -81,6 +81,23 @@ class GoalsRoadTest < ApplicationSystemTestCase
     end
   end
 
+  # acceptance-quarter
+  test "a quarter is recorded once its card is on screen, and shown no more" do
+    loan = create_loan(name: "Halfway", owed: 10_000)
+    goal = create_debt_goal(loan)
+    loan.update!(balance: 4_500)
+
+    visit goals_path
+    assert_selector "#goals-road article[data-goal-name='Halfway'][data-goal-card-motion-kind-value=quarter]"
+    assert_selector "#goals-road article[data-goal-name='Halfway'] [data-goal-card-motion-target=mark]", visible: :all
+    50.times { break if goal.reload.quarters_celebrated == 2; sleep 0.1 }
+    assert_equal 2, goal.reload.quarters_celebrated
+
+    visit goals_path
+    assert_selector "#goals-road article[data-goal-name='Halfway']"
+    assert_no_selector "#goals-road article[data-goal-card-motion-kind-value=quarter]"
+  end
+
   private
     def road_names
       all("#goals-road article").map { |card| card["data-goal-name"] }

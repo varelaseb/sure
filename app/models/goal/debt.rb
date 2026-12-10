@@ -9,6 +9,7 @@ module Goal::Debt
   DEBT_ACCOUNT_TYPES = %w[Loan CreditCard].freeze
   # Quarters of the way to zero a card marks; the fourth is the payoff itself.
   QUARTERS = 4
+  DEBT_ICON = "landmark"
 
   included do
     belongs_to :debt_account, class_name: "Account", optional: true
@@ -108,6 +109,14 @@ module Goal::Debt
     payoff_plan.with_extra(self, amount)
   end
 
+  # Whether the projection left out a payment no rate converts; the
+  # currencies it could not convert join missing_exchange_rate_currencies.
+  def payoff_conversion_incomplete?
+    payoff_projection
+    missing_exchange_rate_currencies.merge(payoff_plan.missing_rate_currencies)
+    payoff_plan.missing_rate_currencies.any?
+  end
+
   attr_writer :payoff_plan
 
   def payoff_plan
@@ -127,6 +136,8 @@ module Goal::Debt
   end
 
   def celebrate_quarter!
+    return false unless debt?
+
     passed = debt_quarters_passed
     update_columns(quarters_celebrated: passed) if passed > quarters_celebrated
   end
@@ -160,18 +171,12 @@ module Goal::Debt
     end
   end
 
-  # Whole months from the month the goal was set to the month it was paid off.
-  def months_to_payoff
-    return unless paid_off_on
-
-    Goal::PayoffPlan.months_between(created_at.to_date.beginning_of_month, paid_off_on.beginning_of_month)
-  end
-
   private
     def take_debt_defaults
       return if debt_account.nil?
 
       self.name = debt_account.name if name.blank?
+      self.icon = DEBT_ICON if icon.blank?
       self.currency = debt_account.currency
       self.target_amount = debt_owed if target_amount.blank?
     end

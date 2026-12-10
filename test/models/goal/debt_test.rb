@@ -15,6 +15,7 @@ class Goal::DebtTest < ActiveSupport::TestCase
 
     assert goal.debt?
     assert_equal "Davivienda", goal.name
+    assert_equal "landmark", goal.icon
     assert_equal "COP", goal.currency
     assert_equal Money.new(40_000_000, "COP"), goal.debt_started_money
     assert_equal Money.new(40_000_000, "COP"), goal.debt_owed_money
@@ -115,6 +116,15 @@ class Goal::DebtTest < ActiveSupport::TestCase
 
     brokerage = Account.create!(family: debt_family, name: "Brokerage", currency: "USD", balance: 1_000, accountable: Investment.new)
     assert_nil create_savings_goal("House", account: brokerage).transfer_account
+
+    # The brokerage holds the larger share, so it is listed first; the
+    # transfer still goes to the first cash account.
+    mixed = debt_family.goals.create!(
+      name: "Mixed", target_amount: 5_000, currency: "USD",
+      goal_accounts: [ GoalAccount.new(account: brokerage, allocated_amount: 900), GoalAccount.new(account: checking, allocated_amount: 100) ]
+    )
+    assert_equal [ brokerage, checking ], mixed.listed_accounts
+    assert_equal checking, mixed.transfer_account
   end
 
   # quarter-milestones (data)
