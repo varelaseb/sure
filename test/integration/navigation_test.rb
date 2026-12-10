@@ -69,6 +69,7 @@ class NavigationTest < ActionDispatch::IntegrationTest
     assert_equal [ root_path, chats_path ], phone_bar_links
   end
 
+  # Financial tasks: docs/specs/financial-tasks.spec.html#phone
   test "the desktop sidebar keeps every page" do
     get root_path
 
@@ -80,13 +81,6 @@ class NavigationTest < ActionDispatch::IntegrationTest
 
     desktop = css_select("ul li a").map { |link| link["href"] }
     assert_equal [ root_path, transactions_path, financial_tasks_path, cash_forecast_path, reports_path, budgets_path ], desktop
-  end
-
-  test "Financial tasks is a desktop sidebar item, never a phone bar tab" do
-    get root_path
-
-    assert_select "ul li a[href=?]", financial_tasks_path, count: 1
-    assert_select "#{PHONE_BAR} a[href=?]", financial_tasks_path, count: 0
   end
 
   private
