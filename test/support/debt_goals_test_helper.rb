@@ -25,11 +25,11 @@ module DebtGoalsTestHelper
     )
   end
 
-  # A monthly bill paying `debt` from checking.
-  def pay_monthly(debt, amount, day: 20)
+  # A monthly bill paying `debt` from checking, in its currency unless given.
+  def pay_monthly(debt, amount, day: 20, currency: debt.currency)
     debt_family.recurring_transactions.create!(
       name: "#{debt.name} payment", account: checking, destination_account: debt,
-      amount: amount, currency: debt.currency, expected_day_of_month: day,
+      amount: amount, currency: currency, expected_day_of_month: day,
       last_occurrence_date: Date.current, next_expected_date: Date.current,
       status: "active", manual: true
     )

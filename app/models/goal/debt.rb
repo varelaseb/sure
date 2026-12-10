@@ -109,12 +109,13 @@ module Goal::Debt
     payoff_plan.with_extra(self, amount)
   end
 
-  # Whether the projection left out a payment no rate converts; the
-  # currencies it could not convert join missing_exchange_rate_currencies.
+  # Whether this goal's projection left out a payment no rate converts, its
+  # own or one rolled over to it; their currencies join
+  # missing_exchange_rate_currencies.
   def payoff_conversion_incomplete?
-    payoff_projection
-    missing_exchange_rate_currencies.merge(payoff_plan.missing_rate_currencies)
-    payoff_plan.missing_rate_currencies.any?
+    missing = payoff_projection.missing_rate_currencies
+    missing_exchange_rate_currencies.merge(missing)
+    missing.any?
   end
 
   attr_writer :payoff_plan

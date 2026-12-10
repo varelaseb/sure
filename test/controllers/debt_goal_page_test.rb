@@ -74,6 +74,28 @@ class DebtGoalPageTest < ActionDispatch::IntegrationTest
     assert_equal "$2,000", css_select("table tbody tr").first.css("td").first.text.strip
   end
 
+  test "another debt goal's left-out payment flags only that goal, on its page and its card" do
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    eur_loan = create_loan(name: "Has EUR bill", owed: 5_000)
+    pay_monthly(eur_loan, 500, currency: "EUR")
+    has_eur = create_debt_goal(eur_loan, target: Date.new(2027, 4, 1))
+    title = I18n.t("goals.currency_warning.debt.title")
+
+    get goal_url(@goal)
+    assert_response :success
+    assert_select "p", text: /#{Regexp.escape(title)}/, count: 0
+    assert_no_match "EUR payments", response.body
+
+    get goal_url(has_eur)
+    assert_select "p", text: /#{Regexp.escape(title)}/
+    assert_match I18n.t("goals.currency_warning.debt.body.one", from: "EUR", to: "USD"), response.body
+
+    get goals_url
+    marker = I18n.t("goals.goal_card.partial_payments")
+    assert_select "article[data-goal-name='#{@goal.name}']", text: /#{Regexp.escape(marker)}/, count: 0
+    assert_select "article[data-goal-name='Has EUR bill']", text: /#{Regexp.escape(marker)}/
+  end
+
   test "editing a goal whose target month passed keeps that month on offer" do
     @goal.update_columns(target_date: Date.new(2026, 11, 30))
 
