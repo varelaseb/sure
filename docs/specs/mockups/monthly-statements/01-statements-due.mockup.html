@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-prototype" content="/account_statements">
+<title>Statements due - mockup</title>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+<ul data-mockup-regions>
+  <li data-anchor="due-list" data-select="[data-testid=due-statements]" data-illustrates="shows-page acceptance-due-list">Due statements</li>
+  <li data-anchor="due-row" data-select="[data-testid=due-statement-row]" data-illustrates="due-row">Due statement row</li>
+  <li data-anchor="due-upload" data-select="[data-testid=due-statement-upload]" data-illustrates="acceptance-upload-clears route-pdf-import">Upload</li>
+</ul>
+<ol data-mockup-steps>
+  <li data-step="due" data-illustrates="acceptance-due-list">Bancolombia Ahorros and RappiCard due for November; Visa Platinum not yet, its statement day ahead</li>
+  <li data-step="upload" data-illustrates="acceptance-upload-clears route-pdf-import">Upload opens PDF import for Bancolombia Ahorros<ul><li data-press="[data-testid=due-statement-upload]"></li></ul></li>
+</ol>
+<ul data-mockup-directions data-anchor="directions">
+  <li data-direction="list" data-gives-up="Takes a few rows of the page above the statements inbox." data-pick="What is due is the first thing the page shows, each row one press from its import.">Due list atop the page</li>
+  <li data-direction="banner" data-gives-up="The accounts due hide behind a press on the banner." data-route="/account_statements?due_direction=banner">One-line due banner</li>
+</ul>
+</body>
+</html>
