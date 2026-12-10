@@ -52,6 +52,7 @@ class PagesController < ApplicationController
     @investment_statement = Current.family.investment_statement
     @accounts = Current.user.accessible_accounts.visible.with_attached_logo
     @pace_budget = Budget.find_existing(Current.family, start_date: Date.current, user: Current.user)
+    @cash_short_on = Insight::Generators::CashFlowWarningGenerator.new(Current.family).short_on
 
     @dashboard_view_params = dashboard_view_params
     @dashboard_sections, @hidden_dashboard_sections = build_dashboard_sections

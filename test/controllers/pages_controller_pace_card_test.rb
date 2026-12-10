@@ -155,6 +155,52 @@ class PagesControllerPaceCardTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "on pace with cash forecast to run short, a line names the day" do
+    with_budget do
+      cash_runs_short_on(TODAY + 17)
+      spend(2 => 700)
+      get root_path
+
+      assert_verdict "On pace"
+      assert_select "[data-testid=pace-cash-line]", text: "Cash runs short Apr 3"
+    end
+  end
+
+  test "pressing the cash line opens Cash forecast" do
+    with_budget do
+      cash_runs_short_on(TODAY + 17)
+      get root_path
+      href = css_select("a[data-testid=pace-cash-line]").first["href"]
+      assert_equal cash_forecast_path, href
+
+      get href
+      assert_response :ok
+      assert_includes response.body, I18n.t("cash_forecasts.show.title")
+    end
+  end
+
+  test "the cash line names the day with no budget for the month too" do
+    travel_to TODAY do
+      cash_runs_short_on(TODAY + 17)
+      sign_in @user
+      get root_path
+
+      assert_select "[data-testid=pace-no-budget]"
+      assert_select "a[data-testid=pace-cash-line]", text: "Cash runs short Apr 3"
+    end
+  end
+
+  test "with cash not forecast to run short, the card shows its verdict and no cash line" do
+    with_budget do
+      cash_stays_ample
+      spend(2 => 700)
+      get root_path
+
+      assert_verdict "On pace"
+      assert_select "[data-testid=pace-cash-line]", count: 0
+    end
+  end
+
   # On a phone the card leads the page, ahead of the period picker and every widget.
   test "the verdict and what is left this week come first on the page" do
     with_budget do
@@ -184,6 +230,35 @@ class PagesControllerPaceCardTest < ActionDispatch::IntegrationTest
       amounts_by_day.each do |day, amount|
         create_transaction(category: @food, amount: amount, date: TODAY.change(day: day))
       end
+    end
+
+    # Only the shared checking account holds cash: 1,000, a 2,000 bill on
+    # `day` and a 5,000 salary the day after, both next month so this month's
+    # budget after bills is untouched. The cash warning's low is `day`.
+    def cash_runs_short_on(day)
+      only_checking_holds(1_000)
+      schedule("Insurance", 2_000, day)
+      schedule("Salary", -5_000, day + 1)
+    end
+
+    def cash_stays_ample
+      only_checking_holds(100_000)
+    end
+
+    def only_checking_holds(balance)
+      @family.recurring_transactions.destroy_all
+      @family.accounts.where(accountable_type: "Depository").where.not(id: accounts(:depository).id).update_all(balance: 0)
+      accounts(:depository).update_columns(balance: balance)
+    end
+
+    def schedule(name, amount, due_on)
+      series = @family.recurring_transactions.create!(
+        name: name, account: accounts(:depository), amount: amount, currency: "USD",
+        expected_day_of_month: due_on.day, last_occurrence_date: due_on - 1.month,
+        next_expected_date: due_on, status: "active", manual: true
+      )
+      series.recurring_occurrences.delete_all
+      series.recurring_occurrences.create!(family: @family, original_due_on: due_on, due_on: due_on, currency: "USD")
     end
 
     def assert_verdict(word)

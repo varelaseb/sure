@@ -30,6 +30,7 @@ en:
         pace_html: "This week's pace %{amount}"
         budget_html: "%{amount} after bills"
       income_over: "Budget %{amount} over income"
+      cash_short: "Cash runs short %{date}"
       no_budget: "No budget for %{month}"
       set_budget: Set a budget
     account:
