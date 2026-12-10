@@ -59,6 +59,28 @@ class GoalsRoadTest < ApplicationSystemTestCase
            "the Goals page scrolls sideways on a phone"
   end
 
+  # acceptance-add-debt-goal
+  test "adding a debt goal asks savings or debt, then only the debt and its month" do
+    loan = create_loan(name: "Davivienda", owed: 40_000_000, currency: "COP")
+    loan.update!(owner: @user)
+    month = Date.current.next_month(4)
+
+    visit goals_path
+    click_on I18n.t("goals.empty_state.new_goal")
+    within("dialog") do
+      assert_no_selector "select[name='goal[debt_account_id]']", visible: true
+      choose I18n.t("goals.new.kinds.debt.label")
+      select "Davivienda", from: I18n.t("goals.debt_form.debt")
+      find("input[name='goal[target_month]']").execute_script("this.value = arguments[0]", month.strftime("%Y-%m"))
+      click_on I18n.t("goals.form.create")
+    end
+
+    within("#goals-road article[data-goal-name='Davivienda']") do
+      assert_text Money.new(40_000_000, "COP").format(precision: 0)
+      assert_text I18n.t("goals.goal_card.no_payment_plan", target: I18n.l(month, format: "%b %Y"))
+    end
+  end
+
   private
     def road_names
       all("#goals-road article").map { |card| card["data-goal-name"] }

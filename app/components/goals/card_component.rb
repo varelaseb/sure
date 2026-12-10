@@ -100,9 +100,9 @@ class Goals::CardComponent < ApplicationComponent
         day = goal.paid_off_on || goal.debt_paid_off_on
         return t("goals.goal_card.paid_off_on", date: I18n.l(day, format: :long))
       end
-      return t("goals.goal_card.no_payment_plan") if goal.paid_off_in.nil?
-
       target = month_label(goal.target_month)
+      return t("goals.goal_card.no_payment_plan", target: target) if goal.paid_off_in.nil?
+
       ahead = goal.months_ahead_of_target
       if ahead.negative?
         t("goals.goal_card.months_after_target", count: -ahead, target: target)

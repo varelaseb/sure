@@ -38,7 +38,20 @@ en:
         heading: Archived
     new:
       heading: New goal
-      subtitle: Save toward something specific.
+      kind_legend: Kind
+      kinds:
+        savings:
+          label: Savings
+          hint: Save toward something, or keep a balance.
+        debt:
+          label: Debt
+          hint: Pay a loan or card down to zero.
+    debt_form:
+      debt: Debt
+      target_month: Target month
+      groups:
+        loan: Loans
+        credit_card: Credit cards
     edit:
       heading: Edit goal
       save: Save changes
@@ -267,7 +280,7 @@ en:
       months_after_target:
         one: "1 month after %{target}"
         other: "%{count} months after %{target}"
-      no_payment_plan: No payment plan reaches zero
+      no_payment_plan: "Target %{target} · no payment plan reaches zero"
       paid_off_on: "Paid off %{date}"
       add_bill: Add a bill paying it
       order: Order

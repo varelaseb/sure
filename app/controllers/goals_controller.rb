@@ -67,16 +67,14 @@ class GoalsController < ApplicationController
       color: Goal::COLORS.sample,
       currency: Current.family.primary_currency_code
     )
-    @linkable_accounts = linkable_accounts_for_new
-    @currently_linked_account_ids = []
-    @pooled_allocations = Goal.pooled_allocations_for(Current.family)
-    @breadcrumbs = plan_breadcrumb_prefix + [
-      [ t("goals.index.title"), goals_path ],
-      [ t("goals.new.heading"), nil ]
-    ]
+    @debt_goal = Current.family.goals.new(goal_type: "debt")
+    @chosen_type = nil
+    prepare_new
   end
 
   def create
+    return create_debt_goal if params.dig(:goal, :goal_type) == "debt"
+
     @goal = Current.family.goals.new(goal_params)
     accounts = lookup_accounts(params.dig(:goal, :account_ids))
     # The family currency is what the form shows next to the target.
@@ -96,14 +94,15 @@ class GoalsController < ApplicationController
       end
     end
   rescue ActiveRecord::RecordInvalid
-    @linkable_accounts = linkable_accounts_for_new
+    @debt_goal = Current.family.goals.new(goal_type: "debt")
+    @chosen_type = "savings"
+    prepare_new
     # From the in-memory links, not `pluck`: nothing is persisted on a failed
     # create, so a query would come back empty and every box the user ticked
     # would render unchecked. The amounts survived — the form reads those off
     # the same built records — so the user was left staring at an error telling
     # them to enter an amount, on a form whose accounts had silently cleared.
     @currently_linked_account_ids = @goal.goal_accounts.map { |ga| ga.account_id.to_s }
-    @pooled_allocations = Goal.pooled_allocations_for(Current.family)
     render :new, status: :unprocessable_entity
   end
 
@@ -215,6 +214,47 @@ class GoalsController < ApplicationController
   helper_method :eligible_consumption_accounts
 
   private
+    # A debt goal asks for the debt and the target month alone (goals spec
+    # #goals-new-debt); it joins Goals last.
+    def create_debt_goal
+      debt_params = params.require(:goal).permit(:debt_account_id, :target_month)
+      @debt_goal = Current.family.goals.new(
+        goal_type: "debt",
+        debt_account: debt_accounts_for_new.find { |account| account.id.to_s == debt_params[:debt_account_id].to_s },
+        target_date: parse_target_month(debt_params[:target_month])
+      )
+
+      if @debt_goal.save
+        flash[:notice] = t(".success")
+        respond_to do |format|
+          format.html { redirect_to goals_path }
+          format.turbo_stream { render turbo_stream: turbo_stream.action(:redirect, goals_path) }
+        end
+      else
+        @goal = Current.family.goals.new(color: Goal::COLORS.sample, currency: Current.family.primary_currency_code)
+        @chosen_type = "debt"
+        prepare_new
+        render :new, status: :unprocessable_entity
+      end
+    end
+
+    def parse_target_month(value)
+      Date.strptime(value.to_s, "%Y-%m").end_of_month
+    rescue Date::Error
+      nil
+    end
+
+    def prepare_new
+      @linkable_accounts = linkable_accounts_for_new
+      @debt_accounts = debt_accounts_for_new
+      @currently_linked_account_ids = []
+      @pooled_allocations = Goal.pooled_allocations_for(Current.family)
+      @breadcrumbs = plan_breadcrumb_prefix + [
+        [ t("goals.index.title"), goals_path ],
+        [ t("goals.new.heading"), nil ]
+      ]
+    end
+
     def set_goal
       @goal = Current.family.goals
                              .includes(:open_pledges, linked_accounts: :account_providers)
@@ -241,7 +281,7 @@ class GoalsController < ApplicationController
     end
 
     def linkable_accounts_for_new
-      Current.user.accessible_accounts.where(accountable_type: FUNDABLE_TYPES).visible.alphabetically.to_a
+      @linkable_accounts_for_new ||= Current.user.accessible_accounts.where(accountable_type: FUNDABLE_TYPES).visible.alphabetically.to_a
     end
 
     # Loans and credit cards owing something with no live goal on them: what a

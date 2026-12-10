@@ -79,13 +79,13 @@ class GoalsControllerRoadTest < ActionDispatch::IntegrationTest
 
   # acceptance-no-payment
   test "a debt no bill pays shows Behind, that no payment plan reaches zero, and a press to add a bill" do
-    create_debt_goal(create_loan(name: "Unpaid", owed: 10_000))
+    create_debt_goal(create_loan(name: "Unpaid", owed: 10_000), target: Date.new(2027, 7, 1))
 
     get goals_url
 
     within_card("Unpaid") do
       assert_select "span", text: I18n.t("goals.status.behind")
-      assert_select "p", text: I18n.t("goals.goal_card.no_payment_plan")
+      assert_select "p", text: I18n.t("goals.goal_card.no_payment_plan", target: "Jul 2027")
       assert_select "a[href=?]", new_recurring_transaction_path, text: I18n.t("goals.goal_card.add_bill")
     end
     assert_select "#goals-debt-free", text: I18n.t("goals.index.no_debt_free")
@@ -209,7 +209,75 @@ class GoalsControllerRoadTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # acceptance-add-debt-goal
+  test "adding a debt goal on a COP loan shows it with what it owes, nothing paid down, and its target month" do
+    loan = owned(create_loan(name: "Davivienda", owed: 40_000_000, currency: "COP"))
+
+    get new_goal_url
+    assert_select "input[type=radio][name='goal[goal_type]'][value=debt]"
+    assert_select "select[name='goal[debt_account_id]'] optgroup[label=?] option", I18n.t("goals.debt_form.groups.loan"), text: "Davivienda"
+
+    post goals_url, params: { goal: { goal_type: "debt", debt_account_id: loan.id, target_month: "2027-05" } }
+    assert_redirected_to goals_path
+
+    get goals_url
+    within_card("Davivienda") do
+      assert_select "span", text: Money.new(40_000_000, "COP").format(precision: 0)
+      assert_select "strong", text: Money.new(0, "COP").format(precision: 0)
+      assert_select "p", text: I18n.t("goals.goal_card.no_payment_plan", target: "May 2027")
+    end
+  end
+
+  # acceptance-new-last
+  test "a debt goal added on a credit card is listed last" do
+    create_savings_goal("Trip")
+    create_savings_goal("House")
+    card = owned(create_card(name: "Visa", owed: 2_000))
+
+    post goals_url, params: { goal: { goal_type: "debt", debt_account_id: card.id, target_month: "2027-12" } }
+
+    get goals_url
+    assert_equal [ "Trip", "House", "Visa" ], road_names
+  end
+
+  # acceptance-rate-order
+  test "on highest rate first a COP loan whose month's rate is higher goes before a CAD card" do
+    create_debt_goal(create_card(name: "CIBC", owed: 2_000, currency: "CAD", apr: 20))
+    loan = owned(create_loan(name: "Davivienda", owed: 40_000_000, currency: "COP", rate: 30, stated_as: "ea"))
+
+    post goals_url, params: { goal: { goal_type: "debt", debt_account_id: loan.id, target_month: "2027-12" } }
+
+    get goals_url
+    assert_equal [ "Davivienda", "CIBC" ], road_names
+  end
+
+  test "a debt goal without a target month is not saved, and the debt form says why" do
+    loan = owned(create_loan(name: "Davivienda", owed: 1_000))
+
+    post goals_url, params: { goal: { goal_type: "debt", debt_account_id: loan.id, target_month: "" } }
+
+    assert_response :unprocessable_entity
+    assert_select "[data-goal-type-target=debt]:not([hidden]) p.text-destructive"
+    assert_equal 0, debt_family.goals.count
+  end
+
+  test "a debt that already has a goal is not offered again" do
+    loan = owned(create_loan(name: "Taken", owed: 1_000))
+    create_debt_goal(loan)
+    owned(create_loan(name: "Free", owed: 1_000))
+
+    get new_goal_url
+
+    assert_select "select[name='goal[debt_account_id]'] option", text: "Free"
+    assert_select "select[name='goal[debt_account_id]'] option", text: "Taken", count: 0
+  end
+
   private
+    def owned(account)
+      account.update!(owner: @user)
+      account
+    end
+
     def road_names
       css_select("#goals-road article").map { |card| card["data-goal-name"] }
     end
