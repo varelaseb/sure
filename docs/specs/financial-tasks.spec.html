@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./.style/spec.css">
+<title>Financial tasks run through Aside, each payment on the owner's approval</title>
+<script defer src="./.viz/runtime.js"></script>
+</head>
+<body>
+<article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">Financial tasks run through Aside, each payment on the owner's approval</h1>
+<nav data-anchor="breadcrumbs">docs / specs / financial-tasks.spec.html</nav>
+<p data-anchor="context">Owns Sure's Financial tasks page: the kinds of task the owner has Aside, his browser agent on his Mac, do for him, such as paying a bill or fetching statements, each task's Do it button, and each run from the press to Aside's report.</p>
+<p data-anchor="context-one-source">A bill's due date in Sure is the one source of when it is paid: the Financial tasks page and the box's daily check read Sure's bills, and neither keeps a date of its own.</p>
+<p data-anchor="context-script-home">Each task kind's script, its steps, sign-ins, waits, and the owner's touch points, is an Aside skill on the owner's Mac, the one place Aside reads and rewrites between runs; Sure and the box keep no copy of it.</p>
+<p data-anchor="context-never-alone">A task that moves money never moves it without the owner's approval of that one payment, given at the moment Aside is about to submit it; no approval is kept for the next run.</p>
+<p data-anchor="context-existing">It reads Sure's bills and their occurrences as the Bills page does, sends each job to Aside through the box's browser-job route (<a href="https://github.com/varelaseb/octo-lite/blob/main/spec/domains/aside.spec.html">Aside</a>), and runs its relay and reminder on sure-dev beside the box's daily statement check (<a href="monthly-statements.spec.html#boundary-check">monthly statements</a>), as the deploy watcher runs (<a href="box-deploy.spec.html">box deploy</a>); it adds no second route to Aside, bill store, or reminder channel.</p>
+<p data-anchor="context-statements">Statements to upload stay off this page, as monthly statements keeps them (<a href="monthly-statements.spec.html#context-no-list">no in-app list</a>); fetching statements is a task kind like any other, started by its own Do it.</p>
+<p data-anchor="context-data-home">Real bills, accounts, and reports live only in production. Development, tests, specs, and pull requests use synthetic records only.</p>
+<p data-anchor="context-deploy">Deploy: Sure's part reaches production as every merge does; the box's task relay is installed on sure-dev by the box's setup, as the deploy watcher is.</p>
+</header>
+
+<section data-spec-section="user-stories" data-anchor="user-stories">
+<h2>User stories</h2>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-start">As the family's owner, at my computer I see every bill coming due and every kind of task I have Aside do, and one Do it press hands a task to Aside on my Mac, which sets it up, asks me only for what only I can do, and runs it.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-approve">As the family's owner, Aside pays nothing until I approve that payment's amount, payee, and account, every time.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-script">As the family's owner, the first time Aside does a kind of task it works it out with me and writes down how, and each later run follows that script and updates it, so a task with long waits and my own steps, such as a VPN, an authenticator code, or a bank's phone code, gets easier each time.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-glance">As the family's owner, on my phone I glance at what is due and how each task ran.</p>
+</section>
+
+<section data-spec-section="acceptance" data-acceptance-scope="financial-tasks" data-anchor="acceptance">
+<h2>Acceptance criteria</h2>
+<p data-acceptance-criterion data-anchor="acceptance-add-kind" data-story="story-start story-script"><span data-acceptance-scenario>Given a family owner with no task kinds, a fixture must be added to provide it, When the owner opens the Financial tasks page, then adds a task kind named for paying a card at its bank,</span> <span data-acceptance-observable>Then the page lists that task kind as never run, with its Do it button.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-due-bill" data-story="story-start"><span data-acceptance-scenario>Given a family owner with a bill not on autopay, paid by a task kind, whose next occurrence is due in three days, a fixture must be added to provide it, When the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then the bill shows under Coming due with its due date, amount, and the task kind that pays it, and its Do it button.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-autopay-off" data-story="story-start"><span data-acceptance-scenario>Given a family owner whose only bill coming due is on autopay, a fixture must be added to provide it, When the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then Coming due says nothing is due to pay by hand.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-do-it" data-story="story-start"><span data-acceptance-scenario>Given a family owner on a computer with a bill coming due, paid by a task kind, a fixture must be added to provide it, When the owner opens the Financial tasks page, then presses that bill's Do it,</span> <span data-acceptance-observable>Then the bill's row reads With Aside in place of its Do it button, and Runs lists the run as with Aside since that minute.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-job" data-story="story-start story-approve story-script"><span data-acceptance-scenario>Given the box's task relay and a run the owner started by a bill's Do it, When the relay takes the run,</span> <span data-acceptance-observable>Then Aside gets one job naming the task kind, the bill's payee, amount, due date, and paying account, whether the kind has run before, and that the payment waits for the owner's approval; no screen shows it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-done" data-story="story-start story-script"><span data-acceptance-scenario>Given a family owner whose run is with Aside, and Aside's report that the task is done and its script written, a fixture must be added to provide it, When the box's task relay takes the report in, then the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then Runs shows the run as done with Aside's report, and its task kind as last run that day.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-stopped" data-story="story-script"><span data-acceptance-scenario>Given a family owner whose run is with Aside, and Aside's report that it stopped at a step that failed, naming what it needs from the owner, a fixture must be added to provide it, When the box's task relay takes the report in, then the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then Runs shows the run as stopped with the step and what Aside needs, and the task's Do it button is back.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-unreachable" data-story="story-start"><span data-acceptance-scenario>Given a family owner whose run is with Aside while the Mac stays asleep past the route's bound, needs an induced failure: Aside's host offline, When the box's task relay gives up on the run, then the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then Runs shows the run as stopped because Aside could not be reached, and the task's Do it button is back.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-phone" data-story="story-glance"><span data-acceptance-scenario>Given a family owner on a phone with a bill coming due and a run done yesterday, a fixture must be added to provide it, When the owner opens the Financial tasks page,</span> <span data-acceptance-observable>Then the page shows the bill under Coming due and the run under Runs, with no Do it button.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-remind" data-story="story-start"><span data-acceptance-scenario>Given the box's daily check and a family owner whose bill not on autopay, paid by a task kind, came within three days of its due date today with no run started, When the day's check runs,</span> <span data-acceptance-observable>Then the fleet operator gets one message naming that bill, its amount, and its due date; no screen shows it.</span></p>
+</section>
+
+<section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
+<h2>Modular boundaries</h2>
+<p data-modular-boundary data-anchor="boundary-tasks">
+<span data-boundary-responsibility>Sure's financial tasks own the family's task kinds, which bill each kind pays, and each run's state and report.</span>
+<span data-boundary-seam>The caller-facing seam is the Financial tasks page, and the runs read and run report write of Sure's API.</span>
+<span data-boundary-dependency>Direction is self-contained: it reads Sure's bills and their occurrences, and depends on no relay, reminder, or Aside.</span>
+<span data-boundary-scope>Observable scope: the task kinds, Coming due, Runs, and the API's runs.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-relay">
+<span data-boundary-responsibility>The box's task relay owns handing each started run to Aside and bringing its report back to Sure.</span>
+<span data-boundary-seam>The caller-facing seam is the job Aside gets, and the run's report on the Financial tasks page.</span>
+<span data-boundary-dependency>Direction is external-provider: it depends on Sure's API and the box's browser-job route; Sure depends on no relay.</span>
+<span data-boundary-scope>Observable scope: one job per started run, and each run's state once Aside reports.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-remind">
+<span data-boundary-responsibility>The box's daily check owns reminding the fleet operator of bills coming due to pay by hand.</span>
+<span data-boundary-seam>The caller-facing seam is its message to the fleet operator.</span>
+<span data-boundary-dependency>Direction is external-provider: it depends on Sure's API and the box's agent messaging; Sure depends on no check.</span>
+<span data-boundary-scope>Observable scope: one message per bill the day it comes within three days of its due date with no run started.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-aside">
+<span data-boundary-responsibility>Aside on the owner's Mac owns doing each task: setting up its environment, asking the owner at each touch point and before each payment, and writing and updating the task kind's script.</span>
+<span data-boundary-seam>The caller-facing seam is the job it gets through the browser-job route and its report back.</span>
+<span data-boundary-dependency>Direction is external-provider: it depends on the bank's and other sites and on the owner at his Mac; Sure depends on none of them.</span>
+<span data-boundary-scope>Observable scope: the task done or stopped, its report, and the kind's script on the Mac.</span>
+</p>
+</section>
+
+<section data-anchor="what">
+<div class="sec-head">
+<span class="sec-num">01</span>
+<h2 data-anchor="what-heading">Task kinds, Coming due, and Runs</h2>
+<p class="sec-note" data-anchor="what-note">One page; every task starts from it.</p>
+</div>
+<p data-anchor="what-kind">A task kind is one thing the owner has Aside do, named in his words, such as Pay Bancolombia card, Fetch BMO statement, or Binance withdrawal; the owner adds, renames, and removes kinds on the Financial tasks page.</p>
+<p data-anchor="what-pays">A task kind may pay one or more bills, chosen on the kind; a bill on autopay is never paid by a task.</p>
+<p data-anchor="what-coming-due">Coming due lists each open occurrence of a bill not on autopay that a task kind pays, due within the next 14 days or past due and not paid, earliest first, with its due date, amount, and task kind.</p>
+<p data-anchor="what-kinds-list">Tasks lists every task kind with when it last ran, or never run, and its Do it button.</p>
+<p data-anchor="what-runs">Runs lists the last 30 days of runs, newest first: the task kind, the bill when it paid one, when it started, its state, and Aside's report once in.</p>
+<p data-anchor="what-paid">A bill occurrence is marked paid by its matching transaction, as the Bills page already matches it, never by Aside's report.</p>
+
+<figure data-anchor="states">
+<h3 data-anchor="states-heading">A run's states</h3>
+<div class="table-scroll">
+<table data-anchor="states-table">
+<thead><tr><th>State</th><th>Reached when</th><th>Its row shows</th><th>Do it</th></tr></thead>
+<tbody>
+<tr data-anchor="state-with-aside"><td>With Aside</td><td>The owner presses Do it</td><td>With Aside since the minute it started</td><td>Replaced by With Aside</td></tr>
+<tr data-anchor="state-done"><td>Done</td><td>Aside reports the task done</td><td>Done, with Aside's report</td><td>Back</td></tr>
+<tr data-anchor="state-stopped"><td>Stopped</td><td>Aside reports a step failed or the owner declined a payment, or Aside could not be reached</td><td>Stopped, with the step and what Aside needs, or that Aside could not be reached</td><td>Back</td></tr>
+</tbody>
+</table>
+</div>
+</figure>
+<p data-anchor="one-at-a-time">A task kind has at most one run with Aside at a time.</p>
+<p data-anchor="phone">On a phone the page shows Coming due, Tasks, and Runs with no Do it button: the owner runs tasks at his computer, where Aside works beside him.</p>
+</section>
+
+<section data-anchor="run">
+<div class="sec-head">
+<span class="sec-num">02</span>
+<h2 data-anchor="run-heading">A run, from Do it to report</h2>
+<p class="sec-note" data-anchor="run-note">Sure starts it; Aside does it with the owner; the relay carries both ways.</p>
+</div>
+<ol data-anchor="run-steps">
+<li data-anchor="run-press">The owner presses Do it on a task kind or a bill coming due; Sure records the run as with Aside.</li>
+<li data-anchor="run-relay">Within a minute the box's task relay takes the run from Sure's API and sends Aside its job through the browser-job route.</li>
+<li data-anchor="run-setup">Aside starts a task on the Mac: it sets up what the script says, such as a VPN, and asks the owner at each touch point, such as an authenticator code, a device password, or a bank's phone code.</li>
+<li data-anchor="run-approve">Before any step that moves money, Aside shows the owner the amount, payee, and paying account and waits for his approval of that one payment; on a decline it moves nothing and the run ends stopped.</li>
+<li data-anchor="run-report">Aside reports done or stopped; the relay writes the report to the run.</li>
+</ol>
+
+<figure data-anchor="job">
+<h3 data-anchor="job-heading">What every job asks Aside</h3>
+<div class="table-scroll">
+<table data-anchor="job-table">
+<thead><tr><th>The kind</th><th>Aside does</th><th>Then</th></tr></thead>
+<tbody>
+<tr data-anchor="job-first"><td>Never run, so no script</td><td>Works the task out with the owner present, step by step, asking at each step it cannot take alone</td><td>Writes the kind's script: its steps, sign-ins by their password-manager names, its waits, and the owner's touch points</td></tr>
+<tr data-anchor="job-again"><td>Has a script</td><td>Follows the script, noting each step that went differently</td><td>Rewrites the script with what differed</td></tr>
+<tr data-anchor="job-fails"><td>Any, at a step that fails or differs in a way the script does not cover</td><td>Stops and asks the owner on the Mac; never guesses at a step that moves money</td><td>Goes on with the owner's answer, else reports the run stopped at that step</td></tr>
+</tbody>
+</table>
+</div>
+</figure>
+<p data-anchor="job-secrets">A script names each password or code by where the owner keeps it, never its value.</p>
+<p data-anchor="job-approval-enforced" data-spec-tbd>Aside's own stop before acting is advice it may skip, so each payment's approval rests on the job and the script asking for it. Where should the owner approve each payment?
+<button type="button" data-spec-choice="Aside card on the Mac, recorded as a signed decision">Aside card on the Mac, recorded as a signed decision (recommended)</button>
+<button type="button" data-spec-choice="Sure page on the phone with Face ID">Sure page on the phone with Face ID</button>
+<button type="button" data-spec-choice="Bank phone code only">Bank phone code only</button>
+</p>
+<p data-anchor="script-home-tbd" data-spec-tbd>Where should each task kind's script live?
+<button type="button" data-spec-choice="Aside skill per task kind in a Finance project">Aside skill per task kind in a Finance project on the Mac (recommended)</button>
+<button type="button" data-spec-choice="Aside memory only">Aside memory only</button>
+<button type="button" data-spec-choice="Script in Sure sent with each job">Script in Sure, sent with each job</button>
+</p>
+</section>
+
+</article>
+</body>
+</html>

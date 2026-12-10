@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-chrome" content="Sure">
+<meta name="mockup-design-source" content="app/assets/tailwind/sure-design-system/_generated.css@02ca68271 app/assets/tailwind/sure-design-system/components.css@4f14bc785">
+<title>Financial tasks - mockup</title>
+<style>
+  @font-face { font-family: 'Geist'; src: url('./geist.woff2') format('woff2-variations'); font-weight: 100 900; }
+  [data-mockup-frame] {
+    --color-white: #ffffff;
+    --color-black: #0B0B0B;
+    --color-gray-25: #FAFAFA;
+    --color-gray-50: #F7F7F7;
+    --color-gray-100: #F0F0F0;
+    --color-gray-200: #E7E7E7;
+    --color-gray-400: #9E9E9E;
+    --color-gray-500: #737373;
+    --color-gray-900: #171717;
+    --color-green-50: #ECFDF3;
+    --color-green-700: #078C52;
+    --color-red-50: #FFF1F0;
+    --color-red-700: #C91313;
+    --color-blue-50: #EFF8FF;
+    --color-blue-600: #1570EF;
+    --color-blue-700: #175CD3;
+    --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: var(--color-gray-25); color: var(--color-gray-900); font: 14px/1.5 var(--font-sans);
+    box-sizing: border-box; padding: 24px;
+  }
+  [data-mockup-frame] * { box-sizing: border-box; }
+  [data-mockup-frame="desktop"] { width: 1440px; display: grid; grid-template-columns: 240px 1fr; gap: 32px; }
+  [data-mockup-frame="phone"] { width: 390px; padding: 16px; }
+  .ft-nav { display: flex; flex-direction: column; gap: 2px; }
+  .ft-nav a { padding: 6px 8px; border-radius: 8px; color: var(--color-gray-900); text-decoration: none; }
+  .ft-nav a[aria-current] { background: var(--color-gray-100); font-weight: 500; }
+  .ft-main { max-width: 880px; }
+  .ft-main h1 { font-size: 24px; font-weight: 500; margin: 0 0 16px; }
+  .ft-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .ft-card { background: var(--color-white); border: 1px solid var(--color-gray-200); border-radius: 12px; padding: 4px 16px; margin-bottom: 16px; }
+  .ft-card h2 { font-size: 14px; font-weight: 500; color: var(--color-gray-500); margin: 12px 0 4px; }
+  .ft-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--color-gray-100); }
+  .ft-card h2 + .ft-row { border-top: 0; }
+  .ft-what { flex: 1; min-width: 0; }
+  .ft-what b { font-weight: 500; display: block; }
+  .ft-what span { color: var(--color-gray-500); }
+  .ft-amt { font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+  .ft-btn { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 0; background: var(--color-gray-900); color: var(--color-white); font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .ft-btn:hover { background: var(--color-black); }
+  .ft-btn:active { background: var(--color-gray-900); }
+  .ft-ghost { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--color-gray-200); background: var(--color-white); color: var(--color-gray-900); font: inherit; cursor: pointer; }
+  .ft-ghost:hover { background: var(--color-gray-50); }
+  .ft-ghost:active { background: var(--color-gray-100); }
+  .ft-btn:focus-visible, .ft-ghost:focus-visible, .ft-nav a:focus-visible, .ft-tab:focus-visible { outline: 2px solid var(--color-blue-600); outline-offset: 2px; }
+  .ft-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .ft-pill.with { background: var(--color-blue-50); color: var(--color-blue-700); }
+  .ft-pill.done { background: var(--color-green-50); color: var(--color-green-700); }
+  .ft-pill.stopped { background: var(--color-red-50); color: var(--color-red-700); }
+  .ft-report { color: var(--color-gray-500); margin-top: 2px; }
+  .ft-sent { display: none; }
+  [data-at~="sent"] .ft-sent { display: inline-block; }
+  [data-at~="sent"] .ft-unsent { display: none; }
+  [data-at~="sent"] .ft-run-new { display: flex; }
+  .ft-run-new { display: none; }
+  .ft-tabs { display: flex; gap: 4px; background: var(--color-gray-100); padding: 4px; border-radius: 10px; margin-bottom: 16px; width: max-content; }
+  .ft-tab { min-height: 32px; padding: 0 12px; border-radius: 8px; border: 0; background: transparent; color: var(--color-gray-500); font: inherit; cursor: pointer; }
+  .ft-tab[aria-selected="true"] { background: var(--color-white); color: var(--color-gray-900); font-weight: 500; }
+  .ft-tab:hover { color: var(--color-gray-900); }
+  [data-mockup-frame="phone"] .ft-main h1 { font-size: 20px; }
+  [data-mockup-frame="phone"] .ft-row { flex-wrap: wrap; }
+</style>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+
+<section data-mockup-frame="desktop" data-anchor="desktop" data-illustrates="what-coming-due what-kinds-list what-runs">
+  <nav class="ft-nav" data-anchor="desktop-nav">
+    <a href="#">Home</a><a href="#">Transactions</a><a href="#">Bills</a><a href="#" aria-current="page">Tasks</a><a href="#">Reports</a><a href="#">Plan</a><a href="#">Portfolio</a>
+  </nav>
+  <main class="ft-main">
+    <div class="ft-head"><h1>Financial tasks</h1><button type="button" class="ft-ghost" data-anchor="desktop-add-kind" data-illustrates="acceptance-add-kind what-kind">Add task</button></div>
+
+    <div class="ft-card" data-anchor="desktop-coming-due" data-illustrates="acceptance-due-bill what-coming-due">
+      <h2>Coming due</h2>
+      <div class="ft-row" data-anchor="desktop-bill-bancolombia" data-illustrates="acceptance-due-bill acceptance-do-it">
+        <div class="ft-what"><b>Bancolombia Visa</b><span>Due Dec 13 · Pay Bancolombia card</span></div>
+        <span class="ft-amt">COP 1.842.300</span>
+        <button type="button" class="ft-btn ft-unsent" data-anchor="desktop-doit-bill" data-illustrates="acceptance-do-it run-press">Do it</button>
+        <span class="ft-pill with ft-sent" data-illustrates="state-with-aside">With Aside</span>
+      </div>
+      <div class="ft-row" data-anchor="desktop-bill-cra">
+        <div class="ft-what"><b>CRA instalment</b><span>Due Dec 15 · Pay CRA instalment</span></div>
+        <span class="ft-amt">CAD 1,250.00</span>
+        <button type="button" class="ft-btn">Do it</button>
+      </div>
+    </div>
+
+    <div class="ft-card" data-anchor="desktop-kinds" data-illustrates="what-kinds-list job-first">
+      <h2>Tasks</h2>
+      <div class="ft-row"><div class="ft-what"><b>Fetch BMO statement</b><span>Last run Dec 2</span></div><button type="button" class="ft-btn">Do it</button></div>
+      <div class="ft-row"><div class="ft-what"><b>Binance withdrawal</b><span>Last run Dec 8, stopped</span></div><button type="button" class="ft-btn">Do it</button></div>
+      <div class="ft-row"><div class="ft-what"><b>Pay Bancolombia card</b><span>Pays Bancolombia Visa · Last run Nov 12</span></div><button type="button" class="ft-btn ft-unsent">Do it</button><span class="ft-pill with ft-sent">With Aside</span></div>
+      <div class="ft-row"><div class="ft-what"><b>Pay CRA instalment</b><span>Pays CRA instalment · Never run: Aside works it out with you the first time</span></div><button type="button" class="ft-btn">Do it</button></div>
+    </div>
+
+    <div class="ft-card" data-anchor="desktop-runs" data-illustrates="what-runs states-table">
+      <h2>Runs</h2>
+      <div class="ft-row ft-run-new" data-anchor="desktop-run-new" data-illustrates="state-with-aside">
+        <div class="ft-what"><b>Pay Bancolombia card</b><span>Bancolombia Visa · Started today 10:42</span></div>
+        <span class="ft-pill with">With Aside</span>
+      </div>
+      <div class="ft-row" data-anchor="desktop-run-stopped" data-illustrates="acceptance-stopped state-stopped">
+        <div class="ft-what"><b>Binance withdrawal</b><span>Dec 8, 09:15</span>
+          <div class="ft-report">Stopped at sign-in: the Colombia VPN was off. Turn it on, then press Do it again.</div></div>
+        <span class="ft-pill stopped">Stopped</span>
+      </div>
+      <div class="ft-row" data-anchor="desktop-run-done" data-illustrates="acceptance-done state-done">
+        <div class="ft-what"><b>Fetch BMO statement</b><span>Dec 2, 08:30</span>
+          <div class="ft-report">November statement downloaded and imported into BMO Chequing. Script updated: the download link moved to Documents.</div></div>
+        <span class="ft-pill done">Done</span>
+      </div>
+    </div>
+  </main>
+</section>
+
+<section data-mockup-frame="phone" data-anchor="phone" data-illustrates="phone acceptance-phone">
+  <main class="ft-main">
+    <h1>Financial tasks</h1>
+    <div class="ft-card" data-anchor="phone-coming-due" data-illustrates="acceptance-phone what-coming-due">
+      <h2>Coming due</h2>
+      <div class="ft-row"><div class="ft-what"><b>Bancolombia Visa</b><span>Due Dec 13 · Pay Bancolombia card</span></div><span class="ft-amt">COP 1.842.300</span></div>
+      <div class="ft-row"><div class="ft-what"><b>CRA instalment</b><span>Due Dec 15 · Pay CRA instalment</span></div><span class="ft-amt">CAD 1,250.00</span></div>
+    </div>
+    <div class="ft-card" data-anchor="phone-kinds" data-illustrates="what-kinds-list">
+      <h2>Tasks</h2>
+      <div class="ft-row"><div class="ft-what"><b>Fetch BMO statement</b><span>Last run Dec 2</span></div></div>
+      <div class="ft-row"><div class="ft-what"><b>Binance withdrawal</b><span>Last run Dec 8, stopped</span></div></div>
+      <div class="ft-row"><div class="ft-what"><b>Pay Bancolombia card</b><span>Last run Nov 12</span></div></div>
+      <div class="ft-row"><div class="ft-what"><b>Pay CRA instalment</b><span>Never run</span></div></div>
+    </div>
+    <div class="ft-card" data-anchor="phone-runs" data-illustrates="acceptance-phone what-runs">
+      <h2>Runs</h2>
+      <div class="ft-row"><div class="ft-what"><b>Binance withdrawal</b><span>Dec 8, 09:15</span><div class="ft-report">Stopped at sign-in: the Colombia VPN was off. Turn it on, then press Do it again.</div></div><span class="ft-pill stopped">Stopped</span></div>
+      <div class="ft-row"><div class="ft-what"><b>Fetch BMO statement</b><span>Dec 2, 08:30</span><div class="ft-report">November statement downloaded and imported into BMO Chequing.</div></div><span class="ft-pill done">Done</span></div>
+    </div>
+  </main>
+</section>
+
+<section data-mockup-frame="desktop" data-direction="tabs" data-anchor="tabs-desktop" data-illustrates="what-coming-due what-runs">
+  <nav class="ft-nav" data-anchor="tabs-desktop-nav">
+    <a href="#">Home</a><a href="#">Transactions</a><a href="#">Bills</a><a href="#" aria-current="page">Tasks</a><a href="#">Reports</a><a href="#">Plan</a><a href="#">Portfolio</a>
+  </nav>
+  <main class="ft-main">
+    <div class="ft-head"><h1>Financial tasks</h1><button type="button" class="ft-ghost">Add task</button></div>
+    <div class="ft-tabs" role="tablist" data-anchor="tabs-desktop-tabs"><button type="button" class="ft-tab" role="tab" aria-selected="true">Coming due</button><button type="button" class="ft-tab" role="tab">Tasks</button><button type="button" class="ft-tab" role="tab">Runs</button></div>
+    <div class="ft-card" data-anchor="tabs-desktop-coming-due" data-illustrates="acceptance-due-bill">
+      <div class="ft-row"><div class="ft-what"><b>Bancolombia Visa</b><span>Due Dec 13 · Pay Bancolombia card</span></div><span class="ft-amt">COP 1.842.300</span><button type="button" class="ft-btn">Do it</button></div>
+      <div class="ft-row"><div class="ft-what"><b>CRA instalment</b><span>Due Dec 15 · Pay CRA instalment</span></div><span class="ft-amt">CAD 1,250.00</span><button type="button" class="ft-btn">Do it</button></div>
+    </div>
+  </main>
+</section>
+
+<section data-mockup-frame="phone" data-direction="tabs" data-anchor="tabs-phone" data-illustrates="phone">
+  <main class="ft-main">
+    <h1>Financial tasks</h1>
+    <div class="ft-tabs" role="tablist" data-anchor="tabs-phone-tabs"><button type="button" class="ft-tab" role="tab" aria-selected="true">Coming due</button><button type="button" class="ft-tab" role="tab">Tasks</button><button type="button" class="ft-tab" role="tab">Runs</button></div>
+    <div class="ft-card" data-anchor="tabs-phone-coming-due" data-illustrates="acceptance-phone">
+      <div class="ft-row"><div class="ft-what"><b>Bancolombia Visa</b><span>Due Dec 13 · Pay Bancolombia card</span></div><span class="ft-amt">COP 1.842.300</span></div>
+      <div class="ft-row"><div class="ft-what"><b>CRA instalment</b><span>Due Dec 15 · Pay CRA instalment</span></div><span class="ft-amt">CAD 1,250.00</span></div>
+    </div>
+  </main>
+</section>
+
+<ul data-mockup-directions data-anchor="directions">
+  <li data-direction="one-page" data-gives-up="On a phone the runs sit below the fold, a scroll away." data-pick="What is due, what can run, and how each run went read together, so pressing Do it shows its run at once.">One page</li>
+  <li data-direction="tabs" data-gives-up="A run's state is a tab away from the Do it that started it.">Tabs</li>
+</ul>
+
+<ol data-mockup-steps>
+  <li data-step="list" data-illustrates="what-coming-due what-kinds-list what-runs">Two bills coming due, four task kinds, and the last runs</li>
+  <li data-step="sent" data-step-by="desktop-doit-bill" data-illustrates="acceptance-do-it state-with-aside run-press">Do it on Bancolombia Visa: the bill and its task read With Aside, and the run tops Runs</li>
+</ol>
+
+<aside data-mockup-questions>
+  <p data-anchor="question-phone-do-it" data-spec-tbd data-about="phone-coming-due" data-step="list">Should the phone show Do it too, starting the task on the Mac while you are away from it?
+    <button type="button" data-spec-choice="No Do it on the phone">No Do it on the phone (recommended)</button>
+    <button type="button" data-spec-choice="Do it on the phone too">Do it on the phone too</button></p>
+</aside>
+
+</body>
+</html>
