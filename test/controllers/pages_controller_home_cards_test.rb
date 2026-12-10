@@ -131,12 +131,12 @@ class PagesControllerHomeCardsTest < ActionDispatch::IntegrationTest
   test "on highest rate first the top goal card names the debt goal with the highest rate" do
     sign_in @user
     @family.goals.update_all(state: "archived")
-    create_debt_goal(create_card(name: "Low card", apr: 12))
-    create_debt_goal(create_card(name: "High card", apr: 24))
+    create_debt_goal(create_card(name: "Alpha card", apr: 12))
+    create_debt_goal(create_card(name: "Zeta card", apr: 24))
 
     get root_path
 
-    assert_select "[data-testid=home-goal] .truncate", text: "High card"
+    assert_select "[data-testid=home-goal] .truncate", text: "Zeta card"
   end
 
   test "on my order the top goal card names the goal the owner put first" do
