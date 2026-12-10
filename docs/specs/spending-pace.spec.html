@@ -14,7 +14,7 @@
 <h1 data-anchor="title">Home says whether spending is on pace</h1>
 <nav data-anchor="breadcrumbs">docs / specs / spending-pace.spec.html</nav>
 <p data-anchor="context">Owns the pace card at the top of Home: whether this month's spending is on pace with its budget, week by week, and what is left this week and per week to the month's end.</p>
-<p data-anchor="rule">Pace reads by the week, since spending comes in bursts, and month to date, never a fresh week: by the end of this week, the owner should have spent no more than the share of what the budget leaves after bills that the month's weeks so far make up, so an overspent week keeps the owner behind until spending catches back up.</p>
+<p data-anchor="rule">Pace reads by the week, since spending comes in bursts, and never starts a week fresh: a week's overspend is taken from the next week, so the owner stays behind until spending catches back up, and a week's underspend is set aside as surplus for savings or debt, never added to later weeks.</p>
 <p data-anchor="non-goals">The pace card sets no budget and changes none. It counts no account balance: cash enters it only as the cash line, from the cash forecast, and income only as the income line. It sends no notification.</p>
 <p data-anchor="deploy">Deploy: this spec adds no step of its own; it reaches production as every merge does (<a href="./box-deploy.spec.html#acceptance-deploy">box deploy</a>).</p>
 </header>
@@ -33,12 +33,13 @@
 <tr data-anchor="term-flexible"><td>Flexible budget</td><td>The month's budgeted spending minus its bills, paid and still due.</td></tr>
 <tr data-anchor="term-spent"><td>Spent</td><td>The month's spending minus the bills paid so far.</td></tr>
 <tr data-anchor="term-week"><td>This week</td><td>Monday through Sunday, cut at the period's start and end.</td></tr>
-<tr data-anchor="term-should-week"><td>Should have spent by this week's end</td><td>The flexible budget times the period's days through this week's end, over its days.</td></tr>
+<tr data-anchor="term-allowance"><td>This week's allowance</td><td>The week's share of this week's days, minus carried from last week.</td></tr>
 <tr data-anchor="term-week-share"><td>A week's share</td><td>The flexible budget times seven, over the period's days.</td></tr>
-<tr data-anchor="term-carry"><td>Carried from last week</td><td>Should have spent by last week's end minus spent by then: an overspend is taken from this week, an underspend added to it; zero in the period's first week.</td></tr>
-<tr data-anchor="term-left-week"><td>Left this week</td><td>The week's share of this week's days, plus carried from last week, minus spent this week: the same as should have spent by this week's end minus spent.</td></tr>
-<tr data-anchor="term-behind"><td>Behind</td><td>Spent minus should have spent by this week's end, when above zero; in weeks, over a week's share, rounded up.</td></tr>
-<tr data-anchor="term-per-week"><td>Left per week</td><td>The flexible budget minus spent, over the weeks left: the days left, today included, over seven, and at least one; zero once it is used up.</td></tr>
+<tr data-anchor="term-carry"><td>Carried from last week</td><td>How much last week spent past its allowance, when above zero; zero in the period's first week. An underspend is never carried.</td></tr>
+<tr data-anchor="term-surplus"><td>Surplus</td><td>The sum, over the period's ended weeks, of each week's allowance minus what it spent, when above zero.</td></tr>
+<tr data-anchor="term-left-week"><td>Left this week</td><td>This week's allowance minus spent this week; below zero, it is how much this week is over.</td></tr>
+<tr data-anchor="term-behind"><td>Behind</td><td>Spent this week minus this week's allowance, when above zero; in weeks, over a week's share, rounded up.</td></tr>
+<tr data-anchor="term-per-week"><td>Left per week</td><td>The flexible budget minus spent and minus surplus, over the weeks left: the days left, today included, over seven, and at least one; zero once it is used up.</td></tr>
 </tbody>
 </table>
 </div>
@@ -65,7 +66,8 @@
 </table>
 </div>
 <p data-anchor="verdict-bar">Under the line, a bar shows spent against the flexible budget, with a mark where should have spent by this week's end falls.</p>
-<p data-anchor="verdict-carry">On pace, when carried from last week is not zero, the line also says how much came in from last week or was taken by it.</p>
+<p data-anchor="verdict-carry">On pace, when last week's overspend was carried, the line also says how much it took from this week.</p>
+<p data-anchor="surplus-line">When the surplus is above zero, the card shows a line naming it as saved this month and where it could go: the debt owed with the highest <a href="./debt-interest.spec.html#rates">interest rate</a>, else the account of a savings goal. Pressing it opens a new transfer to there, filled with the surplus, which the owner saves only once the payment is made; no money moves by itself.</p>
 <p data-anchor="verdict-opens">Pressing the card opens the month's budget.</p>
 <p data-anchor="verdict-no-budget">With no budget for the month, or one with no budgeted spending, the card asks the owner to set one and opens Budgets.</p>
 </div>
@@ -88,6 +90,7 @@
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-slow-down">As the family's owner who spends in bursts, I see when this week has gone over and by how much, so I know to slow down for the rest of it.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-weekly">As the family's owner, I see what is left this week and per week to the month's end, so I can pace the weeks left.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-carry">As the family's owner who overspent last week, I stay behind until my spending catches back up, and see how many weeks behind I am, so a quiet week never reads as doing well while I am still behind.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-surplus">As the family's owner who underspent a week, I see it as saved, and put it toward my costliest debt or my savings, instead of spending it later.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-cash">As the family's owner whose budget spends more than comes in, I see when cash is about to run short, even while on pace.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-income">As the family's owner with no savings to fall back on, I see when the month's budget is more than the month's income, so I know I will lean on my cards.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-record">As the family's owner, I can ask the assistant how my pace has gone, so it can help me rebuild my budgets to fit how I really spend.</p>
@@ -100,7 +103,8 @@
 <p data-acceptance-criterion data-anchor="acceptance-ease-off" data-story="story-okay story-weekly"><span data-acceptance-scenario>Given a family owner with this month's budget whose spending outside bills is a quarter of a week's share past what the month's weeks through this one allow (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card reads Ease off with how much behind and what is left per week.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-slow-down" data-story="story-slow-down story-carry"><span data-acceptance-scenario>Given a family owner with this month's budget whose spending outside bills is one and a half weeks' share past what the month's weeks through this one allow (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card reads Slow down, 2 weeks behind, with what is left per week.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-carry-behind" data-story="story-carry"><span data-acceptance-scenario>Given a family owner with this month's budget who spent three weeks' share last week and nothing this week (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card reads Slow down, weeks behind.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-carry-under" data-story="story-carry"><span data-acceptance-scenario>Given a family owner on pace with this month's budget who spent less than last week's share last week (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card reads On pace, and its line says how much came in from last week.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-carry-under" data-story="story-surplus"><span data-acceptance-scenario>Given a family owner on pace with this month's budget who spent less than last week's allowance last week and owes a debt with an interest rate (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card shows last week's underspend as saved this month, toward that debt, and its left this week is this week's share alone.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-surplus-opens" data-story="story-surplus"><span data-acceptance-scenario>Given a family owner with a surplus this month and a debt with the highest interest rate (a fixture must be added to provide it), When the owner opens Home, then presses the saved line,</span> <span data-acceptance-observable>Then a new transfer to that debt shows, filled with the surplus and not yet saved.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-over" data-story="story-okay"><span data-acceptance-scenario>Given a family owner with this month's budget whose spending outside bills is past its budget after bills (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card reads Over budget with how much spending is over it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-other-currency" data-story="story-okay"><span data-acceptance-scenario>Given a family owner in CAD with this month's budget and spending in COP (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the pace card's amounts are in CAD and count the COP spending at the value Sure converts it at.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-opens-budget" data-story="story-okay"><span data-acceptance-scenario>Given a family owner with this month's budget (a fixture must be added to provide it), When the owner opens Home, then presses the pace card,</span> <span data-acceptance-observable>Then this month's budget shows.</span></p>
@@ -117,9 +121,9 @@
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-pace">
-  <span data-boundary-responsibility>Spending pace owns the flexible budget, spent, this week, should have spent by this week's end, left this week and per week, the verdict they give, the records of each verdict change, the income line, and the pace card on Home.</span>
+  <span data-boundary-responsibility>Spending pace owns the flexible budget, spent, this week, should have spent by this week's end, left this week and per week, the verdict they give, the records of each verdict change, the surplus line, the income line, and the pace card on Home.</span>
   <span data-boundary-seam>The caller-facing seam is the pace card on Home, and the pace a budget and each of its categories gives, which notifications read, and the verdict records, which the assistant reads.</span>
-  <span data-boundary-dependency>Direction is self-contained: spending pace reads budgets and their expected income, recurring bills, currency conversion, and the cash warning, and none of them depends on it.</span>
+  <span data-boundary-dependency>Direction is self-contained: spending pace reads budgets and their expected income, debts' interest rates, goals, recurring bills, currency conversion, and the cash warning, and none of them depends on it.</span>
   <span data-boundary-scope>Observable scope: the top of Home and where its card and cash line lead, Budgets and Cash forecast; no other page.</span>
 </p>
 </section>
