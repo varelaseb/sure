@@ -78,7 +78,7 @@ class BudgetProposal::Draft
   def notifications_sent
     return [] if months.empty?
 
-    user.daily_notifications.where(sent_on: months.first.start_date..months.last.reader.end_date).where.not(delivered_at: nil).order(:sent_on)
+    user.daily_notifications.where(sent_on: months.first.start_date..months.last.reader.end_date).delivered.order(:sent_on)
       .group_by { |notification| Budget.period_for(notification.sent_on, family: family).first }
       .map { |month_start, notifications| { month: month_start.strftime(MONTH_FORMAT), told: notifications.map { |notification| notification.row.line(notification.item) }.tally } }
   end

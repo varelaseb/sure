@@ -50,7 +50,7 @@ class Assistant::Function::GetSentNotifications < Assistant::Function
     weeks = (params["weeks"] || DEFAULT_WEEKS).to_i.clamp(1, MAX_WEEKS)
     since = Date.current.beginning_of_week(:monday) - (weeks - 1).weeks
 
-    notifications = user.daily_notifications.where(sent_on: since..).where.not(delivered_at: nil).order(:delivered_at)
+    notifications = user.daily_notifications.where(sent_on: since..).delivered.order(:delivered_at)
     { notifications: notifications.map { |notification| serialize(notification) } }
   end
 
