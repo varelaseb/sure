@@ -117,7 +117,7 @@ class UI::PaceCard < ApplicationComponent
     end
 
     def percent_of_budget(amount)
-      return 100 unless pace.flexible_budget.positive?
+      return amount.positive? ? 100 : 0 unless pace.flexible_budget.positive?
 
       (amount / pace.flexible_budget * 100).clamp(0, 100).round(1)
     end
