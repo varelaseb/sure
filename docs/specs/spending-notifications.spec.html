@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./.style/spec.css">
+<title>Sure nudges the phone at most once a day</title>
+<script defer src="./.viz/runtime.js"></script>
+</head>
+<body>
+<article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">Sure nudges the phone at most once a day</h1>
+<nav data-anchor="breadcrumbs">docs / specs / spending-notifications.spec.html</nav>
+<p data-anchor="context">Owns which notifications Sure installed on a phone's Home Screen sends about spending and money, when it sends them, and where each opens.</p>
+<p data-anchor="rule">A notification goes only when it asks the owner to act or to slow down, at most one a day, at the owner's send hour.</p>
+<p data-anchor="non-goals">No notification goes for each purchase, a big purchase, or income. Sure turns notifications on only when the owner presses to allow them in Preferences, never on opening.</p>
+<p data-anchor="deploy">Deploy: notifications need Sure's push keys on sure-app's web and worker processes; the deploy makes them once and keeps them, as it keeps the app's other secrets (<a href="./box-deploy.spec.html">box deploy</a>).</p>
+</header>
+
+<div data-anchor="set">
+<div class="sec-head">
+<span class="sec-num">01</span>
+<h2 data-anchor="set-heading">What Sure sends</h2>
+<p class="sec-note" data-anchor="set-note">Most urgent first: when two are due on one day, only the higher row goes.</p>
+</div>
+<div class="table-scroll">
+<table data-anchor="set-table">
+<thead><tr><th>Notification</th><th>Sent when</th><th>Says</th><th>Opens</th></tr></thead>
+<tbody>
+<tr data-anchor="set-bill"><td>Bill not covered</td><td>An account is short for a bill due within 14 days, as Sure's bill check finds it</td><td>Which bill, and the day it is due</td><td>Bills</td></tr>
+<tr data-anchor="set-cash"><td>Cash runs short</td><td>Cash is forecast to run short within 30 days, as Sure's cash warning finds it</td><td>The day cash runs short</td><td>Cash forecast</td></tr>
+<tr data-anchor="set-over"><td>Category over budget</td><td>A category's spending this month passes its budget</td><td>Which category</td><td>The month's budget</td></tr>
+<tr data-anchor="set-slow-down"><td>Slow down</td><td>The <a href="./spending-pace.spec.html#verdict-table">pace verdict</a> is Slow down or Over budget, and no Slow down went in the last three days</td><td>The verdict and the days without spending that bring it back on pace</td><td>Home</td></tr>
+<tr data-anchor="set-recap"><td>Weekly recap</td><td>Monday</td><td>Last week's spending against the week before, and the pace verdict</td><td>Home</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="set-once">Each bill, cash shortfall, and category goes once while it lasts; it goes again only once it has cleared and comes back.</p>
+<p data-anchor="set-lock">The lock screen names the notification and what it is about, never an amount or a balance.</p>
+</div>
+
+<div data-anchor="when">
+<div class="sec-head">
+<span class="sec-num">02</span>
+<h2 data-anchor="when-heading">When it goes</h2>
+<p class="sec-note" data-anchor="when-note">In his morning, wherever he is.</p>
+</div>
+<p data-anchor="when-hour">Notifications go at the send hour, in the owner's time zone; a notification due at another hour waits for the next send hour.</p>
+<p data-anchor="when-hour-choice" data-spec-tbd>What is the send hour?
+  <button type="button" data-spec-choice="8 am">8 am (recommended)</button>
+  <button type="button" data-spec-choice="7 am">7 am</button>
+  <button type="button" data-spec-choice="9 am">9 am</button>
+  <button type="button" data-spec-choice="8 pm">8 pm</button>
+</p>
+<p data-anchor="when-zone-choice" data-spec-tbd>Which time zone is the owner's?
+  <button type="button" data-spec-choice="Follow my phone">Follow my phone (recommended)</button>
+  <button type="button" data-spec-choice="Toronto time">Toronto time</button>
+  <button type="button" data-spec-choice="Vancouver time">Vancouver time</button>
+  <button type="button" data-spec-choice="Bogota time">Bogota time</button>
+</p>
+<p data-anchor="when-cap">At most one notification goes a day: the highest row of what Sure sends due that day.</p>
+</div>
+
+<section data-spec-section="user-stories" data-anchor="user-stories">
+<h2>User stories</h2>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-act">As the family's owner with Sure on my phone's Home Screen, I get one notification when a bill is not covered, cash runs short, or a category goes over budget, so I act in time.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-slow">As the family's owner spending ahead of pace, my phone tells me to slow down and for how many days, without nagging me every day.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-recap">As the family's owner, I get a Monday recap of last week's spending and where my pace stands.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-quiet">As the family's owner, I get at most one notification a day, in my morning, and none for each purchase.</p>
+</section>
+
+<section data-spec-section="acceptance" data-acceptance-scope="spending-notifications" data-anchor="acceptance">
+<h2>Acceptance criteria</h2>
+<p data-acceptance-criterion data-anchor="acceptance-allow" data-story="story-act"><span data-acceptance-scenario>Given a family owner on a phone with Sure on its Home Screen and notifications not yet allowed, When the owner opens Preferences, then presses to allow notifications, then allows them,</span> <span data-acceptance-observable>Then Preferences shows notifications on for this phone.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-bill" data-story="story-act"><span data-acceptance-scenario>Given a family owner with notifications on and an account short for a bill due within 14 days (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows one notification naming the bill and its due day, with no amount.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-bill-opens" data-story="story-act"><span data-acceptance-scenario>Given a family owner with a Bill not covered notification on the phone (a fixture must be added to provide it), When the owner presses it,</span> <span data-acceptance-observable>Then Sure opens on Bills.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-slow" data-story="story-slow"><span data-acceptance-scenario>Given a family owner with notifications on, a pace of Slow down, and no other notification due (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows one Slow down notification naming the days without spending that bring the pace back.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-slow-rest" data-story="story-slow"><span data-acceptance-scenario>Given a family owner with notifications on, a pace still Slow down, and a Slow down notification sent the day before (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then no notification goes that day.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-one-a-day" data-story="story-quiet"><span data-acceptance-scenario>Given a family owner with notifications on, a bill not covered, and a pace of Slow down on the same day (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows only the Bill not covered notification that day.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-recap" data-story="story-recap"><span data-acceptance-scenario>Given a family owner with notifications on, spending last week, and nothing else due on a Monday (a fixture must be added to provide it), When Monday's send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Weekly recap with last week's spending against the week before and the pace verdict.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-no-purchase" data-story="story-quiet"><span data-acceptance-scenario>Given a family owner with notifications on and on pace, When a purchase and an income come in,</span> <span data-acceptance-observable>Then no notification goes for either.</span></p>
+</section>
+
+<section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
+<h2>Modular boundaries</h2>
+<p data-modular-boundary data-anchor="boundary-notifications">
+  <span data-boundary-responsibility>Spending notifications own which notification goes, the one-a-day cap and its order, the three-day rest of Slow down, the weekly recap, and the send hour.</span>
+  <span data-boundary-seam>The caller-facing seam is the notification on the phone and the page it opens, and Preferences, where the owner allows them.</span>
+  <span data-boundary-dependency>Direction is self-contained: notifications read Sure's bill check, cash warning, budgets, and the spending pace, and send through Sure's browser push; none of them depends on it.</span>
+  <span data-boundary-scope>Observable scope: the phone's notifications and the pages they open, Bills, Cash forecast, the month's budget, and Home; no other page.</span>
+</p>
+</section>
+
+</article>
+</body>
+</html>
