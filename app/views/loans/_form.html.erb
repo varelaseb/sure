@@ -13,6 +13,17 @@
 
     <%= render "shared/ruler", classes: "my-4" %>
 
+    <% if account.loan.line_of_credit? %>
+      <div id="loan-available-credit-field" class="flex items-center gap-2 mb-2">
+        <%= loan_form.money_field :available_credit,
+                                 label: t("loans.form.available_credit"),
+                                 placeholder: t("loans.form.available_credit_placeholder"),
+                                 currency_value_override: account.currency,
+                                 default_currency: Current.family.currency,
+                                 min: 0 %>
+      </div>
+    <% end %>
+
     <%= render "debt_interest/fields", form: loan_form,
                rate_placeholder: t("loans.form.interest_rate_placeholder"),
                rate_step: 0.005 %>

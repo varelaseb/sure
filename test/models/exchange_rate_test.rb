@@ -78,7 +78,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
       stub_request(:get, %r{/rate/SEK/JPY}).to_return(status: 200, body: { date: Date.current.to_s, base: "SEK", quote: "JPY", rate: 14.2 }.to_json)
 
       assert_nil ExchangeRate.find_or_fetch_rate(from: "XAG", to: "JPY", date: Date.current)
-      assert_equal 14.2, ExchangeRate.find_or_fetch_rate(from: "SEK", to: "JPY", date: Date.current).rate
+      assert_in_delta 14.2 / 1.1, ExchangeRate.find_or_fetch_rate(from: "SEK", to: "JPY", date: Date.current).rate, 0.001
     end
   end
 
@@ -90,7 +90,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
 
       assert_nil ExchangeRate.find_or_fetch_rate(from: "SEK", to: "JPY", date: Date.current)
       assert_nil ExchangeRate.find_or_fetch_rate(from: "DKK", to: "JPY", date: Date.current)
-      assert_equal 13.9, ExchangeRate.find_or_fetch_rate(from: "NOK", to: "JPY", date: Date.current).rate
+      assert_in_delta 13.9 / 1.1, ExchangeRate.find_or_fetch_rate(from: "NOK", to: "JPY", date: Date.current).rate, 0.001
     end
   end
 
@@ -110,7 +110,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
       stub_request(:get, %r{/rate/SEK/JPY}).to_timeout
         .then.to_return(status: 200, body: { date: Date.current.to_s, base: "SEK", quote: "JPY", rate: 14.2 }.to_json)
 
-      assert_equal 14.2, ExchangeRate.find_or_fetch_rate(from: "SEK", to: "JPY", date: Date.current).rate
+      assert_in_delta 14.2 / 1.1, ExchangeRate.find_or_fetch_rate(from: "SEK", to: "JPY", date: Date.current).rate, 0.001
     end
   end
 
@@ -132,11 +132,10 @@ class ExchangeRateTest < ActiveSupport::TestCase
 
     @provider.expects(:fetch_exchange_rate).never
 
-    assert_equal existing_rate, ExchangeRate.find_or_fetch_rate(
-                                              from: existing_rate.from_currency,
-                                              to: existing_rate.to_currency,
-                                              date: existing_rate.date
-                                            )
+    found = ExchangeRate.find_or_fetch_rate(from: existing_rate.from_currency, to: existing_rate.to_currency, date: existing_rate.date)
+
+    assert_equal existing_rate.date, found.date
+    assert_in_delta existing_rate.rate / 1.1, found.rate, 1e-9
   end
 
   test "fetches rate from provider without cache" do
@@ -154,7 +153,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
     @provider.expects(:fetch_exchange_rate).returns(provider_response)
 
     assert_no_difference "ExchangeRate.count" do
-      assert_equal 1.2, ExchangeRate.find_or_fetch_rate(from: "USD", to: "EUR", date: Date.current, cache: false).rate
+      assert_in_delta 1.2 / 1.1, ExchangeRate.find_or_fetch_rate(from: "USD", to: "EUR", date: Date.current, cache: false).rate, 0.001
     end
   end
 
@@ -173,7 +172,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
     @provider.expects(:fetch_exchange_rate).returns(provider_response)
 
     assert_difference "ExchangeRate.count", 1 do
-      assert_equal 1.2, ExchangeRate.find_or_fetch_rate(from: "USD", to: "EUR", date: Date.current, cache: true).rate
+      assert_in_delta 1.2 / 1.1, ExchangeRate.find_or_fetch_rate(from: "USD", to: "EUR", date: Date.current, cache: true).rate, 0.001
     end
     assert_not ExchangeRatePair.exists?(from_currency: "USD", to_currency: "EUR")
   end
@@ -222,7 +221,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
       rate = ExchangeRate.find_or_fetch_rate(from: "USD", to: "EUR", date: Date.current, cache: true)
     end
 
-    assert_equal 1.2, rate.rate
+    assert_in_delta 1.2 / 1.1, rate.rate, 0.001
     assert ExchangeRate.exists?(from_currency: "USD", to_currency: "EUR", date: Date.current)
   end
 
@@ -243,7 +242,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
       end
     end
 
-    assert_equal 1.2, rate.rate
+    assert_in_delta 1.2 / 1.1, rate.rate, 0.001
   end
 
   # perform_later turns an adapter's ActiveJob::EnqueueError into a false
@@ -261,7 +260,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
       rate = ExchangeRate.find_or_fetch_rate(from: "USD", to: "EUR", date: Date.current, cache: true)
     end
 
-    assert_equal 1.2, rate.rate
+    assert_in_delta 1.2 / 1.1, rate.rate, 0.001
   end
 
   test "returns nil on provider error" do
@@ -287,7 +286,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
     @provider.expects(:fetch_exchange_rates).with(from: "USD", to: "RUB", **window)
              .returns(provider_success_response([ OpenStruct.new(from: "USD", to: "RUB", date: common_date, rate: 80) ]))
 
-    assert_equal 0.16, ExchangeRate.find_or_fetch_rate(from: "KZT", to: "RUB", date: date).rate.to_f
+    assert_in_delta 0.16 / 1.1, ExchangeRate.find_or_fetch_rate(from: "KZT", to: "RUB", date: date).rate.to_f, 1e-9
     assert_equal [ [ common_date, BigDecimal("0.16") ] ], ExchangeRate.where(from_currency: "KZT", to_currency: "RUB").pluck(:date, :rate)
   end
 
@@ -331,7 +330,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
              .returns(provider_success_response([ OpenStruct.new(from: "USD", to: "RUB", date: date, rate: 80) ]))
 
     assert_no_difference "ExchangeRate.count" do
-      assert_equal 0.16, ExchangeRate.find_or_fetch_rate(from: "KZT", to: "RUB", date: date, cache: false).rate.to_f
+      assert_in_delta 0.16 / 1.1, ExchangeRate.find_or_fetch_rate(from: "KZT", to: "RUB", date: date, cache: false).rate.to_f, 1e-9
     end
   end
 
@@ -356,7 +355,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
     @provider.expects(:fetch_exchange_rate).never
 
     result = ExchangeRate.find_or_fetch_rate(from: "USD", to: "JPY", date: saturday)
-    assert_equal 150.5, result.rate
+    assert_in_delta 150.5 / 1.1, result.rate, 0.001
     assert_equal friday, result.date
   end
 
@@ -364,7 +363,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
   # from the provider -- is left out. It used to come back as 1, which every
   # caller read as parity: a ¥1,000,000 gain reported as $1,000,000 (#3640).
   test "rates_for leaves out a currency it has no rate for, rather than returning 1" do
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.08)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.08))
     ExchangeRate.where(from_currency: "JPY", to_currency: "USD").delete_all
 
     @provider.expects(:fetch_exchange_rate)
@@ -383,7 +382,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
     ExchangeRate.create!(from_currency: "JPY", to_currency: "USD", date: 90.days.ago.to_date, rate: 0.0067)
     @provider.expects(:fetch_exchange_rate).returns(provider_error_response(StandardError.new("no rate")))
 
-    assert_equal 0.0067, ExchangeRate.rates_for(%w[JPY], to: "USD", date: Date.current)["JPY"].to_f
+    assert_in_delta 0.0067 / 1.1, ExchangeRate.rates_for(%w[JPY], to: "USD", date: Date.current)["JPY"].to_f, 1e-9
   end
 
   # A date before the pair's first stored rate takes that first rate, as the
@@ -393,7 +392,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
     ExchangeRate.create!(from_currency: "JPY", to_currency: "USD", date: 5.days.ago.to_date, rate: 0.0069)
     @provider.expects(:fetch_exchange_rate).returns(provider_error_response(StandardError.new("no rate")))
 
-    assert_equal 0.0068, ExchangeRate.rates_for(%w[JPY], to: "USD", date: 30.days.ago.to_date)["JPY"].to_f
+    assert_in_delta 0.0068 / 1.1, ExchangeRate.rates_for(%w[JPY], to: "USD", date: 30.days.ago.to_date)["JPY"].to_f, 1e-9
   end
 
   test "rate_sql is 1 for the same currency, the latest earlier rate, else the earliest later, else NULL" do
@@ -408,9 +407,9 @@ class ExchangeRateTest < ActiveSupport::TestCase
     }
 
     assert_equal 1, rate_on.call("USD", Date.current)
-    assert_equal BigDecimal("0.0069"), rate_on.call("JPY", Date.current)
-    assert_equal BigDecimal("0.0068"), rate_on.call("JPY", 7.days.ago.to_date)
-    assert_equal BigDecimal("0.0068"), rate_on.call("JPY", 30.days.ago.to_date)
+    assert_in_delta BigDecimal("0.0069") / 1.1, rate_on.call("JPY", Date.current), 1e-9
+    assert_in_delta BigDecimal("0.0068") / 1.1, rate_on.call("JPY", 7.days.ago.to_date), 1e-9
+    assert_in_delta BigDecimal("0.0068") / 1.1, rate_on.call("JPY", 30.days.ago.to_date), 1e-9
     assert_nil rate_on.call("KRW", Date.current)
   end
 
@@ -441,7 +440,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
     ExchangeRate.create!(from_currency: "CHF", to_currency: "USD", date: 3.days.from_now.to_date, rate: 1.1)
 
     sql = ExchangeRate.rate_sql(from: "'JPY'", to: "'USD'", on: "CURRENT_DATE")
-    assert_equal BigDecimal("0.0067"), ActiveRecord::Base.connection.select_value("SELECT #{sql}").to_d
+    assert_in_delta BigDecimal("0.0067") / 1.1, ActiveRecord::Base.connection.select_value("SELECT #{sql}").to_d, 1e-9
 
     assert_equal({ "JPY" => 30.days.ago.to_date }, ExchangeRate.stale_rate_dates(%w[JPY CHF], to: "USD"))
   end
@@ -456,7 +455,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
     ExchangeRate.stubs(:find_or_create_by!).raises(ActiveRecord::RecordNotUnique)
     ExchangeRate.stubs(:find_by!).returns(ExchangeRate.new(from_currency: "JPY", to_currency: "USD", date: Date.current, rate: 0))
 
-    assert_equal 0.0067, ExchangeRate.find_or_fetch_rate(from: "JPY", to: "USD").rate.to_f
+    assert_in_delta 0.0067 / 1.1, ExchangeRate.find_or_fetch_rate(from: "JPY", to: "USD").rate.to_f, 1e-9
   end
 
   # Replacing an unusable row is best-effort: a failed write leaves the
@@ -469,7 +468,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
     ExchangeRate.stubs(:find_or_create_by!).returns(ExchangeRate.new(from_currency: "JPY", to_currency: "USD", date: Date.current, rate: 0))
     ExchangeRate.any_instance.stubs(:update!).raises(ActiveRecord::RecordInvalid.new(ExchangeRate.new))
 
-    assert_equal 0.0067, ExchangeRate.find_or_fetch_rate(from: "JPY", to: "USD").rate.to_f
+    assert_in_delta 0.0067 / 1.1, ExchangeRate.find_or_fetch_rate(from: "JPY", to: "USD").rate.to_f, 1e-9
   end
 
   # rate_sql and currencies_without_rate read only stored rows, so a provider
@@ -478,7 +477,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
   # Once it is stored, it counts.
   test "rates_for leaves out a provider rate it could not store" do
     @provider.stubs(:fetch_exchange_rate).returns(
-      provider_success_response(OpenStruct.new(from: "JPY", to: "USD", date: Date.current, rate: 0.0067))
+      provider_success_response(OpenStruct.new(from: "JPY", to: "USD", date: Date.current, rate: market_rate_for(0.0067)))
     )
     ExchangeRate.stubs(:find_or_create_by!).returns(ExchangeRate.new(from_currency: "JPY", to_currency: "USD", date: Date.current, rate: 0))
     ExchangeRate.any_instance.stubs(:update!).raises(ActiveRecord::RecordInvalid.new(ExchangeRate.new))
@@ -510,7 +509,7 @@ class ExchangeRateTest < ActiveSupport::TestCase
     @provider.expects(:fetch_exchange_rate).returns(provider_response)
 
     result = ExchangeRate.find_or_fetch_rate(from: "USD", to: "JPY", date: Date.current)
-    assert_equal 155.0, result.rate
+    assert_in_delta 155.0 / 1.1, result.rate, 0.001
   end
 
   test "rejects rates that cannot convert an amount" do

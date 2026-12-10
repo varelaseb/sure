@@ -1,6 +1,12 @@
 # Monday's count of the month's budget categories over and under, naming
 # the ones over.
 class DailyNotification::WeeklyRecap < DailyNotification::Row
+  def self.advice? = true
+
+  def self.facts(item)
+    { "over" => item["over"], "under" => item["under"], "categories_over" => item["names"] }
+  end
+
   def self.describe(item)
     if item["names"].any?
       I18n.t("daily_notifications.weekly_recap.over", over: item["over"], under: item["under"], names: item["names"].to_sentence)

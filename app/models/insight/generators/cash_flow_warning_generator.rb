@@ -13,47 +13,10 @@ class Insight::Generators::CashFlowWarningGenerator < Insight::Generator
   HORIZON_DAYS = 30
 
   def generate
-    accounts = cash_accounts
-    return [] if accounts.empty?
+    low = projected_low
+    return [] if low.nil? || low.amount >= LOW_BALANCE_THRESHOLD
 
-    starting_balance = accounts.sum(:balance).to_d
-    flows = upcoming_recurring_flows(accounts)
-    return [] if flows.empty? && median_monthly_expense <= 0
-
-    # Money due out today may already be in the balance, so it is neither
-    # subtracted nor taken out of the baseline; income due today and still
-    # open has not arrived yet and counts from the start (as in
-    # BillNotCoveredGenerator).
-    today_flows, later_flows = flows.partition { |flow| flow.date == Date.current }
-    flows_by_date = later_flows.group_by(&:date)
-
-    # The recurring bills are part of the monthly median too — subtract them so
-    # they aren't counted twice when we spread the remainder across the horizon.
-    # Income is not part of the expense median, so it only adds on its date.
-    # A bill snoozed out of the horizon will not be paid in it either, so it
-    # leaves the baseline although it is not applied on any date. An overdue
-    # bill snoozed into the horizon is applied on its new date but stays in the
-    # baseline: the median does not hold it.
-    recurring_expense_total = later_flows.select(&:in_median).sum { |flow| -flow.amount } + snoozed_out_expense_total
-    other_daily_spend = [ median_monthly_expense - recurring_expense_total, 0.to_d ].max / HORIZON_DAYS
-
-    balance = starting_balance + today_flows.sum { |flow| [ flow.amount, 0.to_d ].max }
-    low_point = balance
-    low_date = Date.current
-
-    (1..HORIZON_DAYS).each do |offset|
-      date = Date.current + offset
-      balance -= other_daily_spend
-      flows_by_date.fetch(date, []).each { |flow| balance += flow.amount }
-
-      if balance < low_point
-        low_point = balance
-        low_date = date
-      end
-    end
-
-    return [] if low_point >= LOW_BALANCE_THRESHOLD
-
+    low_point = low.amount
     template_key = low_point.negative? ? "cash_flow_warning.negative" : "cash_flow_warning.low"
 
     [
@@ -64,8 +27,8 @@ class Insight::Generators::CashFlowWarningGenerator < Insight::Generator
         template_key: template_key,
         facts: {
           projected_low: format_money(low_point),
-          projected_low_date: I18n.l(low_date),
-          current_balance: format_money(starting_balance),
+          projected_low_date: I18n.l(low.date),
+          current_balance: format_money(low.starting_balance),
           horizon_days: HORIZON_DAYS
         },
         # Balances and projected dates drift with nearly every transaction, so
@@ -83,7 +46,67 @@ class Insight::Generators::CashFlowWarningGenerator < Insight::Generator
     ]
   end
 
+  # The day of the projected low when this warning fires, else nil: the day
+  # cash runs short, as the pace card names it.
+  def short_on
+    low = projected_low
+    low.date if low && low.amount < LOW_BALANCE_THRESHOLD
+  end
+
   private
+    Low = Data.define(:amount, :date, :starting_balance)
+
+    # The lowest projected cash balance within the horizon and its day, or nil
+    # with no cash account or nothing to project from.
+    def projected_low
+      return @projected_low if defined?(@projected_low)
+
+      @projected_low = project_low
+    end
+
+    def project_low
+      accounts = cash_accounts
+      return if accounts.empty?
+
+      starting_balance = accounts.sum(:balance).to_d
+      flows = upcoming_recurring_flows(accounts)
+      return if flows.empty? && median_monthly_expense <= 0
+
+      # Money due out today may already be in the balance, so it is neither
+      # subtracted nor taken out of the baseline; income due today and still
+      # open has not arrived yet and counts from the start (as in
+      # BillNotCoveredGenerator).
+      today_flows, later_flows = flows.partition { |flow| flow.date == Date.current }
+      flows_by_date = later_flows.group_by(&:date)
+
+      # The recurring bills are part of the monthly median too — subtract them so
+      # they aren't counted twice when we spread the remainder across the horizon.
+      # Income is not part of the expense median, so it only adds on its date.
+      # A bill snoozed out of the horizon will not be paid in it either, so it
+      # leaves the baseline although it is not applied on any date. An overdue
+      # bill snoozed into the horizon is applied on its new date but stays in the
+      # baseline: the median does not hold it.
+      recurring_expense_total = later_flows.select(&:in_median).sum { |flow| -flow.amount } + snoozed_out_expense_total
+      other_daily_spend = [ median_monthly_expense - recurring_expense_total, 0.to_d ].max / HORIZON_DAYS
+
+      balance = starting_balance + today_flows.sum { |flow| [ flow.amount, 0.to_d ].max }
+      low_point = balance
+      low_date = Date.current
+
+      (1..HORIZON_DAYS).each do |offset|
+        date = Date.current + offset
+        balance -= other_daily_spend
+        flows_by_date.fetch(date, []).each { |flow| balance += flow.amount }
+
+        if balance < low_point
+          low_point = balance
+          low_date = date
+        end
+      end
+
+      Low.new(amount: low_point, date: low_date, starting_balance: starting_balance)
+    end
+
     def cash_accounts
       shared_accounts.visible.where(accountable_type: "Depository", currency: family.currency)
     end

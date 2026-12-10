@@ -482,7 +482,7 @@ class KrakenAccount::LedgerProcessor
       end
 
       # Non-USD fiat: bridge through USD
-      rate_to_usd = ExchangeRate.find_or_fetch_rate(from: symbol, to: "USD", date: date)
+      rate_to_usd = ExchangeRate.find_or_fetch_rate(from: symbol, to: "USD", date: date, family_currency: target_currency)
       return [ nil, nil ] unless rate_to_usd
 
       usd_amount = abs_impact * rate_to_usd.rate.to_d

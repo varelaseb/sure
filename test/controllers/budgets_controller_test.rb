@@ -21,6 +21,21 @@ class BudgetsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "show says quietly by how much budgeted spending is over expected income" do
+    budgets(:one).update!(budgeted_spending: 5_400, expected_income: 4_860)
+
+    get budget_url(Budget.date_to_param(Date.current))
+
+    assert_select "[data-testid=budget-income-line]", text: "$540 over expected income"
+  end
+
+  test "show has no income line while budgeted spending is within expected income" do
+    get budget_url(Budget.date_to_param(Date.current))
+
+    assert_response :success
+    assert_select "[data-testid=budget-income-line]", count: 0
+  end
+
   test "show renders when the budget has spending but no expected income" do
     budgets(:one).update!(budgeted_spending: 4000, expected_income: nil)
 

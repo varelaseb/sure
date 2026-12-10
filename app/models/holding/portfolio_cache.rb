@@ -51,7 +51,7 @@ class Holding::PortfolioCache
     price_money = Money.new(price.price, price.currency)
 
     begin
-      converted_amount = price_money.exchange_to(account.currency, date: date).amount
+      converted_amount = price_money.exchange_to(account.currency, date: date, **account.conversion_terms).amount
       # A calculated row priced at 1:1 is stored in the account's currency, so
       # its price converts here at no rate; the row's mark carries over.
       if price_with_priority.at_parity

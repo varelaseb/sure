@@ -472,8 +472,8 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
   #   fx_effect 500 x (1.2 - 1.0) = 100, unexplained 0
   test "a foreign currency arrival converts at the previous day's rate and reconciles" do
     eur = create_portfolio_account(family: @family, currency: "EUR")
-    set_rate from: "EUR", to: "USD", date: @day_one, rate: 1.0
-    set_rate from: "EUR", to: "USD", date: @day_two, rate: 1.2
+    set_rate from: "EUR", to: "USD", date: @day_one, rate: market_rate_for(1.0)
+    set_rate from: "EUR", to: "USD", date: @day_two, rate: market_rate_for(1.2)
     lay_balance account: @account, date: @day_one, opening: 1_000, closing: 1_000
     lay_balance account: @account, date: @day_two, opening: 1_000, closing: 1_000
     lay_balance account: eur, date: @day_two, opening: 500, closing: 500
@@ -1339,8 +1339,8 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
   # straight to the family currency at the previous day's 1.1 it read 550,
   # and the other 50 became a phantom gain.
   test "a foreign currency flow converts into the account's currency on its own date" do
-    set_rate from: "EUR", to: "USD", date: @day_one, rate: 1.1
-    set_rate from: "EUR", to: "USD", date: @day_two, rate: 1.2
+    set_rate from: "EUR", to: "USD", date: @day_one, rate: market_rate_for(1.1)
+    set_rate from: "EUR", to: "USD", date: @day_two, rate: market_rate_for(1.2)
     lay_balance account: @account, date: @day_one, opening: 1_000, closing: 1_000
     lay_balance account: @account, date: @day_two, opening: 1_000, closing: 1_600, cash_flow: 600
     deposit account: @account, date: @day_two, amount: 500, currency: "EUR"
@@ -1368,7 +1368,7 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
 
     second = daily_returns(account_ids: [ gbp.id ]).rows.last
 
-    assert_equal BigDecimal("500"), second.external_flow
+    assert_in_delta BigDecimal("500") / 1.1, second.external_flow, 0.001
     assert_equal BigDecimal("0"), second.unexplained
   end
 
@@ -1394,7 +1394,7 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
   # The other side of the window: five days back is still a rate to SyncCache,
   # so the deposit moved the balance and is the flow.
   test "a foreign flow converts at a rate up to five days old, as the balance did" do
-    set_rate from: "EUR", to: "USD", date: @day_two - 5.days, rate: 1.1
+    set_rate from: "EUR", to: "USD", date: @day_two - 5.days, rate: market_rate_for(1.1)
     lay_balance account: @account, date: @day_one, opening: 1_000, closing: 1_000
     lay_balance account: @account, date: @day_two, opening: 1_000, closing: 1_550, cash_flow: 550
     deposit account: @account, date: @day_two, amount: 500, currency: "EUR"
@@ -1437,7 +1437,7 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
 
     second = daily_returns.rows.last
 
-    assert_equal BigDecimal("110"), second.external_flow
+    assert_in_delta BigDecimal("110") / 1.1, second.external_flow, 0.001
     assert_equal second.change, second.external_flow, "the balance moved by the flow and nothing else"
     assert_in_delta 0.0, daily_returns.returns.to_h.fetch(@day_two).to_f, 0.000001
   end
@@ -1495,7 +1495,7 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
     returns = daily_returns(account_ids: [ eur.id ])
 
     refute returns.rate_missing?, "a rate on file is a rate, however far ahead"
-    assert_equal BigDecimal("1200"), returns.rows.last.value_close
+    assert_in_delta BigDecimal("1200") / 1.1, returns.rows.last.value_close, 0.001
   end
 
   # The balances stop at the cut-off date; the flows must stop with them, or a
@@ -1673,7 +1673,7 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
 
     rows = daily_returns(currency: marker, end_date: @day_one).rows
 
-    assert_equal BigDecimal("2000"), rows.last.value_close, "the rate lookup must see the value as written"
+    assert_in_delta BigDecimal("2000") / 1.1, rows.last.value_close, 0.001, "the rate lookup must see the value as written"
   end
 
   # A piece of the template with no bind must not reach sanitize_sql_array's
@@ -2769,8 +2769,8 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
   # Balance::SyncCache values it: 5 x 100 x 1.2 moved the balance by 600, not
   # by the previous day's 550.
   test "a journal priced in a foreign currency converts at the holding's own date" do
-    set_rate from: "EUR", to: "USD", date: @day_one, rate: 1.1
-    set_rate from: "EUR", to: "USD", date: @day_two, rate: 1.2
+    set_rate from: "EUR", to: "USD", date: @day_one, rate: market_rate_for(1.1)
+    set_rate from: "EUR", to: "USD", date: @day_two, rate: market_rate_for(1.2)
     lay_balance account: @account, date: @day_one, opening: 1_000, closing: 1_000
     lay_balance account: @account, date: @day_two, opening: 1_000, closing: 1_600, market_flow: 600
     security_journal account: @account, date: @day_two, qty: 5, price: 100, currency: "EUR"
@@ -3212,7 +3212,7 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
 
     second = daily_returns(account_ids: [ gbp.id ]).rows.last
 
-    assert_equal BigDecimal("500"), second.external_flow
+    assert_in_delta BigDecimal("500") / 1.1, second.external_flow, 0.001
     assert_equal BigDecimal("0"), second.market
     assert_not second.rate_missing
   end
@@ -3238,7 +3238,7 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
 
     second = daily_returns(account_ids: [ gbp.id ]).rows.last
 
-    assert_equal BigDecimal("-562.5"), second.external_flow
+    assert_in_delta BigDecimal("-562.5") / 1.1, second.external_flow, 0.001
     assert_equal BigDecimal("0"), second.market
     assert_not second.suppressed
   end
@@ -3263,7 +3263,7 @@ class Portfolio::DailyReturnsTest < ActiveSupport::TestCase
 
     third = daily_returns(account_ids: [ gbp.id ], end_date: day_three).rows.last
 
-    assert_equal BigDecimal("500"), third.external_flow
+    assert_in_delta BigDecimal("500") / 1.1, third.external_flow, 0.001
     assert_equal BigDecimal("0"), third.market
     assert_not third.suppressed
   end

@@ -572,7 +572,8 @@ class TransactionsController < ApplicationController
       rate_obj = ExchangeRate.find_or_fetch_rate(
         from: currency_from,
         to: account.currency,
-        date: date
+        date: date,
+        owed: account.liability?
       )
 
       if rate_obj.nil?

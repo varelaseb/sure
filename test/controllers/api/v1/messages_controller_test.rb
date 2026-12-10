@@ -58,15 +58,10 @@ class Api::V1::MessagesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "should retry last assistant message" do
-    skip "Retry functionality needs debugging"
-
-    # Create an assistant message to retry
-    assistant_message = @chat.messages.create!(
-      type: "AssistantMessage",
-      content: "Previous response",
-      ai_model: "gpt-4"
-    )
+  test "a retry answers the last question again with the instance's current chat model" do
+    Chat.stubs(:default_model).returns("gpt-current")
+    question = @chat.messages.create!(type: "UserMessage", content: "What is my balance?", ai_model: "gpt-retired")
+    previous = @chat.messages.create!(type: "AssistantMessage", content: "Previous response", ai_model: "gpt-retired")
 
     assert_enqueued_with(job: AssistantResponseJob) do
       post "/api/v1/chats/#{@chat.id}/messages/retry",
@@ -74,8 +69,11 @@ class Api::V1::MessagesControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :accepted
-    response_body = JSON.parse(response.body)
-    assert response_body["message_id"].present?
+    retry_message = @chat.messages.find(JSON.parse(response.body)["message_id"])
+    assert_equal "AssistantMessage", retry_message.type
+    assert_equal "gpt-current", retry_message.ai_model
+    assert previous.reload.failed?
+    assert_enqueued_with(job: AssistantResponseJob, args: [ question, retry_message ])
   end
 
   test "should not retry if no assistant message exists" do

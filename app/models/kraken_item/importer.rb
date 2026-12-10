@@ -338,7 +338,7 @@ class KrakenItem::Importer
       return [ 1.to_d, "exact" ] if symbol == "USD" || KrakenAccount::STABLECOINS.include?(symbol)
 
       if KrakenAccount::FIAT_CURRENCIES.include?(symbol)
-        rate = ExchangeRate.find_or_fetch_rate(from: symbol, to: "USD", date: Date.current)
+        rate = ExchangeRate.find_or_fetch_rate(from: symbol, to: "USD", date: Date.current, family_currency: kraken_item.family.currency)
         return [ rate.rate.to_d, rate.date == Date.current ? "exact" : "stale" ] if rate
 
         return [ nil, "missing" ]

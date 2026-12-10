@@ -20,30 +20,39 @@
       </div>
 
       <%# Actuals Summary %>
-      <% if @budget.initialized? && @budget.available_to_allocate.positive? %>
-        <%= render DS::Tabs.new(active_tab: params[:tab].presence || "budgeted") do |tabs| %>
-          <% tabs.with_nav do |nav| %>
-            <% nav.with_btn(id: "budgeted", label: t("budgets.show.tabs.budgeted")) %>
-            <% nav.with_btn(id: "actuals", label: t("budgets.show.tabs.actual")) %>
-          <% end %>
+      <div class="space-y-2">
+        <% if @budget.initialized? && @budget.available_to_allocate.positive? %>
+          <%= render DS::Tabs.new(active_tab: params[:tab].presence || "budgeted") do |tabs| %>
+            <% tabs.with_nav do |nav| %>
+              <% nav.with_btn(id: "budgeted", label: t("budgets.show.tabs.budgeted")) %>
+              <% nav.with_btn(id: "actuals", label: t("budgets.show.tabs.actual")) %>
+            <% end %>
 
-          <% tabs.with_panel(tab_id: "budgeted") do %>
-            <div class="bg-container rounded-xl shadow-border-xs">
-              <%= render "budgets/budgeted_summary", budget: @budget %>
-            </div>
-          <% end %>
+            <% tabs.with_panel(tab_id: "budgeted") do %>
+              <div class="bg-container rounded-xl shadow-border-xs">
+                <%= render "budgets/budgeted_summary", budget: @budget %>
+              </div>
+            <% end %>
 
-          <% tabs.with_panel(tab_id: "actuals") do %>
-            <div class="bg-container rounded-xl shadow-border-xs">
-              <%= render "budgets/actuals_summary", budget: @budget %>
-            </div>
+            <% tabs.with_panel(tab_id: "actuals") do %>
+              <div class="bg-container rounded-xl shadow-border-xs">
+                <%= render "budgets/actuals_summary", budget: @budget %>
+              </div>
+            <% end %>
           <% end %>
+        <% else %>
+          <div class="bg-container rounded-xl shadow-border-xs">
+            <%= render "budgets/actuals_summary", budget: @budget %>
+          </div>
         <% end %>
-      <% else %>
-        <div class="bg-container rounded-xl shadow-border-xs">
-          <%= render "budgets/actuals_summary", budget: @budget %>
-        </div>
-      <% end %>
+
+        <%# Quiet: it qualifies the plan rather than warns (spending-pace #income-line). %>
+        <% if (over_income = @budget.budgeted_over_expected_income_money) %>
+          <p class="px-1 text-sm text-secondary privacy-sensitive" data-testid="budget-income-line">
+            <%= t(".over_expected_income", amount: over_income.format(precision: 0)) %>
+          </p>
+        <% end %>
+      </div>
     </div>
 
     <%# Goals live behind the preview flag, so a panel that subtracts what they

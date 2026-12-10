@@ -53,6 +53,13 @@ send_daily_notifications:
   queue: "scheduled"
   description: "Sends each user's one daily notification at their send hour"
 
+record_pace_verdicts:
+  cron: "5 * * * *" # every hour
+  class: "RecordPaceVerdictsJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Records each change in a current budget's spending pace verdict"
+
 deliver_ai_generations:
   cron: "*/15 * * * *"
   class: "Ai::GenerationDeliveryJob"

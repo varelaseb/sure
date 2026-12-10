@@ -144,7 +144,7 @@ class Trade < ApplicationRecord
 
   def unrealized_gain_loss
     return nil unless qty.positive?
-    current_price = security.current_price_in(currency)
+    current_price = security.current_price_in(currency, **entry.account.conversion_terms)
     return nil if current_price.nil?
 
     current_value = current_price * qty.abs
@@ -185,8 +185,14 @@ class Trade < ApplicationRecord
   # a superset of the pairs actually wanted, which is cheaper to fetch than to
   # describe pair by pair in SQL.
   def self.preload_exchange_rates(trades)
-    return if trades.empty?
+    trades.group_by { |trade| trade.entry.account.family.currency }.each do |family_currency, group|
+      preload_family_exchange_rates(group, family_currency)
+    end
+  end
 
+  # .preload_exchange_rates for trades of one family, whose currency decides
+  # which legs take Sure's rate (ExchangeRate.sure_rate).
+  def self.preload_family_exchange_rates(trades, family_currency)
     wanted = trades.flat_map do |trade|
       from = trade.currency
       next [] if from.blank?
@@ -211,7 +217,7 @@ class Trade < ApplicationRecord
       return
     end
 
-    rates = ExchangeRate.stored_rates_on(wanted)
+    rates = ExchangeRate.stored_rates_on(wanted, family_currency: family_currency)
 
     wanted.each { |key| rates[key] = nil unless rates.key?(key) }
 
@@ -502,6 +508,6 @@ class Trade < ApplicationRecord
       key = [ from, to, entry.date ]
       return @preloaded_exchange_rates[key] if @preloaded_exchange_rates&.key?(key)
 
-      ExchangeRate.stored_rates_on([ key ])[key]
+      ExchangeRate.stored_rates_on([ key ], family_currency: entry.account.family.currency)[key]
     end
 end

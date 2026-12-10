@@ -4,7 +4,19 @@ en:
     way_over: "Way over budget: %{names}"
     payment_due: "Payment due tomorrow: %{names}"
     payment_short: "%{account} is short for %{name}"
+    off_pace:
+      line: "Off pace: %{verdict}"
+      slow_down:
+        one: "Off pace: %{verdict}, %{count} week behind"
+        other: "Off pace: %{verdict}, %{count} weeks behind"
+      verdicts:
+        ease_off: Ease off
+        slow_down: Slow down
+        over_budget: Over budget
+    categories_off_pace: "Off pace: %{names}"
+    statements_to_upload: "Statements ready to upload: %{names}"
     behind_on_savings: "Behind on savings: %{names}"
+    extra_money: "Extra money to put toward %{goal}"
     weekly_recap:
       over: "Weekly recap: %{over} over budget, %{under} under. Over: %{names}"
       none_over: "Weekly recap: %{over} over budget, %{under} under"

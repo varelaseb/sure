@@ -27,15 +27,12 @@ class Api::V1::MessagesController < Api::V1::BaseController
 
   def retry
     last_message = @chat.messages.ordered.last
+    question = @chat.messages.where(type: "UserMessage").ordered.last
 
-    if last_message&.type == "AssistantMessage"
-      new_message = @chat.messages.create!(
-        type: "AssistantMessage",
-        content: "",
-        ai_model: last_message.ai_model
-      )
-
-      AssistantResponseJob.perform_later(new_message)
+    if last_message&.type == "AssistantMessage" && question
+      # The answer being retried leaves the model's history, so the new answer is to the question.
+      last_message.update_columns(status: "failed")
+      new_message = @chat.ask_assistant_later(question)
       render json: { message: "Retry initiated", message_id: new_message.id }, status: :accepted
     else
       render json: { error: "No assistant message to retry" }, status: :unprocessable_entity

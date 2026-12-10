@@ -424,7 +424,7 @@ class InvestmentStatement
             SELECT ot.account_id, ot.date,
                    SUM(ot.local_value * CASE WHEN ot.stored_rate IS NOT NULL
                                              THEN ot.stored_rate
-                                             ELSE #{Portfolio::DailyReturns.entry_rate_lookup("ot.price_currency", "ot.date", to: "ot.account_currency")}
+                                             ELSE #{Portfolio::DailyReturns.entry_rate_lookup("ot.price_currency", "ot.date", to: "ot.account_currency", family_currency: ":currency")}
                                         END) AS value
             FROM (#{period_return_opening_trades_sql}) ot
             GROUP BY ot.account_id, ot.date
@@ -1291,10 +1291,10 @@ class InvestmentStatement
               AND ot.local_value <> 0
               AND CASE WHEN ot.stored_rate IS NOT NULL
                        THEN ot.stored_rate <= 0
-                       ELSE #{Portfolio::DailyReturns.entry_rate_lookup("ot.price_currency", "ot.date", to: "ot.account_currency")} IS NULL
+                       ELSE #{Portfolio::DailyReturns.entry_rate_lookup("ot.price_currency", "ot.date", to: "ot.account_currency", family_currency: ":currency")} IS NULL
                   END
           SQL
-          { account_ids: investment_account_ids, start_date: period.date_range.begin, end_date: period.date_range.end }
+          { account_ids: investment_account_ids, start_date: period.date_range.begin, end_date: period.date_range.end, currency: family.currency }
         ]))
       )
     end

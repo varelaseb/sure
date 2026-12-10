@@ -1,0 +1,13 @@
+<%# locals: (forecast:) %>
+
+<div id="cash-forecast-chart"
+     class="relative w-full h-72 lg:h-64"
+     data-controller="cash-forecast-chart"
+     data-cash-forecast-chart-data-value="<%= cash_forecast_chart_data(forecast).to_json %>"
+     data-cash-forecast-chart-credit-value="<%= forecast.credit.amount.to_f %>"
+     data-cash-forecast-chart-credit-label-value="<%= t("cash_forecasts.forecast.credit_line") %>"
+     data-cash-forecast-chart-label-value="<%= t("cash_forecasts.forecast.chart_title") %>"
+     data-cash-forecast-chart-money-in-label-value="<%= t("cash_forecasts.months.money_in") %>"
+     data-cash-forecast-chart-money-out-label-value="<%= t("cash_forecasts.months.money_out") %>"
+     data-cash-forecast-chart-cash-at-end-label-value="<%= t("cash_forecasts.months.cash_at_end") %>">
+</div>

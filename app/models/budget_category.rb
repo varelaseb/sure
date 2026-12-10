@@ -383,6 +383,21 @@ class BudgetCategory < ApplicationRecord
     actual_spending.to_d.positive?
   end
 
+  # This line's pace by the month's terms, over its own budget less its own
+  # bills, paid and still due; nil for a line with no budget of its own.
+  def pace
+    return @pace if defined?(@pace)
+    return @pace = nil if category_id.nil? || inherits_parent_budget? || self[:budgeted_spending].to_d <= 0
+
+    bills_due = ([ self ] + subcategories).sum { |bc| bc.bills_reserved.amount }
+    @pace = Budget::Pace.new(
+      flexible_budget: self[:budgeted_spending] - [ bills_paid, actual_spending ].min - bills_due,
+      start_date: budget.start_date,
+      end_date: budget.end_date,
+      spent_through: ->(date) { budget.spending_outside_bills_through(date, budget_category: self) }
+    )
+  end
+
   # Close to the limit for spending outside bills. Fixed charges that land
   # early fill the envelope without using anything up: a line whose gym fee
   # and medical plan are its whole budget sits at 100% on day 5 with nothing

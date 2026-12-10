@@ -65,7 +65,7 @@ module Holding::TradeCalculatorHelpers
     end
 
     def manual_cost_in_account_currency(cost, currency, date)
-      Money.new(cost, currency).exchange_to(account.currency, date: date).amount
+      Money.new(cost, currency).exchange_to(account.currency, date: date, **account.conversion_terms).amount
     rescue Money::ConversionError
       nil
     end
@@ -146,7 +146,7 @@ module Holding::TradeCalculatorHelpers
     # Trade#calculate_realized_gain_loss gives.
     def convert_to_account_currency(amount, trade, date:)
       Money.new(amount, trade.currency)
-        .exchange_to(account.currency, date: date, custom_rate: trade.exchange_rate)
+        .exchange_to(account.currency, date: date, custom_rate: trade.exchange_rate, **account.conversion_terms)
         .amount
     rescue Money::ConversionError
       nil

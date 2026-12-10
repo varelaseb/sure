@@ -19,7 +19,7 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     @llm = mock
     @llm.stubs(:supports_responses_endpoint?).returns(true)
     @responder = Assistant::Responder.new(
-      message: @message,
+      message: @message, model: "gpt-4.1",
       instructions: "instructions",
       function_tool_caller: Assistant::FunctionToolCaller.new([ EchoFunction.new(nil) ]),
       llm: @llm
@@ -41,10 +41,6 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     assert_equal [ [ { call_id: "x" }, { call_id: "y" } ] ],
                  Assistant::Responder.group_by_round([ { call_id: "x" }, { call_id: "y" } ])
     assert_equal [], Assistant::Responder.group_by_round([])
-  end
-
-  test "default iteration cap is eight rounds" do
-    assert_equal 8, Assistant::Responder::DEFAULT_MAX_TOOL_CALL_ITERATIONS
   end
 
   test "streamed chunks that are only whitespace are emitted so the spaces before numbers survive" do
@@ -145,7 +141,7 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
       llm.stubs(:chat_response).with { |_prompt, **kwargs| efforts << kwargs.fetch(:reasoning_effort, :missing) }
          .returns(provider_success_response(tool_response), provider_success_response(text_response))
       responder = Assistant::Responder.new(
-        message: @message, instructions: "instructions",
+        message: @message, model: "gpt-4.1", instructions: "instructions",
         function_tool_caller: Assistant::FunctionToolCaller.new([ EchoFunction.new(nil) ]), llm:
       )
 
@@ -169,7 +165,7 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     llm.stubs(:chat_response).with { |_prompt, **kwargs| sent << kwargs[:function_results] }
        .returns(provider_success_response(tool_response), provider_success_response(text_response))
     responder = Assistant::Responder.new(
-      message: @message, instructions: "instructions",
+      message: @message, model: "gpt-4.1", instructions: "instructions",
       function_tool_caller: Assistant::FunctionToolCaller.new([ EchoFunction.new(nil) ]), llm:
     )
 
@@ -178,7 +174,7 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     assert_equal [ [ 1, turn ] ], sent.last.map { |result| [ result[:round], result[:assistant_content] ] }
   end
 
-  test "a model that never stops calling tools hits the cap and raises" do
+  test "a model that keeps calling tools past the final round ends with a worded answer, not an error" do
     function_request = Provider::LlmConcept::ChatFunctionRequest.new(
       id: "1", call_id: "1", function_name: "echo", function_args: "{}"
     )
@@ -187,16 +183,58 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     )
 
     @llm.stubs(:chat_response).returns(provider_success_response(tool_response))
+    streamed = []
+    @responder.on(:output_text) { |text| streamed << text }
 
-    with_iteration_cap(2) do
-      assert_raises(Assistant::Responder::ToolCallLimitError) { @responder.respond }
-    end
+    with_iteration_cap(2) { @responder.respond }
+
+    assert_equal [ I18n.t("assistant.responder.round_limit") ], streamed
+  end
+
+  test "each request after a tool round tells the model its rounds left, and the last tells it to answer" do
+    function_request = Provider::LlmConcept::ChatFunctionRequest.new(id: "1", call_id: "1", function_name: "echo", function_args: "{}")
+    tool_response = Provider::LlmConcept::ChatResponse.new(id: "1", model: "gpt-4.1", messages: [], function_requests: [ function_request ])
+    text_response = Provider::LlmConcept::ChatResponse.new(
+      id: "2", model: "gpt-4.1", messages: [ Provider::LlmConcept::ChatMessage.new(id: "2", output_text: "Done") ], function_requests: []
+    )
+    notes = []
+    @llm.stubs(:chat_response).with { |_prompt, **kwargs| notes << kwargs[:function_results].last&.dig(:output) }
+        .returns(provider_success_response(tool_response), provider_success_response(tool_response), provider_success_response(text_response))
+
+    with_iteration_cap(2) { @responder.respond }
+
+    assert_nil notes.first
+    assert_equal 1, notes.second[:tool_rounds_left]
+    assert_nil notes.second[:note]
+    assert_equal 0, notes.third[:tool_rounds_left]
+    assert_match(/say what you did not get to/, notes.third[:note])
+  end
+
+  test "a tool result that is not an object keeps its value beside the rounds left" do
+    function_request = Provider::LlmConcept::ChatFunctionRequest.new(id: "1", call_id: "1", function_name: "echo", function_args: "{}")
+    tool_response = Provider::LlmConcept::ChatResponse.new(id: "1", model: "gpt-4.1", messages: [], function_requests: [ function_request ])
+    text_response = Provider::LlmConcept::ChatResponse.new(
+      id: "2", model: "gpt-4.1", messages: [ Provider::LlmConcept::ChatMessage.new(id: "2", output_text: "Done") ], function_requests: []
+    )
+    EchoFunction.any_instance.stubs(:call).returns("plain text")
+    outputs = []
+    @llm.stubs(:chat_response).with { |_prompt, **kwargs| outputs << kwargs[:function_results].last&.dig(:output) }
+        .returns(provider_success_response(tool_response), provider_success_response(text_response))
+
+    with_iteration_cap(3) { @responder.respond }
+
+    assert_equal({ result: "plain text", tool_rounds_left: 2 }, outputs.last)
+  end
+
+  test "the round limit is 40 unless the instance sets another" do
+    with_iteration_cap(nil) { assert_equal 40, Assistant::Responder.max_tool_call_iterations }
+    with_iteration_cap(1) { assert_equal 1, Assistant::Responder.max_tool_call_iterations }
   end
 
   private
     def with_iteration_cap(value)
       previous = ENV["ASSISTANT_MAX_TOOL_CALL_ITERATIONS"]
-      ENV["ASSISTANT_MAX_TOOL_CALL_ITERATIONS"] = value.to_s
+      ENV["ASSISTANT_MAX_TOOL_CALL_ITERATIONS"] = value&.to_s
       yield
     ensure
       ENV["ASSISTANT_MAX_TOOL_CALL_ITERATIONS"] = previous

@@ -5,6 +5,8 @@
 # cannot start rewriting transactions (or re-running on every sync) from a
 # single call.
 class Assistant::Function::CreateRule < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::RuleSupport
 
   class << self

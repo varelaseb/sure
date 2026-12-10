@@ -186,6 +186,29 @@ class Assistant::Function::CreateBillTest < ActiveSupport::TestCase
     assert_nil @family.recurring_transactions.find_by(name: "Maybe")
   end
 
+  test "a bill paying into a loan is a transfer from its account to the loan" do
+    result = call_tool(
+      "name" => "Mortgage payment", "amount" => 900, "first_due_on" => (Date.current + 10).iso8601,
+      "account_name" => accounts(:depository).name, "destination_account_name" => accounts(:loan).name
+    )
+
+    assert result[:created], result.inspect
+    series = @family.recurring_transactions.find_by!(name: "Mortgage payment")
+    assert_equal [ accounts(:depository), accounts(:loan) ], [ series.account, series.destination_account ]
+    assert series.typed_transfer?
+    assert_includes @family.recurring_transactions.payable, series
+  end
+
+  test "a bill paying into an account needs the account it is paid from" do
+    result = call_tool(
+      "name" => "Card payment", "amount" => 50, "first_due_on" => (Date.current + 10).iso8601,
+      "destination_account_name" => accounts(:credit_card).name
+    )
+
+    assert result[:error].present?
+    assert_nil @family.recurring_transactions.find_by(name: "Card payment")
+  end
+
   test "a read-only shared account is not a creation destination" do
     member = users(:family_member)
 

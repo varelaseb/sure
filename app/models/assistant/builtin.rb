@@ -18,15 +18,19 @@ class Assistant::Builtin < Assistant::Base
   end
 
   def respond_to(message, assistant_message: nil)
-    assistant_message ||= AssistantMessage.new(chat: chat, content: "", ai_model: message.ai_model)
+    # The instance's chat model as set now answers, whatever model earlier answers came from.
+    model = Chat.default_model
+    assistant_message ||= AssistantMessage.new(chat: chat, content: "", ai_model: model)
+    assistant_message.update_columns(ai_model: model) if assistant_message.persisted? && assistant_message.ai_model != model
 
-    llm_provider = get_model_provider(message.ai_model)
+    llm_provider = get_model_provider(model)
     unless llm_provider
-      raise StandardError, build_no_provider_error_message(message.ai_model)
+      raise StandardError, build_no_provider_error_message(model)
     end
 
     responder = Assistant::Responder.new(
       message: message,
+      model: model,
       instructions: instructions,
       function_tool_caller: function_tool_caller,
       llm: llm_provider,

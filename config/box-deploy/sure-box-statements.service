@@ -1,0 +1,11 @@
+# Installed on sure-dev to /etc/systemd/system; see docs/hosting/box-statements.md.
+[Unit]
+Description=Remind the fleet operator of Sure's statements to upload
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=admin
+Environment=PATH=/home/admin/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/admin/.local/share/sure-deploy/repo/bin/box-statements check

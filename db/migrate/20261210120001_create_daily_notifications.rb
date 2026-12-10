@@ -10,6 +10,7 @@ class CreateDailyNotifications < ActiveRecord::Migration[8.1]
       t.jsonb :items, null: false, default: []
       t.jsonb :goals_behind, null: false, default: []
       t.datetime :opened_at
+      t.datetime :delivered_at
       t.timestamps
     end
     add_index :daily_notifications, [ :user_id, :sent_on ], unique: true

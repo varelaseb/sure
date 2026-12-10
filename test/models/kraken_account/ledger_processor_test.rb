@@ -749,7 +749,7 @@ class KrakenAccount::LedgerProcessorTest < ActiveSupport::TestCase
 
   test "converts USD deposit to non-USD family currency" do
     @family.update!(currency: "EUR")
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.92)
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: market_rate_for(0.92))
 
     set_ledgers(
       "LEUR01" => ledger_entry(type: "deposit", asset: "ZUSD", amount: "1000.00", fee: "0.00", time: Time.current.to_i)

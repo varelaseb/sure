@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -69,10 +69,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.datetime "updated_at", null: false
     t.string "upload_status", default: "stored", null: false
     t.uuid "uploader_id"
+    t.uuid "source_statement_id"
     t.index ["account_id", "period_start_on", "period_end_on"], name: "index_account_statements_on_account_period"
     t.index ["family_id", "checksum"], name: "index_account_statements_on_family_checksum"
     t.index ["family_id", "content_sha256"], name: "index_account_statements_on_family_content_sha256", unique: true, where: "(content_sha256 IS NOT NULL)"
     t.index ["family_id", "review_status"], name: "index_account_statements_on_family_review_status"
+    t.index ["source_statement_id"], name: "index_account_statements_on_source_statement_id", where: "(source_statement_id IS NOT NULL)"
     t.index ["suggested_account_id", "review_status"], name: "index_account_statements_on_suggested_account_review"
     t.index ["uploader_id"], name: "index_account_statements_on_uploader_id"
     t.check_constraint "account_last4_hint IS NULL OR char_length(account_last4_hint::text) <= 4", name: "chk_account_statements_account_last4_hint_length"
@@ -120,6 +122,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.string "status", default: "active"
     t.string "subtype"
     t.datetime "updated_at", null: false
+    t.boolean "monthly_statement", default: false, null: false
     t.index ["accountable_id", "accountable_type"], name: "index_accounts_on_accountable_id_and_accountable_type"
     t.index ["accountable_type"], name: "index_accounts_on_accountable_type"
     t.index ["currency"], name: "index_accounts_on_currency"
@@ -621,6 +624,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.jsonb "items", default: [], null: false
     t.jsonb "goals_behind", default: [], null: false
     t.datetime "opened_at"
+    t.datetime "delivered_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id", "sent_on"], name: "index_daily_notifications_on_user_id_and_sent_on", unique: true
@@ -918,11 +922,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.datetime "updated_at", null: false
     t.string "vector_store_endpoint"
     t.string "vector_store_id"
+    t.integer "statement_day"
     t.index ["bills_feed_token"], name: "index_families_on_bills_feed_token", unique: true
     t.check_constraint "categorization_confidence_threshold >= 0::numeric AND categorization_confidence_threshold <= 1::numeric", name: "chk_families_categorization_confidence_threshold"
     t.check_constraint "categorization_shadow_rate >= 0::numeric AND categorization_shadow_rate <= 1::numeric", name: "chk_families_categorization_shadow_rate"
     t.check_constraint "default_account_sharing::text = ANY (ARRAY['shared'::character varying::text, 'private'::character varying::text])", name: "chk_families_default_account_sharing"
     t.check_constraint "month_start_day >= 1 AND month_start_day <= 28", name: "month_start_day_range"
+    t.check_constraint "statement_day >= 1 AND statement_day <= 31", name: "families_statement_day_in_month"
   end
 
   create_table "family_documents", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1676,6 +1682,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   end
 
   create_table "loans", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.decimal "available_credit", precision: 10, scale: 2
     t.datetime "created_at", null: false
     t.string "day_count_convention", default: "thirty_360", null: false
     t.decimal "down_payment", precision: 19, scale: 4
@@ -2009,6 +2016,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.jsonb "locked_attributes", default: {}
     t.string "subtype"
     t.datetime "updated_at", null: false
+  end
+
+  create_table "pace_verdicts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.uuid "budget_id", null: false
+    t.uuid "category_id"
+    t.date "week_start_date", null: false
+    t.string "verdict", null: false
+    t.decimal "behind", precision: 19, scale: 4, default: "0.0", null: false
+    t.integer "weeks_behind", default: 0, null: false
+    t.string "currency", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id", "category_id", "created_at"], name: "idx_on_budget_id_category_id_created_at_282b1555a7"
+    t.index ["family_id"], name: "index_pace_verdicts_on_family_id"
+    t.check_constraint "verdict::text = ANY (ARRAY['on_pace'::character varying, 'ease_off'::character varying, 'slow_down'::character varying, 'over_budget'::character varying]::text[])", name: "chk_pace_verdicts_verdict"
   end
 
   create_table "page_cache_entries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3316,6 +3339,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   add_foreign_key "account_providers", "accounts", on_delete: :cascade
   add_foreign_key "account_shares", "accounts"
   add_foreign_key "account_shares", "users"
+  add_foreign_key "account_statements", "account_statements", column: "source_statement_id", on_delete: :cascade
   add_foreign_key "account_statements", "accounts", column: "suggested_account_id", on_delete: :nullify
   add_foreign_key "account_statements", "accounts", on_delete: :nullify
   add_foreign_key "account_statements", "families", on_delete: :cascade
@@ -3448,6 +3472,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   add_foreign_key "oidc_identities", "users"
   add_foreign_key "onchain_wallet_accounts", "onchain_wallet_items"
   add_foreign_key "onchain_wallet_items", "families"
+  add_foreign_key "pace_verdicts", "budgets", on_delete: :cascade
+  add_foreign_key "pace_verdicts", "categories", on_delete: :cascade
+  add_foreign_key "pace_verdicts", "families", on_delete: :cascade
   add_foreign_key "page_cache_entries", "families", on_delete: :cascade
   add_foreign_key "plaid_accounts", "plaid_items"
   add_foreign_key "plaid_items", "families"

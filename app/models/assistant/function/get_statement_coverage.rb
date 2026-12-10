@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Assistant::Function::GetStatementCoverage < Assistant::Function
+  self.changes_data = false
+
   include Assistant::Function::StatementVaultSupport
 
   class << self

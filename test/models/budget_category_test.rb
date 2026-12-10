@@ -95,7 +95,7 @@ class BudgetCategoryTest < ActiveSupport::TestCase
       due_on: @budget.start_date + 3, currency: "EUR", expected_amount: 100
     )
 
-    assert_equal 110, @parent_budget_category.bills_reserved.amount
+    assert_in_delta 110 / 1.1, @parent_budget_category.bills_reserved.amount, 0.001
     assert_equal 0, @parent_budget_category.bills_reserved_unconvertible_count
   end
 

@@ -370,7 +370,7 @@ class Goal < ApplicationRecord
         .includes(:account, :entryable)
         .each do |entry|
           excluded_flows[entry.account_id] += entry.amount_money.exchange_to(
-            entry.account.currency, date: entry.date, custom_rate: entry.entryable.exchange_rate
+            entry.account.currency, date: entry.date, custom_rate: entry.entryable.exchange_rate, **entry.account.conversion_terms
           ).amount.to_d
         rescue Money::ConversionError
           next
@@ -602,6 +602,37 @@ class Goal < ApplicationRecord
   # a choice the model would refuse.
   def progress_basis_locked?
     persisted? && !completed_amount_in_database.nil?
+  end
+
+  # Makes `accounts` the goal's funding accounts, as the goal's edit form
+  # submits them, and saves. `allocations` maps an account id string to its
+  # earmark (nil dedicates the whole balance); only accounts it names have
+  # their earmark changed.
+  #
+  # Only accounts `user` can see are unlinked. A family goal may be linked to
+  # another member's private account, which the user cannot pick, so its
+  # absence from `accounts` is not an intentional removal.
+  def sync_linked_accounts!(accounts, user:, allocations: {})
+    desired_ids = accounts.map(&:id).to_set
+    current_ids = goal_accounts.pluck(:account_id).to_set
+    removable_ids = user.accessible_accounts.where(id: current_ids.to_a).pluck(:id).to_set
+
+    ((current_ids & removable_ids) - desired_ids).each do |id|
+      goal_accounts.where(account_id: id).destroy_all
+    end
+    goal_accounts.reload
+
+    # Saved through the goal so currency / depository / family validations
+    # fire; create! on goal_accounts bypasses them.
+    accounts.each do |account|
+      existing = goal_accounts.find { |ga| ga.account_id == account.id }
+      if existing
+        existing.allocated_amount = allocations[account.id.to_s] if allocations.key?(account.id.to_s)
+      else
+        goal_accounts.build(account: account, allocated_amount: allocations[account.id.to_s])
+      end
+    end
+    save!
   end
 
   def one_off?

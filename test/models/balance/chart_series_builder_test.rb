@@ -55,7 +55,7 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
 
     # Only 1 rate in DB. We'll be missing the first and last days in the series.
     # This rate should be applied to all days: LOCF for future dates, nearest future rate for earlier dates.
-    ExchangeRate.create!(date: 1.day.ago.to_date, from_currency: "USD", to_currency: "EUR", rate: 2)
+    ExchangeRate.create!(date: 1.day.ago.to_date, from_currency: "USD", to_currency: "EUR", rate: market_rate_for(2))
 
     expected = [
       2000, # No prior rate, so use nearest future rate (2:1 from 1 day ago): 1000 * 2 = 2000
@@ -109,8 +109,8 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
     account.balances.destroy_all
     create_balance(account: account, date: 1.day.ago.to_date, balance: 100)
     create_balance(account: account, date: Date.current, balance: 100)
-    ExchangeRate.create!(date: 1.day.ago.to_date, from_currency: "USD", to_currency: "EUR", rate: 2)
-    ExchangeRate.create!(date: Date.current, from_currency: "USD", to_currency: "EUR", rate: 3)
+    ExchangeRate.create!(date: 1.day.ago.to_date, from_currency: "USD", to_currency: "EUR", rate: market_rate_for(2))
+    ExchangeRate.create!(date: Date.current, from_currency: "USD", to_currency: "EUR", rate: market_rate_for(3))
     builder = Balance::ChartSeriesBuilder.new(
       account_ids: [ account.id ], currency: "EUR",
       period: Period.custom(start_date: 1.day.ago.to_date, end_date: Date.current),
@@ -245,7 +245,7 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
     create_balance(account: account, date: Date.current, balance: 1200)
 
     # Add exchange rate EUR -> USD
-    ExchangeRate.create!(date: 1.day.ago.to_date, from_currency: "EUR", to_currency: "USD", rate: 1.1)
+    ExchangeRate.create!(date: 1.day.ago.to_date, from_currency: "EUR", to_currency: "USD", rate: market_rate_for(1.1))
 
     # Request chart in USD (different from account's EUR)
     builder = Balance::ChartSeriesBuilder.new(
@@ -510,7 +510,7 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
     create_holding(account: account, security: security, date: Date.current, qty: 10, price: 110, cost_basis: 90)
 
     # Single EUR -> USD rate; LOCF applies it to today as well
-    ExchangeRate.create!(date: 1.day.ago.to_date, from_currency: "EUR", to_currency: "USD", rate: 1.1)
+    ExchangeRate.create!(date: 1.day.ago.to_date, from_currency: "EUR", to_currency: "USD", rate: market_rate_for(1.1))
 
     builder = Balance::ChartSeriesBuilder.new(
       account_ids: [ account.id ],
@@ -1022,7 +1022,7 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
   test "a foreign-currency deposit converts at its rate" do
     account = create_portfolio_account(family: families(:empty))
     lay_balance account: account, date: @day_one, opening: 1_000, closing: 1_000
-    set_rate from: "EUR", to: "USD", date: @day_one, rate: 1.1
+    set_rate from: "EUR", to: "USD", date: @day_one, rate: market_rate_for(1.1)
     deposit account: account, date: @day_one + 1, amount: 1_000, currency: "EUR"
 
     amounts = contributions_builder(account).net_contributions_series.values.map { |v| v.value.amount }
@@ -1193,7 +1193,7 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
     unvalued = contributions_builder(account)
     unvalued_last = unvalued.net_contributions_series.values.last.value.amount
 
-    set_rate from: "EUR", to: "USD", date: @day_one + 1, rate: 1.1
+    set_rate from: "EUR", to: "USD", date: @day_one + 1, rate: market_rate_for(1.1)
     valued = contributions_builder(account)
     valued_last = valued.net_contributions_series.values.last.value.amount
 
@@ -1278,8 +1278,8 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
   test "a foreign-currency deposit converts into the account's currency on its own date" do
     account = create_portfolio_account(family: families(:empty))
     lay_balance account: account, date: @day_one, opening: 1_000, closing: 1_000
-    set_rate from: "EUR", to: "USD", date: @day_one, rate: 1.1
-    set_rate from: "EUR", to: "USD", date: @day_one + 1, rate: 1.2
+    set_rate from: "EUR", to: "USD", date: @day_one, rate: market_rate_for(1.1)
+    set_rate from: "EUR", to: "USD", date: @day_one + 1, rate: market_rate_for(1.2)
     deposit account: account, date: @day_one + 1, amount: 1_000, currency: "EUR"
 
     builder = contributions_builder(account)
@@ -1303,7 +1303,7 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
       interval: "1 day"
     )
 
-    assert_equal 1_500, builder.net_contributions_series.values.first.value.amount
+    assert_in_delta 1_500 / 1.1, builder.net_contributions_series.values.first.value.amount, 0.001
     refute builder.net_contributions_incomplete?
   end
 
@@ -1326,7 +1326,7 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
     account = create_portfolio_account(family: families(:empty))
     lay_balance account: account, date: @day_one, opening: 1_000, closing: 1_000
     deposit account: account, date: @day_one + 1, amount: 500
-    set_rate from: "EUR", to: "USD", date: @day_one, rate: 1.1
+    set_rate from: "EUR", to: "USD", date: @day_one, rate: market_rate_for(1.1)
     deposit account: account, date: @day_one + 2, amount: 1_000, currency: "EUR"
 
     builder = contributions_builder(account)

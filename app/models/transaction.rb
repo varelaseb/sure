@@ -6,7 +6,9 @@ class Transaction < ApplicationRecord
   belongs_to :transfer, optional: true
 
   has_many :taggings, as: :taggable, dependent: :destroy
-  has_many :tags, through: :taggings
+  # Destroys, not deletes, the tagging a tag_ids change drops, so its callbacks
+  # run (Assistant::ChangeLog logs it).
+  has_many :tags, through: :taggings, dependent: :destroy
 
   # Enrichment rows recording automatic category assignments (AI, Bayes),
   # newest first; read by Transaction::CategoryProvenance.

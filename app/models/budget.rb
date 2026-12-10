@@ -15,6 +15,7 @@ class Budget < ApplicationRecord
   belongs_to :user, optional: true
 
   has_many :budget_categories, -> { includes(:category) }, dependent: :destroy, inverse_of: :budget
+  has_many :pace_verdicts, dependent: :delete_all
 
   validates :start_date, :end_date, presence: true
   validates :start_date, :end_date, uniqueness: { scope: [ :family_id, :user_id ] }
@@ -496,8 +497,71 @@ class Budget < ApplicationRecord
   # counts what is left. Uncategorized spending is in actual_spending, so its
   # synthetic line is counted too.
   def bills_paid
-    keys = budget_categories.reject(&:subcategory?).map { |bc| category_key(bc) } + [ :uncategorized ]
-    keys.uniq.sum { |key| [ bills_paid_for(key), actual_spending_for(key) ].min }
+    bill_line_keys.sum { |key| [ bills_paid_for(key), actual_spending_for(key) ].min }
+  end
+
+  # What this period's open bills still expect, in the budget's currency. An
+  # obligation with no rate is left out, as BudgetCategory#bills_reserved does.
+  def bills_due
+    open_bill_occurrences_by_category_id.values.flatten.sum do |occurrence|
+      occurrence.remaining_spending_money.exchange_to(currency).amount
+    rescue Money::ConversionError
+      0
+    end
+  end
+
+  # =============================================================================
+  # Pace: spending outside bills, week by week (docs/specs/spending-pace.spec.html)
+  # =============================================================================
+
+  # The month's pace, or nil with no budgeted spending to pace against.
+  def pace
+    return nil unless budgeted_spending.to_d.positive?
+
+    @pace ||= Budget::Pace.new(
+      flexible_budget: budgeted_spending - bills_paid - bills_due,
+      start_date: start_date,
+      end_date: end_date,
+      spent_through: ->(date) { spending_outside_bills_through(date) }
+    )
+  end
+
+  # Each budgeted line's own pace, for notifications and the verdict records.
+  def category_paces
+    budget_categories.filter_map { |bc| [ bc, bc.pace ] if bc.pace }.to_h
+  end
+
+  # Spending outside bills from the period's start through `date`, for the
+  # whole budget or one line, by the rules actual_spending and bills_paid follow.
+  def spending_outside_bills_through(date, budget_category: nil)
+    return 0 if date < start_date
+
+    at = period_through(date)
+    if budget_category
+      key = category_key(budget_category)
+      spent = actual_spending_for(key, at)
+      spent - [ bills_paid_for(key, at), spent ].min
+    else
+      income_statement.net_category_totals(period: at).total_net_expense -
+        bill_line_keys.sum { |key| [ bills_paid_for(key, at), actual_spending_for(key, at) ].min }
+    end
+  end
+
+  # How much the budgeted spending is past the expected income, or nil when
+  # it is within it (#income-line).
+  def budgeted_over_expected_income_money
+    return nil if budgeted_spending.nil? || expected_income.nil?
+
+    over = budgeted_spending - expected_income
+    Money.new(over, currency) if over.positive?
+  end
+
+  # Keeps a record each time the month's verdict or a line's changes.
+  def record_pace_verdicts!
+    return unless pace
+
+    PaceVerdict.record!(budget: self, pace: pace)
+    category_paces.each { |bc, line_pace| PaceVerdict.record!(budget: self, pace: line_pace, category: bc.category) }
   end
 
   # The rule each line follows (BudgetCategory#near_limit?), for the whole budget.
@@ -607,36 +671,41 @@ class Budget < ApplicationRecord
       @net_totals ||= income_statement.net_category_totals(period: period)
     end
 
-    def expense_totals
-      @expense_totals ||= income_statement.expense_totals(period: period)
-    end
-
-    def income_totals
-      @income_totals ||= income_statement.income_totals(period: period)
-    end
-
-    def expense_totals_by_category
-      @expense_totals_by_category ||= expense_totals.category_totals.index_by { |ct| ct.category.id || stable_synthetic_key(ct.category) }
-    end
-
-    def income_totals_by_category
-      @income_totals_by_category ||= income_totals.category_totals.index_by { |ct| ct.category.id || stable_synthetic_key(ct.category) }
+    # Category totals by budget line key, per period: the budget's own, or the
+    # part of it through a day for the pace.
+    def category_totals_by_key(kind, at)
+      @category_totals_by_key ||= {}
+      @category_totals_by_key[[ kind, at.start_date, at.end_date ]] ||= begin
+        totals = case kind
+        when :expense then income_statement.expense_totals(period: at)
+        when :income then income_statement.income_totals(period: at)
+        when :bills then income_statement.bill_expense_totals(period: at)
+        end
+        totals.category_totals.index_by { |ct| ct.category.id || stable_synthetic_key(ct.category) }
+      end
     end
 
     def category_key(budget_category)
       budget_category.category_id || stable_synthetic_key(budget_category.category)
     end
 
-    def actual_spending_for(key)
-      expense = expense_totals_by_category[key]&.total || 0
-      refund = income_totals_by_category[key]&.total || 0
+    def actual_spending_for(key, at = period)
+      expense = category_totals_by_key(:expense, at)[key]&.total || 0
+      refund = category_totals_by_key(:income, at)[key]&.total || 0
       [ expense - refund, 0 ].max
     end
 
-    def bills_paid_for(key)
-      @bill_expense_totals_by_category ||= income_statement.bill_expense_totals(period: period)
-                                                           .category_totals.index_by { |ct| ct.category.id || stable_synthetic_key(ct.category) }
-      @bill_expense_totals_by_category[key]&.total || 0
+    def bills_paid_for(key, at = period)
+      category_totals_by_key(:bills, at)[key]&.total || 0
+    end
+
+    # The lines bills_paid counts: every parent line and uncategorized spending.
+    def bill_line_keys
+      (budget_categories.reject(&:subcategory?).map { |bc| category_key(bc) } + [ :uncategorized ]).uniq
+    end
+
+    def period_through(date)
+      Period.custom(start_date: start_date, end_date: date.clamp(start_date, end_date))
     end
 
     def stable_synthetic_key(category)

@@ -6,36 +6,59 @@ class ExchangeRate < ApplicationRecord
   # a change to the rule bumps this or old figures outlive the deploy.
   # "fx2": a missing rate leaves an amount out rather than counting it at 1.
   # "fx3": CAD/COP converts at Sure's rate (.sure_rate).
-  CONVERSION_CACHE_VERSION = "fx3"
+  # "fx4": every pair converts at Sure's rate, owed amounts at OWED_DIVISOR.
+  CONVERSION_CACHE_VERSION = "fx4"
 
-  # Between these currencies, in either direction, Sure counts the currency it
-  # converts into as stronger than market by DISADVANTAGE
-  # (docs/specs/currency-conversion.spec.html#formula-rule).
-  DISADVANTAGED_CURRENCIES = %w[CAD COP].freeze
-  DISADVANTAGE = BigDecimal("1.1")
+  # Sure's rate is the stored market rate divided by one of these
+  # (docs/specs/currency-conversion.spec.html#formula).
+  OWNED_DIVISOR = BigDecimal("1.1")
+  OWED_DIVISOR = BigDecimal("0.9")
 
-  # The rate a conversion Sure looks up uses: the stored market rate, divided
-  # by DISADVANTAGE between DISADVANTAGED_CURRENCIES. Stored rows stay market,
-  # so every lookup applies this as it reads, never a caller. A rate typed by
-  # the user or given by a provider for one amount is not looked up and never
-  # passes through here.
-  def self.sure_rate(market_rate, from:, to:)
-    return market_rate if market_rate.nil? || !disadvantaged?(from, to)
+  # The rate a conversion Sure looks up uses, from the stored market rate
+  # (docs/specs/currency-conversion.spec.html#boundary-conversion-rate).
+  # Stored rows stay market, so every lookup applies this as it reads, never a
+  # caller; a caller only states facts about the amount:
+  # - owed: it belongs to a liability account (Account#liability?).
+  # - debt_payment: it is money paid into a liability account, which reads
+  #   the owed rate the other way, market x OWED_DIVISOR (#where-transfer).
+  # - family_currency: the amount is on its way into a family figure, held in
+  #   this currency. A leg into any other currency is converted again before
+  #   that figure shows it, so it stays market and the disadvantage applies
+  #   once, on the leg into the family currency (#where-once).
+  # A rate typed by the user or given by a provider for one amount is not
+  # looked up and never passes through here.
+  def self.sure_rate(market_rate, from:, to:, owed: false, debt_payment: false, family_currency: nil)
+    return market_rate if market_rate.nil? || from == to || (family_currency && to != family_currency)
+    return market_rate.to_d * OWED_DIVISOR if debt_payment
 
-    market_rate.to_d / DISADVANTAGE
+    market_rate.to_d / (owed ? OWED_DIVISOR : OWNED_DIVISOR)
   end
 
   # .sure_rate in SQL. Arguments are SQL expressions (column names or named
-  # binds), as for .rate_sql. A NULL market rate stays NULL. Any other pair is
-  # the market expression itself: numeric division widens the scale even by 1.
-  def self.sure_rate_sql(market_rate, from:, to:)
-    currencies = DISADVANTAGED_CURRENCIES.map { |currency| connection.quote(currency) }.join(", ")
-    "(CASE WHEN #{from} <> #{to} AND #{from} IN (#{currencies}) AND #{to} IN (#{currencies}) " \
-      "THEN (#{market_rate}) / #{DISADVANTAGE.to_s("F")} ELSE (#{market_rate}) END)"
+  # binds), as for .rate_sql; `owed` is true, false, or a boolean SQL
+  # expression such as "accounts.classification = 'liability'", and
+  # `family_currency` an SQL expression, so a query carries each row's own.
+  # A NULL market rate stays NULL.
+  def self.sure_rate_sql(market_rate, from:, to:, owed: false, family_currency: nil)
+    divisor = case owed
+    when true then OWED_DIVISOR.to_s("F")
+    when false, nil then OWNED_DIVISOR.to_s("F")
+    else "(CASE WHEN #{owed} THEN #{OWED_DIVISOR.to_s("F")} ELSE #{OWNED_DIVISOR.to_s("F")} END)"
+    end
+    into_family = family_currency ? " AND #{to} = #{family_currency}" : ""
+    "(CASE WHEN #{from} <> #{to}#{into_family} THEN (#{market_rate}) / #{divisor} ELSE (#{market_rate}) END)"
   end
 
-  def self.disadvantaged?(from, to)
-    from != to && DISADVANTAGED_CURRENCIES.include?(from) && DISADVANTAGED_CURRENCIES.include?(to)
+  # SQL truth of "this row's account is a liability", for sure_rate_sql's
+  # `owed`, given the accounts table's alias.
+  def self.owed_sql(accounts = "accounts")
+    "#{accounts}.classification = 'liability'"
+  end
+
+  # SQL for the family currency of the row's account, for sure_rate_sql's
+  # `family_currency`, given the accounts table's alias.
+  def self.family_currency_sql(accounts = "accounts")
+    "(SELECT families.currency FROM families WHERE families.id = #{accounts}.family_id)"
   end
 
   validates :from_currency, :to_currency, :date, :rate, presence: true

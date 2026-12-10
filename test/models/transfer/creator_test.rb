@@ -275,6 +275,19 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
     assert_equal "COP", transfer.inflow_transaction.entry.currency
   end
 
+  # docs/specs/currency-conversion.spec.html#where-transfer
+  test "a payment into a COP credit card with no typed rate converts at market times 0.9" do
+    ExchangeRate.create!(from_currency: "CAD", to_currency: "COP", date: @date, rate: 2456.64)
+    cad_account = @family.accounts.create!(name: "CAD Account", balance: 1000, currency: "CAD", accountable: Depository.new)
+    card = @family.accounts.create!(name: "COP card", balance: 0, currency: "COP", accountable: CreditCard.new)
+
+    transfer = Transfer::Creator.new(
+      family: @family, source_account_id: cad_account.id, destination_account_id: card.id, date: @date, amount: 100
+    ).create
+
+    assert_in_delta(-100 * 2456.64 * 0.9, transfer.inflow_transaction.entry.amount, 0.01)
+  end
+
   test "falls back to fetched exchange rate when custom rate not provided" do
     # Create accounts with different currencies
     usd_account = @family.accounts.create!(name: "USD Account", balance: 1000, currency: "USD", accountable: Depository.new)
@@ -282,7 +295,7 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
 
     # Mock the exchange rate lookup
     ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "USD", to: "GBP", date: @date)
+                .with(from: "USD", to: "GBP", date: @date, debt_payment: false)
                 .returns(OpenStruct.new(rate: 0.79))
 
     creator = Transfer::Creator.new(
@@ -307,7 +320,7 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
 
     # Mock no exchange rate found
     ExchangeRate.expects(:find_or_fetch_rate)
-                .with(from: "USD", to: "JPY", date: @date)
+                .with(from: "USD", to: "JPY", date: @date, debt_payment: false)
                 .returns(nil)
 
     creator = Transfer::Creator.new(

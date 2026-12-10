@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-prototype" content="/cash_forecast">
+<title>Cash forecast - mockup</title>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+<ul data-mockup-regions>
+  <li data-anchor="nav-entry" data-select="#cash-forecast-nav, #cash-forecast-nav-mobile" data-illustrates="acceptance-twelve-months">Cash forecast in the navigation</li>
+  <li data-anchor="summary" data-select="#cash-forecast-summary" data-illustrates="month-start cash-accounts acceptance-cop month-out-of-credit month-credit">Cash on hand today and the lowest month ahead</li>
+  <li data-anchor="chart" data-select="#cash-forecast-chart" data-illustrates="month-formula month-short month-out-of-credit acceptance-short acceptance-out-of-credit">Cash at month end, twelve months</li>
+  <li data-anchor="months" data-select="#cash-forecast-months" data-illustrates="month-table month-collapse acceptance-twelve-months acceptance-yearly-bill acceptance-phone acceptance-collapse">Each month's money in, money out, and cash at month end</li>
+</ul>
+<ol data-mockup-steps>
+  <li data-step="year" data-illustrates="story-forecast">The next twelve months of cash on hand</li>
+  <li data-step="month-hover" data-illustrates="story-why month-in month-out month-short">Why the short month is short: its money in and money out<ul><li data-hover="#cash-forecast-chart [data-month-index='2']"></li></ul></li>
+  <li data-step="months-collapsed" data-illustrates="month-collapse acceptance-collapse">The list of months collapsed, the chart still showing<ul><li data-press="#cash-forecast-months-toggle"></li></ul></li>
+</ol>
+</body>
+</html>

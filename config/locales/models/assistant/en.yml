@@ -1,6 +1,8 @@
 ---
 en:
   assistant:
+    responder:
+      round_limit: "I ran out of steps before finishing this. Ask me to continue and I'll pick up where I stopped."
     external:
       model_catalog:
         default_agent_label: "Default agent (%{id})"

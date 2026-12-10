@@ -5,6 +5,8 @@
 # without guessing. Id-valued fields point at the tool that lists the ids
 # rather than inlining every account, category, tag and merchant.
 class Assistant::Function::GetRuleOptions < Assistant::Function
+  self.changes_data = false
+
   include Assistant::Function::RuleSupport
 
   class << self

@@ -1,4 +1,6 @@
 class Assistant::Function::GetBillAudit < Assistant::Function
+  self.changes_data = false
+
   include Assistant::Function::BillsSupport
 
   SECTION_LIMIT = 20

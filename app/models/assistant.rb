@@ -33,6 +33,7 @@ module Assistant
     Function::GetBillAudit,
     Function::CreateBill,
     Function::UpdateBill,
+    Function::UpdateBillPayment,
     Function::RecordBillPayment,
     # Writes proposals that change nothing until a person approves them, and
     # nothing in the app lists or approves them yet. Preview until it does.
@@ -101,10 +102,17 @@ module Assistant
         Function::GetBalanceSheet,
         Function::GetIncomeStatement,
         Function::GetBudget,
+        Function::GetSpendingPace,
+        Function::GetSentNotifications,
         Function::ImportBankStatement,
         Function::SearchFamilyFiles,
         Function::CreateGoal,
+        Function::GetGoals,
+        Function::UpdateGoal,
         Function::SetOpeningBalance,
+        Function::UpdateAccount,
+        Function::DisableAccount,
+        Function::GetExchangeRate,
         Function::UnmatchTransfer,
         Function::UpdateTransfer,
         Function::GetTags,
@@ -127,7 +135,8 @@ module Assistant
         Function::GetTransferMatchCandidates,
         Function::MatchTransfer,
         Function::ReviewTransfer,
-        Function::UpdateBudget
+        Function::UpdateBudget,
+        Function::UpdateMemory
       ]
 
       classes += PREVIEW_FUNCTION_CLASSES if user&.preview_features_enabled?

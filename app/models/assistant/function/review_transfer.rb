@@ -4,6 +4,8 @@
 # same as the Confirm / Reject buttons on an "Auto-matched" transaction.
 # Rejecting records the pairing so auto-match does not suggest it again.
 class Assistant::Function::ReviewTransfer < Assistant::Function
+  self.changes_data = true
+
   include Assistant::Function::TransferMatchSupport
 
   ACTIONS = %w[confirm reject].freeze

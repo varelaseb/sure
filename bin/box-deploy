@@ -4,13 +4,20 @@
 #
 # On sure-dev:
 #   bin/box-deploy watch [<ref> <repo>]   newest origin/main commit (or <ref> fetched from <repo>):
-#                                         suite, then deploy. Each commit's outcome is kept in
-#                                         outcome-<commit>: its suite runs at most once; SUITE FAILED,
-#                                         DEPLOYED and FAILED are final; only a deploy whose ssh to
-#                                         sure-app failed (exit 255), before or during it, is tried
-#                                         again, deploy alone
-#   bin/box-deploy suite <commit> [<repo>]   full suite on a clean checkout of <commit>, on its own
-#                                         test database (sure_deploy_test), apart from a developer's
+#                                         suite, then deploy; a commit whose tree holds a recorded
+#                                         pass (pass-<tree>) deploys with no second run. Each commit's
+#                                         outcome is kept in outcome-<commit>: its suite runs at most
+#                                         once; SUITE FAILED, DEPLOYED and FAILED are final; only a
+#                                         deploy whose ssh to sure-app failed (exit 255), before or
+#                                         during it, is tried again, deploy alone. Each run without
+#                                         arguments also installs the box statement check's units
+#                                         from the tooling clone when they changed or are not enabled
+#   bin/box-deploy suite [<commit> [<repo>]]   full suite on a clean checkout of <commit> (default:
+#                                         the current checkout's HEAD, fetched from it), on its own
+#                                         test database (sure_deploy_test), apart from a developer's;
+#                                         a pass is recorded for the commit's tree, so a merge with
+#                                         the same files deploys with no second run; it changes no
+#                                         commit's outcome and deploys nothing
 #   bin/box-deploy deploy <commit> [<repo>]  build and switch on sure-app, no suite
 #   bin/box-deploy owner <email>          create the owner account on sure-app
 #   bin/box-deploy status                 commit serving on sure-app, and the log's tail
@@ -44,30 +51,53 @@ lock() { exec 9>"$STATE/deploy.lock"; flock 9; }
 
 resolve() {
   local ref=$1 from=${2:-}
+  # The fetch runs in the tooling clone, so a local path must be absolute.
+  if [ -d "$from" ]; then from=$(cd "$from" && pwd); fi
   if [ -n "$from" ]; then git -C "$REPO" fetch --quiet "$from" "$ref"; ref=FETCH_HEAD; fi
   git -C "$REPO" rev-parse --verify "$ref^{commit}"
 }
 
+# The suite's checkout goes on any exit, an interrupted run's included.
+SUITE_DIR=
+drop_checkout() {
+  [ -n "$SUITE_DIR" ] || return 0
+  git -C "$REPO" worktree remove --force "$SUITE_DIR" 2>/dev/null || rm -rf "$SUITE_DIR"
+  git -C "$REPO" worktree prune
+  SUITE_DIR=
+}
+trap drop_checkout EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+# Runs the suite and records a pass for the commit's tree. It writes no commit outcome and claims
+# no deploy: only release, on main's path, does.
 suite() {
-  local sha=$1 dir t0=$SECONDS
-  dir=$(mktemp -d "$STATE/suite.XXXXXX")
+  local sha=$1 t0=$SECONDS
+  SUITE_DIR=$(mktemp -d "$STATE/suite.XXXXXX")
   log "$sha suite: running the full suite on sure-dev"
-  git -C "$REPO" worktree add --quiet --detach "$dir" "$sha"
-  echo 'DB_HOST=/var/run/postgresql' > "$dir/.env.test"
+  git -C "$REPO" worktree add --quiet --detach "$SUITE_DIR" "$sha"
+  echo 'DB_HOST=/var/run/postgresql' > "$SUITE_DIR/.env.test"
   local out=$STATE/suite-$sha.log ok=0
   # A provider setting in the caller's env changes what the tests read. Its own database, which
   # parallel workers suffix (_0, _1, ...), lets a developer's bin/rails test run meanwhile.
   local run=(env -u ANTHROPIC_BASE_URL POSTGRES_DB=sure_deploy_test)
-  (cd "$dir" && bundle install --quiet && "${run[@]}" RAILS_ENV=test bin/rails db:test:prepare &&
+  (cd "$SUITE_DIR" && bundle install --quiet && "${run[@]}" RAILS_ENV=test bin/rails db:test:prepare &&
     heavy "${run[@]}" bin/rails test) > "$out" 2>&1 || ok=$?
-  git -C "$REPO" worktree remove --force "$dir"
+  drop_checkout
   if [ "$ok" -ne 0 ]; then
-    outcome "$sha" suite-failed
-    log "$sha SUITE FAILED in $((SECONDS - t0))s: not deployed, see $out; $(tail -n 3 "$out" | command grep -m1 'runs,' || echo 'no summary')"
+    log "$sha SUITE FAILED in $((SECONDS - t0))s, see $out; $(tail -n 3 "$out" | command grep -m1 'runs,' || echo 'no summary')"
     return 1
   fi
-  outcome "$sha" suite-passed
+  passed "$sha" "$sha"
   log "$sha suite passed in $((SECONDS - t0))s: $(command grep -m1 'runs,' "$out" || true)"
+}
+
+# A suite pass is kept per tree, the commit's files, in pass-<tree>, naming the commit that ran it;
+# any commit with that tree needs no second run.
+passed() {
+  local file
+  file=$STATE/pass-$(git -C "$REPO" rev-parse "$1^{tree}")
+  if [ $# -gt 1 ]; then echo "$2" > "$file"; else cat "$file" 2>/dev/null || true; fi
 }
 
 # A commit's outcome: suite-failed, suite-passed (deploy pending), unreached (suite passed, deploy
@@ -131,9 +161,22 @@ deploy() {
 }
 
 release() {
-  local sha=$1
+  local sha=$1 ran
   case $(outcome "$sha") in
-    '') suite "$sha" && deploy "$sha" ;;
+    '')
+      ran=$(passed "$sha")
+      if [ -n "$ran" ]; then
+        outcome "$sha" suite-passed
+        log "$sha suite already passed on its files (tree $(git -C "$REPO" rev-parse "$sha^{tree}")) as $ran: deploying with no second run"
+        deploy "$sha"
+      elif suite "$sha"; then
+        outcome "$sha" suite-passed
+        deploy "$sha"
+      else
+        outcome "$sha" suite-failed
+        log "$sha not deployed: its suite failed"
+        return 1
+      fi ;;
     suite-passed|unreached) deploy "$sha" ;;
     *) return 0 ;;
   esac
@@ -142,14 +185,36 @@ release() {
 watch() {
   if [ $# -gt 0 ]; then local sha; sha=$(resolve "$@"); release "$sha"; return; fi
   git -C "$REPO" fetch --quiet origin main
-  local sha
+  local sha final=
   sha=$(git -C "$REPO" rev-parse origin/main)
-  case $(outcome "$sha") in ''|suite-passed|unreached) ;; *) return 0 ;; esac
+  case $(outcome "$sha") in ''|suite-passed|unreached) ;; *) final=1 ;; esac
   # Deploy tooling follows main once main carries it.
-  if git -C "$REPO" cat-file -e "$sha:compose.box.yml" 2>/dev/null; then
+  if [ -z "$final" ] && git -C "$REPO" cat-file -e "$sha:compose.box.yml" 2>/dev/null; then
     git -C "$REPO" checkout --quiet --detach "$sha"
   fi
-  release "$sha"
+  statement_units
+  [ -n "$final" ] || release "$sha"
+}
+
+# The box statement check's units follow the tooling clone: each watcher run installs them when
+# they differ from what systemd has or their timer is not enabled, so merging them is enough.
+SYSTEMD_DIR=${SURE_SYSTEMD_DIR:-/etc/systemd/system}
+STATEMENT_UNITS=(sure-box-statements.service sure-box-statements.timer)
+statement_units() {
+  local src=$REPO/config/box-deploy unit current=1 head failed=$STATE/statement-units-failed
+  [ -f "$src/${STATEMENT_UNITS[1]}" ] || return 0
+  for unit in "${STATEMENT_UNITS[@]}"; do cmp -s "$src/$unit" "$SYSTEMD_DIR/$unit" || current=; done
+  if [ -n "$current" ] && systemctl is-enabled --quiet "${STATEMENT_UNITS[1]}" 2>/dev/null; then return 0; fi
+  head=$(git -C "$REPO" rev-parse --short HEAD)
+  if sudo -n install -m 644 "${STATEMENT_UNITS[@]/#/$src/}" "$SYSTEMD_DIR/" &&
+    sudo -n systemctl daemon-reload && sudo -n systemctl enable --now "${STATEMENT_UNITS[1]}"; then
+    rm -f "$failed"
+    log "statement check units installed from $head and their timer enabled"
+  elif [ "$(cat "$failed" 2>/dev/null)" != "$head" ]; then
+    # Logged once per tooling commit, not on every run.
+    echo "$head" > "$failed"
+    log "STATEMENT CHECK NOT INSTALLED from $head: sudo -n could not install its units; install them by hand, see docs/hosting/box-statements.md"
+  fi
 }
 
 status() {
@@ -328,7 +393,9 @@ app_status() {
 cmd=${1:-}; shift || true
 case $cmd in
   watch) init; lock; watch "$@" ;;
-  suite) init; lock; suite "$(resolve "$@")" ;;
+  suite)
+    [ $# -gt 0 ] || set -- HEAD "$(git rev-parse --show-toplevel)"
+    init; lock; suite "$(resolve "$@")" ;;
   deploy) init; lock; deploy "$(resolve "$@")" ;;
   owner) app "$APP_TOOL app-owner $(printf '%q' "$1")" ;;
   status) status ;;

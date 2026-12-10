@@ -8,6 +8,7 @@ nav_sections = [
       { label: t(".preferences_label"), path: settings_preferences_path, icon: "bolt", searchable: true },
       { label: t(".appearance_label"), path: settings_appearance_path, icon: "palette", searchable: true },
       { label: t(".profile_label"), path: settings_profile_path, icon: "circle-user", searchable: true },
+      { label: t(".memory_label"), path: settings_memory_path, icon: "notebook-pen", searchable: true },
       { label: t(".security_label"), path: settings_security_path, icon: "shield-check", searchable: true },
       { label: t(".payment_label"), path: settings_payment_path, icon: "circle-dollar-sign", searchable: true, if: !self_hosted? && Current.family&.can_manage_subscription? }
     ]
