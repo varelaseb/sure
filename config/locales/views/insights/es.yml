@@ -31,11 +31,6 @@ es:
         %{facts}
 
         ¿A qué se debe y debería hacer algo al respecto?
-    feed:
-      view_all: Ver todos los insights
-      header: Últimos
-      header_new: Nuevos
-      acknowledge_aria: "Entendido: %{title}"
     types:
       spending_anomaly: Gasto
       cash_flow_warning: Flujo de caja

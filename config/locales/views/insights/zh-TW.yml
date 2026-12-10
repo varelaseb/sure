@@ -20,11 +20,6 @@ zh-TW:
       new: 新
       acknowledged: 我知道了 — 在情況改變前隱藏
       undo: 復原
-    feed:
-      view_all: 查看所有洞察
-      header: 最新
-      header_new: 新
-      acknowledge_aria: 我知道了：%{title}
     types:
       spending_anomaly: 支出
       cash_flow_warning: 現金流
