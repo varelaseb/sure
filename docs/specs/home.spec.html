@@ -4,99 +4,83 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="./.style/spec.css">
-<title>Home shows the pace and what is coming up</title>
+<title>Home shows where he stands and what needs him</title>
 <script defer src="./.viz/runtime.js"></script>
 </head>
 <body>
 <article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
 
 <header data-anchor="header">
-<h1 data-anchor="title">Home shows the pace and what is coming up</h1>
+<h1 data-anchor="title">Home shows where he stands and what needs him</h1>
 <nav data-anchor="breadcrumbs">docs / specs / home.spec.html</nav>
-<p data-anchor="context">Owns what Home shows, in order, and Upcoming: the payments and statement uploads coming up, each saying how it gets done.</p>
-<p data-anchor="rule">Home answers two questions: am I on pace, and what is coming up and who does it. Everything else is a press away.</p>
-<p data-anchor="non-goals">Upcoming pays nothing and fetches nothing; it shows what is arranged. The charts Home held stay one press away; none is removed.</p>
+<p data-anchor="context">Owns Home's cards, their order, and where each opens: how fresh the data is, the pace, what to review, the top goal, and the next income.</p>
+<p data-anchor="rule">Each card answers one question and opens the page behind it; nothing else is on Home.</p>
+<p data-anchor="non-goals">Home's charts leave Home; Reports keeps the analysis, on the desktop sidebar. Home moves no money and changes no data.</p>
 <p data-anchor="deploy">Deploy: this spec adds no step of its own; it reaches production as every merge does (<a href="./box-deploy.spec.html#acceptance-deploy">box deploy</a>).</p>
 </header>
 
-<div data-anchor="layout">
+<div data-anchor="cards">
 <div class="sec-head">
 <span class="sec-num">01</span>
-<h2 data-anchor="layout-heading">Home</h2>
-<p class="sec-note" data-anchor="layout-note">Top to bottom.</p>
+<h2 data-anchor="cards-heading">The cards</h2>
+<p class="sec-note" data-anchor="cards-note">Top to bottom; a card with nothing to say is not shown, unless the table says what it shows.</p>
 </div>
-<ol data-anchor="layout-order">
-<li data-anchor="layout-pace">The <a href="./spending-pace.spec.html">pace card</a>.</li>
-<li data-anchor="layout-upcoming">Upcoming.</li>
-<li data-anchor="layout-charts">Home's charts, each closed to its title until pressed open; each stays as the owner last left it.</li>
-</ol>
+<div class="table-scroll">
+<table data-anchor="cards-table">
+<thead><tr><th>Card</th><th>Shows</th><th>Opens</th></tr></thead>
+<tbody>
+<tr data-anchor="card-fresh"><td>Data line</td><td>When the family's data was last brought in, by its oldest source; a warning naming each source older than three days</td><td>Accounts</td></tr>
+<tr data-anchor="card-pace"><td><a href="./spending-pace.spec.html">Pace card</a></td><td>As its spec states</td><td>As its spec states</td></tr>
+<tr data-anchor="card-tasks"><td>Financial tasks</td><td>Owned by financial tasks once its spec lands</td><td>Its own page</td></tr>
+<tr data-anchor="card-review"><td>To review</td><td>How many transactions have no category; only when there are some</td><td>The assistant, asked to help categorize them</td></tr>
+<tr data-anchor="card-goal"><td>Top goal</td><td>The first goal in Goals' order: its name, its progress, and whether it is on track; with no goal, a press to set one</td><td>Goals</td></tr>
+<tr data-anchor="card-income"><td>Next income</td><td>The next expected income: its name, amount, and day</td><td>That income's recurring entry</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="cards-tasks" data-spec-tbd="later">The financial tasks card holds its place after the pace card; what it shows and opens comes from financial tasks' own spec.</p>
+<p data-anchor="cards-source">A source is each bank connection, and for accounts filled by import, their latest import.</p>
+<p data-anchor="cards-review-ask">Pressing To review opens a new chat with the assistant already asked to help categorize those transactions; the owner answers its questions there.</p>
 </div>
 
-<div data-anchor="upcoming">
+<div data-anchor="desktop">
 <div class="sec-head">
 <span class="sec-num">02</span>
-<h2 data-anchor="upcoming-heading">Upcoming</h2>
-<p class="sec-note" data-anchor="upcoming-note">One row per thing, soonest first.</p>
+<h2 data-anchor="desktop-heading">On the desktop</h2>
+<p class="sec-note" data-anchor="desktop-note">The desktop is for doing; the phone for checking.</p>
 </div>
-<div class="table-scroll">
-<table data-anchor="upcoming-rows">
-<thead><tr><th>Row</th><th>Shows when</th><th>Says</th><th>Opens</th></tr></thead>
-<tbody>
-<tr data-anchor="upcoming-bill"><td>A payment</td><td>A bill is due within the next seven days and not yet paid</td><td>The bill, its amount, its due day, and how it gets paid</td><td>The bill</td></tr>
-<tr data-anchor="upcoming-statement"><td>A statement</td><td>An account's month is ready to upload on monthly statements</td><td>The account, the month, and how it gets uploaded</td><td>Statements</td></tr>
-</tbody>
-</table>
-</div>
-<p data-anchor="upcoming-empty">With nothing coming up, Upcoming says so in one line.</p>
-</div>
-
-<div data-anchor="how">
-<div class="sec-head">
-<span class="sec-num">03</span>
-<h2 data-anchor="how-heading">How it gets done</h2>
-<p class="sec-note" data-anchor="how-note">Each row says who does it, so the owner knows what needs him.</p>
-</div>
-<div class="table-scroll">
-<table data-anchor="how-table">
-<thead><tr><th>Row</th><th>Arranged as</th><th>The row says</th></tr></thead>
-<tbody>
-<tr data-anchor="how-autopay"><td>A payment</td><td>Autopay at the bank</td><td>Autopay on its due day</td></tr>
-<tr data-anchor="how-aside"><td>A payment</td><td>Aside pays it</td><td>Aside pays on its due day, and that it needs the owner's OK</td></tr>
-<tr data-anchor="how-owner"><td>A payment</td><td>The owner pays it, also when nothing is set</td><td>That the owner pays it</td></tr>
-<tr data-anchor="how-statement"><td>A statement</td><td>Aside fetches it from the bank, as monthly statements arranges</td><td>Aside fetches it</td></tr>
-</tbody>
-</table>
-</div>
-<p data-anchor="how-set">A bill's edit form holds How it is paid: Autopay, Aside, or Me; the owner can also tell the assistant.</p>
+<p data-anchor="desktop-layout">On a desktop, Home shows the same cards in two columns, the pace card and financial tasks first, beside the sidebar's every page.</p>
+<p data-anchor="desktop-tasks" data-spec-tbd="later">Running tasks on the desktop, such as payments Aside makes, transfers, and plan changes, comes from financial tasks' own spec.</p>
 </div>
 
 <section data-spec-section="user-stories" data-anchor="user-stories">
 <h2>User stories</h2>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-upcoming">As the family's owner opening Sure, I see the payments and statement uploads coming up this week under my pace, so nothing catches me out.</p>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-how">As the family's owner whose bills are paid in different ways, I see how each gets done, so I know which ones need me.</p>
-<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-quiet-home">As the family's owner, Home shows only my pace and what is coming up, with the charts a press away.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-stand">As the family's owner opening Sure on my phone, I see whether I am on pace, what needs me, my top goal, and my next income, and nothing else.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-fresh">As the family's owner, I see how fresh my data is, so I know whether to trust the numbers.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-review">As the family's owner, I clear uncategorized transactions by talking to the assistant, not by sorting them myself.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-desktop-do">As the family's owner at my computer, I see the same cards with room to do the work.</p>
 </section>
 
 <section data-spec-section="acceptance" data-acceptance-scope="home" data-anchor="acceptance">
 <h2>Acceptance criteria</h2>
-<p data-acceptance-criterion data-anchor="acceptance-order" data-story="story-quiet-home"><span data-acceptance-scenario>Given a family owner on a phone with this month's budget and a bill due within seven days (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then Home shows the pace card, then Upcoming, then the charts closed to their titles.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-chart-opens" data-story="story-quiet-home"><span data-acceptance-scenario>Given a family owner with the Net Worth chart closed on Home, When the owner opens Home, then presses Net Worth,</span> <span data-acceptance-observable>Then the Net Worth chart shows open.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-bill-row" data-story="story-upcoming story-how"><span data-acceptance-scenario>Given a family owner with a bill due in three days, set to Aside pays it (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then Upcoming shows the bill with its amount and due day, saying Aside pays it then and needs the owner's OK.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-autopay" data-story="story-how"><span data-acceptance-scenario>Given a family owner with a bill due in two days, set to autopay (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then Upcoming shows the bill saying autopay on its due day.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-unset" data-story="story-how"><span data-acceptance-scenario>Given a family owner with a bill due in two days and nothing set for how it is paid (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then Upcoming shows the bill saying the owner pays it.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-later" data-story="story-upcoming"><span data-acceptance-scenario>Given a family owner whose only bill is due in ten days (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then Upcoming says nothing is coming up.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-statement-row" data-story="story-upcoming story-how"><span data-acceptance-scenario>Given a family owner with an account on monthly statements whose last month is ready to upload (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then Upcoming shows the account and month, saying Aside fetches it.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-bill-opens" data-story="story-upcoming"><span data-acceptance-scenario>Given a family owner with a bill in Upcoming (a fixture must be added to provide it), When the owner opens Home, then presses the bill's row,</span> <span data-acceptance-observable>Then the bill shows.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-set-how" data-story="story-how"><span data-acceptance-scenario>Given a family owner with a bill due in three days and nothing set for how it is paid (a fixture must be added to provide it), When the owner opens the bill's edit form, then picks Aside for how it is paid, then saves, then opens Home,</span> <span data-acceptance-observable>Then Upcoming shows the bill saying Aside pays it and needs the owner's OK.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-order" data-story="story-stand"><span data-acceptance-scenario>Given a family owner on a phone with this month's budget, uncategorized transactions, a goal, and an expected income (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then Home shows the data line, the pace card, To review, the top goal, and the next income, and no chart.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-fresh" data-story="story-fresh"><span data-acceptance-scenario>Given a family owner whose sources were all brought in within the last day (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the data line says when the oldest source was brought in, with no warning.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-stale" data-story="story-fresh"><span data-acceptance-scenario>Given a family owner with one source last brought in five days ago (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the data line warns that source is five days old, naming it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-review" data-story="story-review"><span data-acceptance-scenario>Given a family owner with transactions with no category (a fixture must be added to provide it), When the owner opens Home, then presses To review,</span> <span data-acceptance-observable>Then a new chat with the assistant shows, asking to help categorize those transactions.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-no-review" data-story="story-review"><span data-acceptance-scenario>Given a family owner with every transaction categorized and this month's budget (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then Home shows the pace card and no To review card.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-goal" data-story="story-stand"><span data-acceptance-scenario>Given a family owner with two goals (a fixture must be added to provide it), When the owner opens Home, then presses the top goal,</span> <span data-acceptance-observable>Then Goals shows, the goal the card named first in its order.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-no-goal" data-story="story-stand"><span data-acceptance-scenario>Given a family owner with no goal (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the top goal card offers to set a goal.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-income" data-story="story-stand"><span data-acceptance-scenario>Given a family owner with incomes expected on the 7th and the 22nd, on the 10th (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then the next income card names the income on the 22nd, with its amount.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-desktop" data-story="story-desktop-do"><span data-acceptance-scenario>Given a family owner on a desktop with this month's budget and a goal (a fixture must be added to provide it), When the owner opens Home,</span> <span data-acceptance-observable>Then Home shows its cards in two columns, the pace card first, beside the sidebar.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-home">
-  <span data-boundary-responsibility>Home owns its order, Upcoming and its rows, and how a bill is paid.</span>
-  <span data-boundary-seam>The caller-facing seam is Home, and How it is paid on a bill's edit form, which the assistant may also set.</span>
-  <span data-boundary-dependency>Direction is self-contained: Home reads the pace card, recurring bills, and monthly statements' ready months, and none of them depends on it.</span>
-  <span data-boundary-scope>Observable scope: Home, and a bill's edit form; no other page.</span>
+  <span data-boundary-responsibility>Home owns its cards' order and where each opens, the data line, To review, the top goal card, and the next income card.</span>
+  <span data-boundary-seam>The caller-facing seam is Home, and the place it holds for the financial tasks card.</span>
+  <span data-boundary-dependency>Direction is self-contained: Home reads the pace card, account syncs and imports, transactions' categories, Goals' order, and recurring income; none of them depends on it.</span>
+  <span data-boundary-scope>Observable scope: Home on phone and desktop, and the chat To review opens; no other page.</span>
 </p>
 </section>
 
