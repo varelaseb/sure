@@ -122,6 +122,53 @@ class BalanceSheetTest < ActiveSupport::TestCase
     assert_equal BalanceSheet.new(@family).net_worth.round(2), net_worth_today.round(2)
   end
 
+  # docs/specs/currency-conversion.spec.html#primary-shows-figure
+  test "net worth and group totals keep both values, the user's primary first" do
+    cad_family_with_rate("COP", "0.00040706")
+    create_account(balance: 500, currency: "CAD", accountable: Depository.new)
+    create_account(balance: 1_000_000, currency: "COP", accountable: Depository.new)
+    create_account(balance: 100_000, currency: "COP", accountable: CreditCard.new)
+    conservative = 500 + 407.06 / 1.1 - 40.706 / 0.9
+    market = 500 + 407.06 - 40.706
+
+    user = users(:empty)
+    sheet = BalanceSheet.new(@family, user: user)
+    assert_in_delta conservative, sheet.net_worth, 0.005
+    assert_in_delta conservative, sheet.net_worth_values[:conservative].amount, 0.005
+    assert_in_delta market, sheet.net_worth_values[:market].amount, 0.005
+    cash = sheet.assets.account_groups.find { |group| group.accountable_type == Depository }
+    assert_in_delta 500 + 407.06, cash.totals[:market].amount, 0.005
+    assert_in_delta 40.706, sheet.liabilities.totals[:market].amount, 0.005
+
+    user.update!(converted_amounts: "market")
+    assert_in_delta market, BalanceSheet.new(@family, user: user).net_worth, 0.005
+  end
+
+  # docs/specs/currency-conversion.spec.html#primary-shows-figure
+  test "an account holding a converted amount reads its own balance at each value" do
+    cad_family_with_rate("COP", "0.00040706")
+    create_account(balance: 1_000_000, market_balance: 1_100_000, currency: "COP", accountable: Depository.new)
+
+    cash = BalanceSheet.new(@family, user: users(:empty)).assets.account_groups.first
+    assert_in_delta 407.06 / 1.1, cash.totals[:conservative].amount, 0.005
+    assert_in_delta 447.766, cash.totals[:market].amount, 0.005
+  end
+
+  # docs/specs/currency-conversion.spec.html#primary-shows-chart
+  test "the net worth chart plots the user's primary value" do
+    cad_family_with_rate("COP", "0.00040706")
+    cad = create_account(balance: 500, currency: "CAD", accountable: Depository.new)
+    cop = create_account(balance: 1_000_000, currency: "COP", accountable: Depository.new)
+    create_balance(account: cad, date: Date.current, balance: 500)
+    create_balance(account: cop, date: Date.current, balance: 1_000_000)
+    user = users(:empty)
+    user.update!(converted_amounts: "market")
+
+    sheet = BalanceSheet.new(@family, user: user)
+    assert_in_delta 500 + 407.06, sheet.net_worth, 0.005
+    assert_equal sheet.net_worth.round(2), net_worth_today(user: user).round(2)
+  end
+
   # docs/specs/currency-conversion.spec.html#where-owed
   test "liability totals by type convert owed" do
     cad_family_with_rate("USD", "1.37")
@@ -325,7 +372,7 @@ class BalanceSheetTest < ActiveSupport::TestCase
 
   test "sorts by balance across family-currency and fractionally converted accounts" do
     user = users(:empty)
-    ExchangeRate.stubs(:rates_for).returns({ "EUR" => BigDecimal("1.55") })
+    ExchangeRate.stubs(:rates_for).returns({ "EUR" => BigDecimal("1.705") }) # market; 1.55 at Sure's rate
     create_account(name: "Low", balance: 150, currency: "USD", accountable: Depository.new, owner: user)
     create_account(name: "Euros", balance: 100, currency: "EUR", accountable: Depository.new, owner: user)
     create_account(name: "High", balance: 160, currency: "USD", accountable: Depository.new, owner: user)
@@ -384,9 +431,9 @@ class BalanceSheetTest < ActiveSupport::TestCase
       ExchangeRate.create!(from_currency: from, to_currency: "CAD", date: Date.current, rate: BigDecimal(rate))
     end
 
-    def net_worth_today
+    def net_worth_today(user: nil)
       period = Period.custom(start_date: Date.current - 1.day, end_date: Date.current)
-      BalanceSheet.new(@family).net_worth_series(period: period).values.index_by(&:date).fetch(Date.current).value.amount
+      BalanceSheet.new(@family, user: user).net_worth_series(period: period).values.index_by(&:date).fetch(Date.current).value.amount
     end
 
     def create_account(attributes = {})

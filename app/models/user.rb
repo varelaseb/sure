@@ -84,6 +84,11 @@ class User < ApplicationRecord
   # unless picked in Preferences (docs/specs/currency-conversion.spec.html#primary).
   enum :converted_amounts, ExchangeRate::VALUES.index_with(&:itself), validate: true, prefix: true
 
+  # converted_amounts as ExchangeRate.sure_rate's `value` takes it.
+  def primary_value
+    converted_amounts.to_sym
+  end
+
   before_validation :apply_ui_layout_defaults
   before_validation :apply_role_based_ui_defaults
 

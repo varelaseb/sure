@@ -26,6 +26,12 @@ class ExchangeRate < ApplicationRecord
     value == "market"
   end
 
+  # A figure at each of VALUES, `{ conservative: ..., market: ... }`, from
+  # the block given each value as a symbol; DS::ValuePair draws it.
+  def self.at_each_value
+    VALUES.to_h { |value| [ value.to_sym, yield(value.to_sym) ] }
+  end
+
   # The part of a cached converted figure's key naming the conversion rule
   # and `value`, one of VALUES, the value it is worked out at, so a figure is
   # kept at each value and switching the primary rebuilds nothing.

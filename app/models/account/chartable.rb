@@ -1,6 +1,13 @@
 module Account::Chartable
   extend ActiveSupport::Concern
-  SPARKLINE_CACHE_VERSION = "v4-#{ExchangeRate.conversion_cache_key(:conservative)}"
+  SPARKLINE_CACHE_VERSION = "v4"
+
+  # A sparkline plots the signed-in user's primary value
+  # (docs/specs/currency-conversion.spec.html#primary-shows-chart), so its
+  # cache key names it.
+  def self.sparkline_cache_version
+    "#{SPARKLINE_CACHE_VERSION}-#{ExchangeRate.conversion_cache_key(Current.primary_value)}"
+  end
 
   def favorable_direction
     classification == "asset" ? "up" : "down"
@@ -15,7 +22,10 @@ module Account::Chartable
   # `value_series` is for :net_contributions: the Total value series the
   # caller already built for the same period and interval, so it is not
   # built again.
-  def balance_series(period: Period.last_30_days, view: :balance, interval: nil, value_series: nil)
+  #
+  # `value` is which value of a converted balance the line plots
+  # (ExchangeRate::VALUES).
+  def balance_series(period: Period.last_30_days, view: :balance, interval: nil, value_series: nil, value: :conservative)
     raise ArgumentError, "Invalid view type" unless [ :balance, :cash_balance, :holdings_balance, :gains, :net_contributions ].include?(view.to_sym)
     if view.to_sym == :net_contributions
       return net_contributions_series(period: period, interval: interval, value_series: value_series) if supports_trades?
@@ -23,7 +33,7 @@ module Account::Chartable
       view = :balance
     end
 
-    builder = chart_series_builder(period: period, interval: interval)
+    builder = chart_series_builder(period: period, interval: interval, value: value)
 
     normalize_linked_investment_series(builder.send("#{view}_series"), view: view)
   end
@@ -52,7 +62,7 @@ module Account::Chartable
 
   def sparkline_series
     Rails.cache.fetch(sparkline_cache_key, expires_in: 24.hours) do
-      balance_series
+      balance_series(value: Current.primary_value)
     end
   end
 
@@ -69,7 +79,7 @@ module Account::Chartable
 
   def sparkline_cache_key_from(balances_version:, providers_version:, last_synced_at:)
     [
-      "account_sparkline", SPARKLINE_CACHE_VERSION, id, updated_at.to_f, last_synced_at&.to_f,
+      "account_sparkline", Account::Chartable.sparkline_cache_version, id, updated_at.to_f, last_synced_at&.to_f,
       balances_version, providers_version, Date.current,
       (family.latest_sync_completed_at&.to_f if balance_type == :investment)
     ].join("_")
@@ -116,17 +126,18 @@ module Account::Chartable
   private
     # One builder per period and interval, so the views of one chart share its
     # memoized balance query.
-    def chart_series_builder(period:, interval:)
+    def chart_series_builder(period:, interval:, value: :conservative)
       @balance_series ||= {}
 
-      memo_key = [ period.start_date, period.end_date, interval ].compact.join("_")
+      memo_key = [ period.start_date, period.end_date, interval, value ].compact.join("_")
 
       @balance_series[memo_key] ||= Balance::ChartSeriesBuilder.new(
         account_ids: [ id ],
         currency: self.currency,
         period: period,
         favorable_direction: favorable_direction,
-        interval: interval
+        interval: interval,
+        value: value
       )
     end
 

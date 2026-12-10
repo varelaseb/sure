@@ -27,8 +27,18 @@ class BalanceSheet::ClassificationGroup
             .reject { |a| a.respond_to?(:exclude_from_reports?) && a.exclude_from_reports? }
   end
 
+  # The counted accounts' total at each value, as DS::ValuePair takes it.
+  def self.counted_totals(accounts, currency)
+    counted = counted_accounts(accounts)
+    ExchangeRate.at_each_value { |value| Money.new(counted.sum { |account| account.converted_balance_at(value) }, currency) }
+  end
+
   def total
     self.class.counted_accounts(accounts).sum(&:converted_balance)
+  end
+
+  def totals
+    self.class.counted_totals(accounts, currency)
   end
 
   def syncing?

@@ -24,7 +24,7 @@ class Current < ActiveSupport::CurrentAttributes
   # ExchangeRate.sure_rate's `value` takes it; conservative with no user
   # (docs/specs/currency-conversion.spec.html#primary).
   def primary_value
-    user ? user.converted_amounts.to_sym : :conservative
+    user ? user.primary_value : :conservative
   end
 
   def accessible_accounts

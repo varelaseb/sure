@@ -43,7 +43,7 @@ class AccountableSparkline
   # whenever the set does and never repeats for a different set.
   def cache_key
     @cache_key ||= family.build_cache_key(
-      "#{@accountable.name}_sparkline_#{Account::Chartable::SPARKLINE_CACHE_VERSION}_#{Date.current}_#{account_rows_digest}",
+      "#{@accountable.name}_sparkline_#{Account::Chartable.sparkline_cache_version}_#{Date.current}_#{account_rows_digest}",
       invalidate_on_data_updates: true
     )
   end
@@ -75,7 +75,8 @@ class AccountableSparkline
         currency: family.currency,
         period: Period.last_30_days,
         favorable_direction: @accountable.favorable_direction,
-        interval: "1 day"
+        interval: "1 day",
+        value: Current.primary_value
       ).balance_series
     end
 
@@ -97,7 +98,8 @@ class AccountableSparkline
         currency: family.currency,
         period: Period.last_30_days,
         favorable_direction: @accountable.favorable_direction,
-        interval: "1 day"
+        interval: "1 day",
+        value: Current.primary_value
       )
     end
 

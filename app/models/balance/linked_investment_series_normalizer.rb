@@ -12,14 +12,15 @@ class Balance::LinkedInvestmentSeriesNormalizer
       )
     end
 
-    def aggregate_account_ids(account_ids:, currency:, period:, favorable_direction:, interval: "1 day")
+    def aggregate_account_ids(account_ids:, currency:, period:, favorable_direction:, interval: "1 day", value: :conservative)
       account_ids = Array(account_ids).compact
       series = Balance::ChartSeriesBuilder.new(
         account_ids: account_ids,
         currency: currency,
         period: period,
         favorable_direction: favorable_direction,
-        interval: interval
+        interval: interval,
+        value: value
       ).balance_series
 
       trim_to_supported_history(series, account_ids: account_ids)

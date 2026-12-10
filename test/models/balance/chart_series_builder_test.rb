@@ -8,6 +8,27 @@ class Balance::ChartSeriesBuilderTest < ActiveSupport::TestCase
     @day_one = Date.new(2026, 3, 2)
   end
 
+  # docs/specs/currency-conversion.spec.html#primary-shows-chart
+  test "balance series plots the value it is asked for" do
+    account = accounts(:depository)
+    account.balances.destroy_all
+    create_balance(account: account, date: Date.current, balance: 1000, cash_balance: 600,
+                   market_end_balance: 1100, market_end_cash_balance: 650, market_start_balance: 1100)
+
+    series_at = ->(value) do
+      Balance::ChartSeriesBuilder.new(
+        account_ids: [ account.id ], currency: "USD", period: Period.custom(start_date: Date.current, end_date: Date.current),
+        interval: "1 day", value: value
+      )
+    end
+
+    assert_equal 1000, series_at.(:conservative).balance_series.values.last.value.amount
+    market = series_at.(:market)
+    assert_equal 1100, market.balance_series.values.last.value.amount
+    assert_equal 650, market.cash_balance_series.values.last.value.amount
+    assert_equal 450, market.holdings_balance_series.values.last.value.amount
+  end
+
   test "balance series with fallbacks and gapfills" do
     account = accounts(:depository)
     account.balances.destroy_all
