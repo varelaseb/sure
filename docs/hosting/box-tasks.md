@@ -56,10 +56,8 @@ question from the box is an open gap upstream,
 Needs the [deploy watcher](box-deploy.md#installing) installed, for its
 tooling clone, `jq`, and the box's browser-job route set up for Aside
 (octo-lite's `install-octo-lite --onboard`). The watcher installs
-`config/box-deploy/sure-box-tasks.{service,timer}` as it does the
-[statement check's](box-statements.md#installing), logging
-`task relay units installed` in the deploy log, or `TASK RELAY NOT INSTALLED`
-once per tooling commit when `sudo -n` fails.
+`config/box-deploy/sure-box-tasks.{service,timer}` and enables the timer
+itself, as [it keeps the box's units current](box-deploy.md#installing).
 
 The one step by hand is the API key, which needs write access, as it takes
 runs and writes their reports:

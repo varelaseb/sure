@@ -47,14 +47,9 @@ from `~/.local/share/sure-deploy/repo`, which:
 ## Installing
 
 Needs the [deploy watcher](box-deploy.md#installing) installed, for its
-tooling clone, and `jq`. The watcher installs the timer itself: each run
-copies `config/box-deploy/sure-box-statements.{service,timer}` from its
-clone to `/etc/systemd/system` by `sudo -n` when they differ from what is
-there or the timer is not enabled, then enables the timer, logging
-`statement check units installed` in the deploy log; a merge that changes
-them is installed the same way. If `sudo -n` fails, the deploy log says
-`STATEMENT CHECK NOT INSTALLED` once per tooling commit; then install them
-by hand as [the watcher](box-deploy.md#installing) is.
+tooling clone, and `jq`. The watcher installs
+`config/box-deploy/sure-box-statements.{service,timer}` and enables the timer
+itself, as [it keeps the box's units current](box-deploy.md#installing).
 
 The one step by hand is the API key. Until it is in place, the check
 messages the operator once a day that it has none.

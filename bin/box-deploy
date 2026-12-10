@@ -10,18 +10,19 @@
 #                                         once; SUITE FAILED, DEPLOYED and FAILED are final; only a
 #                                         deploy whose ssh to sure-app failed (exit 255), before or
 #                                         during it, is tried again, deploy alone. Each run without
-#                                         arguments also installs the box statement check's and task
-#                                         relay's units from the tooling clone when they changed or are not enabled
+#                                         arguments also installs the box's units from the tooling
+#                                         clone when they changed or the statement or task timer is not enabled
 #   bin/box-deploy suite [<commit> [<repo>]]   full suite on a clean checkout of <commit> (default:
 #                                         the current checkout's HEAD, fetched from it), on its own
 #                                         test database (sure_deploy_test), apart from a developer's;
 #                                         a pass is recorded for the commit's tree, so a merge with
 #                                         the same files deploys with no second run; it changes no
 #                                         commit's outcome and deploys nothing
-#   bin/box-deploy deploy <commit> [<repo>]  build and switch on sure-app, no suite
+#   bin/box-deploy deploy <commit> [<repo>]  build on sure-dev, copy to and switch on sure-app, no suite
 #   bin/box-deploy owner <email>          create the owner account on sure-app
 #   bin/box-deploy status                 commit serving on sure-app, and the log's tail
-# On sure-app, run by the above over SSH: app-init, app-deploy <commit>, app-owner <email>, app-status.
+# On sure-app, run by the above over SSH: app-init, app-load <commit>, app-deploy <commit>,
+# app-owner <email>, app-status.
 set -euo pipefail
 
 APP_DOMAIN=${SURE_APP_DOMAIN:-sure.50-116-46-9.sslip.io}
@@ -133,31 +134,75 @@ step() {
   esac
 }
 
+# Builds the commit's image on sure-dev, which keeps the build cache; sure-app builds nothing.
+build() {
+  local sha=$1 t0=$SECONDS out=$STATE/build-$sha.log
+  log "$sha build: building sure-box:$sha on sure-dev"
+  if ! git -C "$REPO" archive "$sha" | heavy docker build --progress=plain -t "sure-box:$sha" - > "$out" 2>&1; then
+    failed "$sha" "image build on sure-dev failed, see $out; sure-app untouched"; return
+  fi
+  # The cap's size: docs/hosting/box-deploy.md, How a deploy runs, step 2.
+  docker builder prune -f --max-used-space 8GB >/dev/null 2>&1 || true
+  log "$sha built on sure-dev in $((SECONDS - t0))s"
+}
+
+# Streams the image to sure-app's docker load over the deploy SSH; no registry takes part.
+copy() {
+  local sha=$1 t0=$SECONDS st mb
+  mb=$(( $(docker image inspect -f '{{.Size}}' "sure-box:$sha") / 1000000 ))
+  { docker save "sure-box:$sha" | app "$APP_TOOL app-load $sha"; st=("${PIPESTATUS[@]}"); } || true
+  # sure-app's side is checked first: an ssh drop or a load that ends early also ends docker save
+  # on a broken pipe, so save's exit counts only once the load succeeded.
+  if [ "${st[1]}" -eq 255 ]; then unreached "$sha" "copy to sure-app"; return; fi
+  if [ "${st[1]}" -ne 0 ]; then
+    failed "$sha" "app-load exited ${st[1]} on sure-app (docker save exited ${st[0]}), see sure-app ~/sure/build.log"; return
+  fi
+  if [ "${st[0]}" -ne 0 ]; then failed "$sha" "docker save on sure-dev exited ${st[0]}"; return; fi
+  log "$sha copied to sure-app in $((SECONDS - t0))s (image ${mb} MB)"
+}
+
+# Keeps the newest two box images, the serving one and the one before it.
+prune_images() {
+  docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' sure-box | sort -k2 -r |
+    awk 'NR>2 {print $1}' | xargs -r docker image rm >/dev/null 2>&1 || true
+}
+
 deploy() {
-  local sha=$1 t0=$SECONDS ok=0 line said= dir
+  local sha=$1 t0=$SECONDS
+  build "$sha" || return 1
+  if ! ship "$sha"; then
+    # A failed image goes, as on sure-app; one sure-app never got stays for the retry.
+    if [ "$(outcome "$sha")" = failed ]; then docker image rm "sure-box:$sha" >/dev/null 2>&1 || true; fi
+    return 1
+  fi
+  prune_images
+  log "$sha deploy took $((SECONDS - t0))s from sure-dev (build, copy, switch)"
+}
+
+# Ships the tooling and the image to sure-app, then starts and switches to it there.
+ship() {
+  local sha=$1 ok=0 line said= dir
   dir=$(mktemp -d "$STATE/ship.XXXXXX")
   # Tooling comes from this checkout, so it reaches sure-app before main carries it.
-  if ! tar -C "$REPO" -cf "$dir/tooling.tar" bin/box-deploy compose.example.yml compose.box.yml config/box-deploy ||
-    ! git -C "$REPO" archive -o "$dir/src.tar" "$sha"; then
+  if ! tar -C "$REPO" -cf "$dir/tooling.tar" bin/box-deploy compose.example.yml compose.box.yml config/box-deploy; then
     rm -rf "$dir"
     failed "$sha" "packing on sure-dev failed"; return
   fi
   step "$sha" ship "$dir/tooling.tar" 'mkdir -p ~/sure/tooling && chmod 700 ~/sure && tar -x -C ~/sure/tooling' &&
-    step "$sha" app-init /dev/null "$APP_TOOL app-init" || { rm -rf "$dir"; return 1; }
+    step "$sha" app-init /dev/null "$APP_TOOL app-init" && copy "$sha" || { rm -rf "$dir"; return 1; }
+  rm -rf "$dir"
   shopt -s lastpipe
-  app "$APP_TOOL app-deploy $sha" < "$dir/src.tar" |
+  app "$APP_TOOL app-deploy $sha" < /dev/null |
     while IFS= read -r line; do
       log "$line"
       case $line in "$sha FAILED"*) said=failed ;; "$sha DEPLOYED"*) said=deployed ;; esac
     done || ok=$?
-  rm -rf "$dir"
   case $said,$ok in
     deployed,*|,0) outcome "$sha" deployed ;;
     failed,*) outcome "$sha" failed; return 1 ;;
     ,255) unreached "$sha" "app-deploy dropped before an outcome"; return ;;
     *) failed "$sha" "app-deploy exited $ok on sure-app, see sure-app ~/sure/build.log"; return ;;
   esac
-  log "$sha deploy took $((SECONDS - t0))s from sure-dev (ship, build, switch)"
 }
 
 release() {
@@ -196,30 +241,37 @@ watch() {
   [ -n "$final" ] || release "$sha"
 }
 
-# The box statement check's and task relay's units follow the tooling clone: each watcher run installs
-# a pair when they differ from what systemd has or their timer is not enabled, so merging them is enough.
+# The box's units follow the tooling clone: each watcher run installs those the clone carries when
+# one differs from what systemd has or a timer the box runs by (the statement check's, the task
+# relay's) is not enabled, so merging them is enough. The watcher's own units are only reloaded,
+# never restarted: a change to its timer reschedules it, one to its service applies from its next run.
 SYSTEMD_DIR=${SURE_SYSTEMD_DIR:-/etc/systemd/system}
+BOX_UNITS=(sure-box-deploy.service sure-box-deploy.timer sure-box-statements.service sure-box-statements.timer
+  sure-box-tasks.service sure-box-tasks.timer)
+BOX_TIMERS=(sure-box-statements.timer sure-box-tasks.timer)
 box_units() {
-  install_units sure-box-statements "statement check" box-statements
-  install_units sure-box-tasks "task relay" box-tasks
-}
-
-# install_units <unit name> <what> <its page in docs/hosting>
-install_units() {
-  local name=$1 what=$2 doc=$3 src=$REPO/config/box-deploy unit current=1 head
-  local units=("$name.service" "$name.timer") failed=$STATE/$doc-units-failed
-  [ -f "$src/${units[1]}" ] || return 0
-  for unit in "${units[@]}"; do cmp -s "$src/$unit" "$SYSTEMD_DIR/$unit" || current=; done
-  if [ -n "$current" ] && systemctl is-enabled --quiet "${units[1]}" 2>/dev/null; then return 0; fi
+  local src=$REPO/config/box-deploy unit units=() timers=() current=1 head failed=$STATE/units-failed
+  for unit in "${BOX_UNITS[@]}"; do
+    [ -f "$src/$unit" ] || continue
+    units+=("$src/$unit")
+    cmp -s "$src/$unit" "$SYSTEMD_DIR/$unit" || current=
+  done
+  [ ${#units[@]} -gt 0 ] || return 0
+  for unit in "${BOX_TIMERS[@]}"; do
+    [ -f "$src/$unit" ] || continue
+    timers+=("$unit")
+    systemctl is-enabled --quiet "$unit" 2>/dev/null || current=
+  done
+  [ -z "$current" ] || return 0
   head=$(git -C "$REPO" rev-parse --short HEAD)
-  if sudo -n install -m 644 "${units[@]/#/$src/}" "$SYSTEMD_DIR/" &&
-    sudo -n systemctl daemon-reload && sudo -n systemctl enable --now "${units[1]}"; then
+  if sudo -n install -m 644 "${units[@]}" "$SYSTEMD_DIR/" && sudo -n systemctl daemon-reload &&
+    { [ ${#timers[@]} -eq 0 ] || sudo -n systemctl enable --now "${timers[@]}"; }; then
     rm -f "$failed"
-    log "$what units installed from $head and their timer enabled"
+    log "box units installed from $head${timers[*]:+ and timers enabled: ${timers[*]}}"
   elif [ "$(cat "$failed" 2>/dev/null)" != "$head" ]; then
     # Logged once per tooling commit, not on every run.
     echo "$head" > "$failed"
-    log "${what^^} NOT INSTALLED from $head: sudo -n could not install its units; install them by hand, see docs/hosting/$doc.md"
+    log "BOX UNITS NOT INSTALLED from $head: sudo -n could not install them; install them by hand, see docs/hosting/box-deploy.md#installing"
   fi
 }
 
@@ -266,6 +318,8 @@ EOF
   push_keys
   cp "$TOOLING/config/box-deploy/Caddyfile" "$HOME_APP/caddy/Caddyfile"
   touch "$SLOTS" "$HOME_APP/build.log"
+  # sure-app builds nothing, so it keeps no build cache; a no-op once the old one is gone.
+  docker builder prune -af >/dev/null 2>&1 || true
 }
 
 # Sure's push keys: a P-256 pair in URL-safe Base64, the raw private scalar and the uncompressed
@@ -336,14 +390,13 @@ app_deploy() {
   local up=${slot^^} port=${PORT[$slot]} serving
   serving=$(slot_get SURE_COMMIT)
 
-  echo "$sha start: building on sure-app"
-  echo "== $(date -u +%Y-%m-%dT%H:%M:%SZ) $sha" >> "$HOME_APP/build.log"
-  if ! docker build --progress=plain -t "sure-box:$sha" - >> "$HOME_APP/build.log" 2>&1; then
-    echo "$sha FAILED: image build failed, see sure-app ~/sure/build.log; still serving ${serving:-nothing}"
+  echo "== $(date -u +%Y-%m-%dT%H:%M:%SZ) $sha deploy" >> "$HOME_APP/build.log"
+  if ! docker image inspect "sure-box:$sha" >/dev/null 2>&1; then
+    echo "$sha FAILED: image sure-box:$sha is not on sure-app; still serving ${serving:-nothing}"
     return 1
   fi
 
-  echo "$sha built in $((SECONDS - t0))s: starting web-$slot"
+  echo "$sha start: starting web-$slot from the image built on sure-dev"
   slot_set "SURE_COMMIT_$up" "$sha"
   if ! compose up -d --force-recreate "web-$slot" >> "$HOME_APP/build.log" 2>&1; then
     drop "$slot" "$sha"
@@ -368,10 +421,14 @@ app_deploy() {
   slot_set SURE_COMMIT "$sha"
   compose up -d --no-deps worker >> "$HOME_APP/build.log" 2>&1
   if [ -n "$live" ]; then compose rm -sf "web-$live" >> "$HOME_APP/build.log" 2>&1; fi
-  # Keep the serving image and the one before it; older box images go.
-  docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' sure-box | sort -k2 -r |
-    awk 'NR>2 {print $1}' | xargs -r docker image rm >/dev/null 2>&1 || true
+  prune_images
   echo "$sha DEPLOYED in $((SECONDS - t0))s (switch $((SECONDS - t1))s): serving at https://$APP_DOMAIN from web-$slot"
+}
+
+# Loads the image sure-dev streams in; app_deploy then starts it.
+app_load() {
+  echo "== $(date -u +%Y-%m-%dT%H:%M:%SZ) $1 load" >> "$HOME_APP/build.log"
+  docker load >> "$HOME_APP/build.log" 2>&1 && docker image inspect "sure-box:$1" >/dev/null
 }
 
 app_owner() {
@@ -406,6 +463,7 @@ case $cmd in
   owner) app "$APP_TOOL app-owner $(printf '%q' "$1")" ;;
   status) status ;;
   app-init) app_init ;;
+  app-load) app_load "$@" ;;
   app-deploy) app_deploy "$@" ;;
   app-owner) app_owner "$@" ;;
   app-status) app_status ;;

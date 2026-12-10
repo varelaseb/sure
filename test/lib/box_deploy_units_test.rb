@@ -2,10 +2,13 @@ require "test_helper"
 require "open3"
 
 # Drives bin/box-deploy watch on a main whose newest commit is already deployed, with sudo and
-# systemctl stubbed, to see it keep the box statement check's and task relay's units installed.
-class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
+# systemctl stubbed, to see it keep the box's units installed.
+class BoxDeployUnitsTest < ActiveSupport::TestCase
   SCRIPT = Rails.root.join("bin/box-deploy").to_s
-  UNITS = %w[sure-box-statements.service sure-box-statements.timer sure-box-tasks.service sure-box-tasks.timer].freeze
+  UNITS = %w[
+    sure-box-deploy.service sure-box-deploy.timer sure-box-statements.service sure-box-statements.timer
+    sure-box-tasks.service sure-box-tasks.timer
+  ].freeze
 
   setup do
     @dir = Dir.mktmpdir("box-deploy-units")
@@ -26,24 +29,22 @@ class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
     SH
     stub "systemctl", <<~SH
       echo "$*" >> "#{@dir}/systemctl"
-      case "$*" in
-        *is-enabled*) [ -f "#{@dir}/enabled" ] ;;
-        *enable*) touch "#{@dir}/enabled" ;;
+      case "$1" in
+        is-enabled) [ -f "#{@dir}/enabled-$3" ] ;;
+        enable) shift 2; for unit; do touch "#{@dir}/enabled-$unit"; done ;;
       esac
     SH
   end
 
   teardown { FileUtils.remove_entry(@dir) if @dir }
 
-  test "a watcher run installs the statement check's and task relay's units and enables their timers" do
+  test "a watcher run installs the box's units and enables the statement and task timers" do
     watch
 
     UNITS.each { |unit| assert FileUtils.identical?(File.join(@origin, "config/box-deploy", unit), File.join(@systemd, unit)), unit }
     assert_includes systemctl, "daemon-reload"
-    assert_includes systemctl, "enable --now sure-box-statements.timer"
-    assert_includes systemctl, "enable --now sure-box-tasks.timer"
-    assert_includes log, "statement check units installed from"
-    assert_includes log, "task relay units installed from"
+    assert_includes systemctl, "enable --now sure-box-statements.timer sure-box-tasks.timer"
+    assert_includes log, "box units installed from"
   end
 
   test "a run with the units current and the timer enabled changes nothing" do
@@ -53,6 +54,15 @@ class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
     watch
 
     assert_equal sudo_calls, sudo.size
+  end
+
+  test "a task timer that is not enabled is enabled on the next run" do
+    watch
+    File.delete(File.join(@dir, "enabled-sure-box-tasks.timer"))
+
+    watch
+
+    assert File.exist?(File.join(@dir, "enabled-sure-box-tasks.timer"))
   end
 
   test "a merge that changes a unit installs it again on the next run" do
@@ -65,6 +75,32 @@ class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
     assert_includes File.read(File.join(@systemd, "sure-box-statements.timer")), "15:00:00"
   end
 
+  test "a merge that changes the watcher's own service installs it and reloads systemd, restarting nothing" do
+    watch
+    File.write(File.join(@origin, "config/box-deploy/sure-box-deploy.service"), "[Unit]\nAfter=docker.service\n")
+    commit "Order the watcher after Docker"
+    reloads = systemctl.count("daemon-reload")
+
+    watch
+
+    assert_includes File.read(File.join(@systemd, "sure-box-deploy.service")), "After=docker.service"
+    assert_equal reloads + 1, systemctl.count("daemon-reload")
+    assert_empty systemctl.grep(/restart|stop|start sure-box-deploy/)
+  end
+
+  test "a merge that changes the watcher's timer installs it and reloads systemd, restarting nothing" do
+    watch
+    File.write(File.join(@origin, "config/box-deploy/sure-box-deploy.timer"), "[Timer]\nOnUnitInactiveSec=2min\n")
+    commit "Watch every two minutes"
+    reloads = systemctl.count("daemon-reload")
+
+    watch
+
+    assert_includes File.read(File.join(@systemd, "sure-box-deploy.timer")), "OnUnitInactiveSec=2min"
+    assert_equal reloads + 1, systemctl.count("daemon-reload")
+    assert_empty systemctl.grep(/restart|stop|start sure-box-deploy/)
+  end
+
   test "units that cannot be installed are logged once per tooling commit" do
     FileUtils.touch(File.join(@dir, "sudo-fail"))
 
@@ -72,8 +108,7 @@ class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
     watch
 
     assert status.success?
-    assert_equal 1, log.scan("STATEMENT CHECK NOT INSTALLED").size
-    assert_equal 1, log.scan("TASK RELAY NOT INSTALLED").size
+    assert_equal 1, log.scan("BOX UNITS NOT INSTALLED").size
     assert_empty Dir.children(@systemd)
   end
 

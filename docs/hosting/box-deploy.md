@@ -5,8 +5,8 @@ How each merge into this fork's `main` reaches the Sure on sure-app
 passes on sure-dev. Behavior and acceptance:
 [box deploy spec](../specs/box-deploy.spec.html). It extends the
 [Docker self-hosting path](docker.md): `compose.box.yml` is layered over
-`compose.example.yml`, and each image is built on sure-app from the
-repository's own `Dockerfile`. No GitHub Actions takes part. The
+`compose.example.yml`, and each image is built on sure-dev from the
+repository's own `Dockerfile` and copied to sure-app, which builds nothing. No GitHub Actions takes part. The
 [box statement check](box-statements.md) and [box task relay](box-tasks.md)
 run beside it, from the same tooling clone.
 
@@ -17,12 +17,13 @@ On sure-dev:
 | What | Where |
 | --- | --- |
 | Commit serving, and the log's tail | `bin/box-deploy status` |
-| Deploy log | `~/.local/share/sure-deploy/deploy.log`: per commit tried, `suite passed`, or `SUITE FAILED` then `<commit> not deployed: its suite failed`, or `suite already passed on its files ... as <commit>` naming the commit whose run passed, then `DEPLOYED` or `FAILED` (or `NOT DEPLOYED YET` while sure-app is unreachable), a failed boot's last log lines below it |
+| Deploy log | `~/.local/share/sure-deploy/deploy.log`: per commit tried, `suite passed`, or `SUITE FAILED` then `<commit> not deployed: its suite failed`, or `suite already passed on its files ... as <commit>` naming the commit whose run passed, then `built on sure-dev in <n>s` and `copied to sure-app in <n>s`, then `DEPLOYED` or `FAILED` (or `NOT DEPLOYED YET` while sure-app is unreachable), a failed boot's last log lines below it |
 | A commit's suite output | `~/.local/share/sure-deploy/suite-<commit>.log` |
+| A commit's image build output | `~/.local/share/sure-deploy/build-<commit>.log` |
 | Suite passes, per tree | `~/.local/share/sure-deploy/pass-<tree>`: the commit whose run passed on that tree |
 | Watcher runs | `journalctl -u sure-box-deploy` |
 
-On sure-app, `~/sure/build.log` holds image build and Compose output.
+On sure-app, `~/sure/build.log` holds image load and Compose output.
 
 ## How a deploy runs
 
@@ -36,7 +37,7 @@ holds a recorded pass. `SUITE FAILED`, `DEPLOYED` and `FAILED` are final: a comm
 in one is never tried again. Only a deploy whose SSH to sure-app fails (exit
 255, before or during the deploy) is tried again, deploy alone, on each run,
 logged once as `NOT DEPLOYED YET`. A local failure on sure-dev, such as
-packing the tooling, is `FAILED`. A merge that lands meanwhile is taken up by
+packing the tooling or building the image, is `FAILED`. A merge that lands meanwhile is taken up by
 the next run. The tooling clone follows `main`
 once `main` carries `compose.box.yml`.
 
@@ -51,10 +52,21 @@ A release:
    `pass-<tree>`. A commit whose tree already holds a pass skips this step,
    logged as `suite already passed on its files`, naming the commit whose run
    passed; any other tree runs the suite.
-2. Ship: the deploy tooling is copied to sure-app (`~/sure/tooling`) over SSH
-   as `deploy`, with the key `~/.ssh/sure-app-deploy`.
-3. Build, on sure-app: `sure-box:<commit>` from the commit's tree, sent as the
-   build context, so sure-app keeps its own image cache.
+2. Build, on sure-dev: `sure-box:<commit>` from the commit's tree
+   (`git archive`) as the build context, under the box lock, so sure-dev keeps
+   the build cache. Output goes to `build-<commit>.log`. A failure is `FAILED`
+   and sure-app is not touched. After each build the cache is capped at 8 GB
+   (`docker builder prune --max-used-space`), which keeps the warm gem and
+   asset layers (about 3.5 GB after two builds) with room for a Gemfile change,
+   and drops older ones before they fill the disk.
+3. Copy: the deploy tooling goes to sure-app (`~/sure/tooling`) over SSH as
+   `deploy`, with the key `~/.ssh/sure-app-deploy`; then `docker save` of the
+   image streams over the same SSH into `docker load` there (`app-load`). No
+   registry and no other credential take part. An SSH drop during the copy is
+   `NOT DEPLOYED YET`; a failed load is `FAILED`, logged as sure-app's
+   `app-load` failure even when it ended `docker save` early, and sure-dev
+   drops that image. `app-init` drops any build cache on sure-app, which builds
+   nothing.
 4. Start the idle web slot, `web-a` on `127.0.0.1:3301` or `web-b` on
    `127.0.0.1:3302`; its entrypoint migrates the database. Wait up to 300 s for
    `/up`. On failure the slot goes, the commit is logged as `FAILED`, and the
@@ -63,7 +75,7 @@ A release:
    and Caddy reloads, with no downtime; the switch counts once
    `https://<address>/up` answers through Caddy, else Caddy goes back. Then the
    worker moves to the new image and the old slot goes. The serving image and
-   the one before it are kept.
+   the one before it are kept, on sure-app and on sure-dev alike.
 
 `bin/box-deploy watch <ref> <repo>` releases a commit fetched from a local
 clone through the same steps; `bin/box-deploy deploy <commit> [<repo>]` skips
@@ -99,7 +111,8 @@ in the Compose project `sure`'s volumes (`sure_postgres-data`,
 Only Caddy publishes ports, 80 and 443.
 
 sure-dev holds the deploy key and `~/.local/share/sure-deploy` (tooling clone,
-log, suite output, per-commit outcomes, per-tree passes) and the suite's `sure_deploy_test` databases, no secret of
+log, suite and build output, per-commit outcomes, per-tree passes), the suite's `sure_deploy_test` databases,
+and in Docker the build cache and the serving and previous `sure-box` images, no secret of
 the app.
 
 ## Access
@@ -113,7 +126,8 @@ exists.
 
 sure-app needs Docker with Compose, a `deploy` user in group `docker` that
 sure-dev's key reaches, and ports 80 and 443 open. sure-dev needs the
-[development box](../llm-guides/development.md) setup, for the suite. On
+[development box](../llm-guides/development.md) setup, for the suite, and
+Docker with BuildKit, its `admin` user in group `docker`, for the image. On
 sure-dev:
 
 ```sh
@@ -123,8 +137,21 @@ sudo systemctl enable --now sure-box-deploy.timer
 ```
 
 The first run clones the tooling; before `main` carries `compose.box.yml`,
-check that clone out at a commit that does. Each run then installs the
-[box statement check](box-statements.md#installing)'s and
-[box task relay](box-tasks.md#installing)'s units from that clone, so they
-need no step here; the watcher runs as `admin`, which installs them by
-`sudo -n`.
+check that clone out at a commit that does. Each run then keeps the box's
+units current from that clone: when `sure-box-deploy.{service,timer}`, the
+[box statement check](box-statements.md#installing)'s or the
+[box task relay](box-tasks.md#installing)'s units differ from what is in
+`/etc/systemd/system`, or the statement or task timer is not enabled, it copies
+them there by `sudo -n` (the watcher runs as `admin`), reloads systemd and
+enables those timers, logging `box units installed`. A change to the watcher's
+own timer reschedules it, and one to its service applies from its next run;
+the running one is not restarted. If `sudo -n` fails, the deploy log says
+`BOX UNITS NOT INSTALLED` once per tooling commit; then install them by hand:
+
+```sh
+sudo cp config/box-deploy/sure-box-*.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sure-box-deploy.timer sure-box-statements.timer sure-box-tasks.timer
+```
+
+A merge that changes a unit needs no step by hand.

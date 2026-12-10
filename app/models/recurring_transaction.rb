@@ -1114,6 +1114,16 @@ class RecurringTransaction < ApplicationRecord
     update!(status: "active")
   end
 
+  # Deletes the bill as its page's Delete does. A detected row is removed by
+  # tombstoning it rather than deleting it: the pattern is still in the bank
+  # data, so a hard delete lasts only until the next sync rebuilds it. `ended`
+  # is the marker dismissing a suggestion already leaves, and the Identifier
+  # will not claim or recreate one. A hand-declared bill has no pattern behind
+  # it, so nothing would bring it back and it is deleted outright.
+  def remove!
+    manual? ? destroy! : update!(status: "ended")
+  end
+
   # Update based on a new transaction occurrence
   def record_occurrence!(transaction_date, transaction_amount = nil)
     self.last_occurrence_date = transaction_date
