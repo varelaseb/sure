@@ -249,24 +249,54 @@ class DailyNotificationTest < ActiveJob::TestCase
     end
   end
 
-  test "Off pace is told again only for a worse verdict, or once the month was back on pace" do
+  test "Off pace is told again for a worse verdict, and for a move off once the month was back on pace" do
+    budget = nil
+    first = over = nil
     at(TUESDAY, 11) do
-      budget_with(@category => 400)
+      budget = budget_with(@category => 400)
       first = spend(300)
       assert_includes send_due.map(&:kind), "off_pace"
-
+    end
+    at(TUESDAY, 11, 15) do
       spend(10)
       assert_not_includes send_due.map(&:kind), "off_pace", "still Slow down"
-
+    end
+    at(TUESDAY, 11, 30) do
       over = spend(100)
       assert_equal "over_budget", sole_sent(send_due, "off_pace").item["verdict"]
-
+    end
+    at(TUESDAY, 11, 45) do
       [ first, over ].each(&:destroy!)
       assert_not_includes send_due.map(&:kind), "off_pace", "back on pace"
-
+    end
+    at(TUESDAY, 12) do
       spend(300)
       assert_equal "slow_down", sole_sent(send_due, "off_pace").item["verdict"]
     end
+    assert_equal %w[slow_down over_budget on_pace slow_down], budget.pace_verdicts.for_month.order(:created_at).pluck(:verdict)
+  end
+
+  test "Slow down, then Ease off, then Slow down again tells Slow down twice and Ease off never" do
+    budget = rest = nil
+    at(TUESDAY, 10, 45) do
+      budget = budget_with(@category => 400)
+      assert_empty send_due, "on pace"
+    end
+    at(TUESDAY, 11) do
+      spend(130)
+      rest = spend(170)
+      assert_equal "slow_down", sole_sent(send_due, "off_pace").item["verdict"]
+    end
+    at(TUESDAY, 11, 15) do
+      rest.destroy!
+      assert_not_includes send_due.map(&:kind), "off_pace", "Ease off is better than Slow down"
+      assert_equal "ease_off", budget.pace_verdicts.for_month.order(:created_at).last.verdict
+    end
+    at(TUESDAY, 11, 30) do
+      spend(170)
+      assert_equal "slow_down", sole_sent(send_due, "off_pace").item["verdict"]
+    end
+    assert_equal %w[slow_down slow_down], @user.daily_notifications.where(kind: "off_pace").order(:created_at).map { |told| told.item["verdict"] }
   end
 
   test "a category falling behind its own pace is told by name while the month is on pace, and again only once it caught up" do
