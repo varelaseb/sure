@@ -1,4 +1,19 @@
 module ReportsHelper
+  # A report figure kept as a number at each value, `{ conservative:, market: }`,
+  # as Money in the family currency, as DS::ValuePair takes it.
+  def report_money_values(amounts)
+    amounts.transform_values { |amount| Money.new(amount, Current.family.currency) }
+  end
+
+  # `rows`' `key` figures at each value summed, or with `average: true`
+  # averaged, as report_money_values takes them.
+  def report_values_total(rows, key, average: false)
+    ExchangeRate.at_each_value do |value|
+      sum = rows.sum { |row| row[key].fetch(value).to_d }
+      average ? (rows.empty? ? 0 : sum / rows.length) : sum
+    end
+  end
+
   # Report links keep the report filters, the trend selection and the
   # granularity. Without this, changing period or sort would drop them.
   def report_view_path(**overrides)

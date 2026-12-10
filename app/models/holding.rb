@@ -72,7 +72,7 @@ class Holding < ApplicationRecord
   def avg_cost(value = Current.primary_value)
     value = value.to_sym
     # Use stored cost_basis if available (eliminates N+1 queries)
-    return stored_avg_cost if known_cost_basis && !(ExchangeRate.market_value?(value) && cost_basis_source == "calculated" && cost_converted?)
+    return stored_avg_cost(value) if stored_cost_at?(value)
 
     # A caller that has many holdings can compute the fallback for all of
     # them in one query and hand each its answer (.preload_avg_costs), so a
@@ -99,15 +99,43 @@ class Holding < ApplicationRecord
   def cost_converted?
     return @cost_converted if defined?(@cost_converted)
 
-    @cost_converted = currency == account.family.currency &&
-      (account.currency != currency || account.trades.where(security_id: security_id).where.not(currency: currency).exists?)
+    @cost_converted = cost_converted_if { account.trades.where(security_id: security_id).where.not(currency: currency).exists? }
   end
 
-  # known_cost_basis as average cost per share, or nil when there is none to
-  # trust. Never queries, so a caller with a better fallback than replaying
-  # through this holding's date (Trade#realized_gain_loss) can skip that replay.
-  def stored_avg_cost
-    Money.new(known_cost_basis, currency) if known_cost_basis
+  # #cost_converted? for every holding given, from one query, so a list that
+  # reads each row's cost at the market value does not query per row.
+  def self.preload_cost_converted(holdings)
+    return if holdings.empty?
+
+    currencies = Trade.joins(:entry)
+      .where(entries: { account_id: holdings.map(&:account_id).uniq }, security_id: holdings.map(&:security_id).uniq)
+      .distinct.pluck(Arel.sql("entries.account_id"), :security_id, :currency)
+      .group_by { |account_id, security_id, _| [ account_id, security_id ] }
+    holdings.each do |holding|
+      trade_currencies = currencies.fetch([ holding.account_id, holding.security_id ], []).map(&:last)
+      holding.preload_cost_converted(trade_currencies)
+    end
+  end
+
+  # Answers #cost_converted? from the currencies of this security's trades in
+  # the account.
+  def preload_cost_converted(trade_currencies)
+    @cost_converted = cost_converted_if { trade_currencies.any? { |trade_currency| trade_currency != currency } }
+  end
+
+  # Whether the stored basis answers #avg_cost at `value`. It is the
+  # conservative one, so a basis worked out from trades that converts any of
+  # them (#cost_converted?) is worked out again at the market value.
+  def stored_cost_at?(value)
+    known_cost_basis.present? && !(ExchangeRate.market_value?(value) && cost_basis_source == "calculated" && cost_converted?)
+  end
+
+  # known_cost_basis as average cost per share where it answers at `value`
+  # (#stored_cost_at?), or nil. Queries only for a calculated basis at the
+  # market value, so a caller with a better fallback than replaying through
+  # this holding's date (Trade#realized_gain_loss) can skip that replay.
+  def stored_avg_cost(value = :conservative)
+    Money.new(known_cost_basis, currency) if stored_cost_at?(value)
   end
 
   # The weighted-average cost of the position immediately before `entry`,
@@ -122,8 +150,8 @@ class Holding < ApplicationRecord
   # applies at the open of its ex-date. Units a sale sells beyond the position
   # are priced at the acquisitions that cover them (.shortfall_cover_cost),
   # and the figure is the cost per unit across the whole sale.
-  def avg_cost_before(entry)
-    calculate_avg_cost(through: entry.date, before: entry)
+  def avg_cost_before(entry, value: :conservative)
+    calculate_avg_cost(through: entry.date, before: entry, value: value)
   end
 
   # The avg-cost fallback for holdings in accounts that sell by fifo, by
@@ -207,14 +235,20 @@ class Holding < ApplicationRecord
   # cost; a fifo one reads its open lots, all of them together through
   # .fifo_avg_costs), so the batch cannot answer differently from the
   # holding on its own. The trades of every holding come back in one query and
-  # the splits in another, however many holdings there are. Holdings with a
-  # stored cost basis are skipped, since #avg_cost never reaches the fallback
-  # for them. So are holdings with unsaved changes, unsaved ones included: the
-  # query reads the stored row, which is not what they hold. A caller that
-  # has read the holdings' open lots (.open_lots_for) passes them as
-  # `open_lots`, so they are not read again. `value` is as #avg_cost takes it.
+  # the splits in another, however many holdings there are. Holdings whose
+  # stored cost basis answers at `value` (#stored_cost_at?) are skipped, since
+  # #avg_cost never reaches the fallback for them; at the market value whether
+  # it answers is read for all of them in one more query
+  # (.preload_cost_converted). So are holdings with unsaved changes, unsaved
+  # ones included: the query reads the stored row, which is not what they
+  # hold. A caller that has read the holdings' open lots (.open_lots_for)
+  # passes them as `open_lots`, so they are not read again. `value` is as
+  # #avg_cost takes it.
   def self.preload_avg_costs(holdings, open_lots: nil, value: Current.primary_value)
-    pending = holdings.reject { |holding| holding.known_cost_basis || holding.changed? }
+    if ExchangeRate.market_value?(value)
+      preload_cost_converted(holdings.select { |holding| holding.known_cost_basis && holding.cost_basis_source == "calculated" && !holding.changed? })
+    end
+    pending = holdings.reject { |holding| holding.changed? || holding.stored_cost_at?(value) }
     return if pending.empty?
 
     unit_cost, internal_movement = avg_cost_row_sql(holding_currency: "cur.currency", account_currency: "accounts.currency",
@@ -820,6 +854,10 @@ class Holding < ApplicationRecord
       remove_instance_variable(:@trends) if defined?(@trends)
       remove_instance_variable(:@cost_converted) if defined?(@cost_converted)
       remove_instance_variable(:@day_change) if defined?(@day_change)
+    end
+
+    def cost_converted_if
+      currency == account.family.currency && (account.currency != currency || yield)
     end
 
     def amount_in_account_currency(unconvertible: amount)

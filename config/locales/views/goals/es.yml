@@ -192,7 +192,7 @@ es:
         of: de %{target}
         to_go: faltan %{amount}
         of_target: de la meta
-        market_value: Valor de mercado %{amount}
+        market_value_html: Valor de mercado %{amount}
         aria_label: Objetivo completado al %{percent}%. %{amount} de %{target} ahorrados.
         aria_label_with_used: Objetivo completado al %{percent}%. %{amount} de %{target}, incluidos %{used} ya usados.
         basis:

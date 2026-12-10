@@ -29,7 +29,7 @@ class BalanceSheet::NetWorthSeriesBuilder
     # The user's primary value, conservative without a user
     # (docs/specs/currency-conversion.spec.html#primary-shows-chart).
     def value
-      user ? user.primary_value : :conservative
+      ExchangeRate.primary_value_of(user)
     end
 
     def historical_accounts

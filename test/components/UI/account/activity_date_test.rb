@@ -7,20 +7,20 @@ class UI::Account::ActivityDateTest < ViewComponent::TestCase
 
   test "shows the projected balance and marks it as such for a scheduled date" do
     account = accounts(:depository)
-    projected = Money.new(5300, account.currency)
+    projected = { conservative: Money.new(5300, account.currency), market: Money.new(5400, account.currency) }
 
     data = Account::ActivityFeedData::ActivityDateData.new(
       date: Date.current + 5.days,
       entries: [],
       balance: nil,
-      projected_balance_money: projected,
+      projected_balance_values: projected,
       transfers: [],
       split_parents: {}
     )
 
     component = UI::Account::ActivityDate.new(account: account, data: data)
 
-    assert_equal projected, component.end_balance_money
+    assert_equal projected, component.end_balance_values
     assert component.projected?
 
     render_inline(component)
@@ -31,7 +31,8 @@ class UI::Account::ActivityDateTest < ViewComponent::TestCase
     # attribute since it falls back to the (HTML-safe) label.
     assert_no_selector ".translation_missing"
     assert_text "Projected"
-    assert_text projected.format
+    assert_text projected[:conservative].format
+    assert_text "#{projected[:market].format} market"
   end
 
   test "falls back to zero when neither a Balance row nor a projection exists" do
@@ -41,14 +42,14 @@ class UI::Account::ActivityDateTest < ViewComponent::TestCase
       date: Date.current,
       entries: [],
       balance: nil,
-      projected_balance_money: nil,
+      projected_balance_values: nil,
       transfers: [],
       split_parents: {}
     )
 
     component = UI::Account::ActivityDate.new(account: account, data: data)
 
-    assert_equal Money.new(0, account.currency), component.end_balance_money
+    assert_equal({ conservative: Money.new(0, account.currency), market: Money.new(0, account.currency) }, component.end_balance_values)
     refute component.projected?
 
     render_inline(component)
@@ -65,14 +66,14 @@ class UI::Account::ActivityDateTest < ViewComponent::TestCase
       date: balance.date,
       entries: [],
       balance: balance,
-      projected_balance_money: nil,
+      projected_balance_values: nil,
       transfers: [],
       split_parents: {}
     )
 
     component = UI::Account::ActivityDate.new(account: account, data: data)
 
-    assert_equal balance.end_balance_money, component.end_balance_money
+    assert_equal balance.end_balance_values, component.end_balance_values
     refute component.projected?
 
     render_inline(component)

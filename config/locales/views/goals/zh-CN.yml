@@ -188,7 +188,7 @@ zh-CN:
         of: 共 %{target}
         to_go: 还差 %{amount}
         of_target: 目标进度
-        market_value: 市值 %{amount}
+        market_value_html: 市值 %{amount}
         aria_label: 目标已完成 %{percent}%。已存 %{target} 中的 %{amount}。
         basis:
           balance: 计入账户当前的价值

@@ -21,10 +21,9 @@ class Current < ActiveSupport::CurrentAttributes
   end
 
   # The value of converted amounts the signed-in user reads first, as
-  # ExchangeRate.sure_rate's `value` takes it; conservative with no user
-  # (docs/specs/currency-conversion.spec.html#primary).
+  # ExchangeRate.sure_rate's `value` takes it (ExchangeRate.primary_value_of).
   def primary_value
-    user ? user.primary_value : :conservative
+    ExchangeRate.primary_value_of(user)
   end
 
   def accessible_accounts

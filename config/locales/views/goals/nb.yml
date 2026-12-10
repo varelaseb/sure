@@ -182,7 +182,7 @@ nb:
         of: av %{target}
         to_go: '%{amount} igjen'
         of_target: av målet
-        market_value: Markedsverdi %{amount}
+        market_value_html: Markedsverdi %{amount}
         aria_label: Målet er %{percent}% fullført. %{amount} av %{target} spart.
         aria_label_with_used: Målet er %{percent}% fullført. %{amount} av %{target}, inkludert %{used} som allerede er brukt.
         basis:

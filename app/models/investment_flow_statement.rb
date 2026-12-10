@@ -7,11 +7,21 @@ class InvestmentFlowStatement
   PART_KINDS = %w[standard investment_contribution funds_movement].freeze
   private_constant :PART_KINDS
 
-  attr_reader :family, :user
+  attr_reader :family, :user, :value
 
-  def initialize(family, user: nil)
+  # `value` is which of a converted amount's two values (ExchangeRate.sure_rate),
+  # the user's primary unless given.
+  def initialize(family, user: nil, value: nil)
     @family = family
     @user = user
+    @value = (value || ExchangeRate.primary_value_of(user)).to_sym
+  end
+
+  # period_totals at each value, as DS::ValuePair takes each of its figures:
+  # `{ contributions: { conservative:, market: }, ... }`.
+  def period_totals_values(period: Period.current_month)
+    by_value = ExchangeRate.at_each_value { |at| self.class.new(family, user: user, value: at).period_totals(period: period) }
+    PeriodTotals.members.index_with { |figure| by_value.transform_values { |totals| totals.public_send(figure) } }
   end
 
   # Get contribution/withdrawal totals for a period. A split transaction is
@@ -44,7 +54,7 @@ class InvestmentFlowStatement
     # Convert each entry into the family currency on its own date; entries whose
     # currency has no stored rate evaluate to NULL and are skipped by SUM rather
     # than counted at parity (see ExchangeRate.rate_sql).
-    rate = ExchangeRate.rate_sql(from: "entries.currency", to: ":currency", on: "entries.date")
+    rate = ExchangeRate.rate_sql(from: "entries.currency", to: ":currency", on: "entries.date", value: value)
     contributions_sql = Transaction.sanitize_sql_array([
       "COALESCE(ABS(SUM(CASE WHEN transactions.investment_activity_label = 'Contribution' THEN entries.amount * (#{rate}) ELSE 0 END)), 0)",
       { currency: family.currency }

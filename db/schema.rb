@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_170001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -407,6 +407,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_170001) do
     t.uuid "category_id", null: false
     t.datetime "created_at", null: false
     t.string "currency", null: false
+    t.decimal "market_rolled_over_amount", precision: 19, scale: 4
     t.decimal "rolled_over_amount", precision: 19, scale: 4, default: "0.0", null: false
     t.boolean "rollover_enabled", default: false, null: false
     t.datetime "updated_at", null: false
@@ -1210,6 +1211,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_170001) do
     t.uuid "family_id", null: false
     t.string "icon"
     t.string "kind", default: "one_off", null: false
+    t.decimal "market_target_amount", precision: 19, scale: 4
     t.string "name", null: false
     t.text "notes"
     t.string "progress_basis", default: "balance", null: false

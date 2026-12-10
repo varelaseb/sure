@@ -750,6 +750,27 @@ class GoalTest < ActiveSupport::TestCase
     assert_equal 100, refreshed.progress_percent
   end
 
+  # docs/specs/currency-conversion.spec.html#primary-shows-worked
+  # The median is worked out from converted spending, so the floor is kept at
+  # each value and read at the viewer's.
+  test "a months-of-expenses floor is kept at each value" do
+    goal = reserve_goal(balance: 3_000, target: 1_000)
+    goal.update!(target_mode: "months_of_expenses", target_months: 6)
+    goal.stubs(:median_monthly_expense).with(:conservative).returns(BigDecimal("500"))
+    goal.stubs(:median_monthly_expense).with(:market).returns(BigDecimal("550"))
+
+    assert_equal BigDecimal("3000"), goal.refresh_target_from_expenses!
+
+    refreshed = Goal.find(goal.id)
+    refreshed.value = :conservative
+    assert_equal BigDecimal("3000"), refreshed.target_amount.to_d
+    refreshed.value = :market
+    assert_equal BigDecimal("3300"), refreshed.target_amount.to_d
+
+    refreshed.update!(target_mode: "fixed", target_months: nil, target_amount: 2_000)
+    assert_nil refreshed.reload[:market_target_amount], "a typed target has one value"
+  end
+
   # A family with no spending history computes a floor of zero, which would
   # both break the target_amount > 0 constraint and read as "your reserve is
   # complete". The figure the user has been saving against stands.

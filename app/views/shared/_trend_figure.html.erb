@@ -1,11 +1,17 @@
-<%# locals: (trend:, note: nil, note_data: {}) %>
+<%# locals: (trend:, values: nil, note: nil, note_data: {}) %>
 
 <%#
   A trend as two stacked lines for a numeric table cell: the signed amount,
   then its percentage in the page's locale, both in the trend's colour. An
-  optional note, in secondary text, says what the figure leaves out.
+  optional note, in secondary text, says what the figure leaves out. A trend
+  holding a converted amount passes its amount at each value as `values`,
+  drawn as DS::ValuePair.
 %>
-<%= tag.p format_money(trend.value), class: "privacy-sensitive", style: "color: #{trend.color};" %>
+<% if values %>
+  <%= render DS::ValuePair.new(values: values, size: :sm, tag: :p, class: "justify-end privacy-sensitive", style: "color: #{trend.color};") %>
+<% else %>
+  <%= tag.p format_money(trend.value), class: "privacy-sensitive", style: "color: #{trend.color};" %>
+<% end %>
 <%= tag.p "(#{trend.percent.finite? ? number_to_percentage(trend.percent, precision: 1) : trend.percent_formatted})",
           class: "text-xs privacy-sensitive", style: "color: #{trend.color};", data: { trend_percent: true } %>
 <%= tag.p note, class: "text-xs text-secondary", data: note_data if note.present? %>

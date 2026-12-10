@@ -231,7 +231,11 @@ class ReportsController < ApplicationController
       @spending_comparison = build_spending_comparison
 
       # Investment flows (contributions/withdrawals)
-      @investment_flows = InvestmentFlowStatement.new(Current.family, user: Current.user).period_totals(period: @period)
+      # at each value, as DS::ValuePair draws each figure; the primary one
+      # decides whether the card shows.
+      investment_flow_statement = InvestmentFlowStatement.new(Current.family, user: Current.user)
+      @investment_flows_values = investment_flow_statement.period_totals_values(period: @period)
+      @investment_flows = InvestmentFlowStatement::PeriodTotals.new(**@investment_flows_values.transform_values { |at| at.fetch(investment_flow_statement.value) })
 
       # Flags for view rendering
       @has_accounts = accessible_accounts.any?
@@ -401,7 +405,7 @@ class ReportsController < ApplicationController
           key: "investment_flows",
           title: "reports.investment_flows.title",
           partial: "reports/investment_flows",
-          locals: { investment_flows: @investment_flows },
+          locals: { investment_flows: @investment_flows, values: @investment_flows_values },
           visible: @investment_metrics[:has_investments] && (@investment_flows.contributions.amount > 0 || @investment_flows.withdrawals.amount > 0),
           collapsible: true
         },
@@ -603,31 +607,41 @@ class ReportsController < ApplicationController
       end_of_period = @end_date.end_of_month
 
       monthly_totals = if filter_tags.empty?
-        income_statement.monthly_income_expense_totals(
-          period: Period.custom(start_date: current_month, end_date: @end_date)
-        )
+        income_statement.at_each_value do |statement|
+          statement.monthly_income_expense_totals(
+            period: Period.custom(start_date: current_month, end_date: @end_date)
+          )
+        end
       end
 
       while current_month <= end_of_period
-        if filter_tags.any?
-          month_end = [ current_month.end_of_month, @end_date ].min
-          period = Period.custom(start_date: current_month, end_date: month_end)
-          totals = income_statement.totals_for(period, tag_ids: filter_tags.map(&:id))
-          income = totals.income_money.amount
-          expenses = totals.expense_money.amount
-        else
-          totals = monthly_totals[current_month] || { income: 0.to_d, expense: 0.to_d }
-          income = totals[:income]
-          expenses = totals[:expense]
+        # The month's totals at each value; income, expenses and net are at
+        # the primary, which the chart and rates read, *_values at each.
+        month_totals = income_statement.at_each_value do |statement|
+          if filter_tags.any?
+            month_end = [ current_month.end_of_month, @end_date ].min
+            period = Period.custom(start_date: current_month, end_date: month_end)
+            totals = statement.totals_for(period, tag_ids: filter_tags.map(&:id))
+            { income: totals.income_money.amount, expense: totals.expense_money.amount }
+          else
+            monthly_totals.fetch(statement.value)[current_month] || { income: 0.to_d, expense: 0.to_d }
+          end
         end
+        income_values = month_totals.transform_values { |totals| totals[:income] }
+        expenses_values = month_totals.transform_values { |totals| totals[:expense] }
+        net_values = month_totals.transform_values { |totals| totals[:income] - totals[:expense] }
+        primary = income_statement.value
 
         trends << {
           month: current_month.strftime("%b %Y"),
           calendar_month: current_month,
           is_current_month: (current_month.month == Date.current.month && current_month.year == Date.current.year),
-          income: income,
-          expenses: expenses,
-          net: income - expenses
+          income: income_values.fetch(primary),
+          expenses: expenses_values.fetch(primary),
+          net: net_values.fetch(primary),
+          income_values: income_values,
+          expenses_values: expenses_values,
+          net_values: net_values
         }
 
         current_month = current_month.next_month
@@ -636,26 +650,29 @@ class ReportsController < ApplicationController
       trends
     end
 
-    # An entry's amount in family currency at the rate the summary totals use:
+    # An entry's amount in family currency at each value,
+    # `{ conservative:, market: }`, at the rate the summary totals use:
     # ExchangeRate.rate_sql, the stored rate nearest the entry's date, however
     # old, as IncomeStatement::ScopedTransactionsQuery reads it. Nil when there
     # is none, so the entry is left out, as the summary leaves it out, rather
     # than counted at 1. No provider is called.
     def report_amount_converter(family_currency)
       rates = {}
-      rate_query = "SELECT #{ExchangeRate.rate_sql(from: ':from', to: ':to', on: 'CAST(:on AS date)', owed: 'CAST(:owed AS boolean)', value: Current.primary_value)}"
+      rate_query = "SELECT " + ExchangeRate::VALUES.map { |value|
+        ExchangeRate.rate_sql(from: ":from", to: ":to", on: "CAST(:on AS date)", owed: "CAST(:owed AS boolean)", value: value)
+      }.join(", ")
       lambda do |entry|
         amount = entry.amount.abs
-        next amount if entry.currency == family_currency
+        next ExchangeRate.at_each_value { amount } if entry.currency == family_currency
 
         owed = entry.account.liability?
         key = [ entry.date, entry.currency, owed ]
         unless rates.key?(key)
           sql = ExchangeRate.sanitize_sql_array([ rate_query, { from: entry.currency, to: family_currency, on: entry.date, owed: owed } ])
-          value = ExchangeRate.connection.select_value(sql)
-          rates[key] = value && BigDecimal(value.to_s)
+          found = ExchangeRate.connection.select_rows(sql).first
+          rates[key] = ExchangeRate::VALUES.map(&:to_sym).zip(found).to_h.transform_values { |rate| BigDecimal(rate.to_s) } if found&.none?(&:nil?)
         end
-        rates[key] && amount * rates[key]
+        rates[key]&.transform_values { |rate| amount * rate }
       end
     end
 
@@ -696,8 +713,11 @@ class ReportsController < ApplicationController
 
       convert = report_amount_converter(family_currency)
       candidates.filter_map do |transaction|
-        amount = convert.call(transaction.entry)
-        { transaction: transaction, entry: transaction.entry, amount: Money.new(amount, family_currency) } if amount
+        amounts = convert.call(transaction.entry)
+        next unless amounts
+
+        amount_values = amounts.transform_values { |amount| Money.new(amount, family_currency) }
+        { transaction: transaction, entry: transaction.entry, amount: amount_values.fetch(Current.primary_value), amount_values: amount_values }
       end.sort_by { |expense| -expense[:amount].amount }.first(limit)
     end
 
@@ -747,6 +767,7 @@ class ReportsController < ApplicationController
           category_icon: icon,
           type: type,
           total: 0,
+          totals: ExchangeRate.at_each_value { 0 },
           count: 0,
           has_transactions: false,
           subcategories: {}
@@ -762,20 +783,27 @@ class ReportsController < ApplicationController
           category_color: category.color,
           category_icon: category.lucide_icon,
           total: 0,
+          totals: ExchangeRate.at_each_value { 0 },
           count: 0,
           has_transactions: false
         }
       end
 
       # Helper to process an entry (transaction or trade)
+      # Each row's `total` is at the primary value, which sorts and weighs it;
+      # `totals` holds it at each value, as DS::ValuePair draws it.
       convert = report_amount_converter(family_currency)
+      add_to = ->(row, amounts) do
+        row[:total] += amounts.fetch(Current.primary_value)
+        row[:totals] = row[:totals].merge(amounts) { |_value, sum, amount| sum + amount }
+      end
       process_entry = ->(category, entry, is_trade) do
         # No money moved (e.g. a 0.00 card authorisation): neither income nor expense
         next if entry.amount.zero?
 
         type = entry.amount > 0 ? "expense" : "income"
-        converted_amount = convert.call(entry)
-        next if converted_amount.nil?
+        converted_amounts = convert.call(entry)
+        next if converted_amounts.nil?
 
         if category.nil?
           # Uncategorized or Other Investments (for trades)
@@ -795,7 +823,7 @@ class ReportsController < ApplicationController
           # Add to subcategory
           grouped_data[parent_key][:subcategories][category.id] ||= init_subcategory.call(category)
           grouped_data[parent_key][:subcategories][category.id][:count] += 1
-          grouped_data[parent_key][:subcategories][category.id][:total] += converted_amount
+          add_to.call(grouped_data[parent_key][:subcategories][category.id], converted_amounts)
           grouped_data[parent_key][:subcategories][category.id][:has_transactions] = true unless is_trade
         else
           # This is a root category (no parent)
@@ -804,7 +832,7 @@ class ReportsController < ApplicationController
         end
 
         grouped_data[parent_key][:count] += 1
-        grouped_data[parent_key][:total] += converted_amount
+        add_to.call(grouped_data[parent_key], converted_amounts)
         grouped_data[parent_key][:has_transactions] = true unless is_trade
       end
 
@@ -895,13 +923,22 @@ class ReportsController < ApplicationController
       return { has_investments: false } unless investment_accounts.any? || period_sell_trades.exists?
 
       period_totals = investment_statement.totals(period: @period)
+      portfolio_value = investment_statement.portfolio_value_money
+      unrealized_trend = investment_statement.unrealized_gains_trend
+      period_return_trend = investment_statement.period_return_trend(period: @period)
       {
         has_investments: true,
-        portfolio_value: investment_statement.portfolio_value_money,
-        unrealized_trend: investment_statement.unrealized_gains_trend,
-        period_return_trend: investment_statement.period_return_trend(period: @period),
+        portfolio_value: portfolio_value,
+        unrealized_trend: unrealized_trend,
+        period_return_trend: period_return_trend,
         period_contributions: period_totals.contributions,
         period_withdrawals: period_totals.withdrawals,
+        # Each figure at each value, as DS::ValuePair draws it.
+        portfolio_value_values: investment_statement.figure_values(portfolio_value, &:portfolio_value_money),
+        unrealized_values: investment_statement.figure_values(unrealized_trend, &:unrealized_gains_trend),
+        period_return_values: investment_statement.figure_values(period_return_trend) { |at| at.period_return_trend(period: @period) },
+        period_contributions_values: investment_statement.figure_values(period_totals.contributions) { |at| at.totals(period: @period).contributions },
+        period_withdrawals_values: investment_statement.figure_values(period_totals.withdrawals) { |at| at.totals(period: @period).withdrawals },
         top_holdings: investment_statement.top_holdings(limit: 5),
         accounts: investment_accounts.to_a,
         gains_by_tax_treatment: build_gains_by_tax_treatment(investment_statement)
@@ -916,7 +953,12 @@ class ReportsController < ApplicationController
         totals = %i[unrealized_gain realized_gain total_gain].to_h do |key|
           [ :"#{key}_values", by_value.transform_values { |gains| gains.dig(treatment, key) || data[key] } ]
         end
-        [ treatment, data.merge(totals) ]
+        # Each line's gain at each value, for the lines with one at every value.
+        lines = %i[unrealized_gain_by_holding realized_gain_by_trade].to_h do |key|
+          [ :"#{key}_values", data[key].keys.select { |id| by_value.values.all? { |gains| gains.dig(treatment, key, id) } }
+                                         .index_with { |id| by_value.transform_values { |gains| gains.dig(treatment, key, id) } } ]
+        end
+        [ treatment, data.merge(totals, lines) ]
       end
     end
 
@@ -1014,11 +1056,11 @@ class ReportsController < ApplicationController
         # Sum realized gains from sell trades, each converted from the currency
         # its own figure carries.
         realized_by_trade = trades.each_with_object({}) do |t, memo|
-          gain = t.realized_gain_loss
+          gain = t.realized_gain_loss(value)
           if gain.nil?
             # A sale with no rate between its own two currencies is left out
             # too, and counted; one with no cost basis never had a figure.
-            unconverted += 1 if t.realized_gain_unconvertible?
+            unconverted += 1 if t.realized_gain_unconvertible?(value)
             next
           end
 
@@ -1233,8 +1275,8 @@ class ReportsController < ApplicationController
         category_name = transaction.category&.name || "Uncategorized"
         month_key = entry.date.beginning_of_month
 
-        # Convert to family currency, leaving out what has no rate
-        converted_amount = convert.call(entry)
+        # Convert to family currency at the primary value, leaving out what has no rate
+        converted_amount = convert.call(entry)&.fetch(Current.primary_value)
         next if converted_amount.nil?
 
         key = [ category_name, type ]

@@ -139,7 +139,7 @@
           </div>
           <div id="<%= dom_id(@holding, :market_value) %>" class="flex items-center justify-between text-sm">
             <dt class="text-secondary"><%= t(".market_value_label") %></dt>
-            <dd class="text-primary"><%= format_money(@holding.amount_money) %></dd>
+            <%= render DS::ValuePair.new(values: @holding.amount_values, size: :sm, tag: :dd, class: "justify-end text-primary") if @holding.amount_money %>
           </div>
           <div id="<%= dom_id(@holding, :total_return) %>" class="flex items-center justify-between text-sm">
             <dt class="text-secondary"><%= t(".total_return_label") %></dt>

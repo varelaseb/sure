@@ -165,7 +165,7 @@ class Trade < ApplicationRecord
 
   # Set by callers that list many disposals, so the proceeds conversion below
   # reads one preloaded set instead of a query per foreign disposal. Keyed
-  # `[from, to, date]`.
+  # `[from, to, date, value]`, `value` one of ExchangeRate::VALUES as a symbol.
   #
   # A key present with nil means the rate was looked for and does not exist.
   # NOT authoritative when a key is absent, unlike preloaded_holdings: a caller
@@ -177,7 +177,7 @@ class Trade < ApplicationRecord
   def preloaded_exchange_rates=(value)
     @preloaded_exchange_rates = value
     remove_instance_variable(:@realized_gain_loss) if defined?(@realized_gain_loss)
-    @realized_gain_unconvertible = false
+    @realized_gain_unconvertible = {}
   end
 
   # One query for every rate a set of disposals can need, instead of one per
@@ -217,9 +217,10 @@ class Trade < ApplicationRecord
       return
     end
 
-    rates = ExchangeRate.stored_rates_on(wanted, family_currency: family_currency)
-
-    wanted.each { |key| rates[key] = nil unless rates.key?(key) }
+    rates = ExchangeRate::VALUES.map(&:to_sym).each_with_object({}) do |value, all|
+      found = ExchangeRate.stored_rates_on(wanted, family_currency: family_currency, value: value)
+      wanted.each { |key| all[key + [ value ]] = found[key] }
+    end
 
     trades.each { |trade| trade.preloaded_exchange_rates = rates }
   end
@@ -291,21 +292,25 @@ class Trade < ApplicationRecord
   end
 
   # Calculates realized gain/loss for sell trades based on avg_cost at time of sale
-  # Returns nil for buy trades or when cost basis cannot be determined
-  def realized_gain_loss
-    return @realized_gain_loss if defined?(@realized_gain_loss)
+  # Returns nil for buy trades or when cost basis cannot be determined.
+  # `value` is which of a converted amount's two values (ExchangeRate.sure_rate),
+  # for the cost (Holding#avg_cost) and the proceeds' conversion alike.
+  def realized_gain_loss(value = Current.primary_value)
+    value = value.to_sym
+    @realized_gain_loss ||= {}
+    return @realized_gain_loss[value] if @realized_gain_loss.key?(value)
 
-    @realized_gain_unconvertible = false
-    @realized_gain_loss = calculate_realized_gain_loss
+    (@realized_gain_unconvertible ||= {})[value] = false
+    @realized_gain_loss[value] = calculate_realized_gain_loss(value)
   end
 
   # True when #realized_gain_loss is nil only because the proceeds' currency
   # has no usable rate into the basis currency for the disposal's day, as
   # opposed to a buy, a transfer or an unknown cost basis. A caller summing
   # gains counts these as left out.
-  def realized_gain_unconvertible?
-    realized_gain_loss
-    @realized_gain_unconvertible
+  def realized_gain_unconvertible?(value = Current.primary_value)
+    realized_gain_loss(value)
+    @realized_gain_unconvertible[value.to_sym]
   end
 
   # Trades are always excluded from expense budgets
@@ -435,15 +440,15 @@ class Trade < ApplicationRecord
     # figure, and also the right one when trades fall between the snapshot's
     # date and the sale, so the history is replayed once rather than through
     # the snapshot's date first.
-    def snapshot_cost
+    def snapshot_cost(value)
       holding = basis_holding
       return unless holding
 
-      avg_cost = holding.stored_avg_cost || holding.avg_cost_before(entry)
+      avg_cost = holding.stored_avg_cost(value) || holding.avg_cost_before(entry, value: value)
       avg_cost * qty.abs if avg_cost
     end
 
-    def calculate_realized_gain_loss
+    def calculate_realized_gain_loss(value)
       return nil unless sell?
       # Moving an asset to another account you own realises nothing. Without
       # this the cost basis is compared against the day's price and the
@@ -453,17 +458,17 @@ class Trade < ApplicationRecord
       # Under fifo the snapshot is the open lots' mean after the sale, not the
       # cost of the lots it consumed, so without a record covering the sale the
       # gain is unknown rather than priced off the snapshot.
-      cost_basis = disposed_lots_cost || (snapshot_cost unless entry.account.cost_basis_fifo?)
+      cost_basis = disposed_lots_cost || (snapshot_cost(value) unless entry.account.cost_basis_fifo?)
 
       return nil unless cost_basis.is_a?(Money)
 
       # A disposal's fee is what selling cost, so it comes off the proceeds.
-      sale_proceeds = converted_to_basis_currency(price_money * qty.abs - fee_money, cost_basis.currency)
+      sale_proceeds = converted_to_basis_currency(price_money * qty.abs - fee_money, cost_basis.currency, value)
 
       # No rate for that day means the gain is unknown, not zero and not the
       # figure a rate of 1.0 would give.
       if sale_proceeds.nil?
-        @realized_gain_unconvertible = true
+        @realized_gain_unconvertible[value] = true
         return nil
       end
 
@@ -493,21 +498,21 @@ class Trade < ApplicationRecord
     # table refuses one, but a preloaded map is handed in. Multiplying by 0
     # books the disposal as a total loss the user never made, and a negative
     # flips the sign.
-    def converted_to_basis_currency(proceeds, basis_currency)
+    def converted_to_basis_currency(proceeds, basis_currency, value)
       from = proceeds.currency.iso_code
       to = basis_currency.iso_code
       return proceeds if from == to
 
-      rate = exchange_rate_on_entry_date(from, to)
+      rate = exchange_rate_on_entry_date(from, to, value)
       return nil unless rate.to_d.positive?
 
       Money.new(proceeds.amount * rate, to)
     end
 
-    def exchange_rate_on_entry_date(from, to)
+    def exchange_rate_on_entry_date(from, to, value)
       key = [ from, to, entry.date ]
-      return @preloaded_exchange_rates[key] if @preloaded_exchange_rates&.key?(key)
+      return @preloaded_exchange_rates[key + [ value ]] if @preloaded_exchange_rates&.key?(key + [ value ])
 
-      ExchangeRate.stored_rates_on([ key ], family_currency: entry.account.family.currency)[key]
+      ExchangeRate.stored_rates_on([ key ], family_currency: entry.account.family.currency, value: value)[key]
     end
 end

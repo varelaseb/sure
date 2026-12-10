@@ -29,6 +29,15 @@ class DS::ValuePairTest < ViewComponent::TestCase
     assert_no_text "market"
   end
 
+  # A script that sizes the figure (donut_chart_controller#fitAmountElement)
+  # measures the primary alone.
+  test "marks the primary figure alone with primary_data" do
+    render_inline(DS::ValuePair.new(values: @values, primary: :conservative, primary_data: { donut_chart_target: "amount" }))
+
+    assert_selector "[data-donut-chart-target='amount']", count: 1, text: fmt(11_610.65)
+    assert_no_selector "[data-donut-chart-target='amount']", text: "market"
+  end
+
   test "reads the signed-in user's primary value by default" do
     Current.stubs(:primary_value).returns(:market)
     render_inline(DS::ValuePair.new(values: @values))

@@ -3497,7 +3497,9 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     rows = nil
     queries = Holding.uncached { capture_sql_queries { rows = @statement.holdings_table_rows } }
 
-    assert_equal 1, queries.grep(/FROM "trades"|JOIN trades/).size, "one batched cost query, not two per holding"
+    # The table shows each cost at both values (DS::ValuePair): one batched
+    # query per value, however many holdings.
+    assert_equal ExchangeRate::VALUES.size, queries.grep(/FROM "trades"|JOIN trades/).size, "one batched cost query per value, not two per holding"
     assert_equal({ "T0" => 60, "T1" => 70, "T2" => 80 }, rows.to_h { |row| [ row.ticker, row.avg_cost.amount.to_i ] })
     assert rows.none?(&:missing_cost_basis)
   end

@@ -304,7 +304,7 @@ de:
       resume: Fortsetzen
       ring:
         aria_label: Ziel zu %{percent} % erreicht. %{amount} von %{target} gespart.
-        market_value: Marktwert %{amount}
+        market_value_html: Marktwert %{amount}
         of: von %{target}
         of_target: vom Ziel
         saved: Gespart

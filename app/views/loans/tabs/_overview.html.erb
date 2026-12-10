@@ -17,7 +17,7 @@
   <% end %>
 
   <%= summary_card title: t(".remaining_principal") do %>
-    <%= format_money account.balance_money %>
+    <%= render DS::ValuePair.new(values: account.balance_values) %>
   <% end %>
 
   <% if account.loan.line_of_credit? %>

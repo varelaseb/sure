@@ -21,6 +21,30 @@ class TradeTest < ActiveSupport::TestCase
                  "the figure is carried in the currency the position is held in"
   end
 
+  # docs/specs/currency-conversion.spec.html#primary-shows-worked
+  # 10 bought at 100 EUR and 2 sold at 150 EUR, EUR->USD 1.65 market and 1.5
+  # conservative both days. The stored basis, 150 USD, is the conservative
+  # one; at the market value the cost is worked out again from the buy, 165,
+  # and the proceeds convert at 1.65: a 495 - 330 gain, not 450 - 300.
+  test "a realized gain works from its cost and proceeds at the value asked for" do
+    account, security = cross_currency_account
+    buy_date = Date.new(2026, 3, 9)
+    sale_date = Date.new(2026, 3, 10)
+    [ buy_date, sale_date ].each do |date|
+      ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: date, rate: market_rate_for(1.5))
+    end
+    create_trade(security, account: account, qty: 10, date: buy_date, price: 100, currency: "EUR")
+    account.holdings.create!(security: security, date: sale_date, qty: 10, price: 150, amount: 1500,
+                             currency: "USD", cost_basis: 150, cost_basis_source: "calculated")
+    sell = create_trade(security, account: account, qty: -2, date: sale_date, price: 150, currency: "EUR").entryable
+
+    assert_equal BigDecimal(150), sell.realized_gain_loss(:conservative).value.amount
+    assert_equal BigDecimal(165), sell.realized_gain_loss(:market).value.amount
+
+    preloaded = Trade.find(sell.id).tap { |trade| Trade.preload_realized_gains([ trade ]) }
+    assert_equal BigDecimal(165), preloaded.realized_gain_loss(:market).value.amount, "the preload keeps each value's rate"
+  end
+
   # The same defect at a rate below parity OVERSTATES, so a test at one rate
   # cannot pass by accident of direction. 300 EUR at 0.7 is 210 USD, less 200
   # USD of basis: a 10 USD gain, where the bare subtraction claimed 100.
@@ -108,7 +132,7 @@ class TradeTest < ActiveSupport::TestCase
       # Each case needs the same EUR->USD date, which is unique per pair.
       ExchangeRate.where(from_currency: "EUR", to_currency: "USD").delete_all
       sell = cross_currency_disposal(rate: 1.5)
-      sell.preloaded_exchange_rates = { [ "EUR", "USD", sell.entry.date ] => rate }
+      sell.preloaded_exchange_rates = { [ "EUR", "USD", sell.entry.date, :conservative ] => rate }
 
       assert_nil sell.realized_gain_loss, "a rate of #{rate} converts nothing"
     end

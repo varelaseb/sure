@@ -188,7 +188,7 @@ en:
         of: "of %{target}"
         to_go: "%{amount} to go"
         of_target: of target
-        market_value: "Market value %{amount}"
+        market_value_html: "Market value %{amount}"
         basis:
           balance: Counts what the accounts are worth today
           contributions: Counts only what you have put in

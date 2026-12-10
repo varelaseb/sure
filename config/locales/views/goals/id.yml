@@ -188,7 +188,7 @@ id:
         of: "dari %{target}"
         to_go: "sisa %{amount}"
         of_target: dari target
-        market_value: "Nilai pasar %{amount}"
+        market_value_html: "Nilai pasar %{amount}"
         aria_label: "Target %{percent}% selesai. Tersimpan %{amount} dari %{target}."
         aria_label_with_used: "Target %{percent}% selesai. %{amount} dari %{target}, termasuk %{used} yang sudah digunakan."
         basis:

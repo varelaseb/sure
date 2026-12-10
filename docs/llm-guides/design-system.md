@@ -63,7 +63,9 @@ when the two agree.
   column's `<column>_values`. Build one with `ExchangeRate.at_each_value`, or
   `IncomeStatement#at_each_value` for a figure an income statement works out.
 - `size: :sm` beside a `text-sm` figure, `:md` (default) beside a larger one.
-  `primary_class:` styles the primary figure; `class:` the pair.
+  `primary_class:` styles the primary figure and `primary_data:` marks it
+  (a script that sizes or reads the figure takes the primary alone);
+  `class:` and `data:` the pair.
 - A chart plots the primary value alone; never draw a second line or label
   for the other.
 - [`test/architecture/value_pair_test.rb`](../../test/architecture/value_pair_test.rb)

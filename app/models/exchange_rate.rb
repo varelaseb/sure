@@ -19,6 +19,12 @@ class ExchangeRate < ApplicationRecord
   # (User#converted_amounts).
   VALUES = %w[conservative market].freeze
 
+  # Which of VALUES `user` reads first: their pick, conservative with no user
+  # (docs/specs/currency-conversion.spec.html#rule-primary).
+  def self.primary_value_of(user)
+    user ? user.primary_value : :conservative
+  end
+
   def self.market_value?(value)
     value = value.to_s
     raise ArgumentError, "unknown conversion value: #{value.inspect}" unless VALUES.include?(value)
