@@ -15,6 +15,7 @@
 <nav data-anchor="breadcrumbs">docs / specs / spending-notifications.spec.html</nav>
 <p data-anchor="context">Owns which notifications Sure installed on a phone's Home Screen sends about spending, pace, bills, statements, savings, and extra money, when it sends them, and where each opens.</p>
 <p data-anchor="rule">At most one notification goes a day, at the send hour: it leads with the most urgent thing to tell and lists the rest.</p>
+<p data-anchor="rule-proposal">The monthly budget proposal is not one of these: it goes as its own notification when it is ready (<a href="./budget-rebuild.spec.html#approve-notify">budget rebuild</a>).</p>
 <p data-anchor="non-goals">No notification goes for each purchase, a big purchase, or income. Sure turns notifications on only when the owner presses to allow them in Preferences, never on opening.</p>
 <p data-anchor="deploy">Deploy: notifications need Sure's push keys on sure-app's web and worker processes; the deploy makes them once and keeps them, as it keeps the app's other secrets (<a href="./box-deploy.spec.html">box deploy</a>).</p>
 </header>
@@ -29,7 +30,6 @@
 <table data-anchor="set-table">
 <thead><tr><th>Notification</th><th>Sent when</th><th>Says</th><th>Opens</th></tr></thead>
 <tbody>
-<tr data-anchor="set-proposal"><td>Budget proposal</td><td>The assistant drafted next month's <a href="./budget-rebuild.spec.html#when">budget proposal</a> that day; once a month</td><td>That next month's budget is ready to review, naming the month</td><td>The proposal's chat</td></tr>
 <tr data-anchor="set-way-over"><td>Way over</td><td>A budget category's spending this month reaches one and a half times its budget; once a month for each category</td><td>Which category</td><td>The month's budget</td></tr>
 <tr data-anchor="set-payment"><td>Payment due</td><td>A bill is due the next day</td><td>Which bills, and which one an account is short for</td><td>Bills</td></tr>
 <tr data-anchor="set-off-pace"><td>Off pace</td><td>The month's <a href="./spending-pace.spec.html#verdict-table">pace</a> reads Ease off, Slow down, or Over budget; at most once a week</td><td>The verdict, and for Slow down how many weeks behind</td><td>Home</td></tr>
@@ -76,7 +76,7 @@
 <thead><tr><th>Rows</th><th>Worded by</th></tr></thead>
 <tbody>
 <tr data-anchor="writer-advice"><td>Extra money, Weekly recap, Off pace, Categories off pace</td><td>The assistant, from the owner's <a href="./assistant.spec.html#memory">memory</a>, including his Strategy, his plan of bills and Goals' order, and his chats, carrying Sure's numbers as Sure gives them</td></tr>
-<tr data-anchor="writer-fixed"><td>Way over, Payment due, Statements to upload, Behind on savings, Budget proposal</td><td>Sure's own fixed words</td></tr>
+<tr data-anchor="writer-fixed"><td>Way over, Payment due, Statements to upload, Behind on savings</td><td>Sure's own fixed words</td></tr>
 </tbody>
 </table>
 </div>
@@ -126,7 +126,7 @@
   <span data-boundary-responsibility>Spending notifications own what each notification tells, the record of each one sent, the one notification a day and its order, the send hour and its eight-week trial, and where each notification opens.</span>
   <span data-boundary-seam>The caller-facing seam is the notification on the phone and the page it opens, Preferences, where the owner allows them, the set table, where another feature adds a row, and the records of notifications sent, which the assistant reads.</span>
   <span data-boundary-dependency>Direction is self-contained: notifications read budgets, the spending pace, the assistant's memory and its wording of advice rows, recurring bills, monthly statements, and goals, and send through Sure's browser push; none of them depends on it.</span>
-  <span data-boundary-scope>Observable scope: the phone's notifications and the pages they open, the month's budget, Bills, Statements, a goal, a proposal's chat, and Preferences; no other page. Monthly statements and budget rebuild each send their row through this set.</span>
+  <span data-boundary-scope>Observable scope: the phone's notifications and the pages they open, the month's budget, Bills, Statements, a goal, and Preferences; no other page. Monthly statements sends its row through this set.</span>
 </p>
 </section>
 
