@@ -382,6 +382,23 @@ class DailyNotificationTest < ActiveJob::TestCase
     end
   end
 
+  test "a category whose bills fill its budget, with nothing else spent, is not told off pace" do
+    rent = @family.categories.create!(name: "Rent test", color: "#505050", lucide_icon: "circle")
+    at(TUESDAY, 11) do
+      budget_with(rent => 1460)
+      series = @family.recurring_transactions.create!(
+        name: "Rent", account: @checking, amount: 1460, currency: "USD", bill_type: "bill", category_id: rent.id,
+        expected_day_of_month: 25, last_occurrence_date: TUESDAY.change(day: 25) << 1, next_expected_date: TUESDAY.change(day: 25),
+        status: "active", manual: true
+      )
+      series.recurring_occurrences.delete_all
+      series.recurring_occurrences.create!(family: @family, original_due_on: TUESDAY.change(day: 25),
+        due_on: TUESDAY.change(day: 25), currency: "USD", expected_amount: 1460)
+
+      assert_equal [], DailyNotification::CategoryOffPace.new(user: @user, today: Date.current).items
+    end
+  end
+
   test "Extra money names the first goal, with no amount, and opens a filled transfer to its account" do
     goal = goals(:vacation_italy)
     at(TUESDAY, 11) do
