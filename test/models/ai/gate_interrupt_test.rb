@@ -8,20 +8,28 @@ require "test_helper"
 class Ai::GateInterruptTest < ActiveSupport::TestCase
   ai_capsule!
   # One HTTP/1.1 server connection per request. `silent` never answers; `streaming` sends
-  # server-sent events until the client goes away. Each connection reports :request once the
-  # request arrived and :closed once the client closed it.
+  # server-sent events until the client goes away, or with `events:` ends the answer after that
+  # many and waits for the client to close. Each POST's connection reports :request once the
+  # request arrived, :answered once it ended the answer, and :closed once the client closed it.
+  # Any other request gets a 404 and reports nothing: other local clients can reach a fresh
+  # loopback port, as a box service that probes new ports with `GET /` does.
   class StubServer
     attr_reader :port, :events
 
-    def initialize(mode)
+    def initialize(mode, events: nil)
       @mode = mode
+      @limit = events
       @server = TCPServer.new("127.0.0.1", 0)
       @port = @server.addr[1]
       @events = Queue.new
+      @streaming = false
       @thread = Thread.new { loop { serve(@server.accept) } rescue IOError }
     end
 
     def url = "http://127.0.0.1:#{port}"
+
+    # Whether it has started sending a POST's connection its events.
+    def streaming? = @streaming
 
     def close
       @server.close
@@ -31,21 +39,27 @@ class Ai::GateInterruptTest < ActiveSupport::TestCase
     private
       def serve(client)
         Thread.new do
-          read_request(client)
+          next client.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") unless read_request(client)
+
           @events << :request
           @mode == :silent ? wait_for_close(client) : stream_until_closed(client)
           @events << :closed
+        rescue SystemCallError, IOError
+          nil
         ensure
           client.close
         end
       end
 
+      # Reads one request and answers whether it's a POST.
       def read_request(client)
+        method = client.gets.to_s.split.first
         length = 0
         while (line = client.gets) && line != "\r\n"
           length = line.split(":", 2).last.to_i if line.downcase.start_with?("content-length:")
         end
         client.read(length) if length.positive?
+        method == "POST"
       end
 
       def wait_for_close(client)
@@ -56,12 +70,16 @@ class Ai::GateInterruptTest < ActiveSupport::TestCase
 
       def stream_until_closed(client)
         client.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n")
-        loop do
+        @streaming = true
+        (@limit ? @limit.times : loop).each do
           event = "data: {\"choices\":[{\"delta\":{\"content\":\"x\"}}]}\n\n"
           client.write("#{event.bytesize.to_s(16)}\r\n#{event}\r\n")
           client.flush
           sleep 0.05
         end
+        client.write("0\r\n\r\n")
+        @events << :answered
+        wait_for_close(client)
       rescue SystemCallError, IOError
         nil
       end
@@ -193,16 +211,22 @@ class Ai::GateInterruptTest < ActiveSupport::TestCase
   end
 
   test "a local generation still streaming when its budget runs out raises Timeout and frees its place" do
-    stub = server(:streaming)
-    endpoint = ai_endpoint(name: "gpu", base_url: "#{stub.url}/v1", location: :local, timeout_seconds: 1)
+    # A finite answer, 30 s long, so a call that ignored its budget would end, not hang.
+    stub = server(:streaming, events: 600)
+    endpoint = ai_endpoint(name: "gpu", base_url: "#{stub.url}/v1", location: :local, timeout_seconds: 60)
     request = Ai::Transport::Base::Request.new(feature: :items, model: ai_model(endpoint:), instructions: "Name it.", input: "AMZN",
                                                schema: { type: "object" }, schema_name: "items", json_mode: :strict)
-    # The error class, not wall-clock timing, proves the call's own budget ended it: under a loaded
-    # full suite the streaming server's chunks can arrive a little late.
-    assert_raises(Ai::Error::Timeout) { Timeout.timeout(5) { Ai::Transport.for(endpoint).generate(request) } }
-    assert_equal :request, stub.events.pop(timeout: 1)
-    assert_equal :closed, stub.events.pop(timeout: 2), "the server should see the connection close"
+    # The budget's clock passes the deadline once the server streams, never earlier: a wall-clock
+    # budget short enough to run out mid-stream can run out before a loaded box sends the request.
+    clock = Ai::CallContext.method(:now)
+    Ai::CallContext.define_singleton_method(:now) { clock.call + (stub.streaming? ? 61 : 0) }
+
+    assert_raises(Ai::Error::Timeout) { Ai::Transport.for(endpoint).generate(request) }
+    assert_equal :request, stub.events.pop(timeout: 30)
+    assert_equal :closed, stub.events.pop(timeout: 30), "the server should see the connection close before the answer ends"
     assert_empty Ai::Sequencer.gate_for(endpoint).holders
+  ensure
+    Ai::CallContext.define_singleton_method(:now, clock) if clock
   end
 
   test "only a connection error after the interrupt shut the connection counts as the interrupt" do
@@ -235,7 +259,7 @@ class Ai::GateInterruptTest < ActiveSupport::TestCase
   end
 
   private
-    def server(mode) = StubServer.new(mode).tap { @servers << _1 }
+    def server(mode, **) = StubServer.new(mode, **).tap { @servers << _1 }
 
     def faraday(stub)
       Faraday.new(url: stub.url, request: { timeout: 10, open_timeout: 5 }) { _1.adapter Ai::Transport::Http::ProxyNetHttp }
