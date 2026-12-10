@@ -12,16 +12,7 @@
 // redraws at once: charts have fixed vertical margins and data-sized strokes
 // that a vertical stretch would distort, and the animations this is for only change widths.
 //
-// A chart whose layout changes with its size (one that drops a column below
-// a width) passes `layoutChanges(from, to)`: a resize across such a change
-// redraws at once rather than stretch a drawing with the wrong columns, so a
-// column appears or goes as the width passes the threshold, not at the end.
-//
-// A shape marked `data-settled-resize-keep-width` (a bar) keeps its width the
-// same way; a label beside one stays beside it, and a shape marked
-// `data-settled-resize-joins` (a link between bars) stays joined to the kept
-// shapes at its ends. Circles (dots) stay round and lines keep their stroke
-// width.
+// Circles (dots) stay round and lines keep their stroke width.
 //
 // A chart with fixed margins (an axis column) passes
 // `margins: { left, right }`: only the part between them is stretched, so
@@ -35,25 +26,22 @@
 // Transitions that change an element's width: a sidebar animates its width
 // when it opens or closes, and its max-width when resized from the keyboard
 // or reset to its default.
-const LAYOUT_PROPERTIES = new Set(["width", "max-width", "min-width", "flex-basis"]);
-
-// How far from a kept-width shape a label still counts as beside it.
-const BESIDE = 12;
+const LAYOUT_PROPERTIES = new Set([
+  "width",
+  "max-width",
+  "min-width",
+  "flex-basis",
+]);
 
 export default class SettledResize {
   constructor(
     element,
     redraw,
-    {
-      settleMs = 150,
-      layoutChanges = () => false,
-      margins = { left: 0, right: 0 },
-    } = {},
+    { settleMs = 150, margins = { left: 0, right: 0 } } = {},
   ) {
     this.element = element;
     this.redraw = redraw;
     this.settleMs = settleMs;
-    this.layoutChanges = layoutChanges;
     this.margins = margins;
     this.timer = null;
     this.drawnSize = null;
@@ -91,7 +79,10 @@ export default class SettledResize {
   }
 
   #size() {
-    return { width: this.element.clientWidth, height: this.element.clientHeight };
+    return {
+      width: this.element.clientWidth,
+      height: this.element.clientHeight,
+    };
   }
 
   #onResize() {
@@ -113,15 +104,14 @@ export default class SettledResize {
     }
 
     const svg = this.element.querySelector("svg");
-    // Nothing to stretch (a chart that was hidden or too small to draw), a
-    // new height, or a size the chart lays out differently: draw now.
+    // Nothing to stretch (a chart that was hidden or too small to draw) or a
+    // new height: draw now.
     if (
       !svg ||
       !drawn ||
       drawn.width <= 0 ||
       drawn.height <= 0 ||
-      size.height !== drawn.height ||
-      this.layoutChanges(drawn, size)
+      size.height !== drawn.height
     ) {
       this.#settle();
       return;
@@ -144,11 +134,6 @@ export default class SettledResize {
     // Measure the labels once, as drawn, before anything is stretched; again
     // if the SVG was replaced since (a chart's delayed, animated draw).
     if (!this.textGeometry || this.textGeometrySvg !== svg) {
-      this.keptGeometry = this.#measureShapes(svg, "[data-settled-resize-keep-width]").map((shape) => ({
-        ...shape,
-        share: this.#keptWidthShare(shape),
-      }));
-      this.joinGeometry = this.#measureShapes(svg, "[data-settled-resize-joins]");
       this.textGeometry = this.#measureTexts(svg);
       this.textGeometrySvg = svg;
     }
@@ -156,19 +141,17 @@ export default class SettledResize {
     const { sx, offset } = this.#horizontalMap(size);
     // x maps to sx * x + offset: the margins keep their width, the part
     // between them stretches by sx.
-    svg.setAttribute("viewBox", `${-offset / sx} 0 ${size.width / sx} ${drawn.height}`);
+    svg.setAttribute(
+      "viewBox",
+      `${-offset / sx} 0 ${size.width / sx} ${drawn.height}`,
+    );
     svg.setAttribute("width", size.width);
     svg.setAttribute("preserveAspectRatio", "none");
-    this.textGeometry.forEach((geometry) => this.#keepTextShape(geometry, sx, size));
-    // Shapes whose width is part of the design (bars) keep it too,
-    // dots stay round, and lines keep their stroke width, so nothing thickens,
-    // thins or turns oval with the stretch and snaps back at the end.
-    this.keptGeometry.forEach(({ element, share }) => {
-      element.style.transformBox = "fill-box";
-      element.style.transformOrigin = `${share * 100}% 50%`;
-      element.style.transform = `scale(${1 / sx}, 1)`;
-    });
-    this.joinGeometry.forEach((join) => this.#keepJoined(join, sx, offset));
+    this.textGeometry.forEach((geometry) =>
+      this.#keepTextShape(geometry, sx, size),
+    );
+    // Dots stay round and lines keep their stroke width, so nothing thins or
+    // turns oval with the stretch and snaps back at the end.
     svg.querySelectorAll("circle").forEach((dot) => {
       dot.style.transformBox = "fill-box";
       dot.style.transformOrigin = "50% 50%";
@@ -181,62 +164,15 @@ export default class SettledResize {
 
   // The horizontal stretch: a factor for the part between the margins, and the
   // shift that keeps the left margin's width (sx * x + offset).
-  // Where across its width a kept-width shape is held: its share of the way
-  // from the left margin to the right one (0 at the left margin, 1 at the
-  // right). A bar at the edge keeps its distance from it, and every bar sits
-  // where a drawing at this width would put it (columns spaced evenly
-  // between the margins). Measured once per drawing.
-  #keptWidthShare({ x, width }) {
-    const left = Math.min(this.margins.left || 0, this.drawnSize.width / 4);
-    const right = Math.min(this.margins.right || 0, this.drawnSize.width / 4);
-    const room = this.drawnSize.width - left - right - width;
-    return room > 0 ? Math.min(Math.max((x - left) / room, 0), 1) : 0.5;
-  }
-
-  // Where a kept-width shape's left edge is shown, in pixels from the chart's
-  // left: its anchor point stretches, and the shape keeps its width around it.
-  #keptLeft({ x, width, share }, sx, offset) {
-    return offset + sx * x + (sx - 1) * share * width;
-  }
-
-  // Shapes' boxes in the chart's own coordinates (their groups' offsets
-  // included), and the offset of their own coordinates.
-  #measureShapes(svg, selector) {
-    const toSvg = svg.getScreenCTM()?.inverse();
-    return Array.from(svg.querySelectorAll(selector)).flatMap((element) => {
-      const ctm = element.getScreenCTM();
-      if (!toSvg || !ctm) return [];
-      const local = toSvg.multiply(ctm);
-      const box = element.getBBox();
-      return [{ element, originX: local.e, x: local.e + box.x, width: box.width, y: local.f + box.y, height: box.height }];
-    });
-  }
-
-  // A shape joining two kept-width shapes (a link from a bar's right edge to
-  // another's left edge) is mapped so its ends stay on theirs; an end that
-  // joins none just stretches.
-  #keepJoined({ element, originX, x, width }, sx, offset) {
-    if (width <= 0) return;
-    const near = (a, b) => Math.abs(a - b) < 0.5;
-    const from = this.keptGeometry.find((kept) => near(kept.x + kept.width, x));
-    const to = this.keptGeometry.find((kept) => near(kept.x, x + width));
-    const start = from ? this.#keptLeft(from, sx, offset) + from.width : offset + sx * x;
-    const end = to ? this.#keptLeft(to, sx, offset) : offset + sx * (x + width);
-    // In the chart's coordinates, before the stretch maps them to pixels.
-    const startX = (start - offset) / sx;
-    const scale = ((end - offset) / sx - startX) / width;
-    const shift = startX - scale * x - originX * (1 - scale);
-    element.style.transformBox = "view-box";
-    element.style.transformOrigin = "0 0";
-    element.style.transform = `matrix(${scale}, 0, 0, 1, ${shift}, 0)`;
-  }
-
   #horizontalMap(size) {
     const drawn = this.drawnSize;
     const left = Math.min(this.margins.left || 0, drawn.width / 4);
     const right = Math.min(this.margins.right || 0, drawn.width / 4);
     const inner = drawn.width - left - right;
-    const sx = inner > 0 ? Math.max(size.width - left - right, 1) / inner : size.width / drawn.width;
+    const sx =
+      inner > 0
+        ? Math.max(size.width - left - right, 1) / inner
+        : size.width / drawn.width;
     return { sx, offset: inner > 0 ? left * (1 - sx) : 0 };
   }
 
@@ -252,26 +188,20 @@ export default class SettledResize {
       const share = anchor === "start" ? 0 : anchor === "end" ? 1 : 0.5;
       const local = toSvg.multiply(ctm);
       const x = local.e + box.x + box.width * share;
-      // A label just beside a kept-width shape (a bar's name and value)
-      // stays beside it. Any shape in that column will do: they all move
-      // alike.
-      const beside = this.keptGeometry.find(
-        (kept) => x >= kept.x - BESIDE && x <= kept.x + kept.width + BESIDE,
-      );
-      return [{ text, share, x, edge: text.dataset.settledResizeEdge, beside }];
+      return [{ text, share, x, edge: text.dataset.settledResizeEdge }];
     });
   }
 
   // Scales a label back by the stretch, around the point its text-anchor puts
   // it at, so its glyphs keep their shape; an edge label is moved to keep its
   // distance from that edge.
-  #keepTextShape({ text, share, x, edge, beside }, sx, size) {
+  #keepTextShape({ text, share, x, edge }, sx, size) {
     const { offset } = this.#horizontalMap(size);
     const at = sx * x + offset;
     let dx = 0;
     if (edge === "left") dx = (x - at) / sx;
-    if (edge === "right") dx = (size.width - (this.drawnSize.width - x) - at) / sx;
-    if (beside) dx = (this.#keptLeft(beside, sx, offset) + (x - beside.x) - at) / sx;
+    if (edge === "right")
+      dx = (size.width - (this.drawnSize.width - x) - at) / sx;
     text.style.transformBox = "fill-box";
     text.style.transformOrigin = `${share * 100}% 50%`;
     text.style.transform = `translate(${dx}px, 0) scale(${1 / sx}, 1)`;
@@ -292,7 +222,11 @@ export default class SettledResize {
   // not hold back or hurry the chart's redraw.
   #isLayoutTransition(event) {
     const target = event.target;
-    if (!LAYOUT_PROPERTIES.has(event.propertyName) || !(target instanceof Element)) return false;
+    if (
+      !LAYOUT_PROPERTIES.has(event.propertyName) ||
+      !(target instanceof Element)
+    )
+      return false;
     if (this.element.contains(target)) return false;
     if (target.contains(this.element)) return true;
     if (!target.parentElement?.contains(this.element)) return false;
