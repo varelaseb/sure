@@ -12,6 +12,16 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "a new transfer can open filled with its destination and amount, not yet saved" do
+    assert_no_difference "Transfer.count" do
+      get new_transfer_url(to_account_id: accounts(:depository).id, amount: "400.0")
+    end
+
+    assert_response :success
+    assert_select "input[type=hidden][name='transfer[to_account_id]'][value=?]", accounts(:depository).id
+    assert_select "input[name='transfer[amount]'][value='400.0']"
+  end
+
   test "excludes disabled accounts from the new transfer form" do
     disabled_account = accounts(:depository)
     disabled_account.update!(status: "disabled")

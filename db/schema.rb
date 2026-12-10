@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -622,6 +622,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_130000) do
     t.jsonb "goals_behind", default: [], null: false
     t.datetime "opened_at"
     t.datetime "created_at", null: false
+    t.datetime "delivered_at"
     t.datetime "updated_at", null: false
     t.index ["user_id", "sent_on"], name: "index_daily_notifications_on_user_id_and_sent_on", unique: true
     t.check_constraint "send_hour >= 0 AND send_hour <= 23", name: "chk_daily_notifications_send_hour"
