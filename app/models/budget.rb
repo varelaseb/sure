@@ -20,7 +20,7 @@ class Budget < ApplicationRecord
   validates :start_date, :end_date, presence: true
   validates :start_date, :end_date, uniqueness: { scope: [ :family_id, :user_id ] }
 
-  monetize :available_cash, :earmarked_for_goals, :free_cash
+  monetize :available_cash, :earmarked_for_goals, :due_before_payday, :free_cash
   monetize :budgeted_spending, :allocated_spending,
            :actual_spending, :available_to_spend, :available_to_allocate,
            :estimated_spending, :estimated_income, :actual_income, :remaining_expected_income,
@@ -286,8 +286,29 @@ class Budget < ApplicationRecord
     @missing_cash_currencies ||= Set.new
   end
 
+  # Bills the cash must still pay before the next declared payday, or by the
+  # end of today's budget period with no income declared. Always today's, so
+  # every budget month reads the same cash and the same bills. Scoped to the
+  # reader `cash_accounts` is scoped to.
+  def due_before_payday
+    @due_before_payday ||=
+      if paycheck_planner.nil?
+        0.to_d
+      else
+        _, period_end = Budget.period_for(Date.current, family: family)
+
+        paycheck_planner.bills_due_before_next_payday(through: period_end)
+                        .sum(0.to_d) { |occurrence| convert_to_budget_currency(occurrence.remaining_amount, occurrence.currency) }
+      end
+  end
+
+  # False when due_before_payday falls back to the end of the budget period.
+  def payday_declared?
+    paycheck_planner.present? && paycheck_planner.next_income_by_series.any?
+  end
+
   def free_cash
-    [ available_cash - earmarked_for_goals, 0 ].max
+    [ available_cash - earmarked_for_goals - due_before_payday, 0 ].max
   end
 
   def name
@@ -637,6 +658,15 @@ class Budget < ApplicationRecord
   end
 
   private
+    # The reader cash_accounts reads for: a personal budget's owner, else the
+    # viewer. nil with neither.
+    def paycheck_planner
+      return @paycheck_planner if defined?(@paycheck_planner)
+
+      reader = user || current_user
+      @paycheck_planner = reader && RecurringTransaction::PaycheckPlanner.new(family, user: reader)
+    end
+
     # Use the same known-subtotal policy as goal backing. A foreign balance
     # without a rate is unavailable, never newly "free" cash at a 1:1 rate.
     def convert_to_budget_currency(amount, from_currency)

@@ -377,6 +377,27 @@ class RecurringTransaction::PaycheckPlannerTest < ActiveSupport::TestCase
     assert_includes plan.first.items, shares.first, "and it belongs to the leading window"
   end
 
+  test "bills due before the next payday stop the day before it, overdue ones included" do
+    payday = Date.current + 7
+    create_series(name: "Paycheck", amount: -1840, due: payday, income: true)
+    create_series(name: "Power", amount: 120, due: Date.current - 3, preset: "once")
+    create_series(name: "Internet", amount: 90, due: payday - 1, preset: "once")
+    create_series(name: "Rent", amount: 1500, due: payday, preset: "once")
+
+    bills = Planner.new(@family, user: @user).bills_due_before_next_payday(through: Date.current + 30)
+
+    assert_equal %w[Internet Power], bills.map { |occurrence| occurrence.recurring_transaction.name }.sort
+  end
+
+  test "with no declared income, bills due before the next payday run through the given day" do
+    create_series(name: "Internet", amount: 90, due: Date.current + 5, preset: "once")
+    create_series(name: "Rent", amount: 1500, due: Date.current + 6, preset: "once")
+
+    bills = Planner.new(@family, user: @user).bills_due_before_next_payday(through: Date.current + 5)
+
+    assert_equal %w[Internet], bills.map { |occurrence| occurrence.recurring_transaction.name }
+  end
+
   # Snoozing moves the day a bill falls due, and the overview's pay-period
   # markers already file a snoozed bill under the paycheck its new date lands
   # in. The plan kept the old date, so a bill snoozed past payday stayed owed

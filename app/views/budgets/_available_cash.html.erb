@@ -28,10 +28,17 @@
       </dd>
     </div>
 
-    <div class="flex items-baseline justify-between gap-3 border-b border-subdued pb-2">
+    <div class="flex items-baseline justify-between gap-3">
       <dt class="text-sm text-secondary"><%= t(".earmarked") %></dt>
       <dd class="text-sm text-secondary tabular-nums privacy-sensitive">
         −<%= format_money budget.earmarked_for_goals_money %>
+      </dd>
+    </div>
+
+    <div class="flex items-baseline justify-between gap-3 border-b border-subdued pb-2">
+      <dt class="text-sm text-secondary"><%= t(budget.payday_declared? ? ".due_before_payday" : ".due_by_month_end") %></dt>
+      <dd class="text-sm text-secondary tabular-nums privacy-sensitive">
+        −<%= format_money budget.due_before_payday_money %>
       </dd>
     </div>
 

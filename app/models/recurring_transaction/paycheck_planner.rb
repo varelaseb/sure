@@ -122,6 +122,17 @@ class RecurringTransaction
       end
     end
 
+    # Open bills with something left to pay that fall due before the next
+    # declared payday, or through `through` when no income is declared.
+    # Overdue ones count, as in the leading window: still owed until marked
+    # paid or skipped.
+    def bills_due_before_next_payday(through:)
+      next_payday = upcoming_income_occurrences.first&.due_on
+      last_day = next_payday ? next_payday - 1 : through
+
+      open_payable_occurrences(last_day).select { |occurrence| occurrence.remaining_amount.positive? }
+    end
+
     private
       # Declared income only. Sign alone proves nothing: a recurring one-cent
       # balance transfer is income by sign and a payday by nothing.

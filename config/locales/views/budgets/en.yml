@@ -43,6 +43,8 @@ en:
       subtitle: Beside the plan above, not part of it.
       available: Available in cash
       earmarked: Already earmarked for goals
+      due_before_payday: Due before payday
+      due_by_month_end: Due by month end
       free: Really free
       goals_link: View goals
       currency_warning: "%{currencies} balances aren't included because no exchange rate to %{currency} is available yet."

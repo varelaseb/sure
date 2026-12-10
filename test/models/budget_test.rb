@@ -750,4 +750,87 @@ class BudgetTest < ActiveSupport::TestCase
     assert_equal 460, admin_budget.actual_spending - admin_before[:spending]
     assert_equal 60, member_budget.actual_spending - member_before[:spending]
   end
+
+  test "a bill due before the next payday comes out of really free" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 5000)
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 25), income: true)
+      declare_series(budget, name: "Rent", amount: 1500, due: Date.new(2026, 12, 15))
+
+      assert budget.payday_declared?
+      assert_equal 1500, budget.due_before_payday
+      assert_equal budget.available_cash - budget.earmarked_for_goals - 1500, budget.free_cash
+    end
+  end
+
+  test "a bill due after the next payday leaves really free alone" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 5000)
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 15), income: true)
+      declare_series(budget, name: "Rent", amount: 1500, due: Date.new(2026, 12, 20))
+
+      assert_equal 0, budget.due_before_payday
+      assert_equal budget.available_cash - budget.earmarked_for_goals, budget.free_cash
+    end
+  end
+
+  test "with no declared income the bills due by the end of today's budget month come out" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 5000)
+      declare_series(budget, name: "Rent", amount: 1500, due: Date.new(2026, 12, 28))
+      declare_series(budget, name: "Insurance", amount: 300, due: Date.new(2027, 1, 3), preset: "once")
+
+      assert_not budget.payday_declared?
+      assert_equal 1500, budget.due_before_payday
+      assert_equal budget.available_cash - budget.earmarked_for_goals - 1500, budget.free_cash
+    end
+  end
+
+  test "bills owed beyond the cash leave really free at zero" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 1000)
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 25), income: true)
+      declare_series(budget, name: "Rent", amount: 900, due: Date.new(2026, 12, 15))
+      declare_series(budget, name: "Card", amount: 400, due: Date.new(2026, 12, 20))
+
+      assert_equal 1300, budget.due_before_payday
+      assert_equal 0, budget.free_cash
+    end
+  end
+
+  test "an overdue bill not marked paid or skipped still counts as owed" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 5000)
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 25), income: true)
+      declare_series(budget, name: "Power", amount: 120, due: Date.new(2026, 12, 5), preset: "once")
+      paid = declare_series(budget, name: "Water", amount: 80, due: Date.new(2026, 12, 6), preset: "once")
+      paid.recurring_occurrences.each { |occurrence| occurrence.close!(:paid, source: "user") }
+
+      assert_equal 120, budget.due_before_payday
+      assert_equal budget.available_cash - budget.earmarked_for_goals - 120, budget.free_cash
+    end
+  end
+
+  private
+    def cash_on_hand_budget(cash:)
+      user = users(:empty)
+      @cash_account = Account.create!(family: @family, owner: user, accountable: Depository.new, name: "Checking",
+                                      status: "active", currency: @family.currency, balance: cash)
+      Budget.find_or_bootstrap(@family, start_date: Date.current.beginning_of_month, user: user)
+    end
+
+    def declare_series(budget, name:, amount:, due:, preset: "monthly", income: false)
+      series = @family.recurring_transactions.create!(
+        name: name, account: @cash_account, amount: amount, currency: @family.currency,
+        bill_type: income ? "income" : "bill", expected_day_of_month: due.day, anchor_date: due,
+        last_occurrence_date: due, next_expected_date: due, status: "active", manual: true
+      )
+
+      if preset != "monthly"
+        RecurringTransaction::FrequencyPreset.apply(series, preset: preset, weekday: due.wday, once_on: (due if preset == "once"))
+        series.save!
+      end
+
+      series
+    end
 end
