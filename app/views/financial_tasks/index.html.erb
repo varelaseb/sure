@@ -1,0 +1,61 @@
+<% content_for :page_header do %>
+  <header class="mb-6 flex items-center justify-between gap-3">
+    <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t(".title") %></h1>
+    <div class="hidden lg:block">
+      <%= render DS::Link.new(text: t(".add_task"), variant: "outline", icon: "plus", href: new_financial_task_kind_path, frame: :modal) %>
+    </div>
+  </header>
+<% end %>
+
+<div class="space-y-4 pb-6 lg:pb-12">
+  <%= render DS::Section.new(title: t(".coming_due"), count: @coming_due.size) do %>
+    <% if @coming_due.empty? %>
+      <p class="px-4 py-3 text-sm text-secondary"><%= t(".nothing_due") %></p>
+    <% end %>
+    <% @coming_due.each do |occurrence| %>
+      <% bill = occurrence.recurring_transaction %>
+      <% kind = @kinds_by_id.fetch(bill.financial_task_kind_bill.financial_task_kind_id) %>
+      <%= render layout: "financial_tasks/row", locals: {
+            id: dom_id(occurrence, :coming_due),
+            title: bill.display_name,
+            subline: t(".due", date: financial_task_day(occurrence.effective_due_on), kind: kind.name)
+          } do %>
+        <span class="text-sm font-medium text-primary tabular-nums whitespace-nowrap privacy-sensitive"><%= occurrence.remaining_amount_money.format %></span>
+        <%= render "financial_tasks/do_it", kind: kind, occurrence: occurrence %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <%= render DS::Section.new(title: t(".tasks"), count: @kinds.size) do %>
+    <% if @kinds.empty? %>
+      <p class="px-4 py-3 text-sm text-secondary"><%= t(".no_tasks") %></p>
+    <% end %>
+    <% @kinds.each do |kind| %>
+      <%= render layout: "financial_tasks/row", locals: { id: dom_id(kind), title: kind.name, subline: financial_task_kind_subline(kind) } do %>
+        <%= render "financial_tasks/do_it", kind: kind %>
+        <div class="hidden lg:block">
+          <%= render DS::Menu.new do |menu| %>
+            <% menu.with_item(variant: "link", text: t(".edit"), href: edit_financial_task_kind_path(kind), icon: "pencil", frame: :modal) %>
+            <% menu.with_item(
+                  variant: "button",
+                  text: t(".remove"),
+                  href: financial_task_kind_path(kind),
+                  icon: "trash-2",
+                  method: :delete,
+                  confirm: CustomConfirm.for_resource_deletion(kind.name)
+                ) %>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <%= render DS::Section.new(title: t(".runs"), count: @runs.size) do %>
+    <% if @runs.empty? %>
+      <p class="px-4 py-3 text-sm text-secondary"><%= t(".no_runs") %></p>
+    <% end %>
+    <% @runs.each do |run| %>
+      <%= render "financial_tasks/run", run: run %>
+    <% end %>
+  <% end %>
+</div>

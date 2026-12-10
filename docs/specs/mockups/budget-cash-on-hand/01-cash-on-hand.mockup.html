@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mockup-chrome" content="Sure">
+<meta name="mockup-design-source" content="app/assets/tailwind/sure-design-system.css@e564befce design/tokens/sure.tokens.json@e564befce">
+<title>Budget cash on hand - mockup</title>
+<style>
+  /* Sure's design tokens, by name and value. Panel follows budgets/_available_cash.html.erb. */
+  @font-face { font-family: "Geist"; src: url("../spending-pace/Geist-wght.woff2") format("woff2-variations"); font-weight: 100 900; font-style: normal; font-display: swap; }
+  [data-mockup-frame] {
+    --font-sans: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-weight-medium: 500;
+    --color-white: #ffffff; --color-black: #0B0B0B;
+    --color-gray-50: #F7F7F7; --color-gray-100: #F0F0F0; --color-gray-200: #E7E7E7; --color-gray-300: #CFCFCF;
+    --color-gray-400: #9E9E9E; --color-gray-500: #737373; --color-gray-700: #363636; --color-gray-800: #242424; --color-gray-900: #171717;
+    --color-alpha-black-50: rgba(11, 11, 11, 0.05); --color-alpha-black-200: rgba(11, 11, 11, 0.10); --color-alpha-black-700: rgba(11, 11, 11, 0.50);
+    --color-focus-ring: var(--color-alpha-black-700);
+    --color-surface: var(--color-gray-50); --color-surface-inset: var(--color-gray-100);
+    --color-container: var(--color-white);
+    --shadow-xs: 0px 1px 2px 0px rgba(11, 11, 11, 0.06);
+    --utility-shadow-border-xs: var(--shadow-xs), 0px 0px 0px 1px var(--color-alpha-black-50);
+    --utility-text-primary: var(--color-gray-900); --utility-text-secondary: var(--color-gray-500);
+    --utility-border-secondary: var(--color-alpha-black-200); --utility-border-subdued: var(--color-alpha-black-50);
+    --utility-button-bg-outline-hover: var(--color-gray-100);
+    --space-0-5: 2px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-10: 40px;
+    --text-xs: 12px; --text-sm: 14px; --text-2xl: 24px; --text-3xl: 30px;
+    --radius-lg: 8px; --radius-xl: 12px;
+    --motion-duration-fast: 150ms; --motion-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    box-sizing: border-box; background: var(--color-surface); color: var(--utility-text-primary);
+    font: 400 var(--text-sm)/1.43 var(--font-sans); padding: var(--space-6) var(--space-10);
+  }
+  @media (prefers-color-scheme: dark) {
+    [data-mockup-frame] {
+      --color-focus-ring: rgba(255, 255, 255, 0.5);
+      --color-surface: var(--color-black); --color-surface-inset: var(--color-gray-800); --color-container: var(--color-gray-900);
+      --shadow-xs: 0px 1px 2px 0px rgba(255, 255, 255, 0.08);
+      --utility-shadow-border-xs: var(--shadow-xs), 0px 0px 0px 1px rgba(255, 255, 255, 0.05);
+      --utility-text-primary: var(--color-white); --utility-text-secondary: var(--color-gray-300);
+      --utility-border-secondary: rgba(255, 255, 255, 0.20); --utility-border-subdued: rgba(255, 255, 255, 0.05);
+      --utility-button-bg-outline-hover: var(--color-gray-700);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-mockup-frame] { --motion-duration-fast: 0ms; }
+  }
+  [data-mockup-frame="desktop"] { width: 1440px; }
+  [data-mockup-frame="phone"] { width: 390px; padding: var(--space-4); }
+  [data-mockup-frame] *, [data-mockup-frame] *::before, [data-mockup-frame] *::after { box-sizing: border-box; }
+  [data-mockup-frame] :where(h1, h2, p, dl, dd) { margin: 0; padding: 0; }
+  [data-mockup-frame] :where(a) { color: inherit; text-decoration: none; }
+  [data-mockup-frame] :is(a):focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 0; }
+
+  .ch-h1 { font-size: var(--text-3xl); line-height: 1.2; font-weight: var(--font-weight-medium); margin-bottom: var(--space-6); }
+  .ch-col { max-width: 420px; }
+  [data-mockup-frame="phone"] .ch-col { max-width: none; }
+  .ch-panel { background: var(--color-container); border-radius: var(--radius-xl); box-shadow: var(--utility-shadow-border-xs); padding: var(--space-4); }
+  .ch-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+  .ch-title { font-size: var(--text-sm); font-weight: var(--font-weight-medium); }
+  .ch-sub { font-size: var(--text-xs); color: var(--utility-text-secondary); margin-top: var(--space-0-5); }
+  .ch-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-lg); border: 1px solid var(--utility-border-secondary);
+             font-weight: var(--font-weight-medium); transition: background-color var(--motion-duration-fast) var(--motion-ease); }
+  .ch-link:hover { background: var(--utility-button-bg-outline-hover); }
+  .ch-link:active { background: var(--color-surface-inset); }
+  [data-mockup-frame="phone"] .ch-link { min-height: 44px; }
+  .ch-rows { display: flex; flex-direction: column; gap: var(--space-2); }
+  .ch-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+  .ch-row dt { color: var(--utility-text-secondary); }
+  .ch-row dd { font-variant-numeric: tabular-nums; }
+  .ch-muted dd { color: var(--utility-text-secondary); }
+  .ch-rule { border-bottom: 1px solid var(--utility-border-subdued); padding-bottom: var(--space-2); }
+  .ch-free { margin: 0 calc(var(--space-2) * -1); padding: var(--space-2); border-radius: var(--radius-lg); background: var(--color-surface-inset); }
+  .ch-free dt { color: var(--utility-text-primary); font-weight: var(--font-weight-medium); }
+  .ch-free dd { font-size: var(--text-2xl); font-weight: var(--font-weight-medium); }
+</style>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+<section data-mockup-frame="desktop" data-anchor="desktop" data-illustrates="free story-free">
+  <h1 class="ch-h1">December 2026</h1>
+  <div class="ch-col">
+    <div class="ch-panel" data-anchor="desktop-panel" data-illustrates="free-table acceptance-bill-before-payday">
+      <div class="ch-head">
+        <div><h2 class="ch-title">Cash on hand</h2><p class="ch-sub">Beside the plan above, not part of it.</p></div>
+        <a class="ch-link" href="#desktop">View goals</a>
+      </div>
+      <dl class="ch-rows">
+        <div class="ch-row"><dt>Available in cash</dt><dd>C$17,634</dd></div>
+        <div class="ch-row ch-muted"><dt>Already earmarked for goals</dt><dd>−C$3,000</dd></div>
+        <div class="ch-row ch-muted ch-rule" data-anchor="desktop-due" data-illustrates="free-due free-payday"><dt>Due before payday</dt><dd>−C$11,000</dd></div>
+        <div class="ch-row ch-free" data-anchor="desktop-free" data-illustrates="free-formula free-total"><dt>Really free</dt><dd>C$3,634</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+<section data-mockup-frame="phone" data-anchor="phone" data-illustrates="free story-free">
+  <h1 class="ch-h1">December 2026</h1>
+  <div class="ch-col">
+    <div class="ch-panel" data-anchor="phone-panel" data-illustrates="free-table acceptance-bill-before-payday">
+      <div class="ch-head">
+        <div><h2 class="ch-title">Cash on hand</h2><p class="ch-sub">Beside the plan above, not part of it.</p></div>
+        <a class="ch-link" href="#phone">View goals</a>
+      </div>
+      <dl class="ch-rows">
+        <div class="ch-row"><dt>Available in cash</dt><dd>C$17,634</dd></div>
+        <div class="ch-row ch-muted"><dt>Already earmarked for goals</dt><dd>−C$3,000</dd></div>
+        <div class="ch-row ch-muted ch-rule" data-anchor="phone-due" data-illustrates="free-due free-payday"><dt>Due before payday</dt><dd>−C$11,000</dd></div>
+        <div class="ch-row ch-free" data-anchor="phone-free" data-illustrates="free-formula free-total"><dt>Really free</dt><dd>C$3,634</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+</body>
+</html>

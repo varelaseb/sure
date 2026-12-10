@@ -19,7 +19,6 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :daily_notification_opens, only: :create
   resources :web_push_subscriptions, only: [ :create, :show, :destroy ] do
     post :test_notification, on: :member
   end
@@ -657,6 +656,11 @@ Rails.application.routes.draw do
   end
   get "bills_feed/:token", to: "bills_feeds#show", as: :bills_feed, defaults: { format: :ics }
 
+  resources :financial_tasks, only: :index
+  resources :financial_task_kinds, only: %i[new create edit update destroy] do
+    resources :runs, only: :create, controller: "financial_task_runs"
+  end
+
   resources :recurring_occurrences, only: %i[show] do
     member do
       post :mark_paid
@@ -859,6 +863,12 @@ Rails.application.routes.draw do
         get :to_upload, on: :collection
       end
       resources :balances, only: [ :index, :show ]
+      scope "financial_tasks", controller: "financial_tasks", as: "financial_tasks" do
+        get :coming_due
+        get "runs/to_relay", action: :runs_to_relay, as: :runs_to_relay
+        post "runs/:id/take", action: :take_run, as: :take_run
+        post "runs/:id/report", action: :report_run, as: :report_run
+      end
       resources :budgets, only: [ :index, :show ]
       resources :budget_categories, only: [ :index, :show ]
       resources :categories, only: [ :index, :show, :create ]

@@ -1,0 +1,21 @@
+<%# locals: (kind:, payable_bills:) %>
+<%= styled_form_with model: kind, class: "space-y-4", data: { turbo_frame: :_top } do |f| %>
+  <%= f.text_field :name, label: t(".name"), placeholder: t(".name_placeholder"), required: true, autofocus: true %>
+
+  <fieldset class="space-y-2">
+    <legend class="text-sm text-secondary mb-2"><%= t(".bills") %></legend>
+    <%# Empty value so clearing every box still sends the field. %>
+    <%= hidden_field_tag "financial_task_kind[bill_ids][]", "", id: nil %>
+    <% if payable_bills.empty? %>
+      <p class="text-sm text-secondary"><%= t(".no_bills") %></p>
+    <% end %>
+    <% payable_bills.each do |bill| %>
+      <label class="flex items-center gap-2 text-sm text-primary">
+        <%= check_box_tag "financial_task_kind[bill_ids][]", bill.id, kind.bill_ids.include?(bill.id), id: dom_id(bill, :pays), class: "checkbox checkbox--light" %>
+        <%= bill.display_name %>
+      </label>
+    <% end %>
+  </fieldset>
+
+  <%= f.submit t(kind.persisted? ? ".save" : ".add") %>
+<% end %>
