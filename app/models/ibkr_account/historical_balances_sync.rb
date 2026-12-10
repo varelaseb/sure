@@ -178,7 +178,7 @@ class IbkrAccount::HistoricalBalancesSync
             .each_with_object(Hash.new(0)) do |entry, flows|
               custom_rate = entry.entryable.exchange_rate
               base_amount = Money.new(entry.amount, entry.currency)
-                .exchange_to(account_currency, custom_rate: custom_rate, date: entry.date)
+                .exchange_to(account_currency, custom_rate: custom_rate, date: entry.date, **account.conversion_terms)
                 .amount
               flows[entry.date] += base_amount
             rescue Money::ConversionError

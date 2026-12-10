@@ -392,12 +392,16 @@ class Security < ApplicationRecord
   # A page listing several securities passes one `rates` hash to all of them,
   # so quotes in the same currency on the same day share one rate lookup
   # instead of each making its own.
-  def current_price_in(currency, rates: {})
+  #
+  # `terms` are the account's (Account#conversion_terms), so the price
+  # converts as that account's own figures do.
+  def current_price_in(currency, rates: {}, **terms)
     @current_price_in ||= {}
-    return @current_price_in[currency] if @current_price_in.key?(currency)
+    memo_key = [ currency, terms ]
+    return @current_price_in[memo_key] if @current_price_in.key?(memo_key)
 
     price = current_price
-    @current_price_in[currency] = price && convert_quote(price, currency, rates)
+    @current_price_in[memo_key] = price && convert_quote(price, currency, rates, terms)
   end
 
   # Stores user-supplied closes for a security no provider tracks. See Security::ManualPriceImport.
@@ -446,14 +450,14 @@ class Security < ApplicationRecord
   end
 
   private
-    def convert_quote(price, currency, rates)
+    def convert_quote(price, currency, rates, terms)
       to = Money::Currency.new(currency).iso_code
       return price if price.currency.iso_code == to
 
       date = @current_price&.date || Date.current
-      key = [ price.currency.iso_code, to, date ]
+      key = [ price.currency.iso_code, to, date, terms ]
       rate = rates.fetch(key) do
-        rates[key] = ExchangeRate.find_or_fetch_rate(from: key.first, to: to, date: date)&.rate
+        rates[key] = ExchangeRate.find_or_fetch_rate(from: key.first, to: to, date: date, **terms)&.rate
       end
       return nil unless rate&.positive?
 

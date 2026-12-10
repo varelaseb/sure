@@ -274,6 +274,26 @@ class Holding::ForwardCalculatorTest < ActiveSupport::TestCase
     assert_in_delta BigDecimal("202") / 1.1, current.cost_basis, 0.001
   end
 
+  # In an account whose currency is not the family's, the leg into the
+  # account's currency stays market (docs/specs/currency-conversion.spec.html#where-once),
+  # for the basis as for the price, so a position bought at today's price
+  # reads no gain.
+  test "a foreign trade in a non-family-currency account converts its basis at market, as its price" do
+    family = Family.create!(name: "Smith", currency: "CAD")
+    account = family.accounts.create!(name: "USD brokerage", balance: 0, cash_balance: 0, currency: "USD", accountable: Investment.new)
+    euro_stock = Security.create!(ticker: "SAP", name: "SAP")
+    Security::Price.create!(security: euro_stock, date: Date.current, price: 100, currency: "EUR")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 2.0)
+
+    create_trade(euro_stock, qty: 10, date: Date.current, price: 100, currency: "EUR", account: account)
+
+    current = Holding::ForwardCalculator.new(account).calculate
+      .find { |h| h.security_id == euro_stock.id && h.date == Date.current }
+
+    assert_equal BigDecimal("200"), current.price
+    assert_equal BigDecimal("200"), current.cost_basis
+  end
+
   # No rate for the trade's day means its cost in the account's currency is
   # unknown. Counting it at 1:1 would report 1,010 for a purchase that cost
   # 2,020 at the real rate, and nothing would mark the figure as a guess.

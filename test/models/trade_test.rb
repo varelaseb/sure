@@ -54,9 +54,11 @@ class TradeTest < ActiveSupport::TestCase
   # `Money#-` takes the right operand's bare amount, so a 200 USD quote against
   # a 180 EUR purchase price read as a 20 "EUR" gain per share. 10 bought at
   # 180 EUR, quoted at 200 USD with USD->EUR 0.9: worth 1,800 EUR, no gain.
+  # EUR is not the family's currency, so that leg stays market
+  # (docs/specs/currency-conversion.spec.html#where-once).
   test "a purchase's unrealized gain converts a quote in another currency to the trade's" do
     buy = cross_currency_purchase
-    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: market_rate_for(0.9))
+    ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.9)
 
     gain = buy.unrealized_gain_loss
 

@@ -78,7 +78,7 @@ class SharesightAccount::Processor
       return entry.amount if entry.currency == sharesight_account.currency
 
       Money.new(entry.amount, entry.currency)
-        .exchange_to(sharesight_account.currency, date: entry.date, custom_rate: entry.entryable.try(:exchange_rate))
+        .exchange_to(sharesight_account.currency, date: entry.date, custom_rate: entry.entryable.try(:exchange_rate), **account.conversion_terms)
         .amount
     rescue Money::ConversionError
       DebugLogEntry.capture(
