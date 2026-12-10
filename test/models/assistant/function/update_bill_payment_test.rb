@@ -47,6 +47,33 @@ class Assistant::Function::UpdateBillPaymentTest < ActiveSupport::TestCase
     assert @occurrence.reload.skipped?
   end
 
+  test "skip false reopens a skipped payment, as the payment page does" do
+    @occurrence.skip!
+
+    result = call_tool("occurrence_due_on" => @occurrence.due_on.iso8601, "skip" => false)
+
+    assert result[:updated], result[:error]
+    assert_equal [ "reopened" ], result[:changed_fields]
+    assert @occurrence.reload.scheduled?
+    assert_nil @occurrence.closed_at
+  end
+
+  test "reopening needs the skipped payment's due date" do
+    @occurrence.skip!
+
+    assert_match(/needs occurrence_due_on/, call_tool("skip" => false)[:error])
+    assert @occurrence.reload.skipped?
+  end
+
+  test "only a skipped payment reopens, never a paid one" do
+    @occurrence.close!("paid", source: "user")
+
+    result = call_tool("occurrence_due_on" => @occurrence.due_on.iso8601, "skip" => false)
+
+    assert_match(/No skipped payment/, result[:error])
+    assert @occurrence.reload.paid?
+  end
+
   test "an unknown due date names where to find the open ones" do
     result = call_tool("occurrence_due_on" => (@occurrence.due_on + 1).iso8601, "skip" => true)
 
