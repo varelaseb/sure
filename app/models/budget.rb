@@ -500,11 +500,10 @@ class Budget < ApplicationRecord
     bill_line_keys.sum { |key| [ bills_paid_for(key), actual_spending_for(key) ].min }
   end
 
-  # What this period's open bills still expect that the budget counts, in the
-  # budget's currency, line by line over the lines bills_paid counts
-  # (BudgetCategory#bills_due_within_budget).
-  def bills_due
-    (budget_categories.reject(&:subcategory?) + [ uncategorized_budget_category ]).sum(&:bills_due_within_budget)
+  # The bills the budget plans for, paid and still due, line by line over the
+  # lines bills_paid counts (BudgetCategory#bills_within_budget).
+  def bills_within_budget
+    (budget_categories.reject(&:subcategory?) + [ uncategorized_budget_category ]).sum(&:bills_within_budget)
   end
 
   # =============================================================================
@@ -516,7 +515,7 @@ class Budget < ApplicationRecord
     return nil unless budgeted_spending.to_d.positive?
 
     @pace ||= Budget::Pace.new(
-      flexible_budget: budgeted_spending - bills_paid - bills_due,
+      flexible_budget: budgeted_spending - bills_within_budget,
       start_date: start_date,
       end_date: end_date,
       spent_through: ->(date) { spending_outside_bills_through(date) }
