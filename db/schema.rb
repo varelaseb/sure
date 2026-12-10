@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -614,6 +614,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_140000) do
     t.string "subtype"
     t.string "tax_treatment", default: "taxable", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "daily_notifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.date "sent_on", null: false
+    t.integer "send_hour", null: false
+    t.string "time_zone", null: false
+    t.jsonb "items", default: [], null: false
+    t.jsonb "goals_behind", default: [], null: false
+    t.datetime "opened_at"
+    t.datetime "delivered_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "sent_on"], name: "index_daily_notifications_on_user_id_and_sent_on", unique: true
+    t.check_constraint "send_hour >= 0 AND send_hour <= 23", name: "chk_daily_notifications_send_hour"
   end
 
   create_table "data_enrichments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2003,6 +2018,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_140000) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "pace_verdicts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.uuid "budget_id", null: false
+    t.uuid "category_id"
+    t.date "week_start_date", null: false
+    t.string "verdict", null: false
+    t.decimal "behind", precision: 19, scale: 4, default: "0.0", null: false
+    t.integer "weeks_behind", default: 0, null: false
+    t.string "currency", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id", "category_id", "created_at"], name: "idx_on_budget_id_category_id_created_at_282b1555a7"
+    t.index ["family_id"], name: "index_pace_verdicts_on_family_id"
+    t.check_constraint "verdict::text = ANY (ARRAY['on_pace'::character varying, 'ease_off'::character varying, 'slow_down'::character varying, 'over_budget'::character varying]::text[])", name: "chk_pace_verdicts_verdict"
+  end
+
   create_table "page_cache_entries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.integer "bytes", null: false
     t.datetime "created_at", null: false
@@ -2095,8 +2126,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_140000) do
     t.uuid "subscription_id", null: false
     t.string "subscription_type", null: false
     t.datetime "updated_at", null: false
+    t.uuid "daily_notification_id"
+    t.index ["daily_notification_id"], name: "index_push_deliveries_on_daily_notification_id"
     t.index ["insight_id"], name: "index_push_deliveries_on_insight_id"
     t.index ["status", "updated_at"], name: "index_push_deliveries_on_status_and_updated_at"
+    t.index ["subscription_type", "subscription_id", "daily_notification_id"], name: "index_push_deliveries_on_channel_daily_notification", unique: true, where: "(daily_notification_id IS NOT NULL)"
     t.index ["subscription_type", "subscription_id", "insight_id", "insight_version"], name: "index_push_deliveries_on_channel_insight_version", unique: true
     t.index ["subscription_type", "subscription_id"], name: "index_push_deliveries_on_subscription"
     t.check_constraint "insight_id IS NULL AND insight_version IS NULL OR insight_id IS NOT NULL AND insight_version IS NOT NULL AND insight_version > 0", name: "chk_push_deliveries_insight_version"
@@ -3342,6 +3376,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_140000) do
   add_foreign_key "coinspot_items", "families"
   add_foreign_key "coinstats_accounts", "coinstats_items"
   add_foreign_key "coinstats_items", "families"
+  add_foreign_key "daily_notifications", "users", on_delete: :cascade
   add_foreign_key "debug_log_entries", "account_providers", on_delete: :nullify
   add_foreign_key "debug_log_entries", "accounts", on_delete: :nullify
   add_foreign_key "debug_log_entries", "families", on_delete: :nullify
@@ -3437,11 +3472,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_140000) do
   add_foreign_key "oidc_identities", "users"
   add_foreign_key "onchain_wallet_accounts", "onchain_wallet_items"
   add_foreign_key "onchain_wallet_items", "families"
+  add_foreign_key "pace_verdicts", "budgets", on_delete: :cascade
+  add_foreign_key "pace_verdicts", "categories", on_delete: :cascade
+  add_foreign_key "pace_verdicts", "families", on_delete: :cascade
   add_foreign_key "page_cache_entries", "families", on_delete: :cascade
   add_foreign_key "plaid_accounts", "plaid_items"
   add_foreign_key "plaid_items", "families"
   add_foreign_key "plaid_items", "users", column: "owner_id", on_delete: :nullify
   add_foreign_key "properties", "tags", column: "cost_tag_id", on_delete: :nullify
+  add_foreign_key "push_deliveries", "daily_notifications", on_delete: :cascade
   add_foreign_key "push_deliveries", "insights"
   add_foreign_key "push_subscriptions", "users"
   add_foreign_key "questrade_accounts", "questrade_items"

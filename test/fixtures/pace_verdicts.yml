@@ -1,0 +1,21 @@
+# The month's pace went from On pace to Slow down last week.
+<% last_week = [ (Date.current - 7).beginning_of_week(:monday), Date.current.beginning_of_month ].max %>
+on_pace:
+  family: dylan_family
+  budget: one
+  week_start_date: <%= Date.current.beginning_of_month %>
+  verdict: on_pace
+  behind: 0
+  weeks_behind: 0
+  currency: USD
+  created_at: <%= Date.current.beginning_of_month.to_time + 9.hours %>
+
+slow_down:
+  family: dylan_family
+  budget: one
+  week_start_date: <%= last_week %>
+  verdict: slow_down
+  behind: 820
+  weeks_behind: 2
+  currency: USD
+  created_at: <%= [ last_week.to_time + 9.hours, Date.current.beginning_of_month.to_time + 10.hours ].max %>

@@ -26,7 +26,10 @@ module Ai::Routes
     detect_merchants:  { lane: :background,  needs: %i[structured_output],      consent: :family,
                          sends: %i[transaction_names merchant_names] },
     enhance_merchants: { lane: :background,  needs: %i[structured_output], consent_as: :detect_merchants, consent: :family,
-                         sends: %i[merchant_names] }
+                         sends: %i[merchant_names] },
+    # The assistant words the daily notification's advice rows, so it sits under Chat's row.
+    notification_advice: { lane: :prompt,  needs: %i[structured_output], consent_as: :chat, consent: :user,
+                           sends: %i[assistant_memory chat_messages goal_names bill_names notification_facts] }
   }.freeze
 
   # Each lane's queue. Interactive work runs in the worker's `ai_chat` capsule, the

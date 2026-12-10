@@ -12,11 +12,15 @@ class Goals::CardComponent < ApplicationComponent
 
   # Maps goal status to a DS::ProgressRing tone (the ring geometry/colors now
   # live in that primitive — see #1899).
-  def ring_tone
+  def self.ring_tone(goal)
     case goal.status
     when :reached, :on_track, :funded then :success
     else goal.needs_attention? ? :warning : :neutral
     end
+  end
+
+  def ring_tone
+    self.class.ring_tone(goal)
   end
 
   def linked_accounts

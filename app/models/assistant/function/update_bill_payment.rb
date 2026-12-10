@@ -2,8 +2,8 @@
 
 # Changes one open payment of a bill, as the payment's own page does
 # (RecurringOccurrencesController): move it to a later date (snooze), set its
-# expected amount (override_amount), or skip it. The bill's schedule is left
-# as it is.
+# expected amount (override_amount), skip it, or reopen a skipped one. The
+# bill's schedule is left as it is.
 class Assistant::Function::UpdateBillPayment < Assistant::Function
   self.changes_data = true
 
@@ -17,11 +17,13 @@ class Assistant::Function::UpdateBillPayment < Assistant::Function
     def description
       <<~INSTRUCTIONS
         Change one open payment of a bill, leaving the rest of its schedule
-        alone: move it to a later date, set what it is expected to cost, or
-        skip it. To change every payment, use update_bill.
+        alone: move it to a later date, set what it is expected to cost, skip
+        it, or reopen a skipped one (skip false). To change every payment, use
+        update_bill.
 
         occurrence_due_on picks the payment by its due date (get_bill_details
-        lists them); omitted, the bill's current payment is used.
+        lists open ones, and skipped ones in its history); omitted, the bill's
+        current payment is used. Reopening needs it.
       INSTRUCTIONS
     end
   end
@@ -38,7 +40,7 @@ class Assistant::Function::UpdateBillPayment < Assistant::Function
         occurrence_due_on: { type: "string", description: "Due date (YYYY-MM-DD) of the open payment. Defaults to the current one." },
         move_to: { type: "string", description: "Later date it is now due, YYYY-MM-DD." },
         amount: { type: "number", minimum: 0.01, description: "Expected amount of this payment only, a positive magnitude." },
-        skip: { type: "boolean", description: "true to skip this payment." }
+        skip: { type: "boolean", description: "true to skip this open payment; false to reopen this skipped one." }
       }
     )
   end
@@ -49,7 +51,15 @@ class Assistant::Function::UpdateBillPayment < Assistant::Function
     series, error = find_writable_series(params["bill_id"])
     return error if error
 
-    occurrence, error = resolve_open_occurrence(series, params["occurrence_due_on"])
+    skip_value = ActiveModel::Type::Boolean.new.cast(params["skip"])
+    skip = skip_value == true
+    reopen = skip_value == false
+
+    occurrence, error = if reopen
+      resolve_skipped_occurrence(series, params["occurrence_due_on"])
+    else
+      resolve_open_occurrence(series, params["occurrence_due_on"])
+    end
     return error if error
 
     move_to = nil
@@ -72,14 +82,16 @@ class Assistant::Function::UpdateBillPayment < Assistant::Function
       end
     end
 
-    skip = ActiveModel::Type::Boolean.new.cast(params["skip"])
-
-    if move_to.nil? && amount.nil? && !skip
+    if move_to.nil? && amount.nil? && !skip && !reopen
       return { error: "Nothing to change", hint: "Pass move_to, amount or skip." }
     end
 
     changed = []
     RecurringOccurrence.transaction do
+      if reopen
+        occurrence.reopen!
+        changed << "reopened"
+      end
       if amount
         occurrence.override_amount!(amount)
         changed << "amount"
@@ -119,6 +131,26 @@ class Assistant::Function::UpdateBillPayment < Assistant::Function
       return [ occurrence, nil ] if occurrence&.scheduled?
 
       [ nil, { error: "#{series.display_name} has no open payment", hint: "Use get_bill_details to see its state." } ]
+    end
+
+    # The payment page reopens any closed payment; this reopens only a skipped
+    # one, the undo of skip, so a paid or missed payment keeps its record.
+    def resolve_skipped_occurrence(series, due_on)
+      date = parse_date(due_on) if due_on.present?
+      unless date
+        return [ nil, {
+          error: "Reopening a payment needs occurrence_due_on, the skipped payment's due date",
+          hint: "Call get_bill_details: its history lists skipped payments with their due dates."
+        } ]
+      end
+
+      occurrence = series.recurring_occurrences.skipped.find_by(due_on: date)
+      return [ occurrence, nil ] if occurrence
+
+      [ nil, {
+        error: "No skipped payment of #{series.display_name} is due on #{date.iso8601}",
+        hint: "Call get_bill_details: its history lists skipped payments with their due dates."
+      } ]
     end
 
     def parse_date(value)

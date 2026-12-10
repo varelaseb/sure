@@ -1,0 +1,18 @@
+TODAY'S NOTIFICATION ROWS:
+```json
+<%= rows.to_json %>
+```
+
+STRATEGY (how they want money handled):
+<%= strategy.presence || "(empty)" %>
+
+OTHER THINGS THEY ASKED TO REMEMBER:
+<%= other.presence || "(empty)" %>
+
+GOALS, IN ORDER: <%= goals.any? ? goals.join(", ") : "(none)" %>
+
+BILLS (name, next due):
+<%= bills.any? ? bills.map { |bill| "- #{bill[:name]}, #{bill[:next_due] || "unknown"}" }.join("\n") : "(none)" %>
+
+THEIR LATEST CHAT MESSAGES, OLDEST FIRST:
+<%= chat_messages.any? ? chat_messages.map { |message| "- #{message}" }.join("\n") : "(none)" %>

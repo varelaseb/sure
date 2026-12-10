@@ -15,18 +15,14 @@ class BalanceSheet::AccountGroup
 
   # A stable DOM id for this group.
   # Example outputs:
-  #   dom_id(tab: :asset)               # => "asset_depository"
-  #   dom_id(tab: :all, mobile: true)   # => "mobile_all_depository"
+  #   dom_id(tab: :asset)   # => "asset_depository"
+  #   dom_id(tab: :all)     # => "all_depository"
   #
   # Keeping all of the logic here means the view layer and broadcaster only
   # need to ask the object for its DOM id instead of rebuilding string
   # fragments in multiple places.
-  def dom_id(tab: nil, mobile: false)
-    parts = []
-    parts << "mobile" if mobile
-    parts << (tab ? tab.to_s : classification.to_s)
-    parts << key
-    parts.compact.join("_")
+  def dom_id(tab: nil)
+    [ (tab || classification).to_s, key ].join("_")
   end
 
   def key

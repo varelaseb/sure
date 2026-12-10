@@ -19,11 +19,6 @@ ru:
       acknowledge: Понятно
       acknowledge_title: Скрыть, пока цифры не изменятся
       new: Новое
-    feed:
-      view_all: Все инсайты
-      header: Последние
-      header_new: Новые
-      acknowledge_aria: 'Понятно: %{title}'
     types:
       spending_anomaly: Расходы
       cash_flow_warning: Денежный поток
