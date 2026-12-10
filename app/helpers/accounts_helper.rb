@@ -51,7 +51,7 @@ module AccountsHelper
   # Turbo visit, an element marked data-turbo-permanent is carried over to the
   # new page when that page has one with the same id, so the chart already
   # drawn stays instead of being fetched and drawn again. The id names the copy
-  # of the sidebar it sits in (each tab panel, and the mobile one), since ids
+  # of the sidebar it sits in (each tab panel), since ids
   # must be unique, and the series version, so a chart whose data changed is
   # replaced by a fresh frame.
   def sidebar_sparkline_wrapper_id(copy, subject, version)
@@ -89,7 +89,7 @@ module AccountsHelper
   #
   # The user's account access comes from `Current.account_share_version`, the
   # same source the other share-scoped caches use.
-  def account_sidebar_tabs_cache_key(family:, active_tab:, mobile:)
+  def account_sidebar_tabs_cache_key(family:, active_tab:)
     # Linking or unlinking a provider doesn't touch the account, but changes its sparkline versions.
     providers_version = AccountProvider.where(account_id: family.accounts.select(:id))
       .pick(Arel.sql("count(*)"), Arel.sql("max(account_providers.updated_at)"))
@@ -102,7 +102,6 @@ module AccountsHelper
       Current.account_share_version,
       providers_version,
       active_tab,
-      mobile,
       I18n.locale,
       # Sparkline URLs carry a version that rolls over with the 30-day window.
       Date.current,

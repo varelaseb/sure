@@ -31,11 +31,6 @@ zh-CN:
         %{facts}
 
         其背后的原因是什么，我应该采取什么行动吗？
-    feed:
-      view_all: 查看所有洞察
-      header: 最新
-      header_new: 新
-      acknowledge_aria: "知道了：%{title}"
     types:
       spending_anomaly: 支出
       cash_flow_warning: 现金流
