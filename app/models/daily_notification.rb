@@ -20,6 +20,7 @@ class DailyNotification < ApplicationRecord
     DailyNotification::PaymentDue,
     DailyNotification::OffPace,
     DailyNotification::CategoriesOffPace,
+    DailyNotification::StatementsToUpload,
     DailyNotification::BehindOnSavings,
     DailyNotification::ExtraMoney,
     DailyNotification::WeeklyRecap
