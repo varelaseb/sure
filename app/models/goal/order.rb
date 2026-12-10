@@ -86,9 +86,10 @@ class Goal::Order
       true
     end
 
+    # A save, so the assistant's change log (Assistant::ChangeLog) sees a move.
     def persist!(list)
       list.each_with_index do |listed, index|
-        listed.update_columns(position: index + 1) unless listed.position == index + 1
+        listed.update_attribute(:position, index + 1) unless listed.position == index + 1
       end
     end
 
