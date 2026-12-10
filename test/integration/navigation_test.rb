@@ -69,7 +69,6 @@ class NavigationTest < ActionDispatch::IntegrationTest
     assert_equal [ root_path, chats_path ], phone_bar_links
   end
 
-  # Financial tasks: docs/specs/financial-tasks.spec.html#phone
   test "the desktop sidebar keeps every page" do
     get root_path
 
