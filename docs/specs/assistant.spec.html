@@ -13,7 +13,7 @@
 <header data-anchor="header">
 <h1 data-anchor="title">Sure's assistant plans its own steps, keeps a memory and a change log, and keeps the whole conversation</h1>
 <nav data-anchor="breadcrumbs">docs / specs / assistant.spec.html</nav>
-<p data-anchor="context">Owns how the chat assistant works a request: what its default prompt tells it, how many tool rounds it may take, which pages its answers link to, what it remembers between chats, which account changes it can make, the server log of each change it makes, how much it thinks before it answers, how many tokens of a chat it sends its model, and what happens to a chat that outgrows that.</p>
+<p data-anchor="context">Owns how the chat assistant works a request: what its default prompt tells it, how many tool rounds it may take, which pages its answers link to, what it remembers between chats, which account changes it can make, the server log of each change it makes, how much it thinks before it answers, how many tokens of a chat it sends its model, what happens to a chat that outgrows that, and which keys send a message from the chat's composer.</p>
 <p data-anchor="non-goals">Which model and endpoint the assistant uses stays the instance's existing AI settings. What a family's own chat prompt says is that family's data, never this spec's. The chat shows every message as it does today; the one screen this spec adds is Memory in Settings.</p>
 </header>
 
@@ -126,6 +126,12 @@
 <p data-anchor="compaction-hidden">The summary is the model's only: the chat shows the user every message as before, and the summary nowhere.</p>
 </div>
 
+<div data-anchor="composer">
+<h2 data-anchor="composer-heading">Sending a message</h2>
+<p data-anchor="composer-enter">In the chat's composer, Enter, with or without Shift, starts a new line on every device; it never sends.</p>
+<p data-anchor="composer-send">The send button sends. On a keyboard, Cmd+Enter on a Mac, Ctrl+Enter elsewhere, sends too, as the send button would: an empty composer sends nothing.</p>
+</div>
+
 <section data-spec-section="user-stories" data-anchor="user-stories">
 <h2>User stories</h2>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-thinks">As the box's owner, I ask my assistant a question and it thinks at the effort I set before answering, so hard money questions get careful answers.</p>
@@ -136,6 +142,7 @@
 <p data-user-story data-user-facing="false" data-anchor="story-changes">As the operator of the box, I can trace each change the assistant made back to the chat that asked for it.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-plan">As the box's owner, my plan is my bills, income, budgets, and debts in the app, so when it changes I change it once, and the assistant answers from it.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-links">As the family's owner on my phone, I ask the assistant for a page no Home card opens, such as this month's transactions, and it links me there, so I reach every page without a menu.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-compose">As the box's owner, I press Enter in a message to the assistant and get a new line, never a half-written message sent, on my phone and my computer alike.</p>
 <p data-user-story data-user-facing="false" data-anchor="story-local">As an operator running a small local model, the assistant still fits my model's small window without my setting one.</p>
 </section>
 
@@ -167,6 +174,9 @@
 <p data-acceptance-criterion data-anchor="acceptance-links-month" data-story="story-links"><span data-acceptance-scenario>Given the box's owner on a phone on Sure's default chat prompt, with transactions this month and last month, When the owner asks the assistant to see this month's transactions, then presses the link in its answer,</span> <span data-acceptance-observable>Then Transactions shows in Sure with this month's transactions and none from last month.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-links-any-page" data-story="story-links"><span data-acceptance-scenario>Given the box's owner on a phone on Sure's default chat prompt, When the owner asks the assistant to go to Bills, then presses the link in its answer,</span> <span data-acceptance-observable>Then Bills shows in Sure, in place of the chat.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-links-back" data-story="story-links"><span data-acceptance-scenario>Given the box's owner on a phone on Sure's default chat prompt, When the owner asks the assistant to see this month's transactions, then presses the link in its answer, then presses Back,</span> <span data-acceptance-observable>Then the chat shows with that answer.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-enter-new-line" data-story="story-compose"><span data-acceptance-scenario>Given the box's owner on a computer in a chat, When the owner types a line in the composer, then presses Enter, then types another line,</span> <span data-acceptance-observable>Then the composer holds both lines, and the chat shows no new message.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-enter-new-line-phone" data-story="story-compose"><span data-acceptance-scenario>Given the box's owner on a phone in a chat, When the owner types a line in the composer, then presses the keyboard's Enter key, then types another line,</span> <span data-acceptance-observable>Then the composer holds both lines, and the chat shows no new message.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-modifier-sends" data-story="story-compose"><span data-acceptance-scenario>Given the box's owner on a computer in a chat, When the owner types two lines in the composer, then presses Cmd+Enter on a Mac or Ctrl+Enter elsewhere,</span> <span data-acceptance-observable>Then the chat shows the message with both lines, and the composer is empty.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
@@ -194,6 +204,12 @@
 <span data-boundary-seam>Its seam is the app's own routes: the assistant links only addresses the app names to it, and the chat renders the answer's links.</span>
 <span data-boundary-dependency>Direction is external-provider: the assistant depends on the pages' routes, and the pages know nothing of the assistant.</span>
 <span data-boundary-scope>Observable scope: the links in an answer and the page each opens.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-composer">
+<span data-boundary-responsibility>The chat page owns its composer: which keys start a line and which send.</span>
+<span data-boundary-seam>Its seam is the composer's form: a send submits it as the send button does.</span>
+<span data-boundary-dependency>Direction is self-contained: the composer reads no other module, and the assistant sees only the message sent.</span>
+<span data-boundary-scope>Observable scope: what the composer holds and which messages the chat shows.</span>
 </p>
 </section>
 
