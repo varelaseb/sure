@@ -73,7 +73,17 @@ databases. No step starts an app server. Run them in order from the clone's root
    sudo -u postgres createuser --superuser "$USER"
    ```
 
-5. Environment files, pointing both at that socket. `.env.test` holds only that
+5. Room in PostgreSQL for the full suite, which runs one worker per CPU: each
+   worker opens its own connections and holds many locks at once, so a many-CPU
+   box exhausts the defaults' lock table and connections.
+
+   ```sh
+   sudo -u postgres psql -c 'ALTER SYSTEM SET max_locks_per_transaction = 256' \
+     -c 'ALTER SYSTEM SET max_connections = 300'
+   sudo systemctl restart postgresql
+   ```
+
+6. Environment files, pointing both at the local socket. `.env.test` holds only that
    line, as CI sets nothing else: the provider settings `.env.test.example` lists,
    even blank, change what the tests read.
 
@@ -83,7 +93,7 @@ databases. No step starts an app server. Run them in order from the clone's root
    grep -q '^DB_HOST=' .env.test 2>/dev/null || echo 'DB_HOST=/var/run/postgresql' >> .env.test
    ```
 
-6. `bin/setup`: gems, npm packages, design tokens, and the development and test
+7. `bin/setup`: gems, npm packages, design tokens, and the development and test
    databases.
 
 Then run the full suite, `bin/rails test`, in a shell that sets no provider
