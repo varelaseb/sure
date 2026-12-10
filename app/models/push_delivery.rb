@@ -1,6 +1,6 @@
 # One delivery ledger for every push channel. A row is the durable record of
 # "this subscription was a recipient of this insight version" (or of this
-# day's notification): created at the event, claimed before provider IO,
+# day's notification, or of a budget proposal): created at the event, claimed before provider IO,
 # completed with the provider outcome. The
 # channel only decides how a payload is built and how a delivery call reports
 # back; the idempotency, attempt budget and recovery live here. (Rule email
@@ -10,6 +10,7 @@ class PushDelivery < ApplicationRecord
   belongs_to :subscription, polymorphic: true
   belongs_to :insight, optional: true
   belongs_to :daily_notification, optional: true
+  belongs_to :budget_proposal, optional: true
 
   enum :status, { pending: "pending", accepted: "accepted", skipped: "skipped",
     rejected: "rejected", failed: "failed", enqueue_failed: "enqueue_failed" }, prefix: true
@@ -52,6 +53,10 @@ class PushDelivery < ApplicationRecord
     record_for(subscription, daily_notification: daily_notification)
   end
 
+  def self.for_budget_proposal(subscription, budget_proposal)
+    record_for(subscription, budget_proposal: budget_proposal)
+  end
+
   def self.record_for(subscription, **event)
     transaction do
       # The device can disappear after event-time eligibility was read. Lock
@@ -69,6 +74,10 @@ class PushDelivery < ApplicationRecord
 
   def self.enqueue_daily_deliveries(daily_notification)
     enqueue_unclaimed(where(daily_notification: daily_notification))
+  end
+
+  def self.enqueue_budget_proposal_deliveries(budget_proposal)
+    enqueue_unclaimed(where(budget_proposal: budget_proposal))
   end
 
   # Every channel enqueues from the same event: unclaimed pending rows and rows
@@ -200,6 +209,9 @@ class PushDelivery < ApplicationRecord
       insight.notification_version == insight_version && insight.notifies?(subscription.user)
     elsif daily_notification
       subscription.user.preview_features_enabled? && daily_notification.created_at > DailyNotification::SEND_WINDOW.ago
+    elsif budget_proposal
+      # Worth a press only until the month starts; a yes after that still works in its chat.
+      !budget_proposal.started?
     else
       # Diagnostic test sends expire quickly.
       subscription.user.preview_features_enabled? && created_at > TEST_SEND_WINDOW.ago

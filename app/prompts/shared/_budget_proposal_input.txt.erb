@@ -1,0 +1,12 @@
+MONTH TO BUDGET: <%= month %>
+
+SPENDING OUTSIDE BILLS, BY CATEGORY AND MONTH:
+```json
+<%= categories.to_json %>
+```
+
+STRATEGY (how they want money handled):
+<%= strategy.presence || "(empty)" %>
+
+OTHER THINGS THEY ASKED TO REMEMBER:
+<%= other.presence || "(empty)" %>

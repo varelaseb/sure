@@ -1,0 +1,33 @@
+---
+en:
+  budget_proposals:
+    chat_title: "%{month} budget"
+    notification:
+      title: Budget proposal
+      body: "Your %{month} budget is ready for your yes"
+    draft:
+      intro:
+        one: "Here is %{month}, from your last month. Nothing changes until you say yes."
+        other: "Here is %{month}, from your last %{count} months. Nothing changes until you say yes."
+      category: Category
+      usually: Usually
+      bills: Bills
+      budgeted_spending: Budgeted spending
+      expected_income: Expected income
+      burst: far above its other months
+      set_aside: "Set aside: %{list}."
+      set_aside_category: "%{month} for %{category} (%{reason})"
+      set_aside_month: "%{month} (%{reason})"
+      kept: "Kept as budgeted, with no usual month yet: %{list}."
+      cut_item: "%{category} by %{amount}"
+      cuts:
+        one: "To fit your income I cut %{first}."
+        other: "To fit your income I cut %{first} first, then %{rest}."
+      cuts_by_strategy:
+        one: "To fit your income I cut %{first}, as your strategy says."
+        other: "To fit your income I cut %{first} first, as your strategy says, then %{rest}."
+      short: "Even with every category at the least it has spent in a month, %{month} is %{amount} over expected income."
+      left_for_goal: "That leaves %{amount} for %{goal}."
+      left: "That leaves %{amount}."
+      no_income: "No income is declared for %{month}, so nothing was cut to fit it."
+      ask_yes: "Say yes to set %{month}'s budget, or tell me what to change."

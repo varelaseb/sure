@@ -128,10 +128,11 @@ class WebPushSubscription < ApplicationRecord
   end
 
   # The browser adapter for PushDelivery. Lock-screen text names what the day's
-  # notification tells and never an amount; every other text stays generic.
+  # notification or a budget proposal tells and never an amount; every other text stays generic.
   def deliver(delivery)
     payload = I18n.with_locale(user.family.locale) do
       next delivery.daily_notification.payload if delivery.daily_notification
+      next delivery.budget_proposal.payload if delivery.budget_proposal
 
       {
         title: Rails.configuration.x.product_name,

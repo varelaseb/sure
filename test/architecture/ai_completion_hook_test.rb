@@ -162,6 +162,11 @@ class AiCompletionHookTest < ActiveJob::TestCase
         notification = user.daily_notifications.create!(sent_on: Date.current, send_hour: 8, time_zone: "UTC",
           items: [ { "kind" => "off_pace", "verdict" => "ease_off", "weeks_behind" => 1, "path" => "/" } ])
         Ai::GenerationRun.enqueue(:notification_advice, family: @family, ids: [ notification.id ], id: notification.id)
+      },
+      budget_proposal: lambda {
+        create_transaction(account:, amount: 50, date: Date.current.prev_month)
+        proposal = BudgetProposal.create!(family: @family, user:, start_date: Date.current.next_month.beginning_of_month)
+        Ai::GenerationRun.enqueue(:budget_proposal, family: @family, ids: [ proposal.id ], id: proposal.id)
       }
     }
     assert_equal Ai::Requesters::CLASSES.keys.sort, starts.keys.sort, "every requester is driven here"
@@ -202,6 +207,8 @@ class AiCompletionHookTest < ActiveJob::TestCase
         { merchants: request_ids(request, :merchants, :merchant_id).map { { merchant_id: _1, business_url: nil } } }
       when :notification_advice
         { lines: [] }
+      when :budget_proposal
+        { set_aside: [], count: [], cut_order: [] }
       end
     end
 

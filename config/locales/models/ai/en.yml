@@ -25,6 +25,7 @@ en:
       bill_configuration: The bill's current settings
       bill_names: Your bill names and when they are next due
       category_names: Your category names
+      category_spending_by_month: What you spent in each category, month by month, outside bills
       chat_messages: Your chat messages
       depends_on_vector_store: Your uploaded documents, as whole files to a vector store or as text chunks to an embedding model
       goal_names: Your goal names, in order

@@ -53,6 +53,13 @@ send_daily_notifications:
   queue: "scheduled"
   description: "Sends each user's one daily notification at their send hour"
 
+draft_budget_proposals:
+  cron: "0 12 * * *" # daily; each family's day is its own (Family#local_date)
+  class: "DraftBudgetProposalsJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Drafts next month's budget proposal five days before it starts, and retries a failed draft"
+
 record_pace_verdicts:
   cron: "5 * * * *" # every hour
   class: "RecordPaceVerdictsJob"
