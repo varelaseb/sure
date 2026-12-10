@@ -6,7 +6,9 @@ passes on sure-dev. Behavior and acceptance:
 [box deploy spec](../specs/box-deploy.spec.html). It extends the
 [Docker self-hosting path](docker.md): `compose.box.yml` is layered over
 `compose.example.yml`, and each image is built on sure-app from the
-repository's own `Dockerfile`. No GitHub Actions takes part.
+repository's own `Dockerfile`. No GitHub Actions takes part. The
+[box statement check](box-statements.md) runs beside it, from the same
+tooling clone.
 
 ## Where to look
 

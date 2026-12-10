@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# The box's daily statement check: reads production Sure's statements to upload and reminds the
+# fleet operator of each, on the day it first shows and every 7 days while it stays.
+# See docs/hosting/box-statements.md.
+#
+# On sure-dev:
+#   bin/box-statements check   read the statements to upload once and remind the operator of each one owed today
+set -euo pipefail
+export LC_ALL=C
+
+STATE=${SURE_DEPLOY_HOME:-$HOME/.local/share/sure-deploy}
+LOG=$STATE/statements.log
+KEY_FILE=${SURE_STATEMENTS_KEY_FILE:-$STATE/statements-api-key}
+# One line per statement still to upload: <account id> <month> <day last reminded>.
+REMINDED=$STATE/statements-reminded
+BASE_URL=${SURE_STATEMENTS_URL:-https://sure.50-116-46-9.sslip.io}
+TODAY=${SURE_STATEMENTS_TODAY:-$(date +%F)}
+EVERY_DAYS=7
+
+log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$LOG"; }
+
+days_between() { echo $((($(date -ud "$2" +%s) - $(date -ud "$1" +%s)) / 86400)); }
+
+operator_pane() {
+  local file
+  file="$(octo-lite-state)/operator.toml"
+  sed -n 's/^pane *= *"\(.*\)" *$/\1/p' "$file" 2>/dev/null | head -n 1
+}
+
+# Exit 0 is delivered; 69 means herdr-say keeps resending on its own, so this run sends no more.
+say() {
+  local pane=$1 message=$2 tries ok
+  for tries in 1 2 3; do
+    ok=0
+    herdr-say "$pane" "$message" || ok=$?
+    case $ok in 0 | 69) return 0 ;; esac
+    log "herdr-say to $pane exited $ok (send $tries of 3)"
+  done
+  return 1
+}
+
+check() {
+  install -d -m 700 "$STATE"
+  touch "$LOG" "$REMINDED"
+  if [ ! -r "$KEY_FILE" ]; then
+    log "statements: no API key at $KEY_FILE; nothing sent"
+    return 1
+  fi
+
+  local answer rows ok=0
+  answer=$(curl -fsS --max-time 60 -H "X-Api-Key: $(cat "$KEY_FILE")" -H 'Accept: application/json' \
+    "$BASE_URL/api/v1/account_statements/to_upload") || ok=$?
+  if [ "$ok" -ne 0 ]; then
+    log "statements: reading $BASE_URL failed (curl exit $ok); nothing sent, tomorrow's check reads again"
+    return 1
+  fi
+  if ! rows=$(jq -r '.data[] | [.account.id, .month, .account.name, .account.currency] | @tsv' <<<"$answer"); then
+    log "statements: $BASE_URL answered no statements list; nothing sent, tomorrow's check reads again"
+    return 1
+  fi
+
+  local pane next id month name currency last message
+  next=$(mktemp "$STATE/statements-reminded.XXXXXX")
+  pane=$(operator_pane)
+  while IFS=$'\t' read -r id month name currency; do
+    [ -n "$id" ] || continue
+    last=$(awk -v id="$id" -v m="$month" '$1 == id && $2 == m { print $3 }' "$REMINDED")
+    if [ -n "$last" ] && [ "$(days_between "$last" "$TODAY")" -lt "$EVERY_DAYS" ]; then
+      echo "$id $month $last" >> "$next"
+      continue
+    fi
+    message="Sure: the $(date -ud "$month-01" '+%B %Y') statement for $name ($currency) is ready to upload."
+    if [ -n "$pane" ] && say "$pane" "$message"; then
+      log "statements: reminded $pane of $name ($currency) $month"
+      echo "$id $month $TODAY" >> "$next"
+    else
+      log "statements: could not remind the operator of $name ($currency) $month${pane:+ at $pane}; tomorrow's check tries again"
+      [ -z "$last" ] || echo "$id $month $last" >> "$next"
+    fi
+  done <<<"$rows"
+  # Rows gone from the answer are in Sure now, so their record goes with them.
+  mv "$next" "$REMINDED"
+}
+
+case ${1:-} in
+  check) check ;;
+  *) sed -n '2,7p' "$0" >&2; exit 2 ;;
+esac
