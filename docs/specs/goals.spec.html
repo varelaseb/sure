@@ -73,8 +73,18 @@
 <h2 data-anchor="goal-order-heading">The order is the plan</h2>
 <p class="sec-note" data-anchor="goal-order-note">One family-wide order of active goals.</p>
 </div>
-<p data-anchor="order-what">The family's active goals, savings and debt together, have one order the owner sets on Goals by moving a goal up or down; Goals lists them in that order.</p>
+<p data-anchor="order-what">The family's active goals, savings and debt together, have one order the owner sets on Goals by moving a goal up or down, debt goals placed among themselves by the family's debt strategy; Goals lists them in that order.</p>
 <p data-anchor="order-new">A new goal goes last; a goal that is paused, completed, or archived leaves the order, and one resumed or reopened goes last.</p>
+<div class="table-scroll">
+<table data-anchor="debt-strategy">
+<thead><tr><th>Debt strategy</th><th>How debt goals are ordered among themselves</th></tr></thead>
+<tbody>
+<tr data-anchor="strategy-highest-rate"><td>Highest rate first, the family's default</td><td>By the debt's month's rate, highest first (<a href="./debt-interest.spec.html#rates-table">debt interest</a>), so an APR and an EA rate compare as they charge; equal rates keep the earlier goal first, and a debt with no rate comes after every debt with one. The owner moves a debt goal only past savings goals; its place among debt goals follows its rate, and a rate change reorders them at once.</td></tr>
+<tr data-anchor="strategy-own-order"><td>My order</td><td>Where the owner moves them.</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="strategy-where">The debt strategy is the family's, set on Goals; the assistant sets it on the owner's word, as Goals does.</p>
 <p data-anchor="order-top">The top goal is the first goal in the order; spending pace's surplus line names it (<a href="./spending-pace.spec.html">spending pace</a>).</p>
 <div class="table-scroll">
 <table data-anchor="goal-transfer-account">
@@ -145,7 +155,7 @@
 <p class="sec-note" data-anchor="assistant-goals-note">Reads and changes goals as Goals does.</p>
 </div>
 <p data-anchor="assistant-read">The assistant reads every goal in the order, with its status, and for a debt goal its owed, paid down, target month, and Paid off in.</p>
-<p data-anchor="assistant-change">On the owner's word, it adds a debt goal, changes a goal's target or month, and moves a goal in the order, as Goals does.</p>
+<p data-anchor="assistant-change">On the owner's word, it adds a debt goal, changes a goal's target or month, moves a goal in the order, and sets the debt strategy, as Goals does.</p>
 </div>
 
 <section data-spec-section="user-stories" data-anchor="user-stories">
@@ -171,7 +181,9 @@
 <p data-acceptance-criterion data-anchor="acceptance-projection" data-story="story-when"><span data-acceptance-scenario>Given a family owner with a debt goal on a loan with interest added to the balance and a monthly bill paying it (a fixture must be added to provide it), When the owner opens Goals, then opens the loan's goal,</span> <span data-acceptance-observable>Then the goal shows each month until the loan is paid off, with that month's payment, its interest, and what the loan owes at its end, and the target month marked.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-extra" data-story="story-when"><span data-acceptance-scenario>Given a family owner with a debt goal on a loan with a rate and a monthly bill paying it (a fixture must be added to provide it), When the owner opens Goals, then opens the loan's goal, then sets an extra amount a month,</span> <span data-acceptance-observable>Then the goal shows how many months sooner the loan is paid off and the interest that saves.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-order" data-story="story-order"><span data-acceptance-scenario>Given a family owner with a savings goal and a debt goal, the savings goal first in the order (a fixture must be added to provide it), When the owner opens Goals, then moves the debt goal up, then opens Goals again,</span> <span data-acceptance-observable>Then the debt goal is listed first, as the top goal.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-new-last" data-story="story-order"><span data-acceptance-scenario>Given a family owner with two active goals and a credit card with no goal (a fixture must be added to provide it), When the owner adds a debt goal on the credit card,</span> <span data-acceptance-observable>Then Goals lists the credit card's goal last.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-new-last" data-story="story-order"><span data-acceptance-scenario>Given a family owner with two active savings goals and a credit card with no goal (a fixture must be added to provide it), When the owner adds a debt goal on the credit card,</span> <span data-acceptance-observable>Then Goals lists the credit card's goal last.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-highest-rate" data-story="story-order"><span data-acceptance-scenario>Given a family owner on the highest rate first debt strategy, with a debt goal on a CAD credit card at an APR and a COP loan with no goal at an EA rate whose month's rate is higher (a fixture must be added to provide it), When the owner adds a debt goal on the loan,</span> <span data-acceptance-observable>Then Goals lists the loan's goal before the credit card's.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-own-order" data-story="story-order"><span data-acceptance-scenario>Given a family owner with two debt goals, the higher-rate one first, on the highest rate first debt strategy (a fixture must be added to provide it), When the owner opens Goals, then picks My order as the debt strategy, then moves the lower-rate debt goal up,</span> <span data-acceptance-observable>Then Goals lists the lower-rate debt goal first.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-paid-off" data-story="story-moment"><span data-acceptance-scenario>Given a family owner with two debt goals in order, the first one's loan paid down to zero since the owner last opened Goals (a fixture must be added to provide it), When the owner opens Goals,</span> <span data-acceptance-observable>Then the payoff moment fills the screen with the first loan Paid off and what it took, 1 of 2 debts cleared, the second debt goal up next with its larger payment and how many months sooner it is paid off, and the month the family is debt-free.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-paid-off-next" data-story="story-moment"><span data-acceptance-scenario>Given a family owner with two debt goals in order, the first one's loan paid down to zero since the owner last opened Goals (a fixture must be added to provide it), When the owner opens Goals, then moves on from the payoff moment,</span> <span data-acceptance-observable>Then Goals lists the second debt goal first in the order, as the top goal.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-quarter" data-story="story-moment"><span data-acceptance-scenario>Given a family owner with a debt goal whose loan passed half of the way to zero since the owner last opened Goals (a fixture must be added to provide it), When the owner opens Goals,</span> <span data-acceptance-observable>Then Goals celebrates the loan's goal passing halfway, and its card marks the half reached.</span></p>
