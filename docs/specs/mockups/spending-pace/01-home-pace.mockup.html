@@ -190,6 +190,7 @@
   .sp-cash:hover { background: var(--color-container-inset); }
   .sp-cash:active { background: var(--color-container-inset-hover); }
   .sp-cash .sp-go { margin-left: auto; color: var(--utility-text-secondary); }
+  .sp-cash.sp-quiet { color: var(--utility-text-secondary); font-size: var(--text-sm, 0.875rem); }
   .sp-empty { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-5); }
   .sp-empty-title { font-size: var(--text-base); font-weight: var(--font-weight-medium); margin-top: var(--space-1); }
 
@@ -365,6 +366,7 @@
             </div>
           </div>
         </a>
+        <a class="sp-cash sp-quiet" href="#budget" data-anchor="pace-income-line" data-illustrates="income-line acceptance-income-card" data-show="home ease-off slow-down over">Budget $540 over income<svg class="sp-i sp-i-sm sp-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
         <a class="sp-cash" href="#cash-forecast" data-anchor="pace-cash-line" data-illustrates="cash-line-when acceptance-cash-short acceptance-cash-opens" data-show="home">
           <span class="sp-v-warn"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
           Cash runs short Dec 21
@@ -474,6 +476,7 @@
             </div>
           </div>
         </a>
+        <a class="sp-cash sp-quiet" href="#budget" data-anchor="phone-pace-income-line" data-illustrates="income-line acceptance-income-card" data-show="home ease-off slow-down over">Budget $540 over income<svg class="sp-i sp-i-sm sp-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
         <a class="sp-cash" href="#cash-forecast" data-anchor="phone-pace-cash-line" data-illustrates="cash-line-when acceptance-cash-short acceptance-cash-opens" data-show="home">
           <span class="sp-v-warn"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
           Cash runs short Dec 21
@@ -528,7 +531,7 @@
 
 
 <ol data-mockup-steps>
-  <li data-step="home" data-illustrates="verdict-on-pace surplus-line acceptance-carry-under acceptance-on-pace acceptance-bills-out acceptance-cash-short story-weekly">On pace, with what is left this week and per week to December's end, and the day cash runs short</li>
+  <li data-step="home" data-illustrates="verdict-on-pace surplus-line acceptance-carry-under acceptance-on-pace acceptance-bills-out acceptance-cash-short acceptance-income-card story-weekly">On pace, with what is left this week and per week to December's end, a quiet note that the budget is over income, and the day cash runs short</li>
   <li data-step="ease-off" data-illustrates="verdict-ease-off acceptance-ease-off cash-line-quiet acceptance-cash-fine">$200 behind pace: Ease off, with what is left per week</li>
   <li data-step="slow-down" data-illustrates="verdict-slow-down verdict-carry term-behind acceptance-carry-behind acceptance-slow-down story-slow-down">Two weeks behind pace: Slow down, with what is left per week</li>
   <li data-step="over" data-illustrates="verdict-used-up acceptance-over">Spent past the budget after bills: Over budget, with how much, until the month's end</li>
