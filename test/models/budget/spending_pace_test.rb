@@ -39,6 +39,60 @@ class Budget::SpendingPaceTest < ActiveSupport::TestCase
     end
   end
 
+  # acceptance-unbudgeted-bill
+  test "an uncategorized bill past a fully allocated budget stays out of pace, paid or still due" do
+    travel_to TODAY.change(day: 20) do
+      unplanned = @family.recurring_transactions.create!(
+        name: "Unplanned", account: @account, amount: 5_000, currency: "USD", bill_type: "bill",
+        expected_day_of_month: 20, anchor_date: Date.current, last_occurrence_date: Date.current,
+        next_expected_date: Date.current, status: "active", manual: true
+      )
+      unplanned.recurring_occurrences.destroy_all
+      due = expect_bill(unplanned, due_on: Date.current)
+      spend(@food, 3 => 300, 9 => 400, 15 => 300)
+
+      before = Budget.find(@budget.id).pace
+      assert_equal 3_000, before.flexible_budget
+      assert_equal "on_pace", before.verdict
+
+      settle(due, date: Date.current)
+      after = Budget.find(@budget.id).pace
+      assert_equal [ before.flexible_budget, before.spent, before.verdict ], [ after.flexible_budget, after.spent, after.verdict ]
+    end
+  end
+
+  test "a bill bigger than its line takes that line's whole budget and no more, paid or still due" do
+    travel_to TODAY.change(day: 20) do
+      due = expect_bill(create_bill(category: @home, amount: 2_000, name: "Big", account: @account), due_on: Date.current)
+
+      reads = -> {
+        budget = Budget.find(@budget.id)
+        home = budget.budget_categories.find { |bc| bc.category_id == @home.id }
+        [ budget.pace.flexible_budget, budget.pace.spent, home.pace.flexible_budget ]
+      }
+      before = reads.call
+      assert_equal [ 1_400, 0, 0 ], before
+
+      settle(due, date: Date.current)
+      assert_equal before, reads.call
+    end
+  end
+
+  test "a subcategory's bills come out of its parent's line up to that line's budget" do
+    travel_to TODAY do
+      treats = @family.categories.create!(name: "Pace treats", color: "#303030", lucide_icon: "circle", parent: @food)
+      @budget.budget_categories.create!(category: treats, budgeted_spending: 0, currency: "USD")
+      pay_bill(create_bill(category: @food, amount: 1_350, name: "Groceries box", account: @account), date: TODAY.change(day: 1))
+      expect_bill(create_bill(category: treats, amount: 100, name: "Box", account: @account), due_on: TODAY.change(day: 25))
+
+      budget = Budget.find(@budget.id)
+      food = budget.budget_categories.find { |bc| bc.category_id == @food.id }
+
+      assert_equal 0, food.pace.flexible_budget
+      assert_equal 1_600, budget.pace.flexible_budget
+    end
+  end
+
   test "spending past this week's allowance reads behind" do
     travel_to TODAY.change(day: 9) do
       # A week's share is 700; week one spends its 600, week two one and a half shares past it.
@@ -124,5 +178,13 @@ class Budget::SpendingPaceTest < ActiveSupport::TestCase
       amounts_by_day.each do |day, amount|
         create_transaction(category: category, account: @account, amount: amount, date: TODAY.change(day: day))
       end
+    end
+
+    # Pays an occurrence still due, as matching its payment does.
+    def settle(occurrence, date:)
+      bill = occurrence.recurring_transaction
+      entry = create_transaction(category: bill.category, account: bill.account, amount: occurrence.expected_amount, date: date, name: "#{bill.name} #{date}")
+      occurrence.update!(status: "paid", closed_at: Time.current, closed_source: "auto")
+      occurrence.allocations.create!(entry: entry, allocated_amount: occurrence.expected_amount, currency: occurrence.currency, source: "auto_matched")
     end
 end
