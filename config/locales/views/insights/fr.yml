@@ -25,11 +25,6 @@ fr:
       dismiss: Ignorer
       dismissed: Analyse ignorée
       new: Nouveau
-    feed:
-      acknowledge_aria: 'Compris : %{title}'
-      header: Dernières
-      header_new: Nouveau
-      view_all: Voir toutes les analyses
     figures:
       days_overdue:
         one: "%{count} jour de retard"
