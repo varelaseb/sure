@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -620,16 +620,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_160000) do
   create_table "daily_notifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
     t.date "sent_on", null: false
-    t.integer "send_hour", null: false
     t.string "time_zone", null: false
-    t.jsonb "items", default: [], null: false
-    t.jsonb "goals_behind", default: [], null: false
-    t.datetime "opened_at"
     t.datetime "delivered_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["user_id", "sent_on"], name: "index_daily_notifications_on_user_id_and_sent_on", unique: true
-    t.check_constraint "send_hour >= 0 AND send_hour <= 23", name: "chk_daily_notifications_send_hour"
+    t.string "kind", null: false
+    t.jsonb "item", null: false
+    t.datetime "settled_at"
+    t.index ["user_id", "kind", "created_at"], name: "index_daily_notifications_on_user_id_and_kind_and_created_at"
   end
 
   create_table "data_enrichments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

@@ -94,8 +94,9 @@ must be completed before declaring push delivery ready for rollout.
 Browser Web Push is a separate preview feature available in both managed and
 self-hosted installations. It does not require an Apple Developer account or
 change the hosted-only native APNs restrictions above. A browser or installed app
-receives one notification a day, as [spending notifications](../specs/spending-notifications.spec.html)
-states; insights reach only the native app.
+receives each spending notification as its trigger fires, as
+[spending notifications](../specs/spending-notifications.spec.html) states; insights
+reach only the native app.
 
 ## Configure Web Push
 
@@ -159,14 +160,14 @@ Sure replaces the old row so queued jobs cannot reach the new account through it
 
 ## Alerts, privacy, and delivery behavior
 
-What the day's notification tells, its order, its send hour and where it opens
-are the [spending notifications spec](../specs/spending-notifications.spec.html)'s.
+What each notification tells, when its trigger fires and where it opens are the
+[spending notifications spec](../specs/spending-notifications.spec.html)'s.
 `SendDailyNotificationsJob` runs every 15 minutes (`config/schedule.yml`) and
-writes each user's `DailyNotification` on its first run in the send hour, in the
-time zone the phone's session last reported (`application.js` sets a `time_zone`
-cookie on every load). A day with nothing to tell is written and not sent. The
-payload's `opened` signed id lets the service worker report a press to
-`POST /daily_notification_opens`, which the send-hour trial reads.
+writes one `DailyNotification` record for each trigger that has fired since, in
+the time zone the phone's session last reported (`application.js` sets a
+`time_zone` cookie on every load): day triggers on the runs from 8 am, and
+nothing from 10 pm to 8 am, so a trigger at night goes on the 8 am run. Each
+record is the notification the assistant reads back.
 `Insight#notifies?` governs only the native app; the **Budget warnings** setting
 reaches only iOS devices.
 
@@ -175,7 +176,7 @@ payloads, opens only same-origin pages, and caches only the existing offline
 assets; it does not cache financial pages.
 
 A durable delivery ledger records each eligible subscription together with its
-material insight version, or the day's notification, in the same database transaction. Recipients are fixed
+material insight version, or the spending notification, in the same database transaction. Recipients are fixed
 at that event: later device registration or budget opt-in does not add a backlog.
 Routine generator refreshes do not create a new version. Send-time checks repeat
 session, user, preview, budget preference, family, active insight, version, and

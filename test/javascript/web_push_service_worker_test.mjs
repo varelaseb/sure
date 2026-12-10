@@ -23,13 +23,8 @@ function worker(windows = []) {
       openWindow: async (url) => opened.push(url),
     },
   };
-  const reported = [];
-  const fetch = async (url, options) => {
-    reported.push({ url, body: JSON.parse(options.body) });
-    return { ok: true };
-  };
-  vm.runInNewContext(source, { self, URL, fetch, JSON, Promise });
-  return { handlers, shown, opened, reported };
+  vm.runInNewContext(source, { self, URL });
+  return { handlers, shown, opened };
 }
 
 async function dispatch(worker, name, event) {
@@ -85,15 +80,14 @@ test("notification clicks only open pages of Sure itself", async () => {
   }
 });
 
-test("a daily notification opens its page and reports the press", async () => {
+test("a spending notification opens its page", async () => {
   const state = worker();
   await dispatch(state, "push", {
-    data: { json: () => ({ title: "Way over budget: Dining out", data: { path: "/budgets/nov-2026", opened: "signed-id" } }) },
+    data: { json: () => ({ title: "Way over budget: Dining out", data: { path: "/budgets/nov-2026" } }) },
   });
   const { data } = state.shown[0].options;
   await dispatch(state, "notificationclick", { notification: { data, close() {} } });
   assert.deepEqual(state.opened, ["https://sure.example/budgets/nov-2026"]);
-  assert.deepEqual(state.reported, [{ url: "/daily_notification_opens", body: { token: "signed-id" } }]);
 });
 
 test("an open Sure window goes to the notification's page", async () => {
@@ -102,7 +96,6 @@ test("an open Sure window goes to the notification's page", async () => {
   await dispatch(state, "notificationclick", { notification: { data: { path: "/bills" }, close() {} } });
   assert.deepEqual(calls, ["https://sure.example/bills", "focus"]);
   assert.equal(state.opened.length, 0);
-  assert.equal(state.reported.length, 0);
 });
 
 test("notification clicks retain the valid insight anchor", async () => {

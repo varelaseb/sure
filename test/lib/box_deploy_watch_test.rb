@@ -21,6 +21,7 @@ class BoxDeployWatchTest < ActiveSupport::TestCase
       #!/bin/sh
       echo "$*" > "$SURE_DEPLOY_HOME/new-script"
       if flock -n "$SURE_DEPLOY_HOME/deploy.lock" true; then echo free; else echo held; fi > "$SURE_DEPLOY_HOME/lock"
+      if flock -n "$SURE_DEPLOY_HOME/clone.lock" true; then echo free; else echo held; fi > "$SURE_DEPLOY_HOME/clone-lock"
     SH
     File.chmod(0o755, File.join(@origin, "bin/box-deploy"))
     git = ->(*args) { system("git", "-C", @origin, *args, exception: true, out: File::NULL) }
@@ -32,7 +33,7 @@ class BoxDeployWatchTest < ActiveSupport::TestCase
 
   teardown { FileUtils.remove_entry(@dir) if @dir }
 
-  test "a run whose checkout changes the script releases with the checked-out script, still holding the lock" do
+  test "a run whose checkout changes the script releases with the checked-out script, still holding deploy.lock and freeing clone.lock" do
     output, status = Open3.capture2e(
       { "PATH" => "#{@stubs}:#{ENV.fetch("PATH")}", "SURE_DEPLOY_HOME" => @state, "SURE_DEPLOY_ORIGIN" => @origin },
       SCRIPT, "watch"
@@ -41,6 +42,7 @@ class BoxDeployWatchTest < ActiveSupport::TestCase
     assert status.success?, output
     assert_equal "watched #{@sha}", read("new-script")
     assert_equal "held", read("lock")
+    assert_equal "free", read("clone-lock")
     assert_not File.exist?(File.join(@state, "outcome-#{@sha}")), "the old script released the commit"
   end
 

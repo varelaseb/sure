@@ -1,8 +1,10 @@
-# One row of the daily notification's set. #item returns what the row tells
-# today, or nil; items are stored as JSON, so keys are strings. .describe
-# turns a stored item into Sure's plain lock-screen line. An advice row
-# (docs/specs/spending-notifications.spec.html#writer-advice) is worded by the
-# assistant from .facts, what its line may say, never an amount.
+# One row of the set table (docs/specs/spending-notifications.spec.html#set-table).
+# #items returns one item for each notification whose trigger has fired now,
+# or none; items are stored as JSON, so keys are strings. A morning row is a
+# day trigger: asked only at DailyNotification::MORNING_HOUR, once a day.
+# .describe turns a stored item into Sure's plain lock-screen line. An advice
+# row (#writer-advice) is worded by the assistant from .facts, what its line
+# may say, never an amount.
 class DailyNotification::Row
   include Rails.application.routes.url_helpers
 
@@ -16,6 +18,8 @@ class DailyNotification::Row
 
   def self.advice? = false
 
+  def self.morning? = false
+
   def self.facts(_item) = {}
 
   # The assistant's words when it gave them, else Sure's plain words.
@@ -23,26 +27,25 @@ class DailyNotification::Row
     item["words"].presence || describe(item)
   end
 
-  def initialize(user:, today:, earlier:)
+  def initialize(user:, today:)
     @user = user
     @today = today
-    @earlier = earlier
   end
 
-  def item
+  def items
     raise NotImplementedError
   end
 
-  # Attributes the row keeps on today's notification for tomorrow's check.
-  def remembered
-    {}
-  end
-
   private
-    attr_reader :user, :today, :earlier
+    attr_reader :user, :today
 
     def family
       user.family
+    end
+
+    # This row's notifications sent so far.
+    def sent
+      user.daily_notifications.where(kind: self.class.kind)
     end
 
     # The budget the user's Budget page opens on, read without creating one.
@@ -57,7 +60,21 @@ class DailyNotification::Row
       budget.budget_categories.reject(&:subcategory?).select(&:budgeted?)
     end
 
-    def items_told_since(date)
-      earlier.where(sent_on: date...).flat_map { |notification| notification.items.select { |item| item["kind"] == self.class.kind } }
+    # The ids this row's notifications named from date on.
+    def ids_told_since(date)
+      sent.where(sent_on: date..).pluck(:item).flat_map { |item| item["ids"] || [] }
+    end
+
+    # For a row told once until what it named clears: settles each told
+    # notification none of whose ids still hold, and returns the ids the
+    # rest still tell.
+    def ids_still_told(told, holding_ids)
+      standing = told.unsettled.to_a.select do |notification|
+        next true if notification.item["ids"].intersect?(holding_ids)
+
+        notification.settle!
+        false
+      end
+      standing.flat_map { |notification| notification.item["ids"] }
     end
 end
