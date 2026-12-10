@@ -15,8 +15,8 @@ pt-PT:
         disable_modal_click_outside_description: Impede que os modais fechem ao clicar fora. Útil para evitar perder alterações não guardadas acidentalmente.
         transactions_title: Transações
         transactions_subtitle: Personalize como as transações são apresentadas
-        dashboard_title: Visão geral
-        dashboard_subtitle: Personalize a apresentação da sua visão geral
+        accounts_title: "Contas"
+        accounts_subtitle: "Personalize a apresentação das contas na barra lateral"
         split_grouped_title: Agrupar transações divididas
         auto_generate_transaction_names_title: "Gerar nomes de transações automaticamente"
         auto_generate_transaction_names_description: "Quando o nome de uma transação introduzida manualmente fica em branco, é preenchido a partir da categoria e do comerciante selecionados (ex.: \"Entretenimento - Netflix\"). O nome continua obrigatório se nenhum dos dois for selecionado. Aplica-se a todo o agregado familiar e apenas a novas transações."

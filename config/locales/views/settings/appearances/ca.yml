@@ -3,8 +3,8 @@ ca:
   settings:
     appearances:
       show:
-        dashboard_subtitle: Personalitza com es mostra el tauler de control
-        dashboard_title: Tauler de control
+        accounts_subtitle: "Personalitza com es mostren els comptes a la barra lateral"
+        accounts_title: "Comptes"
         page_title: Aparença
         split_grouped_description: Mostra les transaccions dividides agrupades sota
           la seva matriu a la llista de transaccions. Si està desactivat, els fills
@@ -23,5 +23,5 @@ ca:
         theme_title: Tema
         transactions_subtitle: Personalitza com es mostren les transaccions
         transactions_title: Transaccions
-        dashboard_account_groups_title: Desplegades per defecte
-        dashboard_account_groups_description: Aquestes seccions de comptes es mostraran desplegades al tauler i a la barra lateral de comptes. Pots plegar-les manualment en qualsevol moment.
+        account_groups_title: Desplegades per defecte
+        account_groups_description: "Aquestes seccions de comptes es mostraran desplegades a la barra lateral de comptes. Pots plegar-les manualment en qualsevol moment."

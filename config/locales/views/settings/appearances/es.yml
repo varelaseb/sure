@@ -15,10 +15,10 @@ es:
         disable_modal_click_outside_description: Evita que los modales se cierren al hacer clic fuera. Útil para evitar perder cambios no guardados accidentalmente.
         transactions_title: Transacciones
         transactions_subtitle: Personaliza cómo se muestran las transacciones
-        dashboard_title: Panel
-        dashboard_subtitle: Personaliza cómo se muestra el panel
-        dashboard_account_groups_title: Desplegadas por defecto
-        dashboard_account_groups_description: Estas secciones de cuentas aparecerán desplegadas en el panel y en la barra lateral de cuentas. Puedes plegarlas a mano cuando quieras.
+        accounts_title: "Cuentas"
+        accounts_subtitle: "Personaliza cómo se muestran las cuentas en la barra lateral"
+        account_groups_title: Desplegadas por defecto
+        account_groups_description: "Estas secciones de cuentas aparecerán desplegadas en la barra lateral de cuentas. Puedes plegarlas a mano cuando quieras."
         split_grouped_title: Agrupar transacciones divididas
         auto_generate_transaction_names_title: "Generar nombres de transacciones automáticamente"
         auto_generate_transaction_names_description: "Si el nombre de una transacción introducida manualmente se deja en blanco, se rellena con la categoría y el comercio seleccionados (p. ej. «Entretenimiento - Netflix»). Si no se selecciona ninguno, el nombre sigue siendo obligatorio. Se aplica a todo el grupo familiar y solo a transacciones nuevas."

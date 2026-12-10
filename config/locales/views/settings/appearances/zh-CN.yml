@@ -15,10 +15,10 @@ zh-CN:
         disable_modal_click_outside_description: 防止点击外部时关闭模态框。有助于避免意外丢失未保存的更改。
         transactions_title: 交易
         transactions_subtitle: 自定义交易的显示方式
-        dashboard_title: 仪表盘
-        dashboard_subtitle: 自定义仪表盘的显示方式
-        dashboard_account_groups_title: 默认展开
-        dashboard_account_groups_description: 这些账户分组将在仪表盘和账户侧边栏中默认展开。您仍可随时手动折叠它们。
+        accounts_title: "账户"
+        accounts_subtitle: "自定义账户在侧边栏中的显示方式"
+        account_groups_title: 默认展开
+        account_groups_description: "这些账户分组将在账户侧边栏中默认展开。您仍可随时手动折叠它们。"
         split_grouped_title: 将拆分交易分组显示
         auto_generate_transaction_names_title: "自动生成交易名称"
         auto_generate_transaction_names_description: "手动输入的交易名称留空时，将根据所选分类和商户自动填写（例如“娱乐 - Netflix”）。如果两者都未选择，名称仍为必填。适用于整个家庭，且仅影响新交易。"

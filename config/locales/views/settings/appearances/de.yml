@@ -7,8 +7,8 @@ de:
         modals_subtitle: Verhalten der modalen Fenster anpassen
         disable_modal_click_outside_title: Modale Fenster bei Klick außerhalb geöffnet lassen
         disable_modal_click_outside_description: Verhindert das Schließen modaler Fenster beim Klicken außerhalb. Nützlich, um ungespeicherte Änderungen nicht versehentlich zu verlieren.
-        dashboard_subtitle: Lege fest, wie das Dashboard angezeigt wird
-        dashboard_title: Dashboard
+        accounts_subtitle: "Lege fest, wie Konten in der Seitenleiste angezeigt werden"
+        accounts_title: "Konten"
         page_title: Darstellung
         split_grouped_description: Zeigt geteilte Transaktionen in der Liste gebündelt unter ihrer Ursprungsbuchung. Ist die Option aus, erscheint jede Teilbuchung als eigene Zeile.
         split_grouped_title: Geteilte Transaktionen gruppieren
@@ -21,5 +21,5 @@ de:
         theme_title: Design
         transactions_subtitle: Lege fest, wie Transaktionen angezeigt werden
         transactions_title: Transaktionen
-        dashboard_account_groups_title: "Standardmäßig ausgeklappt"
-        dashboard_account_groups_description: "Diese Kontobereiche sind auf dem Dashboard und in der Kontoseitenleiste zunächst ausgeklappt. Du kannst sie jederzeit von Hand einklappen."
+        account_groups_title: "Standardmäßig ausgeklappt"
+        account_groups_description: "Diese Kontobereiche sind in der Kontoseitenleiste zunächst ausgeklappt. Du kannst sie jederzeit von Hand einklappen."

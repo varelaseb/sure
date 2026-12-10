@@ -3,8 +3,8 @@ tr:
   settings:
     appearances:
       show:
-        dashboard_subtitle: Panelin nasıl görüntüleneceğini özelleştirin
-        dashboard_title: Panel
+        accounts_subtitle: "Hesapların kenar çubuğunda nasıl görüntüleneceğini özelleştirin"
+        accounts_title: "Hesaplar"
         disable_modal_click_outside_description: Modalların dışına tıklandığında kapanmasını
           engeller. Kaydedilmemiş değişiklikleri yanlışlıkla kaybetmemek için kullanışlıdır.
         disable_modal_click_outside_title: Dışarı tıklandığında modalleri açık tut
@@ -24,5 +24,5 @@ tr:
         theme_title: Tema
         transactions_subtitle: İşlemlerin nasıl görüntüleneceğini özelleştirin
         transactions_title: İşlemler
-        dashboard_account_groups_title: Varsayılan olarak genişletilmiş başlat
-        dashboard_account_groups_description: Bu hesap bölümleri panelde ve hesap kenar çubuğunda genişletilmiş olarak açılır. İstediğiniz zaman bunları elle daraltabilirsiniz.
+        account_groups_title: Varsayılan olarak genişletilmiş başlat
+        account_groups_description: "Bu hesap bölümleri hesap kenar çubuğunda genişletilmiş olarak açılır. İstediğiniz zaman bunları elle daraltabilirsiniz."

@@ -28,7 +28,7 @@
   </div>
 <% end %>
 
-<%= settings_section title: t(".dashboard_title"), subtitle: t(".dashboard_subtitle") do %>
+<%= settings_section title: t(".accounts_title"), subtitle: t(".accounts_subtitle") do %>
   <div>
     <%= styled_form_with model: @user, url: settings_appearance_path, method: :patch,
           class: "p-3",
@@ -43,8 +43,8 @@
           data: { controller: "auto-submit-form" } do |f| %>
       <div>
         <div class="text-sm space-y-1 mb-3">
-          <p class="text-primary font-medium"><%= t(".dashboard_account_groups_title") %></p>
-          <p class="text-secondary"><%= t(".dashboard_account_groups_description") %></p>
+          <p class="text-primary font-medium"><%= t(".account_groups_title") %></p>
+          <p class="text-secondary"><%= t(".account_groups_description") %></p>
         </div>
         <div class="grid gap-2 sm:grid-cols-2">
           <% selected = @user.always_expanded_account_groups %>
