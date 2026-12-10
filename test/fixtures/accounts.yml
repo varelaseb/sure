@@ -109,3 +109,24 @@ cop_savings:
   accountable_type: Depository
   accountable: cop_savings
   status: active
+
+# One card with a peso side and a dollar side, as two accounts; its statement covers both.
+bancolombia_card_cop:
+  family: statements_family
+  owner: statements_owner
+  name: Bancolombia Mastercard COP
+  balance: 1250000
+  currency: COP
+  accountable_type: CreditCard
+  accountable: bancolombia_card_cop
+  status: active
+
+bancolombia_card_usd:
+  family: statements_family
+  owner: statements_owner
+  name: Bancolombia Mastercard USD
+  balance: 320
+  currency: USD
+  accountable_type: CreditCard
+  accountable: bancolombia_card_usd
+  status: active

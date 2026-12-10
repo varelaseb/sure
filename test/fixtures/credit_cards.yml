@@ -5,3 +5,5 @@ one:
   expiration_date: <%= 4.years.from_now.to_date %>
   annual_fee: 95.00
   
+bancolombia_card_cop: { available_credit: 8750000 }
+bancolombia_card_usd: { available_credit: 1680 }
