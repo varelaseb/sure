@@ -63,6 +63,26 @@
 <p data-anchor="when-zone-choice">The owner's time zone is the phone's: the one it was in when it last opened Sure.</p>
 </div>
 
+<div data-anchor="writer">
+<div class="sec-head">
+<span class="sec-num">03</span>
+<h2 data-anchor="writer-heading">Who writes them</h2>
+<p class="sec-note" data-anchor="writer-note">Sure decides when and every number; the assistant words the advice.</p>
+</div>
+<p data-anchor="writer-numbers">Sure alone decides when each row holds and works out every number it carries; the assistant never decides either.</p>
+<div class="table-scroll">
+<table data-anchor="writer-table">
+<thead><tr><th>Rows</th><th>Worded by</th></tr></thead>
+<tbody>
+<tr data-anchor="writer-advice"><td>Extra money, Weekly recap, Off pace, Categories off pace</td><td>The assistant, from the owner's <a href="./assistant.spec.html#memory">memory</a>, including his Strategy, his plan of bills and Goals' order, and his chats, carrying Sure's numbers as Sure gives them</td></tr>
+<tr data-anchor="writer-fixed"><td>Way over, Payment due, Statements to upload, Behind on savings</td><td>Sure's own fixed words</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="writer-fallback">When the assistant cannot word a row in time, Sure's plain words for it go instead, so the day's notification is never held back.</p>
+<p data-anchor="writer-lock">Whoever words it, the lock screen carries no amount or balance (<a href="#set-lock">lock screen</a>).</p>
+</div>
+
 <section data-spec-section="user-stories" data-anchor="user-stories">
 <h2>User stories</h2>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-way-over">As the family's owner, I hear the same day when I have gone way over on a budget, so I stop.</p>
@@ -73,6 +93,7 @@
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-recap">As the family's owner, I get a Monday recap of which budgets are over and under.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-quiet">As the family's owner, I get at most one notification a day, at the hour I open them most, and none for each purchase.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-record">As the family's owner, I can ask the assistant what Sure has warned me about, so it can help me rebuild my budgets to fit how I really spend.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-advice">As the family's owner, the advice in my notifications reads like my assistant, in line with my strategy and what we have talked about, while the numbers stay Sure's.</p>
 </section>
 
 <section data-spec-section="acceptance" data-acceptance-scope="spending-notifications" data-anchor="acceptance">
@@ -92,6 +113,9 @@
 <p data-acceptance-criterion data-anchor="acceptance-trial" data-story="story-quiet"><span data-acceptance-scenario>Given a family owner whose notifications have been on for eight weeks and who opened a larger share of the 2 pm notifications, with a bill due the next day (a fixture must be added to provide it), When 8 am, then 2 pm come,</span> <span data-acceptance-observable>Then the phone shows the day's notification at 2 pm and none at 8 am.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-no-purchase" data-story="story-quiet"><span data-acceptance-scenario>Given a family owner with notifications on and nothing to tell, When a purchase and an income come in,</span> <span data-acceptance-observable>Then no notification goes for either.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-record" data-story="story-record"><span data-acceptance-scenario>Given a family owner who got a Categories off pace notification naming a category last week (a fixture must be added to provide it), When the owner asks the assistant what Sure warned about last week,</span> <span data-acceptance-observable>Then the assistant's answer names that category and how far behind it was.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-advice" data-story="story-advice"><span data-acceptance-scenario>Given a family owner with notifications on, a Strategy in memory saying eating out is the first thing to cut, and the Dining category behind its own pace (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Categories off pace notification naming Dining, worded in line with cutting eating out first, with no amount.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-advice-fallback" data-story="story-advice"><span data-acceptance-scenario>Given a family owner with notifications on and the month's pace Slow down, when the assistant cannot answer (needs an induced failure: the assistant's model does not respond), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows an Off pace notification in Sure's plain words, saying Slow down and how many weeks behind.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-fixed" data-story="story-advice"><span data-acceptance-scenario>Given a family owner with notifications on and a bill due the next day (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Payment due notification in Sure's fixed words, naming the bill.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
@@ -99,7 +123,7 @@
 <p data-modular-boundary data-anchor="boundary-notifications">
   <span data-boundary-responsibility>Spending notifications own what each notification tells, the record of each one sent, the one notification a day and its order, the send hour and its eight-week trial, and where each notification opens.</span>
   <span data-boundary-seam>The caller-facing seam is the notification on the phone and the page it opens, Preferences, where the owner allows them, the set table, where another feature adds a row, and the records of notifications sent, which the assistant reads.</span>
-  <span data-boundary-dependency>Direction is self-contained: notifications read budgets, the spending pace, recurring bills, monthly statements, and goals, and send through Sure's browser push; none of them depends on it.</span>
+  <span data-boundary-dependency>Direction is self-contained: notifications read budgets, the spending pace, the assistant's memory and its wording of advice rows, recurring bills, monthly statements, and goals, and send through Sure's browser push; none of them depends on it.</span>
   <span data-boundary-scope>Observable scope: the phone's notifications and the pages they open, the month's budget, Bills, Statements, a goal, and Preferences; no other page. Monthly statements sends its row through this set.</span>
 </p>
 </section>
