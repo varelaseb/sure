@@ -60,13 +60,16 @@ export default class extends Controller {
     }, 200);
   }
 
-  // Newlines require shift+enter, otherwise submit the form (same functionality as ChatGPT and others)
+  // Enter, with or without Shift, keeps the textarea's own new line. Cmd+Enter
+  // (Mac) or Ctrl+Enter sends, as the send button does. Enter that confirms
+  // an IME composition is the IME's.
   handleInputKeyDown(e) {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      if (this.#hasContent()) {
-        this.formTarget.requestSubmit();
-      }
+    if (e.key !== "Enter" || e.isComposing) return;
+    if (!(e.metaKey || e.ctrlKey)) return;
+
+    e.preventDefault();
+    if (this.#hasContent()) {
+      this.formTarget.requestSubmit();
     }
   }
 
