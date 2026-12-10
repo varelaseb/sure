@@ -17,8 +17,3 @@ statements:
   family: statements_family
   status: active
   stripe_id: "test_statements"
-
-card_family:
-  family: card_family
-  status: active
-  stripe_id: "test_card_family"

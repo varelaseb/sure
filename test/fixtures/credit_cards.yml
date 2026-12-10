@@ -5,9 +5,3 @@ one:
   expiration_date: <%= 4.years.from_now.to_date %>
   annual_fee: 95.00
   
-# The two currency sides of one Bancolombia card.
-cop_card:
-  available_credit: 5000000
-
-usd_card:
-  available_credit: 1500

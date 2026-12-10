@@ -13,9 +13,3 @@ statements_family:
   name: The Restrepo Family
   currency: COP
   country: CO
-
-# A COP family whose one card has a COP side and a USD side.
-card_family:
-  name: The Ospina Family
-  currency: COP
-  country: CO

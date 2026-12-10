@@ -148,16 +148,3 @@ statements_owner:
   show_sidebar: true
   show_ai_sidebar: true
   ui_layout: dashboard
-
-card_owner:
-  family: card_family
-  first_name: Mateo
-  last_name: Ospina
-  email: mateo@example.com
-  password_digest: $2a$04$deKu1NIqviMgrl.4NkXcieFkAmLa33RN9Tw/R/Llr22eMd4x/o/RO
-  role: admin
-  onboarded_at: <%= 3.days.ago %>
-  ai_enabled: true
-  show_sidebar: true
-  show_ai_sidebar: true
-  ui_layout: dashboard

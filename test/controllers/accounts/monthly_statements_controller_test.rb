@@ -1,6 +1,9 @@
 require "test_helper"
+require Rails.root.join("test/support/card_family").to_s
 
 class Accounts::MonthlyStatementsControllerTest < ActionDispatch::IntegrationTest
+  include CardFamily
+
   NO_TEXT_PDF = "%PDF-1.4 scanned statement".freeze
 
   setup do
@@ -75,8 +78,8 @@ class Accounts::MonthlyStatementsControllerTest < ActionDispatch::IntegrationTes
   end
 
   test "a statement with no text whose name gives two full dates takes them as its period" do
-    sign_in users(:card_owner)
-    card = accounts(:cop_card)
+    sign_in card_family.user
+    card = card_family.cop
     card.update!(statement_cadence: "monthly")
 
     upload "2026-10_period_2026-10-01_2026-10-29_rappicard-8998_extracto.pdf", account: card
@@ -86,8 +89,8 @@ class Accounts::MonthlyStatementsControllerTest < ActionDispatch::IntegrationTes
   end
 
   test "a card statement uploaded on its COP side shows last month covered on its USD side" do
-    sign_in users(:card_owner)
-    cop, usd = accounts(:cop_card), accounts(:usd_card)
+    sign_in card_family.user
+    cop, usd = card_family.cop, card_family.usd
     [ cop, usd ].each { _1.update!(statement_cadence: "monthly") }
 
     travel_to Date.new(2026, 12, 9) do

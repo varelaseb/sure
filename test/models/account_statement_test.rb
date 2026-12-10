@@ -1,6 +1,9 @@
 require "test_helper"
+require Rails.root.join("test/support/card_family").to_s
 
 class AccountStatementTest < ActiveSupport::TestCase
+  include CardFamily
+
   setup do
     @family = families(:dylan_family)
     @account = accounts(:depository)
@@ -438,7 +441,7 @@ class AccountStatementTest < ActiveSupport::TestCase
   end
 
   test "the correction and a change to quarterly give the same periods in either order" do
-    card, savings = accounts(:cop_card), accounts(:cop_savings)
+    card, savings = card_family.cop, accounts(:cop_savings)
     filed_by_old_detector = ->(account, content) do
       statement = upload_without_text("2026-08_period_received-2026-09-07_extracto.pdf", account:, family: account.family, content:)
       statement.currency_parts.destroy_all
@@ -481,7 +484,7 @@ class AccountStatementTest < ActiveSupport::TestCase
   end
 
   test "a card statement linked to one side files a part with no balances on the other" do
-    cop, usd = accounts(:cop_card), accounts(:usd_card)
+    cop, usd = card_family.cop, card_family.usd
     statement = upload_without_text("2026-11_bancolombia_extracto.pdf", account: nil, family: cop.family)
     assert_empty statement.currency_parts
 
@@ -497,7 +500,7 @@ class AccountStatementTest < ActiveSupport::TestCase
   end
 
   test "a card statement named as the bank names it files its part on the card's other side" do
-    cop, usd = accounts(:cop_card), accounts(:usd_card)
+    cop, usd = card_family.cop, card_family.usd
 
     statement = upload_without_text("2026-11_period_received-2026-12-03_bancolombia-mastercard-1179_extracto.pdf", account: cop, family: cop.family)
 
@@ -520,7 +523,7 @@ class AccountStatementTest < ActiveSupport::TestCase
   end
 
   test "the correction reports file-name periods and missing parts in a dry run, then makes them" do
-    cop, usd = accounts(:cop_card), accounts(:usd_card)
+    cop, usd = card_family.cop, card_family.usd
     cop.update!(statement_cadence: "quarterly")
     statement = upload_without_text("2026-09_period_received-2026-10-07_extracto.pdf", account: cop, family: cop.family)
     # As the old detector filed it: the received day's month, and no part.
