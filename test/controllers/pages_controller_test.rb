@@ -288,6 +288,8 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     IncomeStatement.any_instance.expects(:daily_expense_category_ids).never
     PagesController.any_instance.expects(:build_money_flow_data).never
     PagesController.any_instance.expects(:build_spending_trend_data).never
+    # The pace card is no widget and always reads its budget's spending.
+    Budget.stubs(:find_existing).returns(nil)
 
     get root_path, params: { spending_category_ids: [ categories(:food_and_drink).id ] }
 
@@ -315,8 +317,9 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   test "dashboard memoizes income statement period totals while rendering" do
     # The cash flow rings have their own month, so they legitimately build a
     # second period's totals; only the widgets sharing the dashboard period
-    # are under test here.
+    # are under test here. The pace card reads its budget's own weeks.
     @user.update_dashboard_section_hidden("cashflow_donut", true)
+    Budget.stubs(:find_existing).returns(nil)
     income_statement = IncomeStatement.new(@family)
     IncomeStatement.stubs(:new).returns(income_statement)
 

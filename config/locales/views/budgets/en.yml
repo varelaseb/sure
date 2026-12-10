@@ -47,6 +47,7 @@ en:
       goals_link: View goals
       currency_warning: "%{currencies} balances aren't included because no exchange rate to %{currency} is available yet."
     show:
+      over_expected_income: "%{amount} over expected income"
       categories:
         amount: Amount
         edit: Edit

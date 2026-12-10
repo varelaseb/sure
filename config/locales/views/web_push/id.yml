@@ -1,7 +1,7 @@
 id:
   web_push:
     title: Notifikasi browser
-    description: Terima wawasan prioritas tinggi baru di browser atau aplikasi terinstal ini. Notifikasi menyembunyikan detail keuangan di layar kunci Anda.
+    description: Terima paling banyak satu notifikasi sehari di browser atau aplikasi terinstal ini, tentang anggaran, laju pengeluaran, tagihan, dan tujuan Anda. Layar kunci tidak pernah menampilkan jumlah atau saldo.
     enable: Aktifkan perangkat ini
     disable: Nonaktifkan perangkat ini
     test: Uji perangkat ini

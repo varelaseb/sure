@@ -93,8 +93,9 @@ must be completed before declaring push delivery ready for rollout.
 
 Browser Web Push is a separate preview feature available in both managed and
 self-hosted installations. It does not require an Apple Developer account or
-change the hosted-only native APNs restrictions above. It reuses existing
-insights; it does not introduce additional financial analysis or thresholds.
+change the hosted-only native APNs restrictions above. A browser or installed app
+receives one notification a day, as [spending notifications](../specs/spending-notifications.spec.html)
+states; insights reach only the native app.
 
 ## Configure Web Push
 
@@ -158,23 +159,23 @@ Sure replaces the old row so queued jobs cannot reach the new account through it
 
 ## Alerts, privacy, and delivery behavior
 
-Every channel uses one policy, `Insight#notifies?`: an enabled device receives
-new or materially resurfaced, high-priority active insights visible to the
-family, including over-budget `budget_at_risk` warnings. Enabling a device does
-not send a backlog. **Budget warnings**, under **Push notifications** in
-Preferences, is a per-user setting, off by default, that adds the medium-priority near-limit `budget_at_risk` insights on
-all of that user's push devices, browser and iOS. `budget_on_track` is low
-priority and never pushed. Existing financial generators and category
-thresholds are unchanged.
+What the day's notification tells, its order, its send hour and where it opens
+are the [spending notifications spec](../specs/spending-notifications.spec.html)'s.
+`SendDailyNotificationsJob` runs every 15 minutes (`config/schedule.yml`) and
+writes each user's `DailyNotification` on its first run in the send hour, in the
+time zone the phone's session last reported (`application.js` sets a `time_zone`
+cookie on every load). A day with nothing to tell is written and not sent. The
+payload's `opened` signed id lets the service worker report a press to
+`POST /daily_notification_opens`, which the send-hour trial reads.
+`Insight#notifies?` governs only the native app; the **Budget warnings** setting
+reaches only iOS devices.
 
-Lock-screen payloads contain the product name and generic localized text, with
-no balances, categories, accounts, or insight prose. They use the family's
-locale and link to the same-origin `/insights#insight_<id>` page. The service worker
-displays a visible notification, including for malformed payloads, and caches only
-the existing offline assets; it does not cache financial pages.
+The service worker displays a visible notification, including for malformed
+payloads, opens only same-origin pages, and caches only the existing offline
+assets; it does not cache financial pages.
 
 A durable delivery ledger records each eligible subscription together with its
-material insight version in the same database transaction. Recipients are fixed
+material insight version, or the day's notification, in the same database transaction. Recipients are fixed
 at that event: later device registration or budget opt-in does not add a backlog.
 Routine generator refreshes do not create a new version. Send-time checks repeat
 session, user, preview, budget preference, family, active insight, version, and

@@ -127,9 +127,12 @@ class WebPushSubscription < ApplicationRecord
     WebPush::Client.configured?
   end
 
-  # The browser adapter for PushDelivery. Lock-screen text stays generic.
+  # The browser adapter for PushDelivery. Lock-screen text names what the day's
+  # notification tells and never an amount; every other text stays generic.
   def deliver(delivery)
     payload = I18n.with_locale(user.family.locale) do
+      next delivery.daily_notification.payload if delivery.daily_notification
+
       {
         title: Rails.configuration.x.product_name,
         body: I18n.t(delivery.insight ? "web_push.notification.body" : "web_push.notification.test_body"),

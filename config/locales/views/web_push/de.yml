@@ -4,7 +4,7 @@ de:
       body: Eine neue Finanzmeldung ist verfügbar. Öffne Sure, um sie anzusehen.
       test_body: Deine Testbenachrichtigung ist angekommen. Öffne Sure, um fortzufahren.
     title: "Browser-Benachrichtigungen"
-    description: "Erhalte neue Insights mit hoher Priorität in diesem Browser oder in der installierten App. Auf dem Sperrbildschirm zeigen die Benachrichtigungen keine Finanzdetails."
+    description: "Erhalte höchstens eine Benachrichtigung pro Tag in diesem Browser oder in der installierten App, zu deinen Budgets, deinem Ausgabentempo, Rechnungen und Zielen. Der Sperrbildschirm zeigt nie einen Betrag oder Kontostand."
     enable: "Dieses Gerät aktivieren"
     disable: "Dieses Gerät deaktivieren"
     test: "Dieses Gerät testen"
