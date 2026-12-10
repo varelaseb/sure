@@ -20,6 +20,11 @@ module MarketValued
           amount = public_send("#{column}_at", value)
           Money.new(amount, currency) unless amount.nil?
         end
+
+        # Both values as Money, as DS::ValuePair takes them.
+        define_method("#{column}_values") do
+          ExchangeRate.at_each_value { |value| public_send("#{column}_money_at", value) }
+        end
       end
     end
 

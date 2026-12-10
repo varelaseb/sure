@@ -289,7 +289,7 @@ class ReportsController < ApplicationController
     # report can't show an account the member has just lost.
     def report_body_cache_key
       [
-        "reports_body", REPORT_BODY_CACHE_VERSION, ExchangeRate.conversion_cache_key(:conservative), Current.family.id, Current.user.id, report_member_version,
+        "reports_body", REPORT_BODY_CACHE_VERSION, ExchangeRate.conversion_cache_key(Current.primary_value), Current.family.id, Current.user.id, report_member_version,
         report_family_settings_version, I18n.locale,
         report_access_digest, Digest::SHA256.hexdigest(report_query.to_query),
         report_period_start_key
@@ -1074,11 +1074,11 @@ class ReportsController < ApplicationController
 
       # Get asset and liability groups for breakdown
       asset_groups = balance_sheet.assets.account_groups.map do |group|
-        { name: group.name, total: Money.new(group.total, currency) }
+        { name: group.name, total: Money.new(group.total, currency), totals: group.totals }
       end.reject { |g| g[:total].zero? }
 
       liability_groups = balance_sheet.liabilities.account_groups.map do |group|
-        { name: group.name, total: Money.new(group.total, currency) }
+        { name: group.name, total: Money.new(group.total, currency), totals: group.totals }
       end.reject { |g| g[:total].zero? }
 
       # Monthly net worth series with per-account-group breakdown for the chart
@@ -1088,8 +1088,11 @@ class ReportsController < ApplicationController
 
       {
         current_net_worth: Money.new(current_net_worth, currency),
+        net_worth_values: balance_sheet.net_worth_values,
         total_assets: Money.new(total_assets, currency),
+        assets_values: balance_sheet.assets.totals,
         total_liabilities: Money.new(total_liabilities, currency),
+        liabilities_values: balance_sheet.liabilities.totals,
         trend: trend,
         asset_groups: asset_groups,
         liability_groups: liability_groups,

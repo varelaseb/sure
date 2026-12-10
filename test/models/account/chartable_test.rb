@@ -25,7 +25,8 @@ class Account::ChartableTest < ActiveSupport::TestCase
         currency: account.currency,
         period: Period.last_30_days,
         favorable_direction: account.favorable_direction,
-        interval: nil
+        interval: nil,
+        value: :conservative
       )
       .returns(builder1)
       .once
@@ -36,7 +37,8 @@ class Account::ChartableTest < ActiveSupport::TestCase
         currency: account.currency,
         period: Period.last_90_days, # Period changed, so memoization should be invalidated
         favorable_direction: account.favorable_direction,
-        interval: nil
+        interval: nil,
+        value: :conservative
       )
       .returns(builder2)
       .once

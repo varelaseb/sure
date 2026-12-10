@@ -4,9 +4,12 @@
     <%# Current Net Worth %>
     <div class="p-4 bg-surface-inset rounded-lg">
       <p class="text-sm text-secondary mb-2"><%= t("reports.net_worth.current_net_worth") %></p>
-      <p class="text-2xl font-semibold whitespace-nowrap privacy-sensitive <%= net_worth_metrics[:current_net_worth] >= 0 ? "text-success" : "text-destructive" %>">
-        <%= net_worth_metrics[:current_net_worth].format %>
-      </p>
+      <%= render DS::ValuePair.new(
+            values: net_worth_metrics[:net_worth_values],
+            tag: :p,
+            primary_class: class_names("text-2xl font-semibold whitespace-nowrap", net_worth_metrics[:current_net_worth] >= 0 ? "text-success" : "text-destructive"),
+            class: "privacy-sensitive"
+          ) %>
     </div>
 
     <%# Period Change %>
@@ -31,9 +34,9 @@
     <div class="p-4 bg-surface-inset rounded-lg">
       <p class="text-sm text-secondary mb-2"><%= t("reports.net_worth.assets_vs_liabilities") %></p>
       <div class="flex items-baseline gap-2 flex-wrap">
-        <span class="text-lg font-semibold text-primary whitespace-nowrap privacy-sensitive"><%= net_worth_metrics[:total_assets].format %></span>
+        <%= render DS::ValuePair.new(values: net_worth_metrics[:assets_values], primary_class: "text-lg font-semibold text-primary whitespace-nowrap", class: "privacy-sensitive") %>
         <span class="text-xs text-subdued shrink-0">-</span>
-        <span class="text-lg font-semibold text-primary whitespace-nowrap privacy-sensitive"><%= net_worth_metrics[:total_liabilities].format %></span>
+        <%= render DS::ValuePair.new(values: net_worth_metrics[:liabilities_values], primary_class: "text-lg font-semibold text-primary whitespace-nowrap", class: "privacy-sensitive") %>
       </div>
     </div>
   </div>

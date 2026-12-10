@@ -166,6 +166,10 @@ en:
     icon_picker:
       no_matching_icons: No matching icons
       search_placeholder: Search icons...
+    value_pair:
+      other:
+        conservative: "%{amount} conservative"
+        market: "%{amount} market"
   provider_sync_summary:
     title: Sync summary
     last_sync: "Last sync: %{time_ago} ago"

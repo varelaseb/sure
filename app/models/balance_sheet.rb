@@ -10,6 +10,12 @@ class BalanceSheet
     @user = user || Current.user
   end
 
+  # The value every figure here reads first: the user's primary value
+  # (docs/specs/currency-conversion.spec.html#primary).
+  def value
+    user ? user.primary_value : :conservative
+  end
+
   def assets
     @assets ||= ClassificationGroup.new(
       classification: "asset",
@@ -38,6 +44,13 @@ class BalanceSheet
     assets.total - liabilities.total
   end
 
+  # Net worth at each value, as DS::ValuePair takes it.
+  def net_worth_values
+    assets_totals = assets.totals
+    liabilities_totals = liabilities.totals
+    ExchangeRate.at_each_value { |value| assets_totals[value] - liabilities_totals[value] }
+  end
+
   def net_worth_series(period: Period.last_30_days)
     net_worth_series_builder.net_worth_series(period: period)
   end
@@ -56,7 +69,7 @@ class BalanceSheet
     end
 
     def account_totals
-      @account_totals ||= AccountTotals.new(family, user: user, sync_status_monitor: sync_status_monitor)
+      @account_totals ||= AccountTotals.new(family, user: user, sync_status_monitor: sync_status_monitor, value: value)
     end
 
     def net_worth_series_builder

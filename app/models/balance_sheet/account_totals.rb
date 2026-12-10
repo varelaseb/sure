@@ -1,8 +1,11 @@
 class BalanceSheet::AccountTotals
-  def initialize(family, user: nil, sync_status_monitor:)
+  # `value` is the primary value (ExchangeRate::VALUES) each row's
+  # converted_balance reads; each row keeps both.
+  def initialize(family, user: nil, sync_status_monitor:, value: :conservative)
     @family = family
     @user = user
     @sync_status_monitor = sync_status_monitor
+    @value = value
   end
 
   def asset_accounts
@@ -14,9 +17,13 @@ class BalanceSheet::AccountTotals
   end
 
   private
-    attr_reader :family, :user, :sync_status_monitor
+    attr_reader :family, :user, :sync_status_monitor, :value
 
-    AccountRow = Data.define(:account, :converted_balance, :is_syncing, :included_in_finances, :exclude_from_reports) do
+    # converted_balances: the balance in the family currency at each value
+    # (ExchangeRate.at_each_value); `value` is the primary one.
+    AccountRow = Data.define(:account, :converted_balances, :value, :is_syncing, :included_in_finances, :exclude_from_reports) do
+      def converted_balance = converted_balances.fetch(value)
+      def converted_balance_at(value) = converted_balances.fetch(value.to_sym)
       def syncing? = is_syncing
       def included_in_finances? = included_in_finances
       # Whether this account is excluded from financial reports, dashboards,
@@ -56,7 +63,8 @@ class BalanceSheet::AccountTotals
       @account_rows ||= accounts.map do |account|
         AccountRow.new(
           account: account,
-          converted_balance: converted_balance_for(account),
+          converted_balances: ExchangeRate.at_each_value { |value| converted_balance_for(account, value) },
+          value: value,
           is_syncing: sync_status_monitor.account_syncing?(account),
           included_in_finances: finance_account_ids.nil? || finance_account_ids.include?(account.id),
           exclude_from_reports: account.exclude_from_reports?
@@ -89,26 +97,28 @@ class BalanceSheet::AccountTotals
       end
     end
 
-    # Batch-fetches today's exchange rates for the foreign currencies of the
-    # accounts on one side: owed (liabilities) or owned.
+    # Batch-fetches today's market rates for the accounts' foreign currencies.
     # @return [Hash{String => Numeric}] currency code to rate mapping
-    def exchange_rates(owed)
-      @exchange_rates ||= {}
-      @exchange_rates[owed] ||= begin
-        foreign_currencies = accounts.filter_map { |a| a.currency if a.currency != family.currency && a.liability? == owed }
-        ExchangeRate.rates_for(foreign_currencies, to: family.currency, date: Date.current, owed: owed)
+    def market_rates
+      @market_rates ||= begin
+        foreign_currencies = accounts.filter_map { |a| a.currency if a.currency != family.currency }
+        ExchangeRate.rates_for(foreign_currencies, to: family.currency, date: Date.current, value: :market)
       end
     end
 
-    # Converts an account's balance to the family's currency using pre-fetched exchange rates.
+    # Converts an account's balance at `value` to the family's currency using
+    # pre-fetched exchange rates.
     # An account in a currency with no rate at all converts to 0, so it is
     # left out of every total rather than counted at 1; its row still
     # shows its own balance, and the page says the currency is missing.
     # @return [BigDecimal] balance in the family's currency
-    def converted_balance_for(account)
-      return account.balance if account.currency == family.currency
+    def converted_balance_for(account, value)
+      balance = account.balance_at(value)
+      return balance if account.currency == family.currency
 
-      rate = exchange_rates(account.liability?)[account.currency]
-      rate ? account.balance * rate : BigDecimal(0)
+      market_rate = market_rates[account.currency]
+      return BigDecimal(0) unless market_rate
+
+      balance * ExchangeRate.sure_rate(market_rate, from: account.currency, to: family.currency, owed: account.liability?, value: value)
     end
 end
