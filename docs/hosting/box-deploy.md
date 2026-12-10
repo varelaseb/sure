@@ -45,9 +45,11 @@ A release:
 
 1. Suite, on sure-dev: a clean checkout of the commit runs `bin/rails test`
    under the box lock, as the [development guide](../llm-guides/development.md)
-   says, on its own test database `sure_deploy_test` (parallel workers add
-   `_0`, `_1`, ...), so a developer's `bin/rails test` on `sure_test` can run
-   meanwhile. A failure is logged as `SUITE FAILED` and nothing deploys. A
+   says, on a test database of its own, `sure_deploy_test_p<pid>` after the
+   run's process (parallel workers add `_0`, `_1`, ...), so other suite runs
+   and a developer's `bin/rails test` on `sure_test` can run meanwhile. The run
+   drops its databases when it ends, a failed or interrupted one's included,
+   and those of any run that ended without dropping its own. A failure is logged as `SUITE FAILED` and nothing deploys. A
    pass is recorded for the commit's tree (`git rev-parse <commit>^{tree}`) in
    `pass-<tree>`. A commit whose tree already holds a pass skips this step,
    logged as `suite already passed on its files`, naming the commit whose run
@@ -94,6 +96,13 @@ holds the same files, as a merge of a branch already up to date with `main`
 does, the merged commit deploys with no second run. If `main` moved on first,
 the merged tree differs and its suite runs before the deploy.
 
+A lane's run does not wait on a release: `deploy.lock` is held only by the
+watcher's runs and `bin/box-deploy deploy`, a release's own suite included.
+Every run takes `clone.lock` only around its git steps in the tooling clone
+(fetch, checkout, worktree add and remove, pass record), and a suite frees it
+while its tests run, so a merged commit's suite and deploy go on beside lane
+runs. The box lock alone shares the CPUs between them.
+
 ## State outside the repository
 
 sure-app, under `~deploy/sure` (mode 0700), and nowhere else: `.env` (0600)
@@ -111,7 +120,8 @@ in the Compose project `sure`'s volumes (`sure_postgres-data`,
 Only Caddy publishes ports, 80 and 443.
 
 sure-dev holds the deploy key and `~/.local/share/sure-deploy` (tooling clone,
-log, suite and build output, per-commit outcomes, per-tree passes), the suite's `sure_deploy_test` databases,
+log, suite and build output, per-commit outcomes, per-tree passes, `deploy.lock`
+and `clone.lock`), each running suite's `sure_deploy_test_p<pid>` databases,
 and in Docker the build cache and the serving and previous `sure-box` images, no secret of
 the app.
 

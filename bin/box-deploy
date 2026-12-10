@@ -13,8 +13,8 @@
 #                                         arguments also installs the box's units from the tooling
 #                                         clone when they changed or the statement timer is not enabled
 #   bin/box-deploy suite [<commit> [<repo>]]   full suite on a clean checkout of <commit> (default:
-#                                         the current checkout's HEAD, fetched from it), on its own
-#                                         test database (sure_deploy_test), apart from a developer's;
+#                                         the current checkout's HEAD, fetched from it), on a test
+#                                         database of its own, dropped after; it waits on no release;
 #                                         a pass is recorded for the commit's tree, so a merge with
 #                                         the same files deploys with no second run; it changes no
 #                                         commit's outcome and deploys nothing
@@ -42,13 +42,22 @@ app() { ssh -i "$APP_KEY" -o BatchMode=yes "$APP_SSH" "$@"; }
 # Heavy work waits its turn behind the box's other heavy jobs when the box has a lock.
 heavy() { if command -v octo-lite-lock >/dev/null; then octo-lite-lock "$@"; else "$@"; fi; }
 
+# deploy.lock: one release or deploy at a time, held for its whole run. clone.lock: the tooling
+# clone's git steps, so suite runs share the clone and run beside a release; a suite frees it while
+# its tests run. A run holding both takes deploy.lock first.
+lock() { exec 9>"$STATE/deploy.lock"; flock 9; }
+clone_lock() { flock 8; }
+clone_unlock() { flock -u 8; }
+
+# init lock: also holds deploy.lock.
 init() {
   install -d -m 700 "$STATE"
+  [ -z "${1:-}" ] || lock
+  exec 8>>"$STATE/clone.lock"
+  clone_lock
   [ -d "$REPO/.git" ] || git clone --quiet "$ORIGIN" "$REPO"
   touch "$LOG"
 }
-
-lock() { exec 9>"$STATE/deploy.lock"; flock 9; }
 
 resolve() {
   local ref=$1 from=${2:-}
@@ -58,32 +67,56 @@ resolve() {
   git -C "$REPO" rev-parse --verify "$ref^{commit}"
 }
 
-# The suite's checkout goes on any exit, an interrupted run's included.
+# The suite's checkout and databases go on any exit, an interrupted run's included.
 SUITE_DIR=
 drop_checkout() {
   [ -n "$SUITE_DIR" ] || return 0
+  clone_lock
   git -C "$REPO" worktree remove --force "$SUITE_DIR" 2>/dev/null || rm -rf "$SUITE_DIR"
   git -C "$REPO" worktree prune
   SUITE_DIR=
 }
-trap drop_checkout EXIT
+
+# Each suite run has its own test database, sure_deploy_test_p<pid>, which parallel workers suffix
+# (_0, _1, ...), so runs, and a developer's bin/rails test on sure_test, go on at once.
+DB_HOST=/var/run/postgresql
+DB_PREFIX=sure_deploy_test_p
+SUITE_DB=
+databases() { psql -h "$DB_HOST" -d postgres -XAtc 'SELECT datname FROM pg_database'; }
+
+# Drops this run's databases, and those of any run that ended without dropping its own.
+drop_databases() {
+  local name pid
+  [ -n "$SUITE_DB" ] || return 0
+  for name in $(databases); do
+    [[ $name =~ ^$DB_PREFIX([0-9]+)(_[0-9]+)?$ ]] || continue
+    pid=${BASH_REMATCH[1]}
+    if [ "$pid" = $$ ] || [ ! -d "/proc/$pid" ]; then dropdb -h "$DB_HOST" --if-exists --force "$name" || true; fi
+  done
+  SUITE_DB=
+}
+cleanup() { drop_checkout; drop_databases; }
+trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
 # Runs the suite and records a pass for the commit's tree. It writes no commit outcome and claims
-# no deploy: only release, on main's path, does.
+# no deploy: only release, on main's path, does. Called holding clone.lock, which it frees while
+# the tests run.
 suite() {
   local sha=$1 t0=$SECONDS
   SUITE_DIR=$(mktemp -d "$STATE/suite.XXXXXX")
   log "$sha suite: running the full suite on sure-dev"
   git -C "$REPO" worktree add --quiet --detach "$SUITE_DIR" "$sha"
-  echo 'DB_HOST=/var/run/postgresql' > "$SUITE_DIR/.env.test"
+  clone_unlock
+  echo "DB_HOST=$DB_HOST" > "$SUITE_DIR/.env.test"
   local out=$STATE/suite-$sha.log ok=0
-  # A provider setting in the caller's env changes what the tests read. Its own database, which
-  # parallel workers suffix (_0, _1, ...), lets a developer's bin/rails test run meanwhile.
-  local run=(env -u ANTHROPIC_BASE_URL POSTGRES_DB=sure_deploy_test)
+  SUITE_DB=$DB_PREFIX$$
+  # A provider setting in the caller's env changes what the tests read.
+  local run=(env -u ANTHROPIC_BASE_URL POSTGRES_DB="$SUITE_DB")
   (cd "$SUITE_DIR" && bundle install --quiet && "${run[@]}" RAILS_ENV=test bin/rails db:test:prepare &&
     heavy "${run[@]}" bin/rails test) > "$out" 2>&1 || ok=$?
+  drop_databases
   drop_checkout
   if [ "$ok" -ne 0 ]; then
     log "$sha SUITE FAILED in $((SECONDS - t0))s, see $out; $(tail -n 3 "$out" | command grep -m1 'runs,' || echo 'no summary')"
@@ -450,11 +483,11 @@ app_status() {
 
 cmd=${1:-}; shift || true
 case $cmd in
-  watch) init; lock; watch "$@" ;;
+  watch) init lock; watch "$@" ;;
   suite)
     [ $# -gt 0 ] || set -- HEAD "$(git rev-parse --show-toplevel)"
-    init; lock; suite "$(resolve "$@")" ;;
-  deploy) init; lock; deploy "$(resolve "$@")" ;;
+    init; suite "$(resolve "$@")" ;;
+  deploy) init lock; deploy "$(resolve "$@")" ;;
   owner) app "$APP_TOOL app-owner $(printf '%q' "$1")" ;;
   status) status ;;
   app-init) app_init ;;
