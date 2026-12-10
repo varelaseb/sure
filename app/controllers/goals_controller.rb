@@ -116,7 +116,7 @@ class GoalsController < ApplicationController
     Goal.transaction do
       @goal.assign_attributes(goal_update_params)
       if accounts_supplied
-        sync_linked_accounts!(@goal, accounts, submitted_allocations)
+        @goal.sync_linked_accounts!(accounts, user: Current.user, allocations: submitted_allocations)
       else
         @goal.save!
       end
@@ -221,37 +221,6 @@ class GoalsController < ApplicationController
 
     def linkable_accounts_for_new
       Current.user.accessible_accounts.where(accountable_type: FUNDABLE_TYPES).visible.alphabetically.to_a
-    end
-
-    def sync_linked_accounts!(goal, accounts, allocations = {})
-      desired_ids = accounts.map(&:id).to_set
-      current_ids = goal.goal_accounts.pluck(:account_id).to_set
-
-      # Only unlink accounts the current user can actually see in the picker.
-      # A family goal may be linked to another member's private account, which
-      # never renders as a checkbox — so its absence from the submitted set is
-      # not an intentional removal and must not destroy the link.
-      removable_ids = Current.user.accessible_accounts.where(id: current_ids.to_a).pluck(:id).to_set
-
-      ((current_ids & removable_ids) - desired_ids).each do |id|
-        goal.goal_accounts.where(account_id: id).destroy_all
-      end
-      goal.goal_accounts.reload
-
-      # Add new links and refresh the earmark on kept links. Only touch the
-      # allocation when the form actually submitted a value for that account
-      # (allocations.key?), so a caller that omits the hash leaves earmarks
-      # untouched. Save through the goal so currency / depository / family
-      # validations fire — create! on goal_accounts bypasses them.
-      accounts.each do |account|
-        existing = goal.goal_accounts.find { |ga| ga.account_id == account.id }
-        if existing
-          existing.allocated_amount = allocations[account.id.to_s] if allocations.key?(account.id.to_s)
-        else
-          goal.goal_accounts.build(account: account, allocated_amount: allocations[account.id.to_s])
-        end
-      end
-      goal.save!
     end
 
     # { account_id_string => amount_string_or_nil } from goal[allocations].

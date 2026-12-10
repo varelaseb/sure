@@ -14,9 +14,14 @@ class Assistant::Function::UpdateGoal < Assistant::Function
     def description
       <<~INSTRUCTIONS
         Change a savings goal: its name, target amount, target date or notes,
-        or its state with event (pause, resume, complete, archive, unarchive,
-        reopen). Pass only what changes. Its funding accounts are changed on
-        the goal's page.
+        its funding accounts, or its state with event (pause, resume, complete,
+        archive, unarchive, reopen). Pass only what changes.
+
+        linked_account_names is the whole new set of funding accounts, by exact
+        name from get_accounts (depository, investment or crypto). earmarks
+        sets how much to reserve from a named account, in its own currency;
+        null reserves its whole balance. Accounts left out of earmarks keep
+        their reservation.
       INSTRUCTIONS
     end
   end
@@ -34,6 +39,12 @@ class Assistant::Function::UpdateGoal < Assistant::Function
         target_amount: { type: "number", description: "In the goal's currency." },
         target_date: { type: "string", description: "YYYY-MM-DD, or an empty string to clear it." },
         notes: { type: "string" },
+        linked_account_names: { type: "array", items: { type: "string" }, description: "All funding accounts after the change. At least one." },
+        earmarks: {
+          type: "object",
+          description: "Account name to amount reserved from it, or null for its whole balance, e.g. {\"Savings\": 2000}.",
+          additionalProperties: { type: [ "number", "null" ] }
+        },
         event: { type: "string", enum: EVENTS }
       }
     )
@@ -67,17 +78,26 @@ class Assistant::Function::UpdateGoal < Assistant::Function
       end
     end
 
+    accounts = nil
+    allocations = {}
+    if params.key?("linked_account_names") || params.key?("earmarks")
+      accounts, allocations, failure = resolve_funding(goal, params)
+      return failure if failure
+    end
+
     event = params["event"].presence
     return error("invalid_event", "event must be one of: #{EVENTS.join(', ')}.") if event && !EVENTS.include?(event)
-    return error("nothing_to_change", "Pass a field to change or an event.") if attributes.empty? && event.nil?
+    return error("nothing_to_change", "Pass a field to change or an event.") if attributes.empty? && accounts.nil? && event.nil?
 
     before = summary(goal)
     failure = nil
 
     Goal.transaction do
-      if attributes.any?
+      if attributes.any? || accounts
         goal.assign_attributes(attributes)
-        unless goal.save
+        if accounts
+          goal.sync_linked_accounts!(accounts, user: user, allocations: allocations)
+        elsif !goal.save
           failure = goal.errors.full_messages.to_sentence
           raise ActiveRecord::Rollback
         end
@@ -98,9 +118,50 @@ class Assistant::Function::UpdateGoal < Assistant::Function
     return error("update_failed", failure) if failure
 
     { success: true, before: before, after: summary(goal.reload) }
+  rescue ActiveRecord::RecordInvalid => e
+    error("update_failed", e.record.errors.full_messages.to_sentence)
   end
 
   private
+    # The accounts the goal's edit form offers (GoalsController#lookup_accounts),
+    # matched by exact name. Without linked_account_names the current links
+    # stay and only the earmarks named change.
+    def resolve_funding(goal, params)
+      fundable = user.accessible_accounts.where(accountable_type: Goal::FUNDABLE_ACCOUNT_TYPES).visible
+      names = if params.key?("linked_account_names")
+        Array(params["linked_account_names"]).map { |name| name.to_s.strip }.reject(&:blank?).uniq
+      else
+        fundable.where(id: goal.goal_accounts.select(:account_id)).pluck(:name).uniq
+      end
+      return [ nil, nil, error("no_linked_accounts", "A goal needs at least one funding account.") ] if names.empty?
+
+      earmarks = params["earmarks"].is_a?(Hash) ? params["earmarks"] : {}
+      unknown = earmarks.keys.map(&:to_s) - names
+      return [ nil, nil, error("earmark_not_linked", "earmarks names accounts not linked: #{unknown.to_sentence}.") ] if unknown.any?
+
+      grouped = fundable.where(name: names).group_by(&:name)
+      missing = names - grouped.keys
+      return [ nil, nil, error("unknown_accounts", "No fundable account named #{missing.to_sentence}. Use exact names from get_accounts.") ] if missing.any?
+
+      ambiguous = grouped.select { |_, accounts| accounts.size > 1 }.keys
+      return [ nil, nil, error("ambiguous_accounts", "More than one account is named #{ambiguous.to_sentence}. Ask the user which one.") ] if ambiguous.any?
+
+      accounts = names.map { |name| grouped[name].first }
+      allocations = {}
+      earmarks.each do |name, amount|
+        account = grouped[name.to_s].first
+        if amount.nil?
+          allocations[account.id.to_s] = nil
+        else
+          value = BigDecimal(amount.to_s, exception: false)
+          return [ nil, nil, error("invalid_earmark", "The earmark for #{name} must be a positive number or null.") ] unless value&.finite? && value.positive?
+          allocations[account.id.to_s] = value
+        end
+      end
+
+      [ accounts, allocations, nil ]
+    end
+
     def summary(goal)
       {
         id: goal.id,
@@ -108,7 +169,10 @@ class Assistant::Function::UpdateGoal < Assistant::Function
         state: goal.state,
         target_amount_formatted: goal.target_amount_money.format,
         target_date: goal.target_date&.iso8601,
-        notes: goal.notes
+        notes: goal.notes,
+        funding: goal.goal_accounts.includes(:account).map do |link|
+          { account: link.account.name, earmark: link.allocated_amount&.to_s || "whole balance" }
+        end
       }
     end
 

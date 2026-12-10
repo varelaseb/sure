@@ -54,6 +54,52 @@ class Assistant::Function::UpdateAccountTest < ActiveSupport::TestCase
     assert result[:success], result[:message]
   end
 
+  test "changes a loan's terms as its edit form does" do
+    loan = accounts(:loan)
+
+    result = call_tool(loan, "terms" => { "interest_rate" => 4.25, "term_months" => 240 })
+
+    assert result[:success], result[:message]
+    loan.reload
+    assert_equal [ 4.25, 240 ], [ loan.loan.interest_rate.to_f, loan.loan.term_months ]
+    assert loan.loan.locked?(:interest_rate)
+  end
+
+  test "records a variable loan's rate changes" do
+    loan = accounts(:loan)
+    loan.loan.update!(rate_type: "variable", start_date: 2.years.ago.to_date)
+    date = 1.month.ago.to_date.iso8601
+
+    result = call_tool(loan, "terms" => { "rate_changes" => [ { "effective_date" => date, "rate" => 5.1 } ] })
+
+    assert result[:success], result[:message]
+    assert_equal({ date => "5.1" }, loan.loan.reload.variable_rate_schedule)
+  end
+
+  test "changes a credit card's terms" do
+    card = accounts(:credit_card)
+
+    result = call_tool(card, "terms" => { "apr" => 21.5, "minimum_payment" => 40 })
+
+    assert result[:success], result[:message]
+    card.reload
+    assert_equal [ 21.5, 40 ], [ card.credit_card.apr.to_f, card.credit_card.minimum_payment.to_f ]
+  end
+
+  test "terms the form does not hold, or on another account type, are refused" do
+    assert_equal "invalid_terms", call_tool(accounts(:credit_card), "terms" => { "interest_rate" => 3 })[:error]
+    assert_equal "no_terms", call_tool(accounts(:depository), "terms" => { "apr" => 3 })[:error]
+  end
+
+  test "a term the model rejects saves nothing" do
+    loan = accounts(:loan)
+
+    result = call_tool(loan, "terms" => { "start_date" => (Date.current + 30).iso8601 }, "name" => "Renamed")
+
+    assert_equal "update_failed", result[:error]
+    assert_equal "Mortgage Loan", loan.reload.name
+  end
+
   test "a blank name or no change is refused" do
     assert_equal "invalid_name", call_tool(@loan, "name" => " ")[:error]
     assert_equal "nothing_to_change", call_tool(@loan, {})[:error]
