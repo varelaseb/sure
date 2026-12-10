@@ -210,7 +210,7 @@
   [data-mockup-frame] [data-show] { animation: sp-in var(--motion-duration) var(--motion-ease); }
   @keyframes sp-in { from { opacity: 0; } to { opacity: 1; } }
   [data-mockup-frame][data-at$="ease-off"] .sp-fill { width: 48.4%; background: var(--color-warning); }
-  [data-mockup-frame][data-at$="slow-down"] .sp-fill { width: 58.1%; background: var(--color-warning); }
+  [data-mockup-frame][data-at$="slow-down"] .sp-fill { width: 74.2%; background: var(--color-warning); }
   [data-mockup-frame][data-at$="over"] .sp-fill { width: 100%; background: var(--color-destructive); }
   /* Budgets lights Plan in the nav, as plan_nav_item does */
   [data-mockup-frame][data-at="budget"] .sp-nav-home .sp-nav-ind, [data-mockup-frame][data-at$=" budget"] .sp-nav-home .sp-nav-ind { background: none; }
@@ -340,15 +340,15 @@
           <div data-anchor="pace-verdict" data-illustrates="verdict-table term-left-week">
             <div data-show="home">
               <p class="sp-verdict"><span class="sp-v-ok"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span><span class="sp-verdict-word">On pace</span></p>
-              <p class="sp-line"><strong>$440</strong> left this week · $713/week to Dec 31</p>
+              <p class="sp-line"><strong>$440</strong> left this week, $60 from last week · $713/week to Dec 31</p>
             </div>
             <div data-show="ease-off">
               <p class="sp-verdict"><span class="sp-v-warn"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span><span class="sp-verdict-word">Ease off</span></p>
-              <p class="sp-line"><strong>$200 over</strong> this week · $509/week left</p>
+              <p class="sp-line"><strong>$200 behind</strong> · $509/week left</p>
             </div>
             <div data-show="slow-down">
               <p class="sp-verdict"><span class="sp-v-warn"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span><span class="sp-verdict-word">Slow down</span></p>
-              <p class="sp-line"><strong>$500 over</strong> this week · $414/week left</p>
+              <p class="sp-line"><strong>2 weeks behind</strong> · $255/week left</p>
             </div>
             <div data-show="over">
               <p class="sp-verdict"><span class="sp-v-bad"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><span class="sp-verdict-word">Over budget</span></p>
@@ -359,7 +359,7 @@
             <div class="sp-track"><div class="sp-fill"></div></div>
             <div class="sp-mark"></div>
             <div class="sp-legend">
-              <span><strong data-show="home">$860</strong><strong data-show="ease-off">$1,500</strong><strong data-show="slow-down">$1,800</strong><strong data-show="over">$3,240</strong> spent</span>
+              <span><strong data-show="home">$860</strong><strong data-show="ease-off">$1,500</strong><strong data-show="slow-down">$2,300</strong><strong data-show="over">$3,240</strong> spent</span>
               <span class="sp-legend-mark">This week's pace <strong>$1,300</strong></span>
               <span><strong>$3,100</strong> after bills</span>
             </div>
@@ -453,15 +453,15 @@
           <div data-anchor="phone-pace-verdict" data-illustrates="verdict-table term-left-week">
             <div data-show="home">
               <p class="sp-verdict"><span class="sp-v-ok"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span><span class="sp-verdict-word">On pace</span></p>
-              <p class="sp-line"><strong>$440</strong> left this week · $713/week to Dec 31</p>
+              <p class="sp-line"><strong>$440</strong> left this week, $60 from last week · $713/week to Dec 31</p>
             </div>
             <div data-show="ease-off">
               <p class="sp-verdict"><span class="sp-v-warn"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span><span class="sp-verdict-word">Ease off</span></p>
-              <p class="sp-line"><strong>$200 over</strong> this week · $509/week left</p>
+              <p class="sp-line"><strong>$200 behind</strong> · $509/week left</p>
             </div>
             <div data-show="slow-down">
               <p class="sp-verdict"><span class="sp-v-warn"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span><span class="sp-verdict-word">Slow down</span></p>
-              <p class="sp-line"><strong>$500 over</strong> this week · $414/week left</p>
+              <p class="sp-line"><strong>2 weeks behind</strong> · $255/week left</p>
             </div>
             <div data-show="over">
               <p class="sp-verdict"><span class="sp-v-bad"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><span class="sp-verdict-word">Over budget</span></p>
@@ -472,7 +472,7 @@
             <div class="sp-track"><div class="sp-fill"></div></div>
             <div class="sp-mark"></div>
             <div class="sp-legend">
-              <span><strong data-show="home">$860</strong><strong data-show="ease-off">$1,500</strong><strong data-show="slow-down">$1,800</strong><strong data-show="over">$3,240</strong> spent</span>
+              <span><strong data-show="home">$860</strong><strong data-show="ease-off">$1,500</strong><strong data-show="slow-down">$2,300</strong><strong data-show="over">$3,240</strong> spent</span>
               <span class="sp-legend-mark">This week's pace <strong>$1,300</strong></span>
               <span><strong>$3,100</strong> after bills</span>
             </div>
@@ -536,9 +536,9 @@
 
 
 <ol data-mockup-steps>
-  <li data-step="home" data-illustrates="verdict-on-pace acceptance-on-pace acceptance-bills-out acceptance-cash-short acceptance-income-over story-weekly">On pace, with what is left this week and per week to December's end, the budget over expected income, and the day cash runs short</li>
-  <li data-step="ease-off" data-illustrates="verdict-ease-off acceptance-ease-off cash-line-quiet acceptance-cash-fine">This week $200 over: Ease off, with what is left per week</li>
-  <li data-step="slow-down" data-illustrates="verdict-slow-down acceptance-slow-down story-slow-down">This week $500 over: Slow down, with what is left per week</li>
+  <li data-step="home" data-illustrates="verdict-on-pace verdict-carry acceptance-carry-under acceptance-on-pace acceptance-bills-out acceptance-cash-short acceptance-income-over story-weekly">On pace, with what is left this week, $60 of it from last week, and per week to December's end, the budget over expected income, and the day cash runs short</li>
+  <li data-step="ease-off" data-illustrates="verdict-ease-off acceptance-ease-off cash-line-quiet acceptance-cash-fine">$200 behind pace: Ease off, with what is left per week</li>
+  <li data-step="slow-down" data-illustrates="verdict-slow-down term-behind acceptance-carry-behind acceptance-slow-down story-slow-down">Two weeks behind pace: Slow down, with what is left per week</li>
   <li data-step="over" data-illustrates="verdict-used-up acceptance-over">Spent past the budget after bills: Over budget, with how much, until the month's end</li>
   <li data-step="budget" data-step-by="pace-card-open phone-pace-card-open" data-illustrates="verdict-opens acceptance-opens-budget">Pressing the card opens December's budget</li>
   <li data-step="no-budget" data-illustrates="verdict-no-budget acceptance-no-budget">With no budget for the month, the card asks to set one</li>
