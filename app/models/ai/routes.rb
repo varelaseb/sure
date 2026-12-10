@@ -32,7 +32,7 @@ module Ai::Routes
                            sends: %i[assistant_memory chat_messages goal_names bill_names notification_facts] },
     # The assistant drafts the month's budget proposal, so it sits under Chat's row too.
     budget_proposal: { lane: :prompt,  needs: %i[structured_output], consent_as: :chat, consent: :user,
-                       sends: %i[assistant_memory category_names category_spending_by_month] }
+                       sends: %i[assistant_memory category_names category_spending_by_month pace_records notification_facts] }
   }.freeze
 
   # Each lane's queue. Interactive work runs in the worker's `ai_chat` capsule, the

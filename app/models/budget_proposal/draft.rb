@@ -61,6 +61,28 @@ class BudgetProposal::Draft
     @history
   end
 
+  # The pace records of the months read (#reads): each change in the month's pace verdict, or a
+  # category's, with the week it came in. No amounts.
+  def pace_records
+    budgets = family.budgets.where(user: Budget.owner_for(family, user: user), start_date: months.map(&:start_date))
+    PaceVerdict.where(budget: budgets).includes(:budget, :category).order(:created_at).group_by(&:budget)
+      .sort_by { |budget, _records| budget.start_date }
+      .map do |budget, records|
+        { month: budget.start_date.strftime(MONTH_FORMAT),
+          changes: records.map { |record| { category: record.category&.name, week_starting: record.week_start_date.iso8601, verdict: record.verdict, weeks_behind: record.weeks_behind }.compact } }
+      end
+  end
+
+  # The records of notifications sent in the months read (#reads): what Sure warned about each
+  # month, each line with how many days it was told.
+  def notifications_sent
+    return [] if months.empty?
+
+    user.daily_notifications.told.where(sent_on: months.first.start_date..months.last.reader.end_date).order(:sent_on)
+      .group_by { |notification| Budget.period_for(notification.sent_on, family: family).first }
+      .map { |month_start, notifications| { month: month_start.strftime(MONTH_FORMAT), told: notifications.flat_map(&:lines).tally } }
+  end
+
   # How far the month falls short of its expected income with every category at its need.
   def short_by
     lines
@@ -139,7 +161,7 @@ class BudgetProposal::Draft
   # The proposal as the assistant's message (mockups/budget-rebuild/01-proposal-chat).
   def markdown
     month = month_name
-    parts = [ t("intro", month:, count: months.size) ]
+    parts = [ t("intro", month:, count: months.size, words: t("count_words").fetch(months.size)) ]
 
     rows = lines.map { |line| "| #{line.category.name} | #{line.usual ? money(line.usual) : "–"} | #{money(line.proposed)} |" }
     rows << "| #{t("bills")} | #{money(bills_total)} | #{money(bills_total)} |" if bills_total.positive?

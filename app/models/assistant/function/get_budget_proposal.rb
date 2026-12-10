@@ -27,6 +27,9 @@ class Assistant::Function::GetBudgetProposal < Assistant::Function
         - When bills and usual spending exceed that income, it cuts categories in `cut_order`
           first, then those furthest above the least they have spent in a month, until it fits,
           and says by how much the month is still short when it cannot.
+        - It returns the months' `pace_records` and `notifications_sent` too. A month it set
+          aside whose category fell behind its pace, or was warned about, in most months, not
+          only that one, is how it really spends: pass it in `count`.
 
         Show the user its proposal: each category's `usually` and `proposed`, the Bills line,
         the budgeted spending and expected income, the months it set aside with their reasons,
@@ -97,7 +100,7 @@ class Assistant::Function::GetBudgetProposal < Assistant::Function
     )
     return { error: "not_enough_history", message: "Fewer than three months of spending to draft from." } unless draft.eligible?
 
-    draft.to_h
+    draft.to_h.merge(pace_records: draft.pace_records, notifications_sent: draft.notifications_sent)
   rescue Assistant::Error => e
     { error: "invalid_params", message: e.message }
   end

@@ -1,5 +1,6 @@
 # The assistant's judgement in the month's budget proposal (docs/specs/budget-rebuild.spec.html):
-# which months were one-off bursts, read from the spending and the owner's memory, and which
+# which months were one-off bursts, read from the spending, its pace records, the notifications
+# sent, and the owner's memory, and which
 # categories his Strategy cuts first. Sure does the arithmetic (BudgetProposal::Draft).
 class Ai::Generations::DraftBudgetProposal < Ai::Generation
   feature :budget_proposal
@@ -7,13 +8,14 @@ class Ai::Generations::DraftBudgetProposal < Ai::Generation
   schema_name "budget_proposal_choices"
 
   # categories: [{ category:, months: { "YYYY-MM" => amount }, bursts: ["YYYY-MM"] }]
-  def initialize(month:, categories:, strategy:, other:, family:, user:)
+  # pace: BudgetProposal::Draft#pace_records; notifications: BudgetProposal::Draft#notifications_sent
+  def initialize(month:, categories:, strategy:, other:, family:, user:, pace: [], notifications: [])
     super(family:, user:)
-    @month, @categories, @strategy, @other = month, categories, strategy, other
+    @month, @categories, @pace, @notifications, @strategy, @other = month, categories, pace, notifications, strategy, other
   end
 
   def prompt_locals
-    { month: @month, categories: @categories, strategy: @strategy, other: @other }
+    { month: @month, categories: @categories, pace: @pace, notifications: @notifications, strategy: @strategy, other: @other }
   end
 
   def schema

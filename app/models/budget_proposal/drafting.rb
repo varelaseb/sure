@@ -27,7 +27,8 @@ class BudgetProposal::Drafting
     memory = Assistant::Memory.new(user)
     Ai::Generations::DraftBudgetProposal.new(
       month: proposal.start_date.strftime(BudgetProposal::Draft::MONTH_FORMAT),
-      categories: draft.spending_history, strategy: memory.strategy, other: memory.other,
+      categories: draft.spending_history, pace: draft.pace_records, notifications: draft.notifications_sent,
+      strategy: memory.strategy, other: memory.other,
       family: family, user: user
     )
   end

@@ -8,7 +8,9 @@ en:
     draft:
       intro:
         one: "Here is %{month}, from your last month. Nothing changes until you say yes."
-        other: "Here is %{month}, from your last %{count} months. Nothing changes until you say yes."
+        other: "Here is %{month}, from your last %{words} months. Nothing changes until you say yes."
+      # Each count of months read, in words, from zero to twelve.
+      count_words: [zero, one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve]
       category: Category
       usually: Usually
       bills: Bills
