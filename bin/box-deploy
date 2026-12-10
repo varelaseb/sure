@@ -140,16 +140,31 @@ suite() {
   SUITE_DB=$DB_PREFIX$$
   # A provider setting in the caller's env changes what the tests read.
   local run=(env -u ANTHROPIC_BASE_URL POSTGRES_DB="$SUITE_DB")
-  (cd "$SUITE_DIR" && bundle install --quiet && "${run[@]}" RAILS_ENV=test bin/rails db:test:prepare &&
+  # Controller tests render the layout, which needs the built stylesheet (gitignored).
+  (cd "$SUITE_DIR" && bundle install --quiet && bin/rails tailwindcss:build &&
+    "${run[@]}" RAILS_ENV=test bin/rails db:test:prepare &&
     heavy "${run[@]}" bin/rails test) > "$out" 2>&1 || ok=$?
   drop_databases
   drop_checkout
+  local summary
+  summary=$(suite_summary "$out")
   if [ "$ok" -ne 0 ]; then
-    log "$sha SUITE FAILED in $((SECONDS - t0))s, see $out; $(tail -n 3 "$out" | command grep -m1 'runs,' || echo 'no summary')"
+    log "$sha SUITE FAILED in $((SECONDS - t0))s, see $out; ${summary:-no summary}"
     return 1
   fi
+  # A run with no tests proves nothing, whatever its exit code.
+  case $summary in
+    '' | '0 runs,'*)
+      log "$sha SUITE FAILED in $((SECONDS - t0))s: zero tests ran, see $out; ${summary:-no summary}"
+      return 1 ;;
+  esac
   passed "$sha" "$sha"
-  log "$sha suite passed in $((SECONDS - t0))s: $(command grep -m1 'runs,' "$out" || true)"
+  log "$sha suite passed in $((SECONDS - t0))s: $summary"
+}
+
+# The Minitest summary line of a suite log ("N runs, N assertions, ..."), empty when it has none.
+suite_summary() {
+  command grep -E '^[0-9]+ runs, ' "$1" | tail -n 1 || true
 }
 
 # A suite pass is kept per tree, the commit's files, in pass-<tree>, naming the commit that ran it;
