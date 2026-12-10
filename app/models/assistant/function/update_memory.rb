@@ -8,8 +8,8 @@ class Assistant::Function::UpdateMemory < Assistant::Function
       <<~INSTRUCTIONS
         Rewrites one document of the user's memory, given whole in Session context under Memory.
 
-        - strategy: how the user wants money handled, such as a pay order or paying the highest interest first.
-        - other: anything else the user asked you to remember.
+        - strategy: principles only, such as paying the highest interest first. Which debt is paid first, when, and how much are bills on the debt accounts, never memory.
+        - other: anything else the user asked you to remember, such as a dated task with no money.
 
         Call it when the user states how they want money handled, or asks you to remember or forget something.
         Pass the whole new document, concise: start from its current text, merge the new point in, replace what
