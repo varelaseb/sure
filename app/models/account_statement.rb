@@ -442,12 +442,12 @@ class AccountStatement < ApplicationRecord
   end
 
   # This statement's part in `currency`, on `account`, with its period and that part's balances.
-  def file_currency_part!(account:, currency:, opening_balance:, closing_balance:, confidence:)
+  def file_currency_part!(account:, currency:, opening_balance:, closing_balance:)
     part = currency_parts.find_or_initialize_by(currency: currency.to_s.upcase)
     part.assign_attributes(
       family:, account:, filename:, content_type:, byte_size:, checksum:, source:, upload_status:,
       period_start_on:, period_end_on:, institution_name_hint:, account_last4_hint:,
-      opening_balance:, closing_balance:, match_confidence: confidence, suggested_account: nil
+      opening_balance:, closing_balance:, match_confidence:, suggested_account: nil
     )
     part.original_file.attach(original_file.blob) unless part.original_file.attached?
     part.save!

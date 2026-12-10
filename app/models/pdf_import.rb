@@ -683,28 +683,38 @@ class PdfImport < Import
 
     # A statement in more than one currency fills each currency's account from its part. When the
     # import's account is in one of its currencies, each other currency gets a part statement on
-    # the family's account of the same kind in that currency the statement's hints point to, named
-    # by its last four digits when the statement gives them (read from its text before its file
-    # name, which may hold a year), so that month is in for it too. A
-    # currency no one account matches stays with the import's account, as every row does in a
-    # statement in one currency. Returns the parts by currency.
+    # that account's sibling in that currency, so that month is in for it too. A currency with no
+    # one sibling stays with the import's account, as every row does in a statement in one
+    # currency. Returns the parts by currency.
     def sync_currency_parts!
       return {} if account_statement.blank? || account_statement.source_statement_id.present?
 
       balances = extracted_currency_balances(extracted_data)
       wanted = account.present? && balances.key?(account.currency) ? balances.except(account.currency) : {}
       parts = wanted.filter_map do |currency, part_balances|
-        match = AccountStatement::AccountMatcher.best_match(
-          family:, institution_hint: account_statement.institution_name_hint.presence || extracted_data["bank_name"],
-          account_name_hint: account_statement.account_name_hint,
-          account_last4_hint: extracted_data["account_number"].to_s.last(4).presence || account_statement.account_last4_hint,
-          currency:, require_currency: true, exclude_account_ids: [ account.id ],
-          accountable_type: account.accountable_type, require_last4: true
-        )
-        match && account_statement.file_currency_part!(account: match.account, currency:, confidence: match.confidence, **part_balances)
+        sibling = currency_sibling(currency)
+        sibling && account_statement.file_currency_part!(account: sibling, currency:, **part_balances)
       end
       account_statement.currency_parts.where.not(id: parts.map(&:id)).destroy_all
       parts.index_by(&:currency)
+    end
+
+    # The one other account of the family in `currency` of the import account's kind at the
+    # statement's bank, as a card's dollar side beside its peso side. The statement's last four
+    # digits rule out an account whose name shows other four digits and break a tie; two
+    # accounts still alike, or none, give no sibling.
+    def currency_sibling(currency)
+      bank = (account_statement.institution_name_hint.presence || extracted_data["bank_name"]).to_s.downcase.squish
+      return if bank.blank?
+
+      last4 = extracted_data["account_number"].to_s.gsub(/\D/, "").last(4)
+      last4 = nil unless last4.length == 4
+      candidates = family.accounts.visible.where(currency:, accountable_type: account.accountable_type).where.not(id: account.id).select do |candidate|
+        [ candidate.name, candidate.institution_name ].compact.join(" ").downcase.include?(bank) &&
+          (last4.nil? || (shown = candidate.name.to_s.scan(/(?<!\d)\d{4}(?!\d)/)).empty? || shown.include?(last4))
+      end
+      candidates = candidates.select { _1.name.to_s.include?(last4) } if last4 && candidates.many?
+      candidates.sole if candidates.one?
     end
 
     # A statement's posting date routinely differs by a day or two from the date

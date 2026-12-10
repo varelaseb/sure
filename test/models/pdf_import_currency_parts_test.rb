@@ -44,6 +44,40 @@ class PdfImportCurrencyPartsTest < ActiveSupport::TestCase
     assert_empty import.account_statement.currency_parts
   end
 
+  test "two dollar cards of the bank with no digits in their names get no part" do
+    @usd.update!(name: "Bancolombia Mastercard USD")
+    card("Bancolombia Visa USD", "USD", 0)
+
+    import = read(two_currency_extraction)
+
+    assert_empty import.account_statement.currency_parts
+  end
+
+  test "the statement's last four digits pick the card out of two dollar cards of the bank" do
+    card("Bancolombia Visa USD", "USD", 0)
+
+    import = read(two_currency_extraction)
+
+    assert_equal @usd, import.account_statement.currency_parts.sole.account
+  end
+
+  test "a card's two accounts with no digits in their names get the part" do
+    @cop.update!(name: "Bancolombia Mastercard COP")
+    @usd.update!(name: "Bancolombia Mastercard USD")
+
+    import = read(two_currency_extraction)
+
+    assert_equal @usd, import.account_statement.currency_parts.sole.account
+    assert_equal %w[COP USD], import.rows.map(&:currency).sort
+  end
+
+  test "a statement with no account number finds the card's other account, never reading a year in its file name" do
+    import = read(two_currency_extraction.merge(account_number: nil))
+
+    assert_match "2026", import.account_statement.filename
+    assert_equal @usd, import.account_statement.currency_parts.sole.account
+  end
+
   test "one upload fills each account from its currency's part and puts the month in for both" do
     assert_equal [ @cop, @usd ], AccountStatement::ToUpload.new(@family).rows.map(&:account)
 
