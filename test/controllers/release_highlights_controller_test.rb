@@ -3,6 +3,8 @@ require "test_helper"
 class ReleaseHighlightsControllerTest < ActionDispatch::IntegrationTest
   setup do
     Sure.stubs(:version).returns(Calver.new("2026.11.30"))
+    # The popup is off; these tests keep its machinery working for when it returns.
+    ReleaseHighlights.stubs(:eligible?).returns(true)
     sign_in @user = users(:family_admin)
     @user.update!(preferences: {})
   end

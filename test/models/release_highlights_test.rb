@@ -4,6 +4,8 @@ class ReleaseHighlightsTest < ActiveSupport::TestCase
   setup do
     @user = users(:family_admin)
     @user.update!(preferences: {})
+    # The popup is off; these tests keep its machinery working for when it returns.
+    ReleaseHighlights.stubs(:eligible?).returns(true)
   end
 
   test "pending tag when the deployed release is unseen" do
@@ -91,8 +93,11 @@ class ReleaseHighlightsTest < ActiveSupport::TestCase
     assert_equal "v0.7.5-alpha.7", @user.reload.last_seen_release_tag
   end
 
-  test "every release is eligible while the rollout is being tested" do
-    assert ReleaseHighlights.eligible?(Calver.new("0.7.5-alpha.7"))
-    assert ReleaseHighlights.eligible?(Calver.new("0.7.4"))
+  test "no release is eligible, so the popup is never offered" do
+    ReleaseHighlights.unstub(:eligible?)
+
+    assert_not ReleaseHighlights.eligible?(Calver.new("0.7.5-alpha.7"))
+    assert_not ReleaseHighlights.eligible?(Calver.new("0.7.4"))
+    assert_nil ReleaseHighlights.pending_tag_for(@user)
   end
 end

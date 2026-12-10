@@ -13,7 +13,7 @@
 <header data-anchor="header">
 <h1 data-anchor="title">The phone holds Home, Goals, and Assistant</h1>
 <nav data-anchor="breadcrumbs">docs / specs / navigation.spec.html</nav>
-<p data-anchor="context">Owns how the owner moves around Sure on a phone: the bar, and how every other page is reached; and the Settings list.</p>
+<p data-anchor="context">Owns how the owner moves around Sure on a phone: the bar, how every other page is reached, and what stands around the bar; and the Settings list.</p>
 <p data-anchor="rule">The phone holds three places; every other page is reached from the Home card it stands behind, or the owner asks the assistant.</p>
 <p data-anchor="non-goals">Every page has its own address. On a desktop, the sidebar lists every page; the phone is for checking, the desktop for doing.</p>
 <p data-anchor="deploy">Deploy: this spec adds no step of its own; it reaches production as every merge does (<a href="./box-deploy.spec.html#acceptance-deploy">box deploy</a>).</p>
@@ -48,9 +48,20 @@
 <p data-anchor="reach-assistant">Any page no card opens, such as Transactions, the owner reaches by asking the assistant, which links to it, as <a href="./assistant.spec.html#links">the assistant's links</a> state.</p>
 </div>
 
-<div data-anchor="settings">
+<div data-anchor="chrome">
 <div class="sec-head">
 <span class="sec-num">03</span>
+<h2 data-anchor="chrome-heading">Around the bar</h2>
+<p class="sec-note" data-anchor="chrome-note">Only what is the owner's own, and only when it has something.</p>
+</div>
+<p data-anchor="chrome-help">The desktop rail holds no link to Sure's community chat; the profile menu keeps Contact.</p>
+<p data-anchor="chrome-whats-new">No What's new dialog opens after Sure updates; the profile menu keeps What's new.</p>
+<p data-anchor="chrome-insights">The insights bulb shows, with its unread count, only while an insight is unread; with none unread, the top bar holds no bulb.</p>
+</div>
+
+<div data-anchor="settings">
+<div class="sec-head">
+<span class="sec-num">04</span>
 <h2 data-anchor="settings-heading">The Settings list</h2>
 <p class="sec-note" data-anchor="settings-note">Short: the pages the owner uses, the rest folded or off the list.</p>
 </div>
@@ -66,6 +77,7 @@
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-bar">As the family's owner on my phone, I see only Home, Goals, and Assistant, so Sure shows only what I check.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-reach">As the family's owner, I get to anything else from the Home card it belongs to.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-desktop">As the family's owner at my computer, I reach every page from the sidebar to do bigger work.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-chrome">As the family's owner, I see no icon or pop-up around the bar that holds nothing of mine, so what shows there is worth a look.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-settings">As the family's owner, I see a short Settings list of the pages I use, with box admin pages folded away until I open them.</p>
 </section>
 
@@ -75,6 +87,11 @@
 <p data-acceptance-criterion data-anchor="acceptance-goals" data-story="story-bar"><span data-acceptance-scenario>Given a family owner on a phone, When the owner opens Home, then presses Goals in the bar,</span> <span data-acceptance-observable>Then Goals shows, and Goals is marked in the bar.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-reach-card" data-story="story-reach"><span data-acceptance-scenario>Given a family owner on a phone with a goal, When the owner opens Home, then presses the Top goal card,</span> <span data-acceptance-observable>Then Goals shows, with Goals marked in the bar.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-desktop" data-story="story-desktop"><span data-acceptance-scenario>Given a family owner on a desktop, When the owner opens Home,</span> <span data-acceptance-observable>Then the sidebar shows Transactions, Bills, and Plan among its pages.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chrome-help" data-story="story-chrome"><span data-acceptance-scenario>Given a family owner on a desktop, When the owner opens Home,</span> <span data-acceptance-observable>Then the rail shows no community chat link.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chrome-menu" data-story="story-chrome"><span data-acceptance-scenario>Given a family owner, When the owner opens Home, then presses the profile button,</span> <span data-acceptance-observable>Then the profile menu shows Contact and What's new.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chrome-whats-new" data-story="story-chrome"><span data-acceptance-scenario>Given a family owner on a desktop, with a Sure release deployed that the owner has not seen, When the owner opens Home, then presses an empty part of the page,</span> <span data-acceptance-observable>Then Home shows with no What's new dialog over it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chrome-insights-none" data-story="story-chrome"><span data-acceptance-scenario>Given a family owner with insights on and no insight unread, When the owner opens Home,</span> <span data-acceptance-observable>Then the top bar shows no insights bulb.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chrome-insights-unread" data-story="story-chrome"><span data-acceptance-scenario>Given a family owner with insights on and an unread insight, When the owner opens Home,</span> <span data-acceptance-observable>Then the top bar shows the insights bulb with its unread count.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-settings-short" data-story="story-settings" data-one-screen="General and Transactions are sections of the one Settings list, not pages"><span data-acceptance-scenario>Given a family admin with no merchants, When the admin opens Settings,</span> <span data-acceptance-observable>Then the list shows General and Transactions pages and a closed Advanced group, with no Recurring transactions, Merchants, Guides, What's new, or Feedback entry.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-settings-advanced" data-story="story-settings"><span data-acceptance-scenario>Given a family admin, When the admin opens Settings, then presses Advanced,</span> <span data-acceptance-observable>Then Advanced's pages, such as API keys and Imports, show beneath it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-settings-advanced-open" data-story="story-settings"><span data-acceptance-scenario>Given a family admin, When the admin opens Settings, then searches settings for API keys, then presses API keys,</span> <span data-acceptance-observable>Then API keys shows, with the Advanced group open and API keys marked in it.</span></p>
@@ -84,10 +101,10 @@
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-navigation">
-  <span data-boundary-responsibility>Navigation owns the phone bar's tabs, the phone top bar's lack of a menu, and which entries the Settings list shows.</span>
+  <span data-boundary-responsibility>Navigation owns the phone bar's tabs, the phone top bar's lack of a menu, which icons and pop-ups stand around the bar, and which entries the Settings list shows.</span>
   <span data-boundary-seam>The caller-facing seams are the phone bar and the Settings list.</span>
   <span data-boundary-dependency>Direction is self-contained: navigation links pages and owns none of them; Home's cards own where each leads.</span>
-  <span data-boundary-scope>Observable scope: the phone's bar and top bar, the desktop sidebar's pages, and the Settings list.</span>
+  <span data-boundary-scope>Observable scope: the phone's bar and top bar, the desktop sidebar's pages and rail, the What's new dialog, and the Settings list.</span>
 </p>
 </section>
 

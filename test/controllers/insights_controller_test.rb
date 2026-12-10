@@ -104,11 +104,11 @@ class InsightsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "turbo-stream[action=replace][targets=?]", "[data-insights-badge]" do
-      assert_select "template [data-insights-badge]", text: (unread - 1).to_s
+      assert_select "template [data-insights-badge] [data-insights-count]", text: (unread - 1).to_s
     end
   end
 
-  test "acknowledging the last unread insight empties the badge but keeps its target" do
+  test "acknowledging the last unread insight takes the bulb away but keeps its target" do
     @user.family.insights.active.where.not(id: @insight.id).update_all(status: "read")
 
     patch acknowledge_insight_url(@insight), as: :turbo_stream
@@ -116,6 +116,7 @@ class InsightsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "turbo-stream[action=replace][targets=?]", "[data-insights-badge]" do
       assert_select "template [data-insights-badge]", text: ""
+      assert_select "template [data-insights-badge] a", count: 0
     end
   end
 
@@ -128,7 +129,7 @@ class InsightsControllerTest < ActionDispatch::IntegrationTest
     patch acknowledge_insight_url(@insight), as: :turbo_stream
 
     assert_select "turbo-stream[action=replace][targets=?]", "[data-insights-badge]" do
-      assert_select "template [data-insights-badge]", text: "9+"
+      assert_select "template [data-insights-badge] [data-insights-count]", text: "9+"
     end
   end
 
@@ -142,7 +143,7 @@ class InsightsControllerTest < ActionDispatch::IntegrationTest
     # Undo restores the insight as read, so the unread count holds.
     assert_response :success
     assert_select "turbo-stream[action=replace][targets=?]", "[data-insights-badge]" do
-      assert_select "template [data-insights-badge]", text: unread.to_s
+      assert_select "template [data-insights-badge] [data-insights-count]", text: unread.to_s
     end
   end
 

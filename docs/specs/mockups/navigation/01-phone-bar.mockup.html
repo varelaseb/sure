@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="mockup-chrome" content="Sure">
-<meta name="mockup-design-source" content="app/assets/tailwind/sure-design-system.css@09d9f8758 app/assets/tailwind/sure-design-system/_generated.css@09d9f8758 app/assets/tailwind/sure-design-system/base.css@09d9f8758 app/assets/tailwind/sure-design-system/components.css@09d9f8758 design/tokens/sure.tokens.json@09d9f8758 app/assets/tailwind/geist-font.css@09d9f8758">
+<meta name="mockup-design-source" content="app/assets/tailwind/sure-design-system.css@d010e724e app/assets/tailwind/sure-design-system/_generated.css@d010e724e app/assets/tailwind/sure-design-system/base.css@d010e724e app/assets/tailwind/sure-design-system/components.css@d010e724e design/tokens/sure.tokens.json@d010e724e app/assets/tailwind/geist-font.css@d010e724e">
 <title>Phone bar - mockup</title>
 <style>
   /* Sure's design tokens (sure.tokens.json via _generated.css), by name and value, as the pace card's mockup draws them.
@@ -259,6 +259,11 @@
   .nv-item:hover { background: var(--color-container-inset-hover); }
   .nv-item:active { background: var(--color-surface-inset); }
   .nv-rule { margin: var(--space-1) 0; border: 0; border-top: 1px solid var(--color-tertiary); }
+  /* the insights bulb's unread count (layouts/shared/_insights_badge) */
+  .nv-bulb { position: relative; }
+  .nv-badge { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--radius-full);
+              background: var(--utility-bg-inverse); color: var(--utility-text-inverse); font-size: 10px; font-weight: var(--font-weight-medium);
+              display: flex; align-items: center; justify-content: center; pointer-events: none; }
 
   /* each step, drawn from the frame's data-at (the steps reached so far, the showing one last); none reads as home */
   [data-mockup-frame]:not([data-at]) [data-show]:not([data-show~="home"]),
@@ -295,8 +300,7 @@
       <li><a class="sp-nav" href="#plan"><div class="sp-nav-row"><div class="sp-nav-ind"></div><div class="sp-nav-icon"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/><circle cx="12" cy="12" r="10"/></svg><span class="sp-dot"></span></div></div><p class="sp-nav-name">Plan</p></a></li>
       <li><a class="sp-nav" href="#portfolio"><div class="sp-nav-row"><div class="sp-nav-ind"></div><div class="sp-nav-icon"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg><span class="sp-dot"></span></div></div><p class="sp-nav-name">Portfolio</p></a></li>
     </ul>
-    <div class="sp-rail-foot">
-      <a class="sp-iconbtn" href="#help" aria-label="Help"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></a>
+    <div class="sp-rail-foot" data-anchor="desktop-rail-foot" data-illustrates="chrome-help acceptance-chrome-help">
       <button type="button" class="sp-avatar" aria-label="Account menu">BD</button>
     </div>
   </nav>
@@ -326,7 +330,7 @@
         <span class="sp-crumb">Home</span>
                       </div>
       <div class="sp-row">
-        <a class="sp-iconbtn" href="#insights" aria-label="Insights"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></a>
+        <a class="sp-iconbtn nv-bulb" href="#insights" aria-label="Insights" data-anchor="desktop-insights" data-illustrates="chrome-insights acceptance-chrome-insights-unread"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><span class="nv-badge">2</span></a>
         <button type="button" class="sp-iconbtn" aria-label="Toggle assistant"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg></button>
       </div>
     </div>
@@ -396,11 +400,11 @@
   <nav class="hm-ph-top" aria-label="Top" data-anchor="phone-top" data-illustrates="bar-no-menu acceptance-bar">
     <a href="#home"><img class="sp-logo" src="logomark-color.svg" alt="Sure"></a>
     <div class="sp-row">
-      <a class="sp-iconbtn" href="#insights" aria-label="Insights" data-anchor="phone-insights" data-illustrates="bar-no-menu"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></a>
+      <a class="sp-iconbtn nv-bulb" href="#insights" aria-label="Insights" data-anchor="phone-insights" data-illustrates="bar-no-menu chrome-insights acceptance-chrome-insights-unread"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><span class="nv-badge">2</span></a>
       <button type="button" class="sp-iconbtn" aria-label="Hide amounts" data-anchor="phone-privacy" data-illustrates="bar-no-menu"><svg class="sp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button type="button" class="sp-avatar" aria-label="Open account menu" data-anchor="phone-profile" data-illustrates="bar-no-menu">BD</button>
     </div>
-    <div class="nv-pop" data-show="menu" data-anchor="phone-menu" data-illustrates="bar-no-menu">
+    <div class="nv-pop" data-show="menu" data-anchor="phone-menu" data-illustrates="bar-no-menu chrome-help chrome-whats-new acceptance-chrome-menu">
       <div class="nv-pop-head"><span class="sp-avatar">BD</span><div><p class="nv-strong">Bob Dylan</p><p class="nv-muted">bob@example.com</p></div></div>
       <div class="nv-pop-items">
         <a class="nv-item" href="#settings"><svg class="sp-i sp-i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Settings</a>
@@ -491,8 +495,8 @@
 </section>
 
 <ol data-mockup-steps>
-  <li data-step="home" data-illustrates="bar-table bar-home acceptance-bar story-bar">Home, with the bar holding Home, Goals, and Assistant</li>
-  <li data-step="menu" data-step-by="phone-profile" data-illustrates="bar-no-menu">The profile menu keeps Settings and Log out</li>
+  <li data-step="home" data-illustrates="bar-table bar-home acceptance-bar story-bar chrome story-chrome">Home, with the bar holding Home, Goals, and Assistant; the bulb shows while an insight is unread</li>
+  <li data-step="menu" data-step-by="phone-profile" data-illustrates="bar-no-menu chrome-help chrome-whats-new acceptance-chrome-menu">The profile menu keeps Settings, What's new, Contact, and Log out</li>
   <li data-step="goals" data-step-by="phone-bar-goals" data-illustrates="bar-goals acceptance-goals">Pressing Goals opens Goals, marked in the bar</li>
 </ol>
 

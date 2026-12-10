@@ -82,6 +82,35 @@ class NavigationTest < ActionDispatch::IntegrationTest
     assert_equal [ root_path, transactions_path, financial_tasks_path, cash_forecast_path, reports_path, budgets_path ], desktop
   end
 
+  test "the desktop rail holds no community chat link, and the profile menu keeps Contact and What's new" do
+    get root_path
+
+    chat_links = css_select("a[href*='discord.gg']")
+    assert chat_links.any?
+    assert chat_links.all? { |link| link.text.strip == I18n.t("users.user_menu.contact") },
+      "community chat linked outside the profile menu's Contact"
+    assert_select PHONE_TOP do
+      assert_select "a", text: I18n.t("users.user_menu.contact")
+      assert_select "a[href=?]", changelog_path, text: I18n.t("users.user_menu.changelog")
+    end
+  end
+
+  test "the insights bulb shows with its unread count in both top bars only while an insight is unread" do
+    unread = @user.family.insights.visible.active.count
+    assert_operator unread, :>, 0, "fixtures need an unread insight"
+
+    get root_path
+
+    assert_select "[data-insights-badge] a[href=?]", insights_path, count: 2
+    assert_select "[data-insights-badge] [data-insights-count]", text: unread.to_s, count: 2
+
+    @user.family.insights.active.update_all(status: "read")
+    get root_path
+
+    assert_select "a[href=?]", insights_path, count: 0
+    assert_select "[data-insights-badge]", count: 2
+  end
+
   private
     def phone_bar_links
       css_select("#{PHONE_BAR} a").map { |link| link["href"] }

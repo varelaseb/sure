@@ -6,12 +6,11 @@ module ReleaseHighlights
   class << self
     # Which releases are worth highlighting.
     #
-    # While the feature is being tested, every release - including alpha
-    # prereleases - triggers the highlight. Once testing settles, switch this
-    # predicate to stable-only (`!version.prerelease?`); nothing else needs
-    # to change.
+    # None: the popup stays off and the user menu's What's new link is the way
+    # to read release notes. Return true (or `!version.prerelease?`) to bring
+    # the popup back; nothing else needs to change.
     def eligible?(version)
-      true
+      false
     end
 
     # Tag of the deployed release the user has not seen yet, or nil when the
