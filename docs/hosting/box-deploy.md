@@ -57,7 +57,8 @@ A release:
    the build cache. Output goes to `build-<commit>.log`. A failure is `FAILED`
    and sure-app is not touched. After each build the cache is capped at 8 GB
    (`docker builder prune --max-used-space`), which keeps the warm gem and
-   asset layers (about 3.5 GB after two builds) and drops older ones.
+   asset layers (about 3.5 GB after two builds) with room for a Gemfile change,
+   and drops older ones before they fill the disk.
 3. Copy: the deploy tooling goes to sure-app (`~/sure/tooling`) over SSH as
    `deploy`, with the key `~/.ssh/sure-app-deploy`; then `docker save` of the
    image streams over the same SSH into `docker load` there (`app-load`). No
@@ -136,7 +137,13 @@ sudo systemctl enable --now sure-box-deploy.timer
 ```
 
 The first run clones the tooling; before `main` carries `compose.box.yml`,
-check that clone out at a commit that does. Each run then installs the
-[box statement check](box-statements.md#installing)'s units from that clone,
-so they need no step here; the watcher runs as `admin`, which installs them by
-`sudo -n`.
+check that clone out at a commit that does. Each run then keeps the box's
+units current from that clone: when `sure-box-deploy.service` or the
+[box statement check](box-statements.md#installing)'s units differ from what
+is in `/etc/systemd/system`, or the statement timer is not enabled, it copies
+them there by `sudo -n` (the watcher runs as `admin`), reloads systemd and
+enables that timer, logging `box units installed`. A change to the watcher's
+own service applies from its next run; the running one is not restarted. If
+`sudo -n` fails, the deploy log says `BOX UNITS NOT INSTALLED` once per tooling
+commit; then copy them by hand as above. A merge that changes a unit needs no
+step by hand.

@@ -2,10 +2,10 @@ require "test_helper"
 require "open3"
 
 # Drives bin/box-deploy watch on a main whose newest commit is already deployed, with sudo and
-# systemctl stubbed, to see it keep the box statement check's units installed.
-class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
+# systemctl stubbed, to see it keep the box's units installed.
+class BoxDeployUnitsTest < ActiveSupport::TestCase
   SCRIPT = Rails.root.join("bin/box-deploy").to_s
-  UNITS = %w[sure-box-statements.service sure-box-statements.timer].freeze
+  UNITS = %w[sure-box-deploy.service sure-box-statements.service sure-box-statements.timer].freeze
 
   setup do
     @dir = Dir.mktmpdir("box-deploy-units")
@@ -35,13 +35,13 @@ class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
 
   teardown { FileUtils.remove_entry(@dir) if @dir }
 
-  test "a watcher run installs the statement check's units and enables its timer" do
+  test "a watcher run installs the box's units and enables the statement timer" do
     watch
 
     UNITS.each { |unit| assert FileUtils.identical?(File.join(@origin, "config/box-deploy", unit), File.join(@systemd, unit)), unit }
     assert_includes systemctl, "daemon-reload"
     assert_includes systemctl, "enable --now sure-box-statements.timer"
-    assert_includes log, "statement check units installed from"
+    assert_includes log, "box units installed from"
   end
 
   test "a run with the units current and the timer enabled changes nothing" do
@@ -63,6 +63,25 @@ class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
     assert_includes File.read(File.join(@systemd, "sure-box-statements.timer")), "15:00:00"
   end
 
+  test "a merge that changes the watcher's own service installs it and reloads systemd, restarting nothing" do
+    watch
+    File.write(File.join(@origin, "config/box-deploy/sure-box-deploy.service"), "[Unit]\nAfter=docker.service\n")
+    commit "Order the watcher after Docker"
+    reloads = systemctl.count("daemon-reload")
+
+    watch
+
+    assert_includes File.read(File.join(@systemd, "sure-box-deploy.service")), "After=docker.service"
+    assert_equal reloads + 1, systemctl.count("daemon-reload")
+    assert_empty systemctl.grep(/restart|stop|start sure-box-deploy/)
+  end
+
+  test "the watcher starts after Docker, which its image build needs" do
+    unit = File.read(Rails.root.join("config/box-deploy/sure-box-deploy.service"))
+
+    assert_match(/^After=.*\bdocker\.service\b/, unit)
+  end
+
   test "units that cannot be installed are logged once per tooling commit" do
     FileUtils.touch(File.join(@dir, "sudo-fail"))
 
@@ -70,7 +89,7 @@ class BoxDeployStatementUnitsTest < ActiveSupport::TestCase
     watch
 
     assert status.success?
-    assert_equal 1, log.scan("STATEMENT CHECK NOT INSTALLED").size
+    assert_equal 1, log.scan("BOX UNITS NOT INSTALLED").size
     assert_empty Dir.children(@systemd)
   end
 

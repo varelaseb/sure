@@ -1,8 +1,8 @@
 # Installed on sure-dev to /etc/systemd/system; see docs/hosting/box-deploy.md.
 [Unit]
 Description=Suite then deploy main's newest commit to Sure on sure-app
-After=network-online.target postgresql.service redis-server.service
-Wants=network-online.target
+After=network-online.target postgresql.service redis-server.service docker.service
+Wants=network-online.target docker.service
 
 [Service]
 Type=oneshot
