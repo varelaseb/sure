@@ -811,6 +811,43 @@ class BudgetTest < ActiveSupport::TestCase
     end
   end
 
+  test "a personal budget leaves out bills paid from accounts its owner only has shared" do
+    travel_to Date.new(2026, 12, 10) do
+      @family.update!(personal_budgets: true)
+      owner = users(:empty)
+      ann = users(:ann)
+      budget = cash_on_hand_budget(cash: 5000)
+      assert_equal owner.id, budget.user_id
+
+      joshs = Account.create!(family: @family, owner: users(:josh), accountable: Depository.new, name: "Josh checking",
+                              status: "active", currency: @family.currency, balance: 800)
+      [ owner, ann ].each { |user| AccountShare.create!(account: joshs, user: user, permission: "read_only", include_in_finances: true) }
+      BudgetShare.create!(owner: owner, viewer: ann, permission: "read_only")
+
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 25), income: true)
+      declare_series(budget, name: "Rent", amount: 1500, due: Date.new(2026, 12, 15))
+      declare_series(budget, name: "Josh phone", amount: 60, due: Date.new(2026, 12, 15), account: joshs)
+
+      assert_equal 1500, budget.due_before_payday
+      assert_equal 1500, Budget.find_viewable(budget.id, user: ann).due_before_payday
+    end
+  end
+
+  test "a bill with no rate to the budget currency leaves really free unknown" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 5000)
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 25), income: true)
+      declare_series(budget, name: "Rent", amount: 1500, due: Date.new(2026, 12, 15))
+      declare_series(budget, name: "Ferry", amount: 200, due: Date.new(2026, 12, 15), currency: "EUR")
+      ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+
+      assert_nil budget.due_before_payday
+      assert_nil budget.free_cash
+      assert_equal [ "EUR" ], budget.uncounted_bill_currencies.to_a
+      assert_empty budget.missing_cash_currencies
+    end
+  end
+
   private
     def cash_on_hand_budget(cash:)
       user = users(:empty)
@@ -819,9 +856,9 @@ class BudgetTest < ActiveSupport::TestCase
       Budget.find_or_bootstrap(@family, start_date: Date.current.beginning_of_month, user: user)
     end
 
-    def declare_series(budget, name:, amount:, due:, preset: "monthly", income: false)
+    def declare_series(budget, name:, amount:, due:, preset: "monthly", income: false, account: @cash_account, currency: @family.currency)
       series = @family.recurring_transactions.create!(
-        name: name, account: @cash_account, amount: amount, currency: @family.currency,
+        name: name, account: account, amount: amount, currency: currency,
         bill_type: income ? "income" : "bill", expected_day_of_month: due.day, anchor_date: due,
         last_occurrence_date: due, next_expected_date: due, status: "active", manual: true
       )

@@ -250,7 +250,12 @@ class Budget < ApplicationRecord
   end
 
   def available_cash
-    @available_cash ||= cash_accounts.sum { |account| convert_to_budget_currency(account.balance, account.currency) }
+    @available_cash ||= begin
+      @missing_cash_currencies = Set.new
+      cash_accounts.sum(0.to_d) do |account|
+        convert_to_budget_currency(account.balance, account.currency, unconverted: @missing_cash_currencies)
+      end
+    end
   end
 
   # What goals have already spoken for, out of THE SAME accounts. Restricting
@@ -283,23 +288,36 @@ class Budget < ApplicationRecord
   # Currencies whose balances available_cash left out for want of a rate.
   def missing_cash_currencies
     available_cash
-    @missing_cash_currencies ||= Set.new
+    @missing_cash_currencies
   end
 
-  # Bills the cash must still pay before the next declared payday, or by the
-  # end of today's budget period with no income declared. Always today's, so
-  # every budget month reads the same cash and the same bills. Scoped to the
-  # reader `cash_accounts` is scoped to.
+  # Bills `cash_accounts` must still pay before the next declared payday, or
+  # by the end of today's budget period with no income declared. Always
+  # today's, so every budget month reads the same cash and the same bills.
+  #
+  # nil when a bill's currency has no rate: unlike a balance, a bill left out
+  # would make free cash look larger than it is.
   def due_before_payday
-    @due_before_payday ||=
+    return @due_before_payday if defined?(@due_before_payday)
+
+    @uncounted_bill_currencies = Set.new
+    @due_before_payday =
       if paycheck_planner.nil?
         0.to_d
       else
         _, period_end = Budget.period_for(Date.current, family: family)
 
-        paycheck_planner.bills_due_before_next_payday(through: period_end)
-                        .sum(0.to_d) { |occurrence| convert_to_budget_currency(occurrence.remaining_amount, occurrence.currency) }
+        total = paycheck_planner.bills_due_before_next_payday(through: period_end, paid_from: cash_accounts).sum(0.to_d) do |occurrence|
+          convert_to_budget_currency(occurrence.remaining_amount, occurrence.currency, unconverted: @uncounted_bill_currencies)
+        end
+        total if @uncounted_bill_currencies.empty?
       end
+  end
+
+  # Currencies of bills due_before_payday could not count for want of a rate.
+  def uncounted_bill_currencies
+    due_before_payday
+    @uncounted_bill_currencies
   end
 
   # False when due_before_payday falls back to the end of the budget period.
@@ -307,7 +325,10 @@ class Budget < ApplicationRecord
     paycheck_planner.present? && paycheck_planner.next_income_by_series.any?
   end
 
+  # nil while due_before_payday is unknown.
   def free_cash
+    return if due_before_payday.nil?
+
     [ available_cash - earmarked_for_goals - due_before_payday, 0 ].max
   end
 
@@ -659,7 +680,8 @@ class Budget < ApplicationRecord
 
   private
     # The reader cash_accounts reads for: a personal budget's owner, else the
-    # viewer. nil with neither.
+    # viewer. nil with neither. Its declared income sets the payday; its bills
+    # come only from cash_accounts.
     def paycheck_planner
       return @paycheck_planner if defined?(@paycheck_planner)
 
@@ -669,13 +691,14 @@ class Budget < ApplicationRecord
 
     # Use the same known-subtotal policy as goal backing. A foreign balance
     # without a rate is unavailable, never newly "free" cash at a 1:1 rate.
-    def convert_to_budget_currency(amount, from_currency)
+    # Zero without a rate, its currency added to `unconverted`.
+    def convert_to_budget_currency(amount, from_currency, unconverted:)
       return amount.to_d if from_currency == currency || amount.to_d.zero?
 
       rate = ExchangeRate.find_or_fetch_rate(from: from_currency, to: currency, date: Date.current)&.rate
       return amount.to_d * rate if rate && rate.to_d.positive?
 
-      (@missing_cash_currencies ||= Set.new) << from_currency
+      unconverted << from_currency
       0.to_d
     end
     def income_statement

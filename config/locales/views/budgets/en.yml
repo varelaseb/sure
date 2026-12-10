@@ -48,6 +48,7 @@ en:
       free: Really free
       goals_link: View goals
       currency_warning: "%{currencies} balances aren't included because no exchange rate to %{currency} is available yet."
+      bill_currency_warning: "%{currencies} bills couldn't be counted because no exchange rate to %{currency} is available yet."
     show:
       over_expected_income: "%{amount} over expected income"
       categories:
