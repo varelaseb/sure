@@ -3,16 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="mockup-prototype" content="/accounts/51000000-0000-4000-8000-000000000004?tab=statements">
-<title>Account monthly statement - mockup</title>
+<title>Account statement cadence - mockup</title>
 <script defer src="../../.viz/runtime.js"></script>
 </head>
 <body>
 <ul data-mockup-regions>
-  <li data-anchor="monthly-switch" data-select="[data-testid=monthly-statement]" data-illustrates="due-accounts shows-tab acceptance-join">Monthly statement</li>
+  <li data-anchor="statement-cadence" data-select="[data-testid=statement-cadence]" data-illustrates="due-accounts due-cadence shows-tab acceptance-join acceptance-cadence">Statement cadence</li>
+  <li data-anchor="coverage" data-select="[data-testid=statement-coverage]" data-illustrates="due-coverage acceptance-quarter-coverage">Statement coverage</li>
 </ul>
 <ol data-mockup-steps>
   <li data-step="off" data-illustrates="due-none">Bancolombia Visa Platinum, not on the monthly statements</li>
-  <li data-step="on" data-illustrates="acceptance-join">The owner turns on its monthly statement<ul><li data-press="[data-testid=monthly-statement] input[type=checkbox]"></li></ul></li>
+  <li data-step="monthly" data-illustrates="acceptance-join">The owner chooses each month for its statement<ul><li data-press="[data-testid=statement-cadence] [value=monthly]"></li></ul></li>
+  <li data-step="quarterly" data-illustrates="acceptance-cadence due-mid-quarter">The owner chooses each quarter for its statement<ul><li data-press="[data-testid=statement-cadence] [value=quarterly]"></li></ul></li>
 </ol>
 </body>
 </html>
