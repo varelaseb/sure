@@ -21,7 +21,8 @@ class Assistant::Function::GetSentNotifications < Assistant::Function
         Kinds: `way_over` (a category reached 1.5x its budget), `payment_due` (bills due the
         next day), `off_pace` (the month's pace verdict), `categories_off_pace` (categories
         behind their own pace), `behind_on_savings`, `extra_money` (last month's surplus to put
-        toward the first goal), `weekly_recap`.
+        toward the first goal), `weekly_recap`, `statements_to_upload` (last month's
+        statements ready to upload, by account).
 
         Great for questions like:
         - What did Sure warn me about last week?

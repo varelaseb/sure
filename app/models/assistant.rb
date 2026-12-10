@@ -35,6 +35,7 @@ module Assistant
     Function::UpdateBill,
     Function::UpdateBillPayment,
     Function::RecordBillPayment,
+    Function::DeleteBill,
     # Writes proposals that change nothing until a person approves them, and
     # nothing in the app lists or approves them yet. Preview until it does.
     Function::SuggestSecurityClassification

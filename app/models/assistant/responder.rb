@@ -75,7 +75,8 @@ class Assistant::Responder
       response, response_has_text = request_response(
         function_results: provider_preserves_response_context? ? function_results : in_flight_function_results.dup,
         previous_response_id: response.id,
-        tool_choice: final_round ? :none : nil
+        tool_choice: final_round ? :none : nil,
+        follows_text: any_response_has_text
       )
       any_response_has_text ||= response_has_text
     end
@@ -87,6 +88,8 @@ class Assistant::Responder
 
   private
     attr_reader :message, :model, :instructions, :function_tool_caller, :llm, :reply
+
+    PARAGRAPH_BREAK = "\n\n"
 
     ROUNDS_LEFT_NOTE = "No tool rounds left: answer now in words with what you have, and say what you did not get to."
 
@@ -103,7 +106,9 @@ class Assistant::Responder
       [ *earlier, last.merge(output: tagged) ]
     end
 
-    def request_response(function_results: [], previous_response_id: nil, tool_choice: nil)
+    # follows_text: an earlier round of this answer already streamed text. Each round's text is its own
+    # paragraph, so this round's opens with a paragraph break rather than running on from the last word.
+    def request_response(function_results: [], previous_response_id: nil, tool_choice: nil, follows_text: false)
       response_has_text = false
 
       leading_whitespace = +""
@@ -119,7 +124,9 @@ class Assistant::Responder
             leading_whitespace << chunk.data
           else
             response_has_text = true
-            emit(:output_text, leading_whitespace + chunk.data)
+            text = leading_whitespace + chunk.data
+            text = PARAGRAPH_BREAK + text.lstrip if follows_text
+            emit(:output_text, text)
             leading_whitespace = +""
           end
         end

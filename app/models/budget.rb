@@ -501,14 +501,10 @@ class Budget < ApplicationRecord
     bill_line_keys.sum { |key| [ bills_paid_for(key), actual_spending_for(key) ].min }
   end
 
-  # What this period's open bills still expect, in the budget's currency. An
-  # obligation with no rate is left out, as BudgetCategory#bills_reserved does.
-  def bills_due
-    open_bill_occurrences_by_category_id.values.flatten.sum do |occurrence|
-      occurrence.remaining_spending_money.exchange_to(currency).amount
-    rescue Money::ConversionError
-      0
-    end
+  # The bills the budget plans for, paid and still due, line by line over the
+  # lines bills_paid counts (BudgetCategory#bills_within_budget).
+  def bills_within_budget
+    (budget_categories.reject(&:subcategory?) + [ uncategorized_budget_category ]).sum(&:bills_within_budget)
   end
 
   # =============================================================================
@@ -520,7 +516,7 @@ class Budget < ApplicationRecord
     return nil unless budgeted_spending.to_d.positive?
 
     @pace ||= Budget::Pace.new(
-      flexible_budget: budgeted_spending - bills_paid - bills_due,
+      flexible_budget: budgeted_spending - bills_within_budget,
       start_date: start_date,
       end_date: end_date,
       spent_through: ->(date) { spending_outside_bills_through(date) }

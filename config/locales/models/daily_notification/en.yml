@@ -14,6 +14,7 @@ en:
         slow_down: Slow down
         over_budget: Over budget
     categories_off_pace: "Off pace: %{names}"
+    statements_to_upload: "Statements ready to upload: %{names}"
     behind_on_savings: "Behind on savings: %{names}"
     extra_money: "Extra money to put toward %{goal}"
     weekly_recap:

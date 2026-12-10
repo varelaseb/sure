@@ -62,6 +62,39 @@ class Assistant::Function::CreateBillTest < ActiveSupport::TestCase
     assert @family.recurring_transactions.find_by!(name: "City Water").reference_only?
   end
 
+  test "a named currency is the bill's, whatever the paying account's" do
+    result = call_tool(
+      "name" => "Juanca loan", "amount" => 5_000_000, "first_due_on" => (Date.current + 3).iso8601,
+      "account_name" => accounts(:depository).name, "currency" => "cop"
+    )
+
+    assert result[:created], result[:error]
+    assert_equal "COP", @family.recurring_transactions.find_by!(name: "Juanca loan").currency
+  end
+
+  test "with no currency the bill takes the paying account's, not the family's" do
+    accounts(:depository).update_column(:currency, "COP")
+    assert_not_equal "COP", @family.currency
+
+    result = call_tool(
+      "name" => "Juanca loan", "amount" => 5_000_000, "first_due_on" => (Date.current + 3).iso8601,
+      "account_name" => accounts(:depository).name
+    )
+
+    assert result[:created], result[:error]
+    assert_equal "COP", @family.recurring_transactions.find_by!(name: "Juanca loan").currency
+  end
+
+  test "an unknown currency is refused rather than replaced" do
+    result = call_tool(
+      "name" => "Juanca loan", "amount" => 5_000_000, "first_due_on" => (Date.current + 3).iso8601,
+      "account_name" => accounts(:depository).name, "currency" => "PESOS"
+    )
+
+    assert_match(/not a currency/, result[:error])
+    assert_nil @family.recurring_transactions.find_by(name: "Juanca loan")
+  end
+
   test "income flips the stored sign, never the caller's" do
     result = call_tool(
       "name" => "Paycheck", "amount" => 1200,
