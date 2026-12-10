@@ -14,7 +14,6 @@ id:
     form:
       annual_fee: Biaya tahunan
       annual_fee_placeholder: '99'
-      apr: APR
       apr_placeholder: '15.99'
       available_credit: Kredit tersedia
       available_credit_placeholder: '10000'

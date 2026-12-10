@@ -5,7 +5,6 @@ id:
       edit: Edit %{account}
       stale_rate_schedule: "Formulir ini sudah kedaluwarsa. Muat ulang pinjaman lalu terapkan kembali perubahan Anda. Tidak ada yang disimpan."
     form:
-      interest_rate: Suku bunga
       interest_rate_placeholder: '5.25'
       initial_balance: Saldo awal pinjaman
       day_count_convention: Basis perhitungan bunga

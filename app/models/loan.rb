@@ -1,5 +1,8 @@
 class Loan < ApplicationRecord
   include Accountable
+  include DebtInterest
+
+  yearly_rate_from :interest_rate
 
   SUBTYPES = {
     "mortgage" => { short: "Mortgage", long: "Mortgage" },
@@ -161,7 +164,11 @@ class Loan < ApplicationRecord
   # implementation of that lookup, RateResolver's, so the Overview tab and the
   # schedule cannot disagree about which rate a date carries.
   def current_variable_rate(as_of = Date.current)
-    RateResolver.for(self).accrual_rate_for(as_of)
+    RateResolver.for(self).stated_rate_for(as_of)
+  end
+
+  def yearly_rate_on(date)
+    current_variable_rate(date)
   end
 
   # Account updates can save their nested loan, and loan saves touch the account.
@@ -426,7 +433,7 @@ class Loan < ApplicationRecord
   # The columns AmortizationSchedule.for reads from the loan itself. Assigning
   # any of them drops the memoised schedule, as reload does, so a read after the
   # change answers with the new terms rather than the ones it was built from.
-  SCHEDULE_INPUTS = %i[interest_rate term_months rate_type start_date variable_rate_schedule day_count_convention].freeze
+  SCHEDULE_INPUTS = %i[interest_rate rate_stated_as term_months rate_type start_date variable_rate_schedule day_count_convention].freeze
 
   validates :day_count_convention, inclusion: { in: DAY_COUNT_CONVENTIONS }
 

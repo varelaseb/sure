@@ -5,7 +5,6 @@ ru:
       edit: Редактировать %{account}
     form:
       initial_balance: Первоначальная сумма кредита
-      interest_rate: Процентная ставка
       interest_rate_placeholder: '5.25'
       none: Нет
       rate_type: Тип ставки

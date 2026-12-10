@@ -9,7 +9,10 @@ class CreditCardsController < ApplicationController
     :annual_fee,
     :expiration_date,
     :statement_close_day,
-    :due_day
+    :due_day,
+    :rate_stated_as,
+    :interest_day,
+    :interest_paid
   )
 
   def update

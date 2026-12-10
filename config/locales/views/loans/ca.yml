@@ -5,7 +5,6 @@ ca:
       edit: Edita %{account}
     form:
       initial_balance: Saldo inicial del préstec
-      interest_rate: Tipus d'interès
       interest_rate_placeholder: '5.25'
       none: Cap
       rate_type: Modalitat del tipus

@@ -1,0 +1,37 @@
+<%# locals: (form:, rate_placeholder:, rate_step:) %>
+<%# A loan's or card's Interest settings, nested in its accountable fields.
+    The yearly rate is the debt's own rate column (a loan's interest rate, a
+    card's APR). %>
+<% debt = form.object %>
+
+<fieldset class="space-y-2" data-testid="debt-interest-fields">
+  <legend class="text-sm font-medium text-primary mb-2"><%= t("debt_interest.fields.title") %></legend>
+
+  <div class="flex items-start gap-2" data-testid="interest-rate-rule">
+    <div class="flex-1 min-w-0">
+      <%= form.number_field debt.class.yearly_rate_attribute,
+                            label: t("debt_interest.fields.yearly_rate"),
+                            placeholder: rate_placeholder,
+                            min: 0,
+                            step: rate_step %>
+    </div>
+
+    <div class="flex-1 min-w-0">
+      <%= form.select :rate_stated_as,
+                      DebtInterest::RATE_STATED_AS.map { |basis| [ t("debt_interest.stated_as.#{basis}"), basis ] },
+                      { label: t("debt_interest.fields.stated_as") } %>
+    </div>
+  </div>
+
+  <div data-testid="interest-day">
+    <%= form.select :interest_day,
+                    options_for_select(credit_card_day_of_month_options, debt.interest_day),
+                    { include_blank: true, label: t("debt_interest.fields.interest_day") } %>
+  </div>
+
+  <div data-testid="interest-added-by-sure">
+    <%= form.select :interest_paid,
+                    DebtInterest::INTEREST_PAID.map { |way| [ t("debt_interest.paid.#{way}"), way ] },
+                    { include_blank: true, label: t("debt_interest.fields.paid") } %>
+  </div>
+</fieldset>
