@@ -3,10 +3,8 @@ fr:
   settings:
     appearances:
       show:
-        dashboard_subtitle: Personnalisez l'affichage du tableau de bord
-        dashboard_title: Tableau de bord
-        dashboard_two_column_description: Affiche les widgets du tableau de bord sur deux colonnes sur les grands écrans. Lorsque cette option est désactivée, les widgets sont empilés dans une seule colonne.
-        dashboard_two_column_title: Mise en page à deux colonnes
+        accounts_subtitle: "Personnalisez l'affichage des comptes dans la barre latérale"
+        accounts_title: "Comptes"
         page_title: Apparence
         split_grouped_description: Affiche les transactions fractionnées groupées sous leur parent dans la liste des transactions. Lorsque cette option est désactivée, les enfants fractionnés apparaissent comme des lignes individuelles.
         split_grouped_title: Grouper les transactions fractionnées
@@ -23,5 +21,5 @@ fr:
         disable_modal_click_outside_description: Empêche les fenêtres modales de se fermer en cliquant à l'extérieur. Utile pour éviter de perdre accidentellement des modifications non sauvegardées.
         transactions_title: Transactions
         transactions_subtitle: Personnalisez l'affichage des transactions
-        dashboard_account_groups_title: Dépliées par défaut
-        dashboard_account_groups_description: Ces sections de comptes seront dépliées par défaut sur le tableau de bord et dans la barre latérale des comptes. Vous pouvez toujours les replier manuellement à tout moment.
+        account_groups_title: Dépliées par défaut
+        account_groups_description: "Ces sections de comptes seront dépliées par défaut dans la barre latérale des comptes. Vous pouvez toujours les replier manuellement à tout moment."

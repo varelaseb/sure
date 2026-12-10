@@ -3,7 +3,7 @@ import { markLayoutAnimating } from "utils/layout_animating";
 
 // Connects to data-controller="dialog"
 export default class extends Controller {
-  static targets = ["leftSidebar", "rightSidebar", "mobileSidebar"];
+  static targets = ["leftSidebar", "rightSidebar"];
   static values = { userId: String };
   static classes = [
     "expandedSidebar",
@@ -11,14 +11,6 @@ export default class extends Controller {
     "expandedTransition",
     "collapsedTransition",
   ];
-
-  openMobileSidebar() {
-    this.mobileSidebarTarget.classList.remove("hidden");
-  }
-
-  closeMobileSidebar() {
-    this.mobileSidebarTarget.classList.add("hidden");
-  }
 
   toggleLeftSidebar() {
     const isOpen = this.leftSidebarTarget.classList.contains("w-full");

@@ -13,14 +13,13 @@ class Settings::AppearancesController < ApplicationController
     @user = Current.user
     @user.with_locked_preferences do |updated_prefs|
       updated_prefs["show_split_grouped"] = params.dig(:user, :show_split_grouped) == "1" if params.dig(:user, :show_split_grouped)
-      updated_prefs["dashboard_two_column"] = params.dig(:user, :dashboard_two_column) == "1" if params.dig(:user, :dashboard_two_column)
       updated_prefs["disable_modal_click_outside"] = params.dig(:user, :disable_modal_click_outside) == "1" if params.dig(:user, :disable_modal_click_outside)
-      # "Always expand" account groups on the dashboard balance sheet. The form
+      # "Always expand" account groups in the account sidebar. The form
       # posts one checkbox per accountable type; unchecked boxes are hidden
       # fields that submit an empty string, so when the checkboxes are in the
       # form the param is always present (an array, possibly empty). We only
-      # write it when present so a form that omits the checkboxes (e.g. a
-      # two-column-only form) never wipes the stored selection.
+      # write it when present so a form that omits the checkboxes (e.g. the
+      # modals form) never wipes the stored selection.
       if (account_groups = params.dig(:user, :account_groups))
         # Unchecked boxes arrive as empty strings (one per hidden field); keep
         # only the actually-selected keys, and validate against known types so

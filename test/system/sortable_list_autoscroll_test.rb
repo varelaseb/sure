@@ -24,7 +24,7 @@ class SortableListAutoscrollTest < ApplicationSystemTestCase
       const [sourceSelector] = arguments;
       const done = arguments[arguments.length - 1];
       // The box that scrolls the list (the rules page's layout scrolls an
-      // inner column, the dashboard #main).
+      // inner column, Reports #main).
       const scrollerOf = (element) => {
         for (let node = element.parentElement; node; node = node.parentElement) {
           if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node;
@@ -137,9 +137,8 @@ class SortableListAutoscrollTest < ApplicationSystemTestCase
     assert_equal result["expectedId"], result["nowId"], "the drop position is not where the pointer now is: #{result.inspect}"
   end
 
-  test "a card held still by touch at the bottom edge scrolls the page without moving" do
-    sign_in @user
-    assert_selector "[data-section-key]", minimum: 2
+  test "a section held still by touch at the bottom edge scrolls the page without moving" do
+    visit_reports
 
     result = page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1];
@@ -175,8 +174,7 @@ class SortableListAutoscrollTest < ApplicationSystemTestCase
   # A list's scrolling box can be moved out of view by the page around it
   # while a drag goes on; with no visible part there is nothing to scroll.
   test "a scrolling box out of view is not scrolled" do
-    sign_in @user
-    assert_selector "[data-section-key]"
+    visit_reports
 
     result = page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1];
@@ -204,9 +202,8 @@ class SortableListAutoscrollTest < ApplicationSystemTestCase
 
   # The pointer may be held beside the scrolling box, over a sidebar next to
   # it, at the height of its bottom edge: that is not near the edge.
-  test "a card dragged beside the scrolling box at its bottom edge's height does not scroll it" do
-    sign_in @user
-    assert_selector "[data-section-key]", minimum: 2
+  test "a section dragged beside the scrolling box at its bottom edge's height does not scroll it" do
+    visit_reports
 
     result = page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1];
@@ -246,9 +243,8 @@ class SortableListAutoscrollTest < ApplicationSystemTestCase
 
   # A finger settles a few pixels from where it landed during the hold; the
   # autoscroll starts from where it rests, here just inside the edge zone.
-  test "a card held still after a small drift into the edge zone scrolls from where the finger rests" do
-    sign_in @user
-    assert_selector "[data-section-key]", minimum: 2
+  test "a section held still after a small drift into the edge zone scrolls from where the finger rests" do
+    visit_reports
 
     result = page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1];
@@ -284,8 +280,7 @@ class SortableListAutoscrollTest < ApplicationSystemTestCase
   # Pinch zoom or an on-screen keyboard can leave less on screen than the
   # layout viewport; the edges are those of what is visible.
   test "the edges are those of the visible part of the page" do
-    sign_in @user
-    assert_selector "[data-section-key]"
+    visit_reports
 
     result = page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1];
@@ -315,14 +310,13 @@ class SortableListAutoscrollTest < ApplicationSystemTestCase
     assert_operator result["scrolled"], :>, 0, "a pointer at the visible bottom edge did not scroll: #{result.inspect}"
   end
 
-  test "a card held by touch near the bottom edge scrolls the page until the finger lifts" do
-    sign_in @user
-    assert_selector "[data-section-key]", minimum: 2
+  test "a section held by touch near the bottom edge scrolls the page until the finger lifts" do
+    visit_reports
 
     result = page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1];
       // The box that scrolls the list (the rules page's layout scrolls an
-      // inner column, the dashboard #main).
+      // inner column, Reports #main).
       const scrollerOf = (element) => {
         for (let node = element.parentElement; node; node = node.parentElement) {
           if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node;
@@ -339,7 +333,7 @@ class SortableListAutoscrollTest < ApplicationSystemTestCase
         card.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches, changedTouches: touches }));
 
       fire("touchstart", [touch(start.top + 20)]);
-      // Past the dashboard's 800 ms hold, so the card is picked up.
+      // Past Reports' 800 ms hold, so the section is picked up.
       setTimeout(() => {
         const before = main.scrollTop;
         fire("touchmove", [touch(bottom - 8)]);
@@ -426,8 +420,7 @@ class SortableListAutoscrollTest < ApplicationSystemTestCase
 
   # The browser cancels a touch it takes over; the scrolling must stop with it.
   test "a touch drag the browser cancels at the edge stops scrolling" do
-    sign_in @user
-    assert_selector "[data-section-key]", minimum: 2
+    visit_reports
 
     result = page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1];
@@ -457,6 +450,13 @@ class SortableListAutoscrollTest < ApplicationSystemTestCase
   end
 
   private
+    # Reports, whose sections the sortable list moves by touch as well as drag.
+    def visit_reports
+      sign_in @user
+      visit reports_path(period_type: :monthly)
+      assert_selector "section[data-section-key]", minimum: 2
+    end
+
     # Rules page with 30 rules; returns the selector of the first new rule.
     def visit_long_rules_list
       rules = 30.times.map do |index|
