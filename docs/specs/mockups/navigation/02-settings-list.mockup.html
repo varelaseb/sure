@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-chrome" content="Sure">
+<meta name="mockup-design-source" content="app/assets/tailwind/sure-design-system/_generated.css@02ca68271 app/assets/tailwind/sure-design-system/components.css@276757652">
+<title>Settings list - mockup</title>
+<style>
+  @font-face { font-family: 'Geist'; src: url('./Geist-wght.woff2') format('woff2-variations'); font-weight: 100 900; }
+  [data-mockup-frame] {
+    --color-white: #ffffff;
+    --color-black: #0B0B0B;
+    --color-gray-25: #FAFAFA;
+    --color-gray-50: #F7F7F7;
+    --color-gray-100: #F0F0F0;
+    --color-gray-200: #E7E7E7;
+    --color-gray-400: #9E9E9E;
+    --color-gray-500: #737373;
+    --color-gray-900: #171717;
+    --color-blue-600: #1570EF;
+    --color-red-500: #F13636;
+    --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: var(--color-gray-25); color: var(--color-gray-900); font: 14px/1.5 var(--font-sans);
+    box-sizing: border-box; padding: 24px;
+  }
+  [data-mockup-frame] * { box-sizing: border-box; }
+  [data-mockup-frame="desktop"] { width: 1440px; display: grid; grid-template-columns: 240px 1fr; gap: 32px; }
+  [data-mockup-frame="phone"] { width: 390px; padding: 16px; }
+  .sl-search { width: 100%; min-height: 36px; border: 1px solid var(--color-gray-200); border-radius: 8px; padding: 6px 10px; color: var(--color-gray-400); background: var(--color-white); margin-bottom: 8px; }
+  .sl-nav { display: flex; flex-direction: column; gap: 2px; }
+  .sl-nav h3 { font-size: 12px; font-weight: 500; color: var(--color-gray-500); margin: 16px 8px 4px; text-transform: uppercase; }
+  .sl-nav a, .sl-fold { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 8px; border-radius: 8px; color: var(--color-gray-900); text-decoration: none; border: 0; background: transparent; font: inherit; text-align: left; width: 100%; cursor: pointer; }
+  .sl-nav a:hover, .sl-fold:hover { background: var(--color-gray-50); }
+  .sl-nav a:active, .sl-fold:active { background: var(--color-gray-100); }
+  .sl-nav a[aria-current] { background: var(--color-gray-100); font-weight: 500; }
+  .sl-fold { font-size: 12px; font-weight: 500; color: var(--color-gray-500); text-transform: uppercase; margin-top: 12px; }
+  .sl-fold::before { content: '>'; display: inline-block; width: 12px; }
+  .sl-fold:disabled { color: var(--color-gray-400); cursor: default; }
+  .sl-adv { display: none; flex-direction: column; gap: 2px; padding-left: 12px; }
+  [data-at~="advanced-open"] .sl-adv { display: flex; }
+  [data-at~="advanced-open"] .sl-fold::before { content: 'v'; }
+  .sl-out { color: var(--color-red-500); }
+  .sl-nav a:focus-visible, .sl-fold:focus-visible, .sl-chip:focus-visible { outline: 2px solid var(--color-blue-600); outline-offset: 2px; }
+  .sl-main h1 { font-size: 24px; font-weight: 500; margin: 0 0 4px; }
+  .sl-lead { color: var(--color-gray-500); margin: 0 0 20px; }
+  .sl-card { background: var(--color-white); border: 1px solid var(--color-gray-200); border-radius: 12px; padding: 16px; max-width: 720px; }
+  .sl-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--color-gray-100); }
+  .sl-chips { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; padding-bottom: 8px; }
+  .sl-chip { white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; color: var(--color-gray-900); text-decoration: none; border: 0; background: transparent; font: inherit; cursor: pointer; }
+  .sl-chip:hover { background: var(--color-gray-50); }
+  .sl-chip:active { background: var(--color-gray-100); }
+  .sl-chip[aria-current] { background: var(--color-gray-100); font-weight: 500; }
+  .sl-chip-adv { display: none; }
+  [data-at~="advanced-open"] .sl-chip-adv { display: inline-flex; }
+  @media (prefers-reduced-motion: reduce) { [data-mockup-frame] * { transition: none; } }
+</style>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+
+<section data-mockup-frame="desktop" data-anchor="desktop" data-illustrates="settings">
+  <div>
+    <div class="sl-search">Search settings</div>
+    <nav class="sl-nav" data-anchor="desktop-list" data-illustrates="settings-sections settings-recurring settings-merchants">
+      <h3>General</h3>
+      <a href="#" aria-current="page">Accounts</a><a href="#">Bank sync</a><a href="#">Preferences</a><a href="#">Appearance</a><a href="#">Profile Info</a><a href="#">Memory</a><a href="#">Security</a>
+      <h3>Transactions</h3>
+      <a href="#">Categories</a><a href="#">Tags</a><a href="#">Rules</a><a href="#">Auto matches</a><a href="#">Statement vault</a>
+      <button type="button" class="sl-fold" data-anchor="desktop-advanced" data-illustrates="settings-advanced">Advanced</button>
+      <div class="sl-adv" data-anchor="desktop-advanced-pages" data-illustrates="settings-advanced">
+        <a href="#">AI prompts</a><a href="#">Classifier</a><a href="#">LLM usage</a><a href="#">API keys</a><a href="#">MCP</a><a href="#">Debug</a><a href="#">Background jobs</a><a href="#">Self-hosting</a><a href="#">Imports</a><a href="#">Exports</a><a href="#">SSO providers</a><a href="#">Users</a><a href="#">System health</a>
+      </div>
+      <a href="#" class="sl-out">Log out</a>
+    </nav>
+  </div>
+  <main class="sl-main">
+    <h1>Accounts</h1>
+    <p class="sl-lead">Your connected and manual accounts.</p>
+    <div class="sl-card">
+      <div class="sl-row"><span>Checking</span><span>$4,210.55</span></div>
+      <div class="sl-row"><span>Visa card</span><span>-$1,082.17</span></div>
+      <div class="sl-row"><span>Car loan</span><span>-$12,400.00</span></div>
+    </div>
+  </main>
+</section>
+
+<section data-mockup-frame="phone" data-anchor="phone" data-illustrates="settings">
+  <div class="sl-search">Search settings</div>
+  <nav class="sl-chips" data-anchor="phone-list" data-illustrates="settings-sections settings-recurring settings-merchants">
+    <a href="#" class="sl-chip">Back</a>
+    <a href="#" class="sl-chip" aria-current="page">Accounts</a><a href="#" class="sl-chip">Bank sync</a><a href="#" class="sl-chip">Preferences</a><a href="#" class="sl-chip">Appearance</a><a href="#" class="sl-chip">Profile Info</a><a href="#" class="sl-chip">Memory</a><a href="#" class="sl-chip">Security</a>
+    <a href="#" class="sl-chip">Categories</a><a href="#" class="sl-chip">Tags</a><a href="#" class="sl-chip">Rules</a><a href="#" class="sl-chip">Auto matches</a><a href="#" class="sl-chip">Statement vault</a>
+    <button type="button" class="sl-chip" data-anchor="phone-advanced" data-illustrates="settings-advanced">Advanced</button>
+    <a href="#" class="sl-chip sl-chip-adv">AI prompts</a><a href="#" class="sl-chip sl-chip-adv">API keys</a><a href="#" class="sl-chip sl-chip-adv">Imports</a><a href="#" class="sl-chip sl-chip-adv">Exports</a>
+  </nav>
+  <h1 style="font-size: 20px; font-weight: 500; margin: 8px 0 4px;">Accounts</h1>
+  <p class="sl-lead">Your connected and manual accounts.</p>
+  <div class="sl-card">
+    <div class="sl-row"><span>Checking</span><span>$4,210.55</span></div>
+    <div class="sl-row"><span>Visa card</span><span>-$1,082.17</span></div>
+  </div>
+</section>
+
+<section data-mockup-frame="desktop" data-direction="search-only" data-anchor="search-desktop" data-illustrates="settings">
+  <div>
+    <div class="sl-search">Search settings</div>
+    <nav class="sl-nav" data-anchor="search-desktop-list" data-illustrates="settings-sections settings-search">
+      <h3>General</h3>
+      <a href="#" aria-current="page">Accounts</a><a href="#">Bank sync</a><a href="#">Preferences</a><a href="#">Appearance</a><a href="#">Profile Info</a><a href="#">Memory</a><a href="#">Security</a>
+      <h3>Transactions</h3>
+      <a href="#">Categories</a><a href="#">Tags</a><a href="#">Rules</a><a href="#">Auto matches</a><a href="#">Statement vault</a>
+      <a href="#" class="sl-out">Log out</a>
+    </nav>
+  </div>
+  <main class="sl-main">
+    <h1>Accounts</h1>
+    <p class="sl-lead">Your connected and manual accounts.</p>
+  </main>
+</section>
+
+<section data-mockup-frame="phone" data-direction="search-only" data-anchor="search-phone" data-illustrates="settings">
+  <div class="sl-search">Search settings</div>
+  <nav class="sl-chips" data-anchor="search-phone-list" data-illustrates="settings-sections settings-search">
+    <a href="#" class="sl-chip">Back</a>
+    <a href="#" class="sl-chip" aria-current="page">Accounts</a><a href="#" class="sl-chip">Bank sync</a><a href="#" class="sl-chip">Preferences</a><a href="#" class="sl-chip">Categories</a><a href="#" class="sl-chip">Rules</a>
+  </nav>
+  <h1 style="font-size: 20px; font-weight: 500; margin: 8px 0 4px;">Accounts</h1>
+</section>
+
+<ol data-mockup-steps>
+  <li data-step="advanced-closed" data-illustrates="settings-sections settings-advanced">Settings, Advanced closed</li>
+  <li data-step="advanced-open" data-step-by="desktop-advanced phone-advanced" data-illustrates="settings-advanced">Advanced opens its pages</li>
+</ol>
+
+<ul data-mockup-directions data-anchor="directions">
+  <li data-direction="fold" data-gives-up="Advanced still takes one line at the foot of the list." data-pick="Box admin pages stay one press away and findable by eye, while the list drops from 29 entries to 13.">Closed Advanced group</li>
+  <li data-direction="search-only" data-gives-up="Advanced pages have no entry at all; only settings search or their address reaches them.">Advanced by search only</li>
+</ul>
+
+</body>
+</html>
