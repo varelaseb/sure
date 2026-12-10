@@ -6,9 +6,6 @@ en:
       coverage_description: Historical months backed by uploaded statements and balance checks.
       coverage_range: "%{start} - %{end}"
       empty: No statements linked to this account yet.
-      monthly_change: Change
-      monthly_off: "Off"
-      monthly_on: "On"
       monthly_statement: Monthly statement
       open_inbox: Inbox
       statements_title: Statements
@@ -20,7 +17,6 @@ en:
         ambiguous: Ambiguous
         covered: Covered
         duplicate: Duplicate
-        due: Due
         mismatched: Mismatched
         missing: Missing
         not_expected: Not expected
@@ -56,22 +52,12 @@ en:
       upload_description: Upload statements to the inbox, or choose an account to link immediately.
       upload_title: Upload statements
     monthly:
-      all_in: Every monthly statement is in.
-      banner:
-        one: "%{count} statement due for %{month}"
-        other: "%{count} statements due for %{month}"
-      coming: "%{month}'s statements are due %{date}."
-      due_count:
-        one: "%{count} due"
-        other: "%{count} due"
-      no_accounts: Turn on Monthly statement on an account's Statements tab to list it here.
-      row_detail: "%{month} · due since %{date}"
+      no_accounts: No account takes a monthly statement yet. Turn on Monthly statement in an account's Statements tab.
       save: Save
       statement_day_label: Statement day
-      statement_day_set: Due on the %{day} of each month.
+      statement_day_set: Monthly statements are ready on the %{day} of each month.
       statement_day_unset: Set the day each month by which your banks publish last month's statements.
       title: Monthly statements
-      upload: Upload
     link:
       no_account: Choose an account before linking this statement.
       success: Linked statement to %{account}.

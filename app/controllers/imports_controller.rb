@@ -110,7 +110,6 @@ class ImportsController < ApplicationController
     @document_upload_extensions = document_upload_supported_extensions
     @failed_documents = Current.family.family_documents.failed_uploads_by(Current.user)
                                .order(updated_at: :desc).limit(5)
-    @statement_account = accessible_accounts.find_by(id: params[:account_id]) if params[:type] == "PdfImport"
   end
 
   def create
@@ -282,13 +281,8 @@ class ImportsController < ApplicationController
       return redirect_to new_import_path, alert: t("accounts.not_authorized") unless AccountStatement.statement_manager?(Current.user)
       return redirect_to new_import_path, alert: t("imports.create.pdf_too_large", max_size: Import::MAX_PDF_SIZE / 1.megabyte) if file.size > Import::MAX_PDF_SIZE
 
-      # A due monthly statement's Upload names its account (AccountStatement::DueList).
-      statement_account = accessible_accounts.find_by(id: params.dig(:import, :account_id))
-      return if statement_account && !require_account_permission!(statement_account)
-
       pdf_import = PdfImport.create_from_upload!(family: Current.family, file: file, user: Current.user,
                                                  read_as: import_params[:read_as])
-      pdf_import.assign_account!(statement_account) if statement_account
       pdf_import.process_with_ai_later
       redirect_to import_path(pdf_import), notice: t("imports.create.pdf_processing")
     rescue AccountStatement::DuplicateUploadError

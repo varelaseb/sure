@@ -153,9 +153,6 @@
               <li>
                 <%= styled_form_with url: imports_path, scope: :import, multipart: true, class: "w-full", data: { turbo_frame: "_top", controller: "auto-submit-form" } do |form| %>
                   <%= form.hidden_field :type, value: "DocumentImport" %>
-                  <% if @statement_account %>
-                    <%= form.hidden_field :account_id, value: @statement_account.id %>
-                  <% end %>
                   <label class="flex items-center justify-between p-4 group cursor-pointer w-full">
                     <div class="flex items-center gap-2">
                       <div class="bg-red-500/5 rounded-md w-8 h-8 flex items-center justify-center">
@@ -167,9 +164,9 @@
                         <span class="text-sm text-primary group-hover:text-secondary block">
                           <%= t(".import_file") %>
                         </span>
-                        <%= tag.span @statement_account ? t(".import_statement_for", account: @statement_account.name) : t(".import_file_description"),
-                                     class: "text-xs text-secondary",
-                                     data: { testid: ("pdf-import-account" if @statement_account) } %>
+                        <span class="text-xs text-secondary">
+                          <%= t(".import_file_description") %>
+                        </span>
                       </div>
                     </div>
                     <%= icon("chevron-right") %>

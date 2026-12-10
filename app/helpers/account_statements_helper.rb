@@ -20,7 +20,7 @@ module AccountStatementsHelper
       "bg-container-inset text-subdued ring-alpha-black-25"
     when "covered"
       "bg-success/10 text-success ring-success/20"
-    when "duplicate", "ambiguous", "due"
+    when "duplicate", "ambiguous"
       "bg-warning/10 text-warning ring-warning/20"
     when "mismatched"
       "bg-destructive/10 text-destructive ring-destructive/20"

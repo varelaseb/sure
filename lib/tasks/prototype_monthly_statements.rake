@@ -1,5 +1,5 @@
 namespace :prototype do
-  desc "Development only: a COP family on the monthly statements, statement day 5, November due"
+  desc "Development only: a COP family on the monthly statements, statement day 5, last month not in"
   task monthly_statements: :environment do
     abort "prototype:monthly_statements runs in development only" unless Rails.env.local?
 

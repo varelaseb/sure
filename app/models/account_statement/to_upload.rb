@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-# What monthly statements are due: from the family's statement day on, last
-# month is due for each account on the monthly statements until a statement
-# covering it is in Sure. The Statements page, an account's coverage and the
-# API all read this one list.
-class AccountStatement::DueList
-  Row = Data.define(:account, :month, :due_on)
+# The statements to upload: from the family's statement day on, last month's
+# statement is ready to upload for each account on the monthly statements
+# until a statement covering that month is in Sure. The phone reminder, the
+# API and the box's daily check all read this one list.
+class AccountStatement::ToUpload
+  Row = Data.define(:account, :month, :ready_on)
 
   attr_reader :family, :accounts, :as_of
 
@@ -26,15 +26,9 @@ class AccountStatement::DueList
     date.change(day: [ statement_day, date.end_of_month.day ].min)
   end
 
-  def due_month
+  def ready_month
     on = statement_on
     on.prev_month.beginning_of_month if on && as_of >= on
-  end
-
-  # The statement day still ahead this month, when last month is not due yet.
-  def coming_on
-    on = statement_on
-    on if on && as_of < on
   end
 
   def monthly_accounts
@@ -42,11 +36,7 @@ class AccountStatement::DueList
   end
 
   def rows
-    @rows ||= due_month ? rows_for(due_month) : []
-  end
-
-  def due_month_for(account)
-    rows.find { |row| row.account.id == account.id }&.month
+    @rows ||= ready_month ? rows_for(ready_month) : []
   end
 
   private
@@ -57,6 +47,6 @@ class AccountStatement::DueList
 
       monthly_accounts.reject { |account| account.id.in?(covered_ids) }
         .sort_by(&:name)
-        .map { |account| Row.new(account:, month:, due_on: statement_on) }
+        .map { |account| Row.new(account:, month:, ready_on: statement_on) }
     end
 end
