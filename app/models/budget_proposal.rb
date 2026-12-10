@@ -19,8 +19,8 @@ class BudgetProposal < ApplicationRecord
       next_start if today >= next_start - DAYS_BEFORE
     end
 
-    # The family's owner: its first active admin with AI turned on.
-    def owner_for(family)
+    # Who receives the proposal, the family's owner: its first active admin with AI turned on.
+    def recipient_for(family)
       family.users.where(active: true).order(:created_at).find { |user| user.admin? && user.ai_enabled? }
     end
 
@@ -30,7 +30,7 @@ class BudgetProposal < ApplicationRecord
       return unless start_date
       return if exists?(family: family, start_date: start_date)
 
-      user = owner_for(family)
+      user = recipient_for(family)
       return unless user && Ai.available?(:budget_proposal, family: family, user: user)
       return unless BudgetProposal::Draft.new(family: family, user: user, start_date: start_date).eligible?
 
@@ -52,16 +52,21 @@ class BudgetProposal < ApplicationRecord
     family.local_date >= start_date
   end
 
+  # The get_budget_proposal call the chat's first message carries: the proposal's exact numbers.
+  def opening_call
+    ToolCall::Function.joins(:message).find_by(messages: { chat_id: chat_id }, provider_id: opening_call_id) if chat_id
+  end
+
   # Opens the owner's chat for the month with the proposal as the assistant's first message.
-  # The message carries the proposal as the get_budget_proposal call it is, so the assistant
-  # reads its exact numbers when the owner answers.
+  # The message carries the proposal as the get_budget_proposal call it is, which the chat's
+  # instructions give the assistant when the owner answers (Assistant::Configurable).
   def open_chat!(draft)
     with_lock do
       next if drafted?
 
       message = AssistantMessage.new(content: draft.markdown, ai_model: Chat.default_model, status: :complete)
       message.tool_calls << ToolCall::Function.new(
-        provider_id: "budget_proposal_#{id}", provider_call_id: "budget_proposal_#{id.delete("-")}",
+        provider_id: opening_call_id, provider_call_id: "budget_proposal_#{id.delete("-")}",
         function_name: Assistant::Function::GetBudgetProposal.name,
         function_arguments: draft.arguments, function_result: draft.to_h
       )
@@ -90,4 +95,7 @@ class BudgetProposal < ApplicationRecord
       data: { path: Rails.application.routes.url_helpers.chat_path(chat_id) }
     }
   end
+
+  private
+    def opening_call_id = "budget_proposal_#{id}"
 end

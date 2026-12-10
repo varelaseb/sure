@@ -122,10 +122,11 @@ class DailyNotification < ApplicationRecord
     update!(opened_at: Time.current) unless opened_at
   end
 
-  # Lock-screen text: the leading row as the title, the rest under it. Each
-  # row names what it tells and never an amount or a balance.
+  # What each row tells, in the lock screen's words: never an amount or a balance.
+  def lines = items.map { |item| row_for(item).line(item) }
+
+  # Lock-screen text: the leading row as the title, the rest under it.
   def payload
-    lines = items.map { |item| row_for(item).line(item) }
     {
       title: lines.first,
       body: lines.drop(1).join("\n"),

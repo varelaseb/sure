@@ -5,6 +5,16 @@ SPENDING OUTSIDE BILLS, BY CATEGORY AND MONTH:
 <%= categories.to_json %>
 ```
 
+PACE RECORDS (each change in the month's pace verdict, or a category's, and the week it came in):
+```json
+<%= pace.to_json %>
+```
+
+NOTIFICATIONS SENT (what Sure warned about each month, and on how many days):
+```json
+<%= notifications.to_json %>
+```
+
 STRATEGY (how they want money handled):
 <%= strategy.presence || "(empty)" %>
 

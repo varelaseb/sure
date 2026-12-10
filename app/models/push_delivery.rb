@@ -211,7 +211,7 @@ class PushDelivery < ApplicationRecord
       subscription.user.preview_features_enabled? && daily_notification.created_at > DailyNotification::SEND_WINDOW.ago
     elsif budget_proposal
       # Worth a press only until the month starts; a yes after that still works in its chat.
-      !budget_proposal.started?
+      subscription.user.preview_features_enabled? && !budget_proposal.started?
     else
       # Diagnostic test sends expire quickly.
       subscription.user.preview_features_enabled? && created_at > TEST_SEND_WINDOW.ago
