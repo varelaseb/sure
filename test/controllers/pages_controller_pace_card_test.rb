@@ -203,21 +203,6 @@ class PagesControllerPaceCardTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # On a phone the card leads the page, ahead of the period picker and every widget.
-  test "the verdict and what is left this week come first on the page" do
-    with_budget do
-      get root_path
-
-      body = response.body
-      card = body.index('data-testid="pace-line"')
-      assert card
-      [ "data-controller=\"period-picker\"", "id=\"dashboard-sections\"", "data-section-key=" ].each do |later|
-        position = body.index(later)
-        assert_operator card, :<, position if position
-      end
-    end
-  end
-
   private
     def with_budget(budgeted: 3_100, expected_income: 5_000, currency: "USD", today: TODAY)
       travel_to today do

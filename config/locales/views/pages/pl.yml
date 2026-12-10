@@ -4,11 +4,6 @@ pl:
     changelog:
       title: Co nowego
     dashboard:
-      cashflow_preview:
-        node_labels:
-          cash_flow: "Przepływ gotówki"
-          surplus: "Nadwyżka"
-          deficit: "Deficyt"
       balance_sheet:
         add_accounts: Dodaj konta %{name}, aby zobaczyć pełny podział
         add_asset_accounts: Dodaj konta aktywów, aby zobaczyć pełny podział
@@ -44,84 +39,8 @@ pl:
           other: "%{count} miesiąca"
         title: Obligacje
         total_return: Łączny zwrot
-      cashflow_sankey:
-        add_transaction: Dodaj transakcję
-        no_data_description: Dodaj transakcje, aby wyświetlić dane o przepływach pieniężnych,
-          albo poszerz zakres czasu
-        no_data_title: Brak danych o przepływach pieniężnych dla tego okresu
-        title: Przepływy pieniężne
-        zoom_out: Wróć do pełnego przepływu środków
-      insights_feed:
-        title: Analizy
-      investment_summary:
-        add_investment: Dodaj konto inwestycyjne, aby śledzić swój portfel
-        contributions: Wpłaty
-        holding: Pozycja
-        no_investments: Brak kont inwestycyjnych
-        period_activity: Aktywność za %{period}
-        return: Zwrot
-        title: Inwestycje
-        total_return: Łączny zwrot
-        trades: Transakcje giełdowe
-        value: Wartość
-        weight: Udział
-        withdrawals: Wypłaty
-      money_flow:
-        apply: Zastosuj
-        balance: Saldo transakcji
-        chart_span: Ostatnie %{count} miesięcy
-        date_range: "%{start_date} do %{end_date}"
-        expenses: Wydatki
-        filter_accounts: Filtruj konta (%{count})
-        filter_accounts_all: Wszystkie konta
-        income: Przychody
-        month_picker_aria_label: Wybierz miesiąc
-        period_scope_hint: Pokazuje miesiące wybrane tutaj, niezależnie od zakresu
-          czasu pulpitu u góry.
-        search_accounts: Szukaj kont
-        title: Przychody i wydatki
-      net_worth_chart:
-        data_not_available: Dane niedostępne dla wybranego okresu
-        title: Majątek netto
       new: Nowe
-      no_account_empty_state:
-        new_account: Nowe konto
-        no_account_subtitle: Ponieważ nie dodano jeszcze żadnych kont, nie ma danych
-          do wyświetlenia. Dodaj pierwsze konto, aby zacząć przeglądać dane pulpitu.
-        no_account_title: Brak kont
-      no_accounts:
-        add_account: Dodaj konto
-        description: Dodaj konta, aby wyświetlić dane o majątku netto
-        title: Brak kont
-      outflows_donut:
-        categories: Kategorie
-        title: Wydatki
-        total_outflows: Łączne wydatki
-        value: Wartość
-        weight: Udział
-      sections_aria_label: Sekcje pulpitu
-      spending_trend:
-        date_range: "%{start_date} – %{end_date}"
-        date_range_short: "%{start_date} – %{end_day}, %{year}"
-        date_range_short_single: "%{date}, %{year}"
-        month_picker_aria_label: Wybierz miesiąc
-        no_data: Brak danych o wydatkach w tym miesiącu
-        period_scope_hint: Pokazuje miesiąc wybrany tutaj — niezależnie od okresu
-          pulpitu ustawionego na górze.
-        previous_comparison_days: "(1-%{end_day})"
-        title: Wydatki
-      subtitle: Zobacz, co dzieje się z Twoimi finansami
-      toggle_section: Przełącz widoczność sekcji
       welcome: Witaj ponownie, %{name}
-      widget_size:
-        auto: Automatyczny
-        compact: Kompaktowy
-        full: Pełny
-        half: Połowa
-        height_label: Wysokość
-        label: Dostosuj rozmiar
-        tall: Wysoki
-        width_label: Szerokość
     feedback:
       bug_report: Zgłoś błąd
       description: Daj nam znać, jeśli masz konkretne uwagi. Możesz dołączyć linki

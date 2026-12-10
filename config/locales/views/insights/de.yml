@@ -35,11 +35,6 @@ de:
         %{facts}
 
         Was steckt dahinter, und sollte ich etwas tun?
-    feed:
-      acknowledge_aria: "Verstanden: %{title}"
-      header: Neueste
-      header_new: Neu
-      view_all: Alle Insights ansehen
     figures:
       days_overdue:
         one: "%{count} Tag überfällig"
