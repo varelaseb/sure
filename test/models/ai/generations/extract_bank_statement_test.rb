@@ -195,6 +195,29 @@ class Ai::Generations::ExtractBankStatementTest < ActiveSupport::TestCase
     assert_equal({ start_date: "2019-02-01", end_date: "2019-03-01" }, merged[:statement_period])
   end
 
+  test "each other currency's part merges across batches with its first opening and last closing balance" do
+    generation = Ai::Generations::ExtractBankStatement.new(units: [], file: DocumentFile.new(""), family: nil)
+    first = { currency: "COP", other_currencies: [ { currency: "usd", opening_balance: 300.0, closing_balance: nil } ], transactions: [] }
+    second = { other_currencies: [ { currency: "USD", opening_balance: nil, closing_balance: 320.0 } ], transactions: [] }
+
+    assert_equal [ { currency: "USD", opening_balance: 300.0, closing_balance: 320.0 } ], generation.merge_values([ first, second ])[:other_currencies]
+  end
+
+  test "a row carries its currency only in another currency's part" do
+    statement = Ai::Generations::ExtractBankStatement.statement(two_currencies)
+
+    assert_equal [ nil, "USD" ], statement[:transactions].map { _1[:currency] }
+    assert_equal [ { currency: "USD", opening_balance: 300.0, closing_balance: 320.0 } ], statement[:other_currencies]
+    assert_nil Ai::Generations::ExtractBankStatement.statement(value(BAC_ROWS))[:transactions].first[:currency]
+  end
+
+  test "each currency's part reconciles with its own balances" do
+    assert_equal true, check(two_currencies, source: nil).reconciles
+
+    wrong_dollars = two_currencies.merge(other_currencies: [ { currency: "USD", opening_balance: 300.0, closing_balance: 330.0 } ])
+    assert_equal false, check(wrong_dollars, source: nil).reconciles
+  end
+
   test "no answer at all is not an empty statement" do
     generation = Ai::Generations::ExtractBankStatement.new(units: [], file: DocumentFile.new(""), family: families(:dylan_family))
 
@@ -301,4 +324,11 @@ class Ai::Generations::ExtractBankStatementTest < ActiveSupport::TestCase
     end
 
     def check(value, source: @source) = Ai::Generations::ExtractBankStatement.checks(value, source:)
+
+    def two_currencies
+      { currency: "COP", opening_balance: 1_000_000.0, closing_balance: 1_250_000.0,
+        statement_period: { start_date: "2026-11-01", end_date: "2026-11-30" },
+        other_currencies: [ { currency: "USD", opening_balance: 300.0, closing_balance: 320.0 } ],
+        transactions: [ row("2026-11-08", 250_000.0).merge(currency: "COP"), row("2026-11-14", 20.0).merge(currency: "usd") ] }
+    end
 end

@@ -5,8 +5,8 @@ class Assistant::Function::GetExchangeRateTest < ActiveSupport::TestCase
     @function = Assistant::Function::GetExchangeRate.new(users(:family_admin))
   end
 
-  test "reads the app's stored rate" do
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 1.1)
+  test "reads the app's stored rate, at Sure's rate" do
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: market_rate_for(1.1))
 
     result = @function.call("from" => "eur", "to" => "USD")
 

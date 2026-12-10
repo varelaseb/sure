@@ -776,6 +776,11 @@ Rails.application.routes.draw do
     end
 
     resource :sharing, only: [ :show, :update ], controller: "account_sharings"
+    resource :monthly_statement, only: :update, module: :accounts
+  end
+
+  namespace :account_statements do
+    resource :statement_day, only: :update
   end
 
   resources :account_statements, only: %i[index show create update destroy] do
@@ -853,7 +858,9 @@ Rails.application.routes.draw do
 
       # Production API endpoints
       resources :accounts, only: [ :index, :show ]
-      resources :account_statements, only: [ :index, :show, :create ]
+      resources :account_statements, only: [ :index, :show, :create ] do
+        get :to_upload, on: :collection
+      end
       resources :balances, only: [ :index, :show ]
       resources :budgets, only: [ :index, :show ]
       resources :budget_categories, only: [ :index, :show ]

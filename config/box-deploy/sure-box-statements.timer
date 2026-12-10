@@ -1,0 +1,10 @@
+# Installed on sure-dev to /etc/systemd/system; see docs/hosting/box-statements.md.
+[Unit]
+Description=Daily check of Sure's statements to upload
+
+[Timer]
+OnCalendar=*-*-* 14:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

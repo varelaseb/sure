@@ -99,3 +99,13 @@ crypto:
   accountable_type: Crypto
   accountable: one
   status: active
+
+cop_savings:
+  family: statements_family
+  owner: statements_owner
+  name: COP Savings
+  balance: 8450000
+  currency: COP
+  accountable_type: Depository
+  accountable: cop_savings
+  status: active

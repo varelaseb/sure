@@ -135,3 +135,16 @@ ann:
   show_sidebar: true
   show_ai_sidebar: true
 
+
+statements_owner:
+  family: statements_family
+  first_name: Camila
+  last_name: Restrepo
+  email: camila@example.com
+  password_digest: $2a$04$deKu1NIqviMgrl.4NkXcieFkAmLa33RN9Tw/R/Llr22eMd4x/o/RO
+  role: admin
+  onboarded_at: <%= 3.days.ago %>
+  ai_enabled: true
+  show_sidebar: true
+  show_ai_sidebar: true
+  ui_layout: dashboard
