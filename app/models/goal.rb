@@ -455,6 +455,12 @@ class Goal < ApplicationRecord
     )
   end
 
+  # The first goal in Goals' order that is neither paused nor done: the one
+  # Home's top goal card and the extra-money notice both name.
+  def self.first_active_for(family)
+    active_prepared_for(family).find { |goal| goal.state == "active" }
+  end
+
   # Aggregates for a summary card over an already-prepared goal list. Money
   # sums only make sense in one currency, so goals denominated differently
   # stay in the caller's row list but out of the totals.

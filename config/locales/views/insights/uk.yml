@@ -21,11 +21,6 @@ uk:
       acknowledged: Інсайт приховано
       acknowledge: Зрозуміло
       acknowledge_title: Приховати, доки цифри не зміняться
-    feed:
-      view_all: Переглянути всі аналітичні дані
-      header: Останні
-      header_new: Нове
-      acknowledge_aria: 'Зрозуміло: %{title}'
     types:
       spending_anomaly: Витрати
       cash_flow_warning: Грошовий потік

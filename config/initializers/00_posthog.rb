@@ -22,12 +22,7 @@ Rails.configuration.x.posthog.self_hosted_feedback_project = {
 }.freeze
 # Register each feature's survey separately from the shared project destination.
 # Managed app/demo deployments provide the survey belonging to their own project.
-Rails.configuration.x.posthog.feedback_surveys = {
-  sankey: {
-    managed: ENV["POSTHOG_SANKEY_SURVEY_ID"].presence,
-    self_hosted: "01a0a162-73a2-0000-9402-ffab5bc45b4a"
-  }.freeze
-}.freeze
+Rails.configuration.x.posthog.feedback_surveys = {}.freeze
 
 # Both the server client below AND the browser snippet
 # (app/views/shared/_posthog.html.erb, rendered from _head.html.erb) AND

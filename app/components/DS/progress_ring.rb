@@ -82,9 +82,10 @@ class DS::ProgressRing < DesignSystemComponent
   end
 
   # Center label scales with the ring so 64px reads ~11px (the goal card's size)
-  # and a 180px ring reads ~30px without a per-callsite font class.
+  # and a 180px ring reads ~30px without a per-callsite font class; a smaller
+  # ring keeps 11px so its label stays readable.
   def percent_font_px
-    (size * 0.17).round
+    [ (size * 0.17).round, 11 ].max
   end
 
   # role=progressbar + value/label only when a label is supplied; otherwise the

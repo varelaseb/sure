@@ -21,7 +21,7 @@ class DailyNotification::ExtraMoney < DailyNotification::Row
     surplus = last_surplus(this_start)
     return unless surplus&.positive? && income_since?(this_start)
 
-    goal = first_goal
+    goal = Goal.first_active_for(family)
     return unless goal
 
     account = paid_into(goal)
@@ -41,10 +41,6 @@ class DailyNotification::ExtraMoney < DailyNotification::Row
     def income_since?(start)
       period = Period.custom(start_date: start, end_date: today)
       family.income_statement(user: user).income_totals(period: period).total.to_d.positive?
-    end
-
-    def first_goal
-      Goal.active_prepared_for(family).find { |goal| goal.state == "active" }
     end
 
     def paid_into(goal)

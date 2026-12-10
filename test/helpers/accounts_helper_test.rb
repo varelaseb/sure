@@ -61,26 +61,26 @@ class AccountsHelperTest < ActionView::TestCase
 
   test "sidebar cache key changes with the Brandfetch client id" do
     Setting.stubs(:brand_fetch_client_id).returns(nil)
-    without_key = account_sidebar_tabs_cache_key(family: @family, active_tab: "all", mobile: false)
+    without_key = account_sidebar_tabs_cache_key(family: @family, active_tab: "all")
 
     Setting.stubs(:brand_fetch_client_id).returns("test-client-id")
-    with_key = account_sidebar_tabs_cache_key(family: @family, active_tab: "all", mobile: false)
+    with_key = account_sidebar_tabs_cache_key(family: @family, active_tab: "all")
 
     assert_not_equal without_key, with_key
 
     Setting.stubs(:brand_fetch_client_id).returns("other-client-id")
-    other_key = account_sidebar_tabs_cache_key(family: @family, active_tab: "all", mobile: false)
+    other_key = account_sidebar_tabs_cache_key(family: @family, active_tab: "all")
     assert_not_equal with_key, other_key
 
     Setting.stubs(:brand_fetch_logo_size).returns(120)
-    assert_not_equal other_key, account_sidebar_tabs_cache_key(family: @family, active_tab: "all", mobile: false)
+    assert_not_equal other_key, account_sidebar_tabs_cache_key(family: @family, active_tab: "all")
   end
 
   test "sidebar cache key changes when the conversion rule changes" do
-    before = account_sidebar_tabs_cache_key(family: @family, active_tab: "all", mobile: false)
+    before = account_sidebar_tabs_cache_key(family: @family, active_tab: "all")
 
     stub_const(ExchangeRate, :CONVERSION_CACHE_VERSION, "fx-next") do
-      assert_not_equal before, account_sidebar_tabs_cache_key(family: @family, active_tab: "all", mobile: false)
+      assert_not_equal before, account_sidebar_tabs_cache_key(family: @family, active_tab: "all")
     end
   end
 
@@ -138,6 +138,6 @@ class AccountsHelperTest < ActionView::TestCase
 
   private
     def sidebar_key
-      account_sidebar_tabs_cache_key(family: @user.family, active_tab: "all", mobile: false)
+      account_sidebar_tabs_cache_key(family: @user.family, active_tab: "all")
     end
 end
