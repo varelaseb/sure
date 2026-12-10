@@ -1,7 +1,8 @@
-# The month's pace off On pace (docs/specs/spending-pace.spec.html#verdict-table),
-# told at most once a week. The item keeps how far behind or over for the
-# assistant's reading of the record; the lock screen names only the verdict
-# and, for Slow down, the weeks behind.
+# The month's pace moving off On pace (docs/specs/spending-pace.spec.html#verdict-table),
+# or from one off verdict to a worse one. Back on pace settles what was told,
+# so the next move off is told again. The item keeps how far behind or over
+# for the assistant's reading of the record; the lock screen names only the
+# verdict and, for Slow down, the weeks behind.
 class DailyNotification::OffPace < DailyNotification::Row
   VERDICTS = %w[ease_off slow_down over_budget].freeze
 
@@ -21,14 +22,20 @@ class DailyNotification::OffPace < DailyNotification::Row
       "weeks_behind" => (item["weeks_behind"] if item["verdict"] == "slow_down") }.compact
   end
 
-  def item
+  def items
     budget = current_budget
     pace = budget&.pace
-    return unless pace && VERDICTS.include?(pace.verdict)
-    return if items_told_since(today.beginning_of_week(:monday)).any?
+    return [] unless pace
 
-    { "kind" => self.class.kind, "verdict" => pace.verdict, "weeks_behind" => pace.weeks_behind,
+    standing = sent.unsettled.where(sent_on: budget.start_date..).to_a
+    unless VERDICTS.include?(pace.verdict)
+      standing.each(&:settle!)
+      return []
+    end
+    return [] if standing.any? { |told| VERDICTS.index(told.item["verdict"]).to_i >= VERDICTS.index(pace.verdict) }
+
+    [ { "kind" => self.class.kind, "verdict" => pace.verdict, "weeks_behind" => pace.weeks_behind,
       "behind" => pace.behind.to_d.to_s, "over_by" => pace.over_by.to_d.to_s, "currency" => budget.currency,
-      "path" => root_path }
+      "path" => root_path } ]
   end
 end

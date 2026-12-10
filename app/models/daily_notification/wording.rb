@@ -1,8 +1,8 @@
-# The assistant words the day's advice rows from the user's memory
+# The assistant words an advice notification from the user's memory
 # (docs/specs/spending-notifications.spec.html#writer). Sure has already
-# decided what each row tells and every number in it; a line that drops one
-# of those numbers or names, adds another number, or names a currency keeps
-# Sure's plain words. The notification goes once the lines are in, or when
+# decided what it tells and every number in it; a line that drops one of
+# those numbers or names, adds another number, or names a currency keeps
+# Sure's plain words. The notification goes once the line is in, or when
 # the assistant fails or WORDING_WAIT runs out, whichever comes first.
 class DailyNotification::Wording
   include Ai::Requester
@@ -18,7 +18,7 @@ class DailyNotification::Wording
   # Starts the wording and the deadline; false when there is nothing to
   # word or the assistant is not available, so the caller delivers now.
   def self.start(notification)
-    return false if notification.advice_items.empty?
+    return false unless notification.advice?
     return false unless Ai.available?(ai_feature, family: notification.user.family, user: notification.user)
 
     Ai::GenerationRun.enqueue(ai_feature, family: notification.user.family, ids: [ notification.id ], id: notification.id)
@@ -43,7 +43,7 @@ class DailyNotification::Wording
   def ai_generation
     return if notification.delivered?
 
-    # The user may have turned AI off since the send hour.
+    # The user may have turned AI off since the notification was written.
     availability = Ai.availability(self.class.ai_feature, family: user.family, user: user)
     raise Ai::Error::Unavailable.new(availability.reason) unless availability.available?
 
@@ -56,20 +56,13 @@ class DailyNotification::Wording
   # Under the notification's lock, so words that come after it went are
   # dropped rather than written over what the phone showed.
   def apply_ai(result)
-    words = result.value[:lines].to_h { |line| [ line[:kind].to_s, line[:text].to_s.squish ] }
+    line = result.value[:lines].find { |line| line[:kind].to_s == notification.kind }
+    text = line && line[:text].to_s.squish
     notification.with_lock do
-      next 0 if notification.delivered?
+      next 0 if notification.delivered? || !text || !keeps_sures_facts?(text)
 
-      worded = 0
-      items = notification.items.map do |item|
-        text = words[item["kind"]]
-        next item unless text && advice_kinds.include?(item["kind"]) && keeps_sures_facts?(text, item)
-
-        worded += 1
-        item.merge("words" => text)
-      end
-      notification.update!(items: items)
-      worded
+      notification.update!(item: notification.item.merge("words" => text))
+      1
     end
   end
 
@@ -77,7 +70,7 @@ class DailyNotification::Wording
 
   def ai_failed(error)
     DebugLogEntry.capture(
-      category: "daily_notification", level: "warn", message: "The assistant could not word the daily notification",
+      category: "daily_notification", level: "warn", message: "The assistant could not word a notification",
       source: self.class.name, family: user.family, user: user,
       metadata: { error_class: error.class.name, error_message: error.message.to_s.truncate(500), daily_notification_id: notification.id }
     )
@@ -93,27 +86,18 @@ class DailyNotification::Wording
       @memory ||= Assistant::Memory.new(user)
     end
 
-    def advice_kinds
-      notification.advice_items.map { |item| item["kind"] }
-    end
+    def item = notification.item
 
     def rows
-      notification.advice_items.map do |item|
-        row = row_for(item)
-        { kind: item["kind"], plain_words: row.describe(item), facts: row.facts(item) }
-      end
-    end
-
-    def row_for(item)
-      DailyNotification::ROWS.find { |row| row.kind == item["kind"] }
+      [ { kind: notification.kind, plain_words: notification.row.describe(item), facts: notification.row.facts(item) } ]
     end
 
     # Every number and name Sure gave stays in, and no other number or any
     # currency comes with them.
-    def keeps_sures_facts?(text, item)
+    def keeps_sures_facts?(text)
       return false if text.length > MAX_LENGTH || text.match?(MONEY) || currency_codes.any? { |code| text.match?(/\b#{code}\b/i) }
 
-      values = row_for(item).facts(item).values.flatten.compact
+      values = notification.row.facts(item).values.flatten.compact
       numbers = values.select { |value| value.is_a?(Numeric) }.map(&:to_s)
       names = values.select { |value| value.is_a?(String) }
       return false unless names.all? { |name| text.downcase.include?(name.downcase) }
@@ -124,7 +108,7 @@ class DailyNotification::Wording
     end
 
     def currency_codes
-      @currency_codes ||= ([ user.family.currency ] + notification.items.filter_map { |item| item["currency"] }).uniq.map { |code| Regexp.escape(code) }
+      @currency_codes ||= [ user.family.currency, item["currency"] ].compact.uniq.map { |code| Regexp.escape(code) }
     end
 
     # Goals' order, as Goals shows it.

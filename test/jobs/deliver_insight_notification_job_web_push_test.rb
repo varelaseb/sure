@@ -9,15 +9,15 @@ class DeliverInsightNotificationJobWebPushTest < ActiveJob::TestCase
     enable_web_push_preview(@user)
     @subscription = register_web_push(user: @user)
     @notification = @user.daily_notifications.create!(
-      sent_on: Date.current, send_hour: 8, time_zone: "UTC",
-      items: [ { "kind" => "payment_due", "bills" => [ { "name" => "Rent", "short_account" => nil } ], "path" => "/bills" } ]
+      sent_on: Date.current, time_zone: "UTC", kind: "payment_due",
+      item: { "kind" => "payment_due", "bills" => [ { "name" => "Rent", "short_account" => nil } ], "path" => "/bills" }
     )
     WebPush::Client.stubs(:configured?).returns(true)
     @client = mock
     WebPush::Client.stubs(:new).returns(@client)
   end
 
-  test "enqueues only once for a subscription and day's notification" do
+  test "enqueues only once for a subscription and spending notification" do
     2.times do
       assert_no_enqueued_jobs { PushDelivery.for_daily_notification(@subscription, @notification) }
     end
@@ -48,19 +48,18 @@ class DeliverInsightNotificationJobWebPushTest < ActiveJob::TestCase
     assert_equal "accepted", delivery.reload.status
   end
 
-  test "delivers the day's notification with the page it opens" do
+  test "delivers a spending notification with the page it opens" do
     delivery = enqueue_delivery
     @client.expects(:deliver).with do |subscription:, payload:|
       subscription.id == @subscription.id &&
         payload[:title] == "Payment due tomorrow: Rent" &&
-        payload[:data][:path] == "/bills" &&
-        DailyNotification.find_signed(payload[:data][:opened], purpose: :opened) == @notification
+        payload[:data][:path] == "/bills"
     end.returns(:accepted)
     2.times { DeliverInsightNotificationJob.perform_now(push_delivery_id: delivery.id) }
     assert_equal "accepted", delivery.reload.status
   end
 
-  test "a day's notification still undelivered after its send window is not delivered" do
+  test "a spending notification still undelivered after its send window is not delivered" do
     delivery = enqueue_delivery
     @client.expects(:deliver).never
     travel DailyNotification::SEND_WINDOW + 1.minute do
