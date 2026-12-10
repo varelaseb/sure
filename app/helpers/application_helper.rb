@@ -145,6 +145,21 @@ module ApplicationHelper
     )
   end
 
+  # The owner's Financial tasks page. Desktop sidebar only, never a phone bar tab:
+  # on a phone the page is reached by its URL, since tasks run at the computer
+  # where Aside works.
+  def financial_tasks_nav_item
+    return nil unless Current.user&.admin?
+
+    {
+      name: t("layouts.application.nav.financial_tasks"),
+      path: financial_tasks_path,
+      icon: "list-checks",
+      icon_custom: false,
+      active: page_active?(financial_tasks_path)
+    }
+  end
+
   # Budgets and Goals share one nav slot. Preview users get the "Plan" hub
   # entry fronting both (it stays lit while browsing either subpage, since
   # page_active? is a path-prefix match and /budgets · /goals don't share

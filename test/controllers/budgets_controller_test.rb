@@ -215,7 +215,56 @@ class BudgetsControllerTest < ActionDispatch::IntegrationTest
     assert_select free_row, "dd.text-2xl", count: 1
   end
 
+  test "the cash panel lists bills due by month end, or before payday once one is declared" do
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+    @user.family.recurring_transactions.destroy_all
+    start_date = Date.current.beginning_of_month
+    declare_cash_series(name: "Power", amount: 120, due: Date.current - 1)
+
+    get budget_url(Budget.date_to_param(start_date))
+
+    assert_response :success
+    assert_cash_row I18n.t("budgets.available_cash.due_by_month_end"), "−$120.00"
+    assert_select "dt", text: I18n.t("budgets.available_cash.due_before_payday"), count: 0
+
+    declare_cash_series(name: "Salary", amount: -4000, due: Date.current + 7)
+    get budget_url(Budget.date_to_param(start_date))
+
+    assert_cash_row I18n.t("budgets.available_cash.due_before_payday"), "−$120.00"
+    assert_select "dt", text: I18n.t("budgets.available_cash.due_by_month_end"), count: 0
+  end
+
+  test "the cash panel shows no free figure while a bill's currency has no rate" do
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+    @user.family.recurring_transactions.destroy_all
+    declare_cash_series(name: "Ferry", amount: 200, due: Date.current - 1, currency: "EUR")
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+
+    get budget_url(Budget.date_to_param(Date.current.beginning_of_month))
+
+    assert_response :success
+    assert_cash_row I18n.t("budgets.available_cash.free"), ""
+    assert_includes response.body, ERB::Util.html_escape(I18n.t("budgets.available_cash.bill_currency_warning", currencies: "EUR", currency: "USD"))
+  end
+
   private
+    # A one-off on the user's checking account; negative is income.
+    def declare_cash_series(name:, amount:, due:, currency: "USD")
+      series = @user.family.recurring_transactions.create!(
+        name: name, account: accounts(:depository), amount: amount, currency: currency,
+        bill_type: amount.negative? ? "income" : "bill", expected_day_of_month: due.day, anchor_date: due,
+        last_occurrence_date: due, next_expected_date: due, status: "active", manual: true
+      )
+      RecurringTransaction::FrequencyPreset.apply(series, preset: "once", weekday: due.wday, once_on: due)
+      series.save!
+    end
+
+    def assert_cash_row(label, value)
+      row = css_select("dt").find { |dt| dt.text.strip == label }&.parent
+      assert row, "no #{label} row"
+      assert_equal value, css_select(row, "dd").first.text.strip
+    end
+
     # A 100 line whose 90 bill was paid today: 90% spent, none of it outside bills.
     def gym_line
       budget = budgets(:one)

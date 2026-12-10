@@ -750,4 +750,157 @@ class BudgetTest < ActiveSupport::TestCase
     assert_equal 460, admin_budget.actual_spending - admin_before[:spending]
     assert_equal 60, member_budget.actual_spending - member_before[:spending]
   end
+
+  test "a bill due before the next payday comes out of really free" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 5000)
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 25), income: true)
+      declare_series(budget, name: "Rent", amount: 1500, due: Date.new(2026, 12, 15))
+
+      assert budget.payday_declared?
+      assert_equal 1500, budget.due_before_payday
+      assert_equal budget.available_cash - budget.earmarked_for_goals - 1500, budget.free_cash
+    end
+  end
+
+  test "a bill due after the next payday leaves really free alone" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 5000)
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 15), income: true)
+      declare_series(budget, name: "Rent", amount: 1500, due: Date.new(2026, 12, 20))
+
+      assert_equal 0, budget.due_before_payday
+      assert_equal budget.available_cash - budget.earmarked_for_goals, budget.free_cash
+    end
+  end
+
+  test "with no declared income the bills due by the end of today's budget month come out" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 5000)
+      declare_series(budget, name: "Rent", amount: 1500, due: Date.new(2026, 12, 28))
+      declare_series(budget, name: "Insurance", amount: 300, due: Date.new(2027, 1, 3), preset: "once")
+
+      assert_not budget.payday_declared?
+      assert_equal 1500, budget.due_before_payday
+      assert_equal budget.available_cash - budget.earmarked_for_goals - 1500, budget.free_cash
+    end
+  end
+
+  test "bills owed beyond the cash leave really free at zero" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 1000)
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 25), income: true)
+      declare_series(budget, name: "Rent", amount: 900, due: Date.new(2026, 12, 15))
+      declare_series(budget, name: "Card", amount: 400, due: Date.new(2026, 12, 20))
+
+      assert_equal 1300, budget.due_before_payday
+      assert_equal 0, budget.free_cash
+    end
+  end
+
+  test "an overdue bill not marked paid or skipped still counts as owed" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 5000)
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 25), income: true)
+      declare_series(budget, name: "Power", amount: 120, due: Date.new(2026, 12, 5), preset: "once")
+      paid = declare_series(budget, name: "Water", amount: 80, due: Date.new(2026, 12, 6), preset: "once")
+      paid.recurring_occurrences.each { |occurrence| occurrence.close!(:paid, source: "user") }
+
+      assert_equal 120, budget.due_before_payday
+      assert_equal budget.available_cash - budget.earmarked_for_goals - 120, budget.free_cash
+    end
+  end
+
+  test "a personal budget leaves out bills paid from accounts its owner only has shared" do
+    travel_to Date.new(2026, 12, 10) do
+      @family.update!(personal_budgets: true)
+      owner = users(:empty)
+      ann = users(:ann)
+      budget = cash_on_hand_budget(cash: 5000)
+      assert_equal owner.id, budget.user_id
+
+      joshs = Account.create!(family: @family, owner: users(:josh), accountable: Depository.new, name: "Josh checking",
+                              status: "active", currency: @family.currency, balance: 800)
+      [ owner, ann ].each { |user| AccountShare.create!(account: joshs, user: user, permission: "read_only", include_in_finances: true) }
+      BudgetShare.create!(owner: owner, viewer: ann, permission: "read_only")
+
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 25), income: true)
+      declare_series(budget, name: "Rent", amount: 1500, due: Date.new(2026, 12, 15))
+      declare_series(budget, name: "Josh phone", amount: 60, due: Date.new(2026, 12, 15), account: joshs)
+
+      assert_equal 1500, budget.due_before_payday
+      assert_equal 1500, Budget.find_viewable(budget.id, user: ann).due_before_payday
+    end
+  end
+
+  test "a personal budget leaves out bills on a debt its owner only has shared" do
+    travel_to Date.new(2026, 12, 10) do
+      @family.update!(personal_budgets: true)
+      owner = users(:empty)
+      budget = cash_on_hand_budget(cash: 5000)
+
+      joshs_card = Account.create!(family: @family, owner: users(:josh), accountable: CreditCard.new, name: "Josh card",
+                                   status: "active", currency: @family.currency, balance: 900)
+      AccountShare.create!(account: joshs_card, user: owner, permission: "read_only", include_in_finances: true)
+
+      declare_series(budget, name: "Josh card interest", amount: 30, due: Date.new(2026, 12, 15), account: nil, debt_account: joshs_card)
+
+      assert_equal 0, budget.due_before_payday
+    end
+  end
+
+  test "a bill naming no account counts on the household budget only" do
+    travel_to Date.new(2026, 12, 10) do
+      household = cash_on_hand_budget(cash: 5000)
+      assert_nil household.user_id
+      declare_series(household, name: "Lawn care", amount: 70, due: Date.new(2026, 12, 15), account: nil)
+
+      assert_equal 70, household.due_before_payday
+
+      @family.update!(personal_budgets: true)
+      personal = Budget.find_or_bootstrap(@family, start_date: Date.current.beginning_of_month, user: users(:empty))
+      assert_equal users(:empty).id, personal.user_id
+
+      assert_equal 0, personal.due_before_payday
+    end
+  end
+
+  test "a bill with no rate to the budget currency leaves really free unknown" do
+    travel_to Date.new(2026, 12, 10) do
+      budget = cash_on_hand_budget(cash: 5000)
+      declare_series(budget, name: "Salary", amount: -4000, due: Date.new(2026, 12, 25), income: true)
+      declare_series(budget, name: "Rent", amount: 1500, due: Date.new(2026, 12, 15))
+      declare_series(budget, name: "Ferry", amount: 200, due: Date.new(2026, 12, 15), currency: "EUR")
+      ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+
+      assert_nil budget.due_before_payday
+      assert_nil budget.free_cash
+      assert_equal [ "EUR" ], budget.uncounted_bill_currencies.to_a
+      assert_empty budget.missing_cash_currencies
+    end
+  end
+
+  private
+    def cash_on_hand_budget(cash:)
+      user = users(:empty)
+      @cash_account = Account.create!(family: @family, owner: user, accountable: Depository.new, name: "Checking",
+                                      status: "active", currency: @family.currency, balance: cash)
+      Budget.find_or_bootstrap(@family, start_date: Date.current.beginning_of_month, user: user)
+    end
+
+    def declare_series(budget, name:, amount:, due:, preset: "monthly", income: false, account: @cash_account, currency: @family.currency, **endpoints)
+      series = @family.recurring_transactions.create!(
+        **endpoints,
+        name: name, account: account, amount: amount, currency: currency,
+        bill_type: income ? "income" : "bill", expected_day_of_month: due.day, anchor_date: due,
+        last_occurrence_date: due, next_expected_date: due, status: "active", manual: true
+      )
+
+      if preset != "monthly"
+        RecurringTransaction::FrequencyPreset.apply(series, preset: preset, weekday: due.wday, once_on: (due if preset == "once"))
+        series.save!
+      end
+
+      series
+    end
 end

@@ -20,7 +20,7 @@ class Budget < ApplicationRecord
   validates :start_date, :end_date, presence: true
   validates :start_date, :end_date, uniqueness: { scope: [ :family_id, :user_id ] }
 
-  monetize :available_cash, :earmarked_for_goals, :free_cash
+  monetize :available_cash, :earmarked_for_goals, :due_before_payday, :free_cash
   monetize :budgeted_spending, :allocated_spending,
            :actual_spending, :available_to_spend, :available_to_allocate,
            :estimated_spending, :estimated_income, :actual_income, :remaining_expected_income,
@@ -239,19 +239,22 @@ class Budget < ApplicationRecord
   # accounts, the household one what the viewer can see — because a figure
   # labelled "available" must mean available to the person reading it.
   def cash_accounts
-    scope = family.accounts.visible.included_in_reports.where(accountable_type: "Depository")
+    for_reader(family_cash_accounts)
+  end
 
-    if user_id.present?
-      scope.where(owner_id: user_id)
-    elsif current_user
-      scope.accessible_by(current_user)
-    else
-      scope
-    end
+  # The accounts this panel covers, cash_accounts plus the credit cards and
+  # loans scoped the same way, which a bill's payment may pay down.
+  def bill_accounts
+    for_reader(family_cash_accounts.or(family.accounts.visible.where(accountable_type: %w[CreditCard Loan])))
   end
 
   def available_cash
-    @available_cash ||= cash_accounts.sum { |account| convert_to_budget_currency(account.balance, account.currency) }
+    @available_cash ||= begin
+      @missing_cash_currencies = Set.new
+      cash_accounts.sum(0.to_d) do |account|
+        convert_to_budget_currency(account.balance, account.currency, unconverted: @missing_cash_currencies)
+      end
+    end
   end
 
   # What goals have already spoken for, out of THE SAME accounts. Restricting
@@ -284,11 +287,52 @@ class Budget < ApplicationRecord
   # Currencies whose balances available_cash left out for want of a rate.
   def missing_cash_currencies
     available_cash
-    @missing_cash_currencies ||= Set.new
+    @missing_cash_currencies
   end
 
+  # Bills on bill_accounts still owed before the next declared payday, or
+  # by the end of today's budget period with no income declared. Always
+  # today's, so every budget month reads the same cash and the same bills.
+  #
+  # nil when a bill's currency has no rate: unlike a balance, a bill left out
+  # would make free cash look larger than it is.
+  def due_before_payday
+    return @due_before_payday if defined?(@due_before_payday)
+
+    @uncounted_bill_currencies = Set.new
+    @due_before_payday =
+      if paycheck_planner.nil?
+        0.to_d
+      else
+        _, period_end = Budget.period_for(Date.current, family: family)
+
+        bills = paycheck_planner.bills_due_before_next_payday(through: period_end, paid_from: cash_accounts, within: bill_accounts)
+        # A bill naming no account is no one member's to pay.
+        bills = bills.select { |occurrence| occurrence.recurring_transaction.attributes.values_at("account_id", "destination_account_id", "debt_account_id").any? } if user_id.present?
+
+        total = bills.sum(0.to_d) do |occurrence|
+          convert_to_budget_currency(occurrence.remaining_amount, occurrence.currency, unconverted: @uncounted_bill_currencies)
+        end
+        total if @uncounted_bill_currencies.empty?
+      end
+  end
+
+  # Currencies of bills due_before_payday could not count for want of a rate.
+  def uncounted_bill_currencies
+    due_before_payday
+    @uncounted_bill_currencies
+  end
+
+  # False when due_before_payday falls back to the end of the budget period.
+  def payday_declared?
+    paycheck_planner.present? && paycheck_planner.next_income_by_series.any?
+  end
+
+  # nil while due_before_payday is unknown.
   def free_cash
-    [ available_cash - earmarked_for_goals, 0 ].max
+    return if due_before_payday.nil?
+
+    [ available_cash - earmarked_for_goals - due_before_payday, 0 ].max
   end
 
   def name
@@ -638,15 +682,41 @@ class Budget < ApplicationRecord
   end
 
   private
+    def family_cash_accounts
+      family.accounts.visible.included_in_reports.where(accountable_type: "Depository")
+    end
+
+    # A personal budget's owner's accounts; on the household budget, the
+    # viewer's, or every account with no viewer.
+    def for_reader(accounts)
+      if user_id.present?
+        accounts.where(owner_id: user_id)
+      elsif current_user
+        accounts.accessible_by(current_user)
+      else
+        accounts
+      end
+    end
+
+    # The reader cash_accounts reads for: a personal budget's owner, else the
+    # viewer. nil with neither. Its declared income sets the payday.
+    def paycheck_planner
+      return @paycheck_planner if defined?(@paycheck_planner)
+
+      reader = user || current_user
+      @paycheck_planner = reader && RecurringTransaction::PaycheckPlanner.new(family, user: reader)
+    end
+
     # Use the same known-subtotal policy as goal backing. A foreign balance
     # without a rate is unavailable, never newly "free" cash at a 1:1 rate.
-    def convert_to_budget_currency(amount, from_currency)
+    # Zero without a rate, its currency added to `unconverted`.
+    def convert_to_budget_currency(amount, from_currency, unconverted:)
       return amount.to_d if from_currency == currency || amount.to_d.zero?
 
       rate = ExchangeRate.find_or_fetch_rate(from: from_currency, to: currency, date: Date.current)&.rate
       return amount.to_d * rate if rate && rate.to_d.positive?
 
-      (@missing_cash_currencies ||= Set.new) << from_currency
+      unconverted << from_currency
       0.to_d
     end
     def income_statement

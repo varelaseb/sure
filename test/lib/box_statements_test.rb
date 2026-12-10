@@ -1,9 +1,12 @@
 require "test_helper"
 require "open3"
 
-# Drives bin/box-statements with a stubbed API answer (curl) and a stubbed herdr-say.
+# Drives bin/box-statements with stubbed API answers (curl) and a stubbed herdr-say.
 class BoxStatementsTest < ActiveSupport::TestCase
   SCRIPT = Rails.root.join("bin/box-statements").to_s
+
+  BILL = { occurrence_id: "occ-1", bill: { id: "bill-1", name: "Bancolombia Visa" }, amount: "300.0", currency: "COP",
+           due_on: "2026-12-07", kind: { id: "kind-1", name: "Pay Bancolombia card" }, run_started: false }.freeze
 
   ROW = { account: { id: "acc-1", name: "Savings", currency: "COP" }, month: "2026-11", ready_on: "2026-12-05" }.freeze
 
@@ -17,16 +20,21 @@ class BoxStatementsTest < ActiveSupport::TestCase
     File.write(File.join(@dir, "key"), "read-key")
     stub "curl", <<~SH
       echo "$@" > "#{@dir}/curl-args"
+      echo "$@" >> "#{@dir}/curl-urls"
       [ -f "#{@dir}/curl-fail" ] && exit 7
-      out=
+      out= url=
       while [ $# -gt 0 ]; do
         case $1 in
           -o) out=$2; shift ;;
           -H) case $2 in @*) cat "${2#@}" > "#{@dir}/curl-headers"; ls -l "${2#@}" > "#{@dir}/curl-headers-mode" ;; esac; shift ;;
+          http*) url=$1 ;;
         esac
         shift
       done
-      cat "#{@dir}/answer" > "$out"
+      case $url in
+        */financial_tasks/coming_due) cat "#{@dir}/bills" > "$out" ;;
+        *) cat "#{@dir}/answer" > "$out" ;;
+      esac
       printf '%s' "$(cat "#{@dir}/status" 2>/dev/null || echo 200)"
     SH
     stub "herdr-say", <<~SH
@@ -35,6 +43,7 @@ class BoxStatementsTest < ActiveSupport::TestCase
     SH
     stub "octo-lite-state", %(echo "#{@dir}/octo"\n)
     answer ROW
+    bills
   end
 
   teardown { FileUtils.remove_entry(@dir) if @dir }
@@ -44,7 +53,7 @@ class BoxStatementsTest < ActiveSupport::TestCase
 
     assert_equal [ "w3:p2|Sure: the November 2026 statement for Savings (COP) is ready to upload." ], said
     refute_includes said.join, "due"
-    assert_includes File.read(File.join(@dir, "curl-args")), "https://sure.50-116-46-9.sslip.io/api/v1/account_statements/to_upload"
+    assert_includes File.read(File.join(@dir, "curl-urls")), "https://sure.50-116-46-9.sslip.io/api/v1/account_statements/to_upload"
   end
 
   test "sends nothing the day after a reminder while the statement is still not in" do
@@ -101,7 +110,7 @@ class BoxStatementsTest < ActiveSupport::TestCase
     refute status.success?
     refute File.exist?(File.join(@dir, "curl-args"))
     assert_equal 2, said.size
-    assert_match %r{\Aw3:p2\|Sure statement check has no working API key: no readable key at .+, see docs/hosting/box-statements.md\z}, said.first
+    assert_match %r{\Aw3:p2\|Sure daily check has no working API key: no readable key at .+, see docs/hosting/box-statements.md\z}, said.first
   end
 
   test "a key Sure refuses tells the operator once a day" do
@@ -148,13 +157,13 @@ class BoxStatementsTest < ActiveSupport::TestCase
     log = File.read(File.join(@state, "statements.log"))
     assert_includes log, "no operator pane in #{@dir}/octo/operator.toml"
     assert_includes log, "could not remind the operator of Savings (COP) 2026-11"
-    assert_equal [ "statements-reminded", "statements.log" ], Dir.children(@state).sort
+    assert_equal [ "bills-reminded", "statements-reminded", "statements.log" ], Dir.children(@state).sort
   end
 
   test "leaves no temporary file after a check" do
     check "2026-12-05"
 
-    assert_equal [ "statements-reminded", "statements.log" ], Dir.children(@state).sort
+    assert_equal [ "bills-reminded", "statements-reminded", "statements.log" ], Dir.children(@state).sort
   end
 
   test "exit 69 from herdr-say counts as sent and is not resent" do
@@ -176,6 +185,72 @@ class BoxStatementsTest < ActiveSupport::TestCase
     assert_equal 4, said.size
   end
 
+  test "messages the operator once of a bill the day it comes within three days of its due date with no run started" do
+    answer
+    bills BILL.merge(due_on: "2026-12-08")
+
+    check "2026-12-04"
+    assert_empty said
+
+    check "2026-12-05"
+    check "2026-12-06"
+
+    assert_equal [ "w3:p2|Sure: Bancolombia Visa, 300.0 COP, is due Tue 8 December with no task run started." ], said
+    assert_includes File.read(File.join(@dir, "curl-urls")), "https://sure.50-116-46-9.sslip.io/api/v1/financial_tasks/coming_due"
+  end
+
+  test "sends nothing of a bill whose run was started" do
+    answer
+    bills BILL.merge(run_started: true)
+
+    check "2026-12-05"
+
+    assert_empty said
+  end
+
+  test "a bill first read past its due date is reminded once" do
+    answer
+    bills BILL.merge(due_on: "2026-12-01")
+
+    check "2026-12-05"
+    check "2026-12-06"
+
+    assert_equal 1, said.size
+  end
+
+  test "keeps no record of a bill gone from the list" do
+    answer
+    bills BILL
+    check "2026-12-05"
+    bills
+    check "2026-12-06"
+
+    assert_equal "", File.read(File.join(@state, "bills-reminded"))
+  end
+
+  test "an undelivered bill reminder is tried again the next day" do
+    answer
+    bills BILL
+    File.write(File.join(@dir, "say-exit"), "1")
+    check "2026-12-05"
+    File.write(File.join(@dir, "say-exit"), "0")
+    check "2026-12-06"
+    check "2026-12-07"
+
+    assert_equal 4, said.size
+    assert_includes said.last, "Bancolombia Visa"
+  end
+
+  test "a failed bills read still reminds of statements" do
+    File.write(File.join(@dir, "bills"), "not json")
+
+    _, status = check "2026-12-05"
+
+    refute status.success?
+    assert_equal 1, said.size
+    assert_includes File.read(File.join(@state, "statements.log")), "bills: https://sure.50-116-46-9.sslip.io answered no bills list"
+  end
+
   private
     def stub(name, body)
       path = File.join(@stubs, name)
@@ -185,6 +260,10 @@ class BoxStatementsTest < ActiveSupport::TestCase
 
     def answer(*rows)
       File.write(File.join(@dir, "answer"), { data: rows }.to_json)
+    end
+
+    def bills(*rows)
+      File.write(File.join(@dir, "bills"), { data: rows }.to_json)
     end
 
     def check(today)
