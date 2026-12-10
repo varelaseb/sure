@@ -5,7 +5,8 @@ require "open3"
 class BoxStatementsTest < ActiveSupport::TestCase
   SCRIPT = Rails.root.join("bin/box-statements").to_s
 
-  ROW = { account: { id: "acc-1", name: "Savings", currency: "COP" }, month: "2026-11", ready_on: "2026-12-05" }.freeze
+  ROW = { account: { id: "acc-1", name: "Savings", currency: "COP" }, month: "2026-11",
+          period_start: "2026-11-01", period_end: "2026-11-30", ready_on: "2026-12-05" }.freeze
 
   setup do
     skip "jq is not installed" unless system("command -v jq >/dev/null")
@@ -45,6 +46,15 @@ class BoxStatementsTest < ActiveSupport::TestCase
     assert_equal [ "w3:p2|Sure: the November 2026 statement for Savings (COP) is ready to upload." ], said
     refute_includes said.join, "due"
     assert_includes File.read(File.join(@dir, "curl-args")), "https://sure.50-116-46-9.sslip.io/api/v1/account_statements/to_upload"
+  end
+
+  test "names a quarter's statement by its first and last months" do
+    answer ROW.merge(month: "2026-09", period_start: "2026-07-01", period_end: "2026-09-30", ready_on: "2026-10-05")
+
+    check "2026-10-05"
+
+    assert_equal [ "w3:p2|Sure: the July to September 2026 statement for Savings (COP) is ready to upload." ], said
+    assert_equal "acc-1 2026-09 2026-10-05\n", File.read(File.join(@state, "statements-reminded"))
   end
 
   test "sends nothing the day after a reminder while the statement is still not in" do

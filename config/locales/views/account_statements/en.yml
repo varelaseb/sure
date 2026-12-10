@@ -6,8 +6,12 @@ en:
       coverage_description: Historical months backed by uploaded statements and balance checks.
       coverage_range: "%{start} - %{end}"
       empty: No statements linked to this account yet.
-      monthly_statement: Monthly statement
       open_inbox: Inbox
+      statement_cadence:
+        label: Statement
+        monthly: Each month
+        none: None
+        quarterly: Each quarter
       statements_title: Statements
       year_label: Coverage year
     balance:

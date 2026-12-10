@@ -685,12 +685,15 @@ class PdfImport < Import
     # import's account is in one of its currencies, each other currency gets a part statement on
     # that account's sibling in that currency, so that month is in for it too. A currency with no
     # one sibling stays with the import's account, as every row does in a statement in one
-    # currency. Returns the parts by currency.
+    # currency. A reading in one currency leaves the parts the statement filed without balances
+    # (AccountStatement#file_sibling_part). Returns the parts by currency.
     def sync_currency_parts!
       return {} if account_statement.blank? || account_statement.source_statement_id.present?
 
       balances = extracted_currency_balances(extracted_data)
       wanted = account.present? && balances.key?(account.currency) ? balances.except(account.currency) : {}
+      return currency_parts_by_currency if wanted.empty?
+
       parts = wanted.filter_map do |currency, part_balances|
         sibling = currency_sibling(currency)
         sibling && account_statement.file_currency_part!(account: sibling, currency:, **part_balances)
@@ -699,40 +702,9 @@ class PdfImport < Import
       parts.index_by(&:currency)
     end
 
-    # The import account's other side in `currency`, as a card's dollar account beside its peso
-    # account: the pair is the family's accounts of the import account's kind at the statement's
-    # bank that fit its last four digits, and must be exactly the import account in its currency
-    # and one account in `currency`. Anything ambiguous on either side gives no sibling.
     def currency_sibling(currency)
-      bank = (account_statement.institution_name_hint.presence || extracted_data["bank_name"]).to_s.downcase.squish
-      return if bank.blank?
-
-      last4 = extracted_data["account_number"].to_s.gsub(/\D/, "").last(4)
-      last4 = nil unless last4.length == 4
-      pinned = last4.present? && shown_last4s(account).include?(last4)
-
-      pair = family.accounts.visible.where(accountable_type: account.accountable_type, currency: [ account.currency, currency ])
-                   .select { at_bank?(_1, bank) && fits_last4?(_1, last4, pinned:) }
-      own, other = pair.partition { _1.currency == account.currency }
-      other.sole if own == [ account ] && other.one?
-    end
-
-    def at_bank?(candidate, bank)
-      [ candidate.name, candidate.institution_name ].compact.join(" ").downcase.include?(bank)
-    end
-
-    # A name's four-digit groups, read as the card's last four digits.
-    def shown_last4s(candidate)
-      candidate.name.to_s.scan(/(?<!\d)\d{4}(?!\d)/)
-    end
-
-    # An account fits the statement's last four when its name shows them, or shows no four digits
-    # while the import account's name does not show them either (`pinned`).
-    def fits_last4?(candidate, last4, pinned:)
-      return true if last4.nil?
-
-      shown = shown_last4s(candidate)
-      shown.include?(last4) || (shown.empty? && !pinned)
+      Account::CurrencySibling.find(account, bank: account_statement.institution_name_hint.presence || extracted_data["bank_name"],
+                                             last4: extracted_data["account_number"], currency:)
     end
 
     # A statement's posting date routinely differs by a day or two from the date

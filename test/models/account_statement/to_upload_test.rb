@@ -4,7 +4,7 @@ class AccountStatement::ToUploadTest < ActiveSupport::TestCase
   setup do
     @family = families(:statements_family)
     @account = accounts(:cop_savings)
-    @account.update!(monthly_statement: true)
+    @account.update!(statement_cadence: "monthly")
     @family.update!(statement_day: 5)
     @november = Date.new(2026, 11, 1)
   end
@@ -26,7 +26,7 @@ class AccountStatement::ToUploadTest < ActiveSupport::TestCase
   end
 
   test "names only accounts on the monthly statements" do
-    @account.update!(monthly_statement: false)
+    @account.update!(statement_cadence: nil)
     @family.accounts.create!(name: "COP Card", balance: 0, currency: "COP", accountable: CreditCard.new)
 
     assert_empty to_upload(as_of: Date.new(2026, 12, 9)).rows
@@ -55,6 +55,29 @@ class AccountStatement::ToUploadTest < ActiveSupport::TestCase
       assert november.mismatched?
     end
     assert_empty to_upload(as_of: Date.new(2026, 12, 9)).rows
+  end
+
+  test "names an account each quarter with the whole quarter that ended last month" do
+    @account.update!(statement_cadence: "quarterly")
+
+    row = to_upload(as_of: Date.new(2026, 10, 9)).rows.sole
+
+    assert_equal Date.new(2026, 7, 1)..Date.new(2026, 9, 30), row.period
+    assert_equal Date.new(2026, 9, 1), row.month
+    assert_equal Date.new(2026, 10, 5), row.ready_on
+  end
+
+  test "names no statement for an account each quarter when last month ends no quarter" do
+    @account.update!(statement_cadence: "quarterly")
+
+    assert_empty to_upload(as_of: Date.new(2026, 12, 9)).rows
+  end
+
+  test "a statement covering the quarter's last month takes the account off" do
+    @account.update!(statement_cadence: "quarterly")
+    upload_statement(period_start_on: Date.new(2026, 7, 1), period_end_on: Date.new(2026, 9, 30))
+
+    assert_empty to_upload(as_of: Date.new(2026, 10, 9)).rows
   end
 
   test "rejects a statement day outside a month" do

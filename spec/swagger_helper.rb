@@ -219,11 +219,13 @@ RSpec.configure do |config|
           },
           AccountStatementToUpload: {
             type: :object,
-            required: %w[account month ready_on],
+            required: %w[account month period_start period_end ready_on],
             properties: {
               account: { '$ref' => '#/components/schemas/AccountStatementAccount' },
-              month: { type: :string, pattern: '^\d{4}-\d{2}$', description: 'Month the statement covers (YYYY-MM)' },
-              ready_on: { type: :string, format: :date, description: 'Statement day the month became ready to upload' }
+              month: { type: :string, pattern: '^\d{4}-\d{2}$', description: "Last month of the statement's period (YYYY-MM)" },
+              period_start: { type: :string, format: :date, description: "First day of the statement's period: its month, or its quarter for an account each quarter" },
+              period_end: { type: :string, format: :date, description: "Last day of the statement's period" },
+              ready_on: { type: :string, format: :date, description: 'Statement day the period became ready to upload' }
             }
           },
           AccountStatementToUploadCollection: {

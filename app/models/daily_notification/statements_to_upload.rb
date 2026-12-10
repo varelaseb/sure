@@ -1,4 +1,4 @@
-# Last month's statements ready to upload, told every day from the family's
+# Statements ready to upload, told every day from the family's
 # statement day until each is in, as AccountStatement::ToUpload finds them.
 class DailyNotification::StatementsToUpload < DailyNotification::Row
   def self.describe(item)

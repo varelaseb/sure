@@ -276,6 +276,8 @@ components:
       required:
       - account
       - month
+      - period_start
+      - period_end
       - ready_on
       properties:
         account:
@@ -283,11 +285,20 @@ components:
         month:
           type: string
           pattern: "^\\d{4}-\\d{2}$"
-          description: Month the statement covers (YYYY-MM)
+          description: Last month of the statement's period (YYYY-MM)
+        period_start:
+          type: string
+          format: date
+          description: 'First day of the statement''s period: its month, or its quarter
+            for an account each quarter'
+        period_end:
+          type: string
+          format: date
+          description: Last day of the statement's period
         ready_on:
           type: string
           format: date
-          description: Statement day the month became ready to upload
+          description: Statement day the period became ready to upload
     AccountStatementToUploadCollection:
       type: object
       required:
@@ -5340,9 +5351,10 @@ paths:
   "/api/v1/account_statements/to_upload":
     get:
       summary: List statements ready to upload
-      description: From the family's statement day on, names last month's statement
-        for each account on the monthly statements that the caller can see, until
-        a statement covering that month is in the vault. Requires an admin or member.
+      description: From the family's statement day on, names the period that ended
+        last month for each account on the monthly statements that the caller can
+        see, its month or, for an account each quarter, its quarter, until a statement
+        covering that period's last month is in the vault. Requires an admin or member.
       tags:
       - Account Statements
       security:

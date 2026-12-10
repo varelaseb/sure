@@ -291,7 +291,14 @@ class ImportsController < ApplicationController
       redirect_to new_import_path, alert: t("imports.create.invalid_pdf")
     end
 
+    # A PDF goes to PDF import whenever Sure can read PDFs; any other document needs the document store.
     def create_document_import(file)
+      if File.extname(file.original_filename.to_s).downcase == ".pdf" && pdf_import_available?
+        return redirect_to new_import_path, alert: t("imports.create.invalid_pdf") unless valid_pdf_file?(file)
+
+        return create_pdf_import(file)
+      end
+
       availability = Ai.availability(:embed, family: Current.family, user: Current.user)
       unless availability.available?
         redirect_to new_import_path, alert: availability.message_for(Current.user)
@@ -336,10 +343,13 @@ class ImportsController < ApplicationController
     end
 
     def document_upload_supported_extensions
-      adapter = document_store
-      return [] unless adapter
+      extensions = Array(document_store&.supported_extensions).map(&:downcase)
+      extensions << ".pdf" if pdf_import_available?
+      extensions.uniq.sort
+    end
 
-      adapter.supported_extensions.map(&:downcase).uniq.sort
+    def pdf_import_available?
+      Ai.available?(:extract_pdf, family: Current.family, user: Current.user)
     end
 
     # Nil when `embed` isn't available, or when its store can't be built (pgvector without its extension).

@@ -109,3 +109,24 @@ cop_savings:
   accountable_type: Depository
   accountable: cop_savings
   status: active
+
+# One card with a COP side and a USD side.
+cop_card:
+  family: card_family
+  owner: card_owner
+  name: Bancolombia Mastercard Black 1179 (COP)
+  balance: 1250000
+  currency: COP
+  accountable_type: CreditCard
+  accountable: cop_card
+  status: active
+
+usd_card:
+  family: card_family
+  owner: card_owner
+  name: Bancolombia Mastercard Black 1179 (USD)
+  balance: 320
+  currency: USD
+  accountable_type: CreditCard
+  accountable: usd_card
+  status: active

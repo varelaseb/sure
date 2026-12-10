@@ -21,7 +21,7 @@ from `~/.local/share/sure-deploy/repo`, which:
    naming this page. Another failed read is logged and sends nothing; the
    next day reads again.
 2. For each statement listed, sends the operator one message naming the
-   account and month as ready to upload, by `herdr-say` to the `pane` in
+   account and period, its month or its quarter, as ready to upload, by `herdr-say` to the `pane` in
    `"$(octo-lite-state)/operator.toml"`, read each run (a missing file is
    logged and the reminder is tried again the next day): on the day it first
    shows, then every 7 days while it stays. Exit 69 from `herdr-say` counts as
