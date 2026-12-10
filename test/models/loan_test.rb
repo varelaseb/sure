@@ -57,7 +57,8 @@ class LoanTest < ActiveSupport::TestCase
   end
 
   test "a line of credit's available credit is money in its account's currency" do
-    loan = accounts(:line_of_credit).loan
+    loan = accounts(:loan).loan
+    loan.update!(subtype: "line_of_credit")
     assert_nil loan.available_credit_money
 
     loan.update!(available_credit: 6_000)

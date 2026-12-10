@@ -4,14 +4,4 @@ one:
   apr: 18.99
   expiration_date: <%= 4.years.from_now.to_date %>
   annual_fee: 95.00
-
-forecast_not_cash_card:
-  available_credit: 4200.00
-
-# Covers every month the forecast_short family runs below zero.
-forecast_short_card:
-  available_credit: 6000.00
-
-# Covers only the forecast_out_of_credit family's first months below zero.
-forecast_out_of_credit_card:
-  available_credit: 2000.00
+  

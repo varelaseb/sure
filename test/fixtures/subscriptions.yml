@@ -12,10 +12,3 @@ expired_trial:
   family: inactive_trial
   status: paused
   trial_ends_at: <%= 45.days.ago %>
-
-<% %w[forecast forecast_yearly forecast_not_cash forecast_cop forecast_short forecast_out_of_credit forecast_credit_line forecast_no_cash].each do |family| %>
-<%= family %>:
-  family: <%= family %>
-  status: active
-  stripe_id: "test_<%= family %>"
-<% end %>

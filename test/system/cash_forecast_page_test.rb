@@ -1,11 +1,14 @@
 require "application_system_test_case"
+require Rails.root.join("test/support/cash_forecast_families").to_s
 
 class CashForecastPageTest < ApplicationSystemTestCase
+  include CashForecastFamilies
+
   PHONE = [ 375, 812 ].freeze
 
   # acceptance-collapse
   test "collapsing the list of months hides its rows and keeps the chart" do
-    sign_in users(:forecast)
+    sign_in forecast_family(:forecast).user
     visit cash_forecast_path
 
     assert_selector "#cash-forecast-months tbody tr", count: 12
@@ -22,11 +25,11 @@ class CashForecastPageTest < ApplicationSystemTestCase
 
   # acceptance-phone
   test "every month's cash at month end reads on a phone without scrolling sideways" do
-    sign_in users(:forecast)
+    sign_in forecast_family(:forecast).user
     page.driver.browser.manage.window.resize_to(*PHONE)
     visit cash_forecast_path
 
-    months = CashForecast.new(families(:forecast), user: users(:forecast)).months
+    months = forecast_for(:forecast).months
     rows = all("#cash-forecast-months tbody tr", count: 12)
     rows.zip(months).each do |row, month|
       assert row.has_text?(ApplicationController.helpers.format_money(month.cash_at_end)), month.starts_on

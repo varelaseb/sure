@@ -1520,7 +1520,8 @@ class LoansControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "an owner records a line of credit's available credit and its page shows it" do
-    line = accounts(:line_of_credit)
+    line = @account
+    line.loan.update!(subtype: "line_of_credit")
     assert_nil line.loan.available_credit
 
     get account_path(line)
@@ -1541,7 +1542,8 @@ class LoansControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a line of credit's available credit cannot be negative" do
-    line = accounts(:line_of_credit)
+    line = @account
+    line.loan.update!(subtype: "line_of_credit")
 
     patch loan_path(line), params: { account: { accountable_attributes: { available_credit: "-1" } } }
 

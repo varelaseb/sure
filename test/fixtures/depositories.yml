@@ -1,11 +1,2 @@
 one: { }
 two: { subtype: checking }
-forecast_checking: { subtype: checking }
-forecast_savings: { subtype: savings }
-forecast_yearly_checking: { subtype: checking }
-forecast_not_cash_checking: { subtype: checking }
-forecast_cop_checking: { subtype: checking }
-forecast_cop_savings: { subtype: savings }
-forecast_short_checking: { subtype: checking }
-forecast_out_of_credit_checking: { subtype: checking }
-forecast_credit_line_checking: { subtype: checking }

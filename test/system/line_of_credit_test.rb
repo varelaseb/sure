@@ -3,7 +3,10 @@ require "application_system_test_case"
 class LineOfCreditTest < ApplicationSystemTestCase
   setup do
     sign_in users(:family_admin)
-    @line = accounts(:line_of_credit)
+    @line = families(:dylan_family).accounts.create!(
+      name: "Home Equity Line", balance: 20000, currency: "USD", owner: users(:family_admin),
+      accountable: Loan.new(subtype: "line_of_credit", initial_balance: 25000)
+    )
   end
 
   test "an owner enters a line of credit's available credit and its page shows it" do

@@ -1,6 +1,9 @@
 require "test_helper"
+require Rails.root.join("test/support/cash_forecast_families").to_s
 
 class CashForecastTest < ActiveSupport::TestCase
+  include CashForecastFamilies
+
   MARKET_COP_TO_CAD = BigDecimal("0.00033")
 
   # acceptance-twelve-months
@@ -43,8 +46,8 @@ class CashForecastTest < ActiveSupport::TestCase
   # acceptance-cop, cash-convert
   test "cash in another currency converts at the rate the dashboard's net worth uses" do
     store_market_cop_to_cad
-    family = families(:forecast_cop)
-    user = users(:forecast_cop)
+    built = forecast_family(:forecast_cop)
+    family, user = built.family, built.user
     forecast = CashForecast.new(family, user: user)
 
     expected = 1000 + 4_000_000 * sure_cop_to_cad
@@ -54,14 +57,14 @@ class CashForecastTest < ActiveSupport::TestCase
 
   test "a bill in another currency converts at Sure's rate" do
     store_market_cop_to_cad
-    family = families(:forecast_cop)
-    family.recurring_transactions.create!(
-      name: "Arriendo", account: accounts(:forecast_cop_savings), amount: 1_000_000, currency: "COP",
+    built = forecast_family(:forecast_cop)
+    built.family.recurring_transactions.create!(
+      name: "Arriendo", account: built.accounts[:savings], amount: 1_000_000, currency: "COP",
       expected_day_of_month: 15, last_occurrence_date: Date.current, next_expected_date: Date.current,
       status: "active", manual: true
     )
 
-    month = CashForecast.new(family, user: users(:forecast_cop)).months[1]
+    month = forecast_for(:forecast_cop).months[1]
 
     assert_equal Money.new(1_000_000 * sure_cop_to_cad, "CAD"), month.money_out
   end
@@ -82,7 +85,7 @@ class CashForecastTest < ActiveSupport::TestCase
   # acceptance-out-of-credit
   test "months below zero by more than the card's available credit are out of credit" do
     months = forecast_for(:forecast_out_of_credit).months
-    credit = credit_cards(:forecast_out_of_credit_card).available_credit
+    credit = forecast_family(:forecast_out_of_credit).accounts[:card].accountable.available_credit
 
     assert months.any?(&:short?)
     assert months.any?(&:out_of_credit?)
@@ -110,10 +113,10 @@ class CashForecastTest < ActiveSupport::TestCase
   end
 
   test "a loan that is no line of credit, and credit with none recorded, add nothing" do
-    family = families(:forecast_credit_line)
-    loans(:forecast_credit_line_loan).update!(available_credit: nil)
-    family.accounts.create!(name: "Car loan", balance: 9000, currency: "USD", owner: users(:forecast_credit_line),
-                            accountable: Loan.new(available_credit: 4000))
+    built = forecast_family(:forecast_credit_line)
+    built.accounts[:loan].accountable.update!(available_credit: nil)
+    built.family.accounts.create!(name: "Car loan", balance: 9000, currency: "USD", owner: built.user,
+                                  accountable: Loan.new(available_credit: 4000))
 
     assert_equal Money.new(0, "USD"), forecast_for(:forecast_credit_line).credit
   end
@@ -125,12 +128,12 @@ class CashForecastTest < ActiveSupport::TestCase
   end
 
   test "counts only the accounts the user can see" do
-    family = families(:forecast)
-    member = family.users.create!(email: "forecast-member@example.com", first_name: "Max", role: "member",
-                                  password: user_password_test, onboarded_at: Time.current)
-    family.accounts.create!(name: "Member's savings", balance: 7000, currency: "USD", owner: member,
-                            accountable: Depository.new)
-    accounts(:forecast_savings).update!(status: "pending_deletion")
+    built = forecast_family(:forecast)
+    member = built.family.users.create!(email: "forecast-member@example.com", first_name: "Max", role: "member",
+                                        password: user_password_test, onboarded_at: Time.current)
+    built.family.accounts.create!(name: "Member's savings", balance: 7000, currency: "USD", owner: member,
+                                  accountable: Depository.new)
+    built.accounts[:savings].update!(status: "pending_deletion")
 
     assert_equal Money.new(3000, "USD"), forecast_for(:forecast).cash_on_hand
   end
@@ -156,9 +159,9 @@ class CashForecastTest < ActiveSupport::TestCase
   # month-overdue
   test "an overdue bill is left out unless snoozed into the year, and a paid one is gone" do
     travel_to Date.new(2026, 11, 20) do
-      occur(:forecast_utilities, on: Date.new(2026, 11, 15))
-      occur(:forecast_rent, on: Date.new(2026, 11, 1), snoozed_until: Date.new(2026, 11, 27))
-      occur(:forecast_salary, on: Date.new(2026, 11, 25), status: "paid", closed_at: Time.current)
+      occur(:utilities, on: Date.new(2026, 11, 15))
+      occur(:rent, on: Date.new(2026, 11, 1), snoozed_until: Date.new(2026, 11, 27))
+      occur(:salary, on: Date.new(2026, 11, 25), status: "paid", closed_at: Time.current)
 
       this_month = forecast_for(:forecast).months.first
 
@@ -169,7 +172,7 @@ class CashForecastTest < ActiveSupport::TestCase
 
   test "an open income occurrence counts what is still to come of it" do
     travel_to Date.new(2026, 11, 20) do
-      occur(:forecast_salary, on: Date.new(2026, 11, 25))
+      occur(:salary, on: Date.new(2026, 11, 25))
 
       assert_equal Money.new(4000, "USD"), forecast_for(:forecast).months.first.money_in
     end
@@ -177,22 +180,27 @@ class CashForecastTest < ActiveSupport::TestCase
 
   # month-transfers
   test "moves between the family's own cash accounts are not counted, a payment out of cash is" do
-    family = families(:forecast)
-    card = family.accounts.create!(name: "Card", balance: 0, currency: "USD", owner: users(:forecast),
-                                   accountable: CreditCard.new)
-    transfer = ->(name, destination) {
-      family.recurring_transactions.create!(
-        name: name, account: accounts(:forecast_checking), destination_account: destination,
-        amount: 300, currency: "USD", expected_day_of_month: 5,
-        last_occurrence_date: Date.current, next_expected_date: Date.current, status: "active", manual: true
-      )
-    }
+    built = forecast_family(:forecast)
+    card = built.family.accounts.create!(name: "Card", balance: 0, currency: "USD", owner: built.user,
+                                         accountable: CreditCard.new)
     before = forecast_for(:forecast).months[1].money_out
 
-    transfer.call("To savings", accounts(:forecast_savings))
+    monthly_transfer("To savings", built.accounts[:savings])
     assert_equal before, forecast_for(:forecast).months[1].money_out
 
-    transfer.call("Card payment", card)
+    monthly_transfer("Card payment", card)
+    assert_equal before + Money.new(300, "USD"), forecast_for(:forecast).months[1].money_out
+  end
+
+  # month-out
+  test "a bill paying a debt out of cash is money out in its month" do
+    built = forecast_family(:forecast)
+    tax_debt = built.family.accounts.create!(name: "Tax debt", balance: 1800, currency: "USD", owner: built.user,
+                                             accountable: OtherLiability.new)
+    before = forecast_for(:forecast).months[1].money_out
+
+    monthly_transfer("Tax instalment", tax_debt)
+
     assert_equal before + Money.new(300, "USD"), forecast_for(:forecast).months[1].money_out
   end
 
@@ -206,13 +214,18 @@ class CashForecastTest < ActiveSupport::TestCase
       MARKET_COP_TO_CAD / BigDecimal("1.1")
     end
 
-    def forecast_for(name)
-      CashForecast.new(families(name), user: users(name))
+    def monthly_transfer(name, destination)
+      built = forecast_family(:forecast)
+      built.family.recurring_transactions.create!(
+        name: name, account: built.accounts[:checking], destination_account: destination,
+        amount: 300, currency: "USD", expected_day_of_month: 5,
+        last_occurrence_date: Date.current, next_expected_date: Date.current, status: "active", manual: true
+      )
     end
 
     def occur(series_name, on:, **attrs)
-      series = recurring_transactions(series_name)
-      RecurringOccurrence.create!(family: series.family, recurring_transaction: series, currency: series.currency,
-                                  original_due_on: on, due_on: on, **attrs)
+      series = forecast_family(:forecast).series.fetch(series_name)
+      series.recurring_occurrences.find_or_initialize_by(original_due_on: on)
+            .update!(family: series.family, currency: series.currency, due_on: on, **attrs)
     end
 end

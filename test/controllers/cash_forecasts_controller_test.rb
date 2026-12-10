@@ -1,13 +1,16 @@
 require "test_helper"
+require Rails.root.join("test/support/cash_forecast_families").to_s
 
 class CashForecastsControllerTest < ActionDispatch::IntegrationTest
+  include CashForecastFamilies
+
   setup do
     ensure_tailwind_build
   end
 
   # acceptance-twelve-months
   test "Forecast in the navigation opens twelve months of money in, money out, and cash at month end" do
-    sign_in users(:forecast)
+    sign_in forecast_family(:forecast).user
 
     get root_path
     assert_select "a#cash-forecast-nav[href=?]", cash_forecast_path, text: /Forecast/
@@ -25,8 +28,8 @@ class CashForecastsControllerTest < ActionDispatch::IntegrationTest
 
   # acceptance-short
   test "marks each short month and no month out of credit when the card covers them" do
-    sign_in users(:forecast_short)
-    short_months = CashForecast.new(families(:forecast_short), user: users(:forecast_short)).months.count(&:short?)
+    sign_in forecast_family(:forecast_short).user
+    short_months = forecast_for(:forecast_short).months.count(&:short?)
 
     get cash_forecast_path
 
@@ -36,8 +39,8 @@ class CashForecastsControllerTest < ActionDispatch::IntegrationTest
 
   # acceptance-out-of-credit
   test "marks the months the card cannot cover out of credit" do
-    sign_in users(:forecast_out_of_credit)
-    months = CashForecast.new(families(:forecast_out_of_credit), user: users(:forecast_out_of_credit)).months
+    sign_in forecast_family(:forecast_out_of_credit).user
+    months = forecast_for(:forecast_out_of_credit).months
 
     get cash_forecast_path
 
@@ -48,7 +51,7 @@ class CashForecastsControllerTest < ActionDispatch::IntegrationTest
 
   # acceptance-no-cash
   test "without a checking or savings account the page offers to add one" do
-    sign_in users(:forecast_no_cash)
+    sign_in forecast_family(:forecast_no_cash).user
 
     get cash_forecast_path
 
@@ -59,7 +62,8 @@ class CashForecastsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "shows the signed-in family's forecast only" do
-    sign_in users(:forecast_not_cash)
+    forecast_family(:forecast)
+    sign_in forecast_family(:forecast_not_cash).user
 
     get cash_forecast_path
 

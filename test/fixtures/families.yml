@@ -7,37 +7,3 @@ dylan_family:
 inactive_trial:
   name: Inactive Trial Family
   created_at: <%= 90.days.ago %>
-
-# Cash forecast families (test/models/cash_forecast_test.rb), one per
-# acceptance criterion's Given; each has one admin of the same name.
-forecast:
-  name: Forecast Family
-  currency: USD
-
-forecast_yearly:
-  name: Forecast Yearly Bill Family
-  currency: USD
-
-forecast_not_cash:
-  name: Forecast Not Cash Family
-  currency: USD
-
-forecast_cop:
-  name: Forecast CAD and COP Family
-  currency: CAD
-
-forecast_short:
-  name: Forecast Short Family
-  currency: USD
-
-forecast_out_of_credit:
-  name: Forecast Out Of Credit Family
-  currency: USD
-
-forecast_credit_line:
-  name: Forecast Line Of Credit Family
-  currency: USD
-
-forecast_no_cash:
-  name: Forecast No Cash Family
-  currency: USD
