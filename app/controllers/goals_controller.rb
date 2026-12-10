@@ -33,6 +33,8 @@ class GoalsController < ApplicationController
   end
 
   def show
+    return show_debt_goal if @goal.debt?
+
     @open_pledges = @goal.open_pledges.reverse_chronological.to_a
     @unattributed_outflows = withdrawal_detector.unattributed_outflows.to_a
     @breadcrumbs = plan_breadcrumb_prefix + [
@@ -194,6 +196,19 @@ class GoalsController < ApplicationController
   helper_method :eligible_consumption_accounts
 
   private
+    # A debt goal's page: its payoff projection month by month and the extra
+    # amount a month being tried, which a GET carries so trying it saves
+    # nothing (goals spec #goals-debt-detail, #goals-extra).
+    def show_debt_goal
+      @goal.payoff_plan = Goal::PayoffPlan.new(Current.family)
+      @trial = Goal::PayoffTrial.new(@goal, params[:extra])
+      @breadcrumbs = plan_breadcrumb_prefix + [
+        [ t("goals.index.title"), goals_path ],
+        [ @goal.name, nil ]
+      ]
+      render :show_debt
+    end
+
     def set_goal
       @goal = Current.family.goals
                              .includes(:open_pledges, linked_accounts: :account_providers)
