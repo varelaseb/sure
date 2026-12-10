@@ -54,13 +54,18 @@ class NavPressTest < ApplicationSystemTestCase
   private
 
     # Holds the page at `path` back from arriving, and records when the press,
-    # the item's mark and the line along the top happen.
+    # the item's mark and the line along the top happen. Turbo fetches through
+    # its own reference, so the hold hands Turbo a response that never comes;
+    # holding with preventDefault would also hold back the line, which starts
+    # only once the request does.
     def hold_back_and_time(path)
       page.execute_script(<<~JS, path)
         const path = arguments[0];
-        const originalFetch = window.fetch;
-        window.fetch = (url, init) =>
-          new URL(url, location.href).pathname === path ? new Promise(() => {}) : originalFetch(url, init);
+        document.addEventListener("turbo:before-fetch-request", (event) => {
+          if (event.detail.url.pathname !== path) return;
+          event.detail.fetchRequest = { response: new Promise(() => {}) };
+          window.navPressHeld = true;
+        }, { capture: true });
 
         document.addEventListener("click", () => { window.navPress = { pressAt: performance.now() }; }, { capture: true, once: true });
         new MutationObserver(() => {
@@ -72,9 +77,24 @@ class NavPressTest < ApplicationSystemTestCase
     end
 
     def assert_marked_and_line_at_once
-      assert_selector ".turbo-progress-bar", visible: :all
+      assert page.evaluate_script("window.navPressHeld"), "the page was not held back"
+      assert_selector ".turbo-progress-bar", visible: true
+      assert_equal nav_indicator_color, page.evaluate_script("getComputedStyle(document.querySelector('.turbo-progress-bar')).backgroundColor")
       timing = page.evaluate_script("window.navPress")
       assert timing["markAt"] - timing["pressAt"] < 100, "marked #{timing["markAt"] - timing["pressAt"]} ms after the press"
       assert timing["lineAt"] - timing["pressAt"] < 100, "line shown #{timing["lineAt"] - timing["pressAt"]} ms after the press"
+    end
+
+    def nav_indicator_color
+      page.evaluate_script(<<~JS)
+        (() => {
+          const probe = document.createElement("div");
+          probe.style.backgroundColor = "var(--color-nav-indicator)";
+          document.body.append(probe);
+          const color = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return color;
+        })()
+      JS
     end
 end
