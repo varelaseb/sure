@@ -2,25 +2,29 @@
 <% home_path = intro_mode ? chats_path : root_path %>
 <%# Assistant type "mcp_only" removes every chat surface. MCP is unaffected. %>
 <% assistant_enabled = Current.family.assistant_enabled? %>
-<% mobile_nav_items = if intro_mode
-  [
+<% if intro_mode
+  desktop_nav_items = mobile_nav_items = [
     { name: t(".nav.home"), path: chats_path, icon: "home", icon_custom: false, active: page_active?(chats_path) },
     { name: "Intro", path: intro_path, icon: "sparkles", icon_custom: false, active: page_active?(intro_path) }
   ]
 else
-  [
-    { name: t(".nav.home"), path: root_path, icon: "pie-chart", icon_custom: false, active: page_active?(root_path) },
+  home_nav_item = { name: t(".nav.home"), path: root_path, icon: "pie-chart", icon_custom: false, active: page_active?(root_path) }
+  desktop_nav_items = [
+    home_nav_item,
     { name: t(".nav.transactions"), path: transactions_path, icon: "credit-card", icon_custom: false, active: page_active?(transactions_path) },
     bills_nav_item,
     cash_forecast_nav_item,
     { name: t(".nav.reports"), path: reports_path, icon: "chart-bar", icon_custom: false, active: page_active?(reports_path) },
     plan_nav_item,
-    portfolio_nav_item,
-    ({ name: t(".nav.assistant"), path: chats_path, icon: "icon-assistant", icon_custom: true, active: page_active?(chats_path), mobile_only: true } if assistant_enabled)
+    portfolio_nav_item
+  ].compact
+  # The phone is for checking: every other page is reached from Home's cards or the assistant.
+  mobile_nav_items = [
+    home_nav_item,
+    goals_nav_item,
+    ({ name: t(".nav.assistant"), path: chats_path, icon: "icon-assistant", icon_custom: true, active: page_active?(chats_path) } if assistant_enabled)
   ].compact
 end %>
-
-<% desktop_nav_items = mobile_nav_items.reject { |item| item[:mobile_only] } %>
 <% expanded_sidebar_class = "w-full" %>
 <% collapsed_sidebar_class = "w-0 overflow-hidden" %>
 
@@ -34,50 +38,13 @@ end %>
     <%= link_to t("layouts.application.skip_to_main"), "#main",
         class: "sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-container focus:text-primary focus:shadow-border-xs" %>
 
-    <div
-      class="hidden fixed inset-0 bg-surface z-20 h-full w-full pt-[calc(env(safe-area-inset-top)+0.75rem)] pr-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pl-3 overflow-y-auto transition-all duration-300"
-      data-app-layout-target="mobileSidebar">
-      <% unless intro_mode %>
-        <div class="mb-2">
-          <%= icon("x", as_button: true, data: { action: "app-layout#closeMobileSidebar" }) %>
-        </div>
+    <%# MOBILE - Top nav: the logo and the profile menu, no menu button %>
+    <nav class="lg:hidden flex justify-between items-center p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]" data-mobile-top-nav>
+      <%= link_to home_path do %>
+        <%= image_tag "logomark-color.svg", class: "w-9 h-9" %>
       <% end %>
 
-      <%= render(
-        "accounts/account_sidebar_tabs",
-        family: Current.family,
-        active_tab: @account_group_tab,
-        mobile: true
-      ) %>
-    </div>
-
-    <%# MOBILE - Top nav %>
-    <nav class="lg:hidden relative flex justify-between items-center p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
-      <% if intro_mode %>
-      <% else %>
-        <div class="flex items-center gap-1">
-          <%= icon("panel-left", as_button: true, data: { action: "app-layout#openMobileSidebar"}) %>
-          <%= render "layouts/shared/insights_button" %>
-        </div>
-      <% end %>
-
-      <%= link_to home_path, class: "absolute left-1/2 -translate-x-1/2" do %>
-        <%= image_tag "logomark-color.svg", class: "w-9 h-9 mx-auto" %>
-      <% end %>
-
-      <div class="flex items-center gap-1">
-        <button type="button"
-                class="inline-flex items-center justify-center w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-lg text-secondary hover:text-primary hover:bg-container-inset-hover transition-colors focus-ring"
-                data-action="click->privacy-mode#toggle"
-                data-privacy-mode-target="toggle"
-                title="<%= t("layouts.application.privacy_mode") %>"
-                aria-label="<%= t("layouts.application.privacy_mode") %>"
-                aria-pressed="false">
-          <%= icon("eye-off", size: "sm", data: { privacy_mode_target: "iconOff" }) %>
-          <%= icon("eye", size: "sm", class: "hidden", data: { privacy_mode_target: "iconOn" }) %>
-        </button>
-        <%= render "users/user_menu", user: Current.user, placement: "bottom-end", offset: 12, intro_mode: intro_mode %>
-      </div>
+      <%= render "users/user_menu", user: Current.user, placement: "bottom-end", offset: 12, intro_mode: intro_mode %>
     </nav>
 
     <%# DESKTOP - Left navbar %>
@@ -90,7 +57,7 @@ end %>
         </div>
 
         <ul class="space-y-0.5">
-          <% desktop_nav_items.reject { |item| item[:mobile_only] }.each do |nav_item| %>
+          <% desktop_nav_items.each do |nav_item| %>
             <li>
               <%= render "layouts/shared/nav_item", **nav_item %>
             </li>
@@ -233,7 +200,7 @@ end %>
     <%# MOBILE - Bottom Nav %>
     <%= tag.nav class: "lg:hidden fixed bottom-0 left-0 right-0 bg-surface z-10 border-t border-tertiary flex justify-around pb-[env(safe-area-inset-bottom)]",
       data: { viewport_target: "bottomNav" } do %>
-      <% mobile_nav_items.reject { |item| item[:desktop_only] }.each do |nav_item| %>
+      <% mobile_nav_items.each do |nav_item| %>
         <%= render "layouts/shared/nav_item", **nav_item, id: (nav_item[:id] && "#{nav_item[:id]}-mobile") %>
       <% end %>
     <% end %>
