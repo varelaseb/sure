@@ -1,7 +1,5 @@
-<%= tag.div class: "relative inline-flex shrink-0",
-            style: "width: #{size}px; height: #{size}px;",
-            **wrapper_aria do %>
-  <svg width="<%= size %>" height="<%= size %>" viewBox="0 0 <%= size %> <%= size %>" aria-hidden="true">
+<%= tag.div **wrapper_options, **wrapper_aria do %>
+  <svg width="<%= svg_length %>" height="<%= svg_length %>" viewBox="0 0 <%= size %> <%= size %>" aria-hidden="true">
     <circle cx="<%= center %>" cy="<%= center %>" r="<%= radius %>"
             fill="none" stroke="<%= track_color %>" stroke-width="<%= stroke_width %>" />
     <circle cx="<%= center %>" cy="<%= center %>" r="<%= radius %>"

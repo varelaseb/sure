@@ -1,0 +1,5 @@
+<%= tag.div class: track_classes, role: "progressbar",
+            aria: { valuenow: clamped_percent, valuemin: 0, valuemax: 100, label: label },
+            **track_opts do %>
+  <%= tag.span class: fill_classes, style: "width: #{clamped_percent}%" %>
+<% end %>

@@ -26,6 +26,9 @@
         <span><%= l(month.starts_on, format: "%B %Y") %></span>
         <%= cash_forecast_month_pill(month) %>
       </div>
+      <% if (milestones = forecast.milestones.in(month.starts_on)).any? %>
+        <%= render "cash_forecasts/milestones", milestones: milestones %>
+      <% end %>
       <div class="@md:hidden mt-0.5 text-xs font-normal text-secondary tabular-nums privacy-sensitive">
         <p><%= t("cash_forecasts.months.in", amount: format_money(month.money_in)) %></p>
         <p><%= t("cash_forecasts.months.out", amount: format_money(month.money_out)) %></p>

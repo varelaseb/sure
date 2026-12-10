@@ -1,0 +1,10 @@
+<%# A debt goal's status and what it rests on (goals spec #debt-goal-status). %>
+<% status = goal.debt_status %>
+<% behind = status == :behind %>
+<div class="rounded-lg border px-3 py-2 text-sm flex flex-wrap items-center gap-2 text-primary <%= behind ? "bg-warning/10 border-warning/20" : "bg-success/10 border-success/20" %>">
+  <span class="shrink-0"><%= icon(behind ? "triangle-alert" : "circle-check", size: "sm", color: behind ? "warning" : "success") %></span>
+  <span><strong class="font-medium"><%= t("goals.show_debt.status.#{status}") %></strong> <span aria-hidden="true"><%= t("shared.dot_separator") %></span> <%= debt_goal_status_context(goal) %></span>
+  <% if behind && goal.paid_off_in.nil? %>
+    <%= render DS::Link.new(text: t("goals.show_debt.status.add_bill"), href: new_recurring_transaction_path, variant: "secondary", size: "sm", icon: "plus", frame: :modal) %>
+  <% end %>
+</div>

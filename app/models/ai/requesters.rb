@@ -4,6 +4,7 @@
 module Ai::Requesters
   CLASSES = {
     bill_setup: "RecurringTransaction::Suggestion",
+    budget_proposal: "BudgetProposal::Drafting",
     categorize: "Family::AutoCategorizer",
     detect_merchants: "Family::AutoMerchantDetector",
     enhance_merchants: "ProviderMerchant::Enhancer",

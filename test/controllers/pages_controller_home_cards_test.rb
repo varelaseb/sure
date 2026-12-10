@@ -1,8 +1,10 @@
 require "test_helper"
+require Rails.root.join("test/support/debt_goals_test_helper").to_s
 
 # Home's cards (docs/specs/home.spec.html#acceptance). December 10, 2027:
 # incomes on the 7th and the 22nd put the next one on the 22nd.
 class PagesControllerHomeCardsTest < ActionDispatch::IntegrationTest
+  include DebtGoalsTestHelper
   TODAY = Date.new(2027, 12, 10)
 
   setup do
@@ -10,6 +12,7 @@ class PagesControllerHomeCardsTest < ActionDispatch::IntegrationTest
     @family = @user.family
     @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => true))
     @family.recurring_transactions.destroy_all
+    @debt_family = @family
     ensure_tailwind_build
   end
 
@@ -123,6 +126,31 @@ class PagesControllerHomeCardsTest < ActionDispatch::IntegrationTest
     percent = meta[/\d+%/]
     assert percent, "the meta line names no percent: #{meta}"
     assert_select "[data-testid=home-goal] svg + div", text: percent
+  end
+
+  test "on highest rate first the top goal card names the debt goal with the highest rate" do
+    sign_in @user
+    @family.goals.update_all(state: "archived")
+    create_debt_goal(create_card(name: "Alpha card", apr: 12))
+    create_debt_goal(create_card(name: "Zeta card", apr: 24))
+
+    get root_path
+
+    assert_select "[data-testid=home-goal] .truncate", text: "Zeta card"
+  end
+
+  test "on my order the top goal card names the goal the owner put first" do
+    sign_in @user
+    @family.goals.update_all(state: "archived")
+    create_debt_goal(create_card(name: "High card", apr: 24))
+    low = create_debt_goal(create_card(name: "Low card", apr: 12))
+    order = Goal::Order.new(@family)
+    order.debt_strategy = "my_order"
+    assert Goal::Order.new(@family.reload).move_up(low)
+
+    get root_path
+
+    assert_select "[data-testid=home-goal] .truncate", text: "Low card"
   end
 
   test "with no goal, the top goal card offers to set one" do

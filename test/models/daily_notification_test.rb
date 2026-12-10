@@ -411,6 +411,21 @@ class DailyNotificationTest < ActiveJob::TestCase
     end
   end
 
+  test "Extra money names the top goal in Goals' order and opens a transfer to its debt" do
+    goals(:vacation_italy).update_columns(state: "active", position: 1)
+    loan = @family.accounts.create!(name: "Car loan", currency: "USD", balance: 8_000, accountable: Loan.new(interest_rate: 6))
+    debt_goal = @family.goals.create!(goal_type: "debt", debt_account: loan, target_date: TUESDAY.advance(months: 6))
+    assert Goal::Order.new(@family).move_up(debt_goal)
+    at(TUESDAY, 11) do
+      surplus_last_month(400)
+      create_transaction(account: @checking, amount: -2000, date: Date.current - 1)
+
+      notification = sole_sent(send_due, "extra_money")
+      assert_equal "Extra money to put toward #{debt_goal.name}", notification.payload[:title]
+      assert_equal Rails.application.routes.url_helpers.new_transfer_path(to_account_id: loan.id, amount: "400.0"), notification.payload[:data][:path]
+    end
+  end
+
   test "the assistant words Category off pace from the Strategy, with Sure's names and no amount" do
     use_ai_routes
     Assistant::Memory.new(@user).update(strategy: "Eating out is the first thing to cut.")

@@ -25,9 +25,12 @@ class DS::ProgressRing < DesignSystemComponent
 
   attr_reader :size, :stroke_width, :label, :show_percent
 
-  def initialize(percent:, size: 64, stroke_width: 6, tone: :neutral, label: nil, show_percent: true, track: DEFAULT_TRACK)
+  # `fill: true` draws the ring at `size` but scales it to the box its caller
+  # sizes, for a ring whose size changes with the viewport.
+  def initialize(percent:, size: 64, stroke_width: 6, tone: :neutral, label: nil, show_percent: true, track: DEFAULT_TRACK, fill: false)
     @percent = percent
     @size = size
+    @fill = fill
     @stroke_width = stroke_width
     @tone = tone.to_sym
     @label = label
@@ -45,6 +48,20 @@ class DS::ProgressRing < DesignSystemComponent
 
   def track_color
     @track
+  end
+
+  def fill?
+    @fill
+  end
+
+  def wrapper_options
+    return { class: "relative flex size-full" } if fill?
+
+    { class: "relative inline-flex shrink-0", style: "width: #{size}px; height: #{size}px;" }
+  end
+
+  def svg_length
+    fill? ? "100%" : size
   end
 
   def center
