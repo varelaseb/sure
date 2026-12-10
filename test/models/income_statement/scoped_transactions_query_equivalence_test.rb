@@ -125,7 +125,11 @@ class IncomeStatement::ScopedTransactionsQueryEquivalenceTest < ActiveSupport::T
     end
 
     # Row order is not guaranteed by GROUP BY, so compare order-insensitively.
+    # Postgres sizes a numeric result's scale from its inputs' scales, so two
+    # equal expressions written differently return a non-terminating value
+    # (an average over three periods) cut at different digits; compare
+    # decimals at a fixed scale.
     def normalize(rows)
-      rows.map(&:to_h).sort_by(&:inspect)
+      rows.map { |row| row.to_h.transform_values { |v| v.is_a?(BigDecimal) ? v.round(10) : v } }.sort_by(&:inspect)
     end
 end
