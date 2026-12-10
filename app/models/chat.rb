@@ -124,8 +124,9 @@ class Chat < ApplicationRecord
 
   def ask_assistant_later(message)
     clear_error
-    pending = messages.create!(type: "AssistantMessage", content: "", ai_model: message.ai_model, status: :pending)
+    pending = messages.create!(type: "AssistantMessage", content: "", ai_model: self.class.default_model, status: :pending)
     AssistantResponseJob.perform_later(message, pending)
+    pending
   end
 
   def ask_assistant(message, assistant_message: nil)

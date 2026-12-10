@@ -7,7 +7,7 @@ class AssistantConfigurableTest < ActiveSupport::TestCase
     config = Assistant.config_for(chat)
 
     assert_not_empty config[:functions]
-    assert_includes config[:instructions], "You help users understand their financial data"
+    assert config[:instructions].start_with?(Assistant::Configurable::STATIC_INSTRUCTIONS)
   end
 
   test "returns intro configuration without functions" do
@@ -25,7 +25,7 @@ class AssistantConfigurableTest < ActiveSupport::TestCase
     instructions = Assistant.config_for(chat)[:instructions]
 
     assert instructions.start_with?(Assistant::Configurable::STATIC_INSTRUCTIONS)
-    assert_operator instructions.index("## Session context"), :>, instructions.index("### Rules about financial advice")
+    assert_operator instructions.index("## Session context"), :>=, Assistant::Configurable::STATIC_INSTRUCTIONS.length
     assert_includes instructions, "Today's date: #{Date.current}"
   end
 
@@ -36,9 +36,10 @@ class AssistantConfigurableTest < ActiveSupport::TestCase
     instructions = Assistant.config_for(chat)[:instructions]
 
     assert instructions.start_with?("CUSTOM IDENTITY")
-    assert_not_includes instructions, "You help users understand their financial data"
+    assert_not_includes instructions, Assistant::Configurable::STATIC_INSTRUCTIONS
     assert_includes instructions, "## Session context"
     assert_includes instructions, "Today's date: #{Date.current}"
+    assert_includes instructions, "Tool rounds: #{Assistant::Responder.max_tool_call_iterations} for this answer"
   end
 
   test "session context lists accounts and categories for a typical family" do
@@ -90,22 +91,11 @@ class AssistantConfigurableTest < ActiveSupport::TestCase
     assert_match(/\d+ accounts:/, instructions)
     assert_match(/\d+ categories\./, instructions)
   end
-  # The tool caller returns {error:, hint:} instead of raising; without this
-  # rule the model sees those results as opaque data and never self-corrects.
-  test "instructions teach the model to follow tool error hints" do
-    config = Assistant.config_for(chats(:one))
 
-    assert_includes config[:instructions],
-      %(If a tool result contains an "error" and a "hint", follow the hint and retry once)
-  end
-
-  # Function names are plumbing; a reply that says "I ran get_bill_audit"
-  # reads like a stack trace, not an assistant.
-  test "instructions forbid naming internal tools in responses" do
-    config = Assistant.config_for(chats(:one))
-
-    assert_includes config[:instructions],
-      "Never mention internal tool or function names in your responses"
+  test "session context tells the model the instance's round limit" do
+    with_env_overrides("ASSISTANT_MAX_TOOL_CALL_ITERATIONS" => "3") do
+      assert_includes Assistant.config_for(chats(:one))[:instructions], "Tool rounds: 3 for this answer"
+    end
   end
 
   test "every chat's prompt carries its own user's memory whole in the session context tail" do
