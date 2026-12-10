@@ -5,7 +5,10 @@ require "open3"
 # systemctl stubbed, to see it keep the box's units installed.
 class BoxDeployUnitsTest < ActiveSupport::TestCase
   SCRIPT = Rails.root.join("bin/box-deploy").to_s
-  UNITS = %w[sure-box-deploy.service sure-box-deploy.timer sure-box-statements.service sure-box-statements.timer].freeze
+  UNITS = %w[
+    sure-box-deploy.service sure-box-deploy.timer sure-box-statements.service sure-box-statements.timer
+    sure-box-tasks.service sure-box-tasks.timer
+  ].freeze
 
   setup do
     @dir = Dir.mktmpdir("box-deploy-units")
@@ -26,21 +29,21 @@ class BoxDeployUnitsTest < ActiveSupport::TestCase
     SH
     stub "systemctl", <<~SH
       echo "$*" >> "#{@dir}/systemctl"
-      case "$*" in
-        *is-enabled*) [ -f "#{@dir}/enabled" ] ;;
-        *enable*) touch "#{@dir}/enabled" ;;
+      case "$1" in
+        is-enabled) [ -f "#{@dir}/enabled-$3" ] ;;
+        enable) shift 2; for unit; do touch "#{@dir}/enabled-$unit"; done ;;
       esac
     SH
   end
 
   teardown { FileUtils.remove_entry(@dir) if @dir }
 
-  test "a watcher run installs the box's units and enables the statement timer" do
+  test "a watcher run installs the box's units and enables the statement and task timers" do
     watch
 
     UNITS.each { |unit| assert FileUtils.identical?(File.join(@origin, "config/box-deploy", unit), File.join(@systemd, unit)), unit }
     assert_includes systemctl, "daemon-reload"
-    assert_includes systemctl, "enable --now sure-box-statements.timer"
+    assert_includes systemctl, "enable --now sure-box-statements.timer sure-box-tasks.timer"
     assert_includes log, "box units installed from"
   end
 
@@ -51,6 +54,15 @@ class BoxDeployUnitsTest < ActiveSupport::TestCase
     watch
 
     assert_equal sudo_calls, sudo.size
+  end
+
+  test "a task timer that is not enabled is enabled on the next run" do
+    watch
+    File.delete(File.join(@dir, "enabled-sure-box-tasks.timer"))
+
+    watch
+
+    assert File.exist?(File.join(@dir, "enabled-sure-box-tasks.timer"))
   end
 
   test "a merge that changes a unit installs it again on the next run" do

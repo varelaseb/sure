@@ -7,8 +7,8 @@ passes on sure-dev. Behavior and acceptance:
 [Docker self-hosting path](docker.md): `compose.box.yml` is layered over
 `compose.example.yml`, and each image is built on sure-dev from the
 repository's own `Dockerfile` and copied to sure-app, which builds nothing. No GitHub Actions takes part. The
-[box statement check](box-statements.md) runs beside it, from the same
-tooling clone.
+[box statement check](box-statements.md) and [box task relay](box-tasks.md)
+run beside it, from the same tooling clone.
 
 ## Where to look
 
@@ -155,11 +155,12 @@ sudo systemctl enable --now sure-box-deploy.timer
 
 The first run clones the tooling; before `main` carries `compose.box.yml`,
 check that clone out at a commit that does. Each run then keeps the box's
-units current from that clone: when `sure-box-deploy.{service,timer}` or the
-[box statement check](box-statements.md#installing)'s units differ from what
-is in `/etc/systemd/system`, or the statement timer is not enabled, it copies
+units current from that clone: when `sure-box-deploy.{service,timer}`, the
+[box statement check](box-statements.md#installing)'s or the
+[box task relay](box-tasks.md#installing)'s units differ from what is in
+`/etc/systemd/system`, or the statement or task timer is not enabled, it copies
 them there by `sudo -n` (the watcher runs as `admin`), reloads systemd and
-enables that timer, logging `box units installed`. A change to the watcher's
+enables those timers, logging `box units installed`. A change to the watcher's
 own timer reschedules it, and one to its service applies from its next run;
 the running one is not restarted. If `sudo -n` fails, the deploy log says
 `BOX UNITS NOT INSTALLED` once per tooling commit; then install them by hand:
@@ -167,7 +168,7 @@ the running one is not restarted. If `sudo -n` fails, the deploy log says
 ```sh
 sudo cp config/box-deploy/sure-box-*.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now sure-box-deploy.timer sure-box-statements.timer
+sudo systemctl enable --now sure-box-deploy.timer sure-box-statements.timer sure-box-tasks.timer
 ```
 
 A merge that changes a unit needs no step by hand.

@@ -1,0 +1,36 @@
+<%# locals: (run:) %>
+<% report = run.report %>
+<% row_locals = { id: dom_id(run), title: run.kind&.name || run.kind_name, subline: financial_task_run_facts(run), note: financial_task_run_note(run) } %>
+
+<% if report.details? %>
+  <%# Pressing the run opens its report in place. %>
+  <%= render DS::Disclosure.new(variant: :inline, body_class: nil, summary_class: "list-none cursor-pointer focus-ring rounded-lg") do |disclosure| %>
+    <% disclosure.with_summary_content do %>
+      <%= render layout: "financial_tasks/row", locals: row_locals do %>
+        <span class="flex items-center gap-1 text-sm text-secondary"><%= t("financial_tasks.run.report") %><%= disclosure_chevron %></span>
+        <%= financial_task_run_pill(run) %>
+      <% end %>
+    <% end %>
+    <div class="px-4 pb-3 space-y-2 text-sm text-primary" id="<%= dom_id(run, :report) %>">
+      <% if report.steps.any? %>
+        <ol class="list-decimal pl-5 space-y-1">
+          <% report.steps.each do |step| %>
+            <li class="<%= "privacy-sensitive" if step.payment? %>"><%= financial_task_step_text(step) %></li>
+          <% end %>
+        </ol>
+      <% end %>
+      <% if report.script_change || report.aside_url %>
+        <p class="text-secondary">
+          <%= t("financial_tasks.run.script_changed", change: report.script_change) if report.script_change %>
+          <% if report.aside_url %>
+            <%= link_to t("financial_tasks.run.open_in_aside"), report.aside_url, class: "text-link underline focus-ring rounded-sm", target: "_blank", rel: "noopener" %>
+          <% end %>
+        </p>
+      <% end %>
+    </div>
+  <% end %>
+<% else %>
+  <%= render layout: "financial_tasks/row", locals: row_locals do %>
+    <%= financial_task_run_pill(run) %>
+  <% end %>
+<% end %>

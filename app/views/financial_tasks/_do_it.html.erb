@@ -1,0 +1,15 @@
+<%# locals: (kind:, occurrence: nil) %>
+<%# A kind has one run with Aside at a time, so while it has one the row says
+    so in place of Do it. Do it is for the computer only: on a phone the
+    owner is away from the Mac where Aside works beside him. %>
+<% if kind.run_with_aside %>
+  <%= render DS::Pill.new(label: t("financial_tasks.states.with_aside"), tone: :info, marker: false) %>
+<% else %>
+  <div class="hidden lg:block">
+    <%= render DS::Button.new(
+          text: t("financial_tasks.do_it"),
+          href: financial_task_kind_runs_path(kind, occurrence_id: occurrence&.id),
+          method: :post
+        ) %>
+  </div>
+<% end %>
