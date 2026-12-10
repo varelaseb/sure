@@ -14,7 +14,7 @@
 <h1 data-anchor="title">Sure nudges the phone at most once a day</h1>
 <nav data-anchor="breadcrumbs">docs / specs / spending-notifications.spec.html</nav>
 <p data-anchor="context">Owns which notifications Sure installed on a phone's Home Screen sends about spending, bills, statements, and savings, when it sends them, and where each opens.</p>
-<p data-anchor="rule">At most one notification goes a day, at the send hour: it leads with the most urgent thing due and lists the rest.</p>
+<p data-anchor="rule">At most one notification goes a day, at the send hour: it leads with the most urgent thing to tell and lists the rest.</p>
 <p data-anchor="non-goals">No notification goes for each purchase, a big purchase, or income. Sure turns notifications on only when the owner presses to allow them in Preferences, never on opening.</p>
 <p data-anchor="deploy">Deploy: notifications need Sure's push keys on sure-app's web and worker processes; the deploy makes them once and keeps them, as it keeps the app's other secrets (<a href="./box-deploy.spec.html">box deploy</a>).</p>
 </header>
@@ -23,11 +23,11 @@
 <div class="sec-head">
 <span class="sec-num">01</span>
 <h2 data-anchor="set-heading">What Sure sends</h2>
-<p class="sec-note" data-anchor="set-note">Most urgent first: the day's notification leads with the highest row due and lists the others under it.</p>
+<p class="sec-note" data-anchor="set-note">Most urgent first: the day's notification leads with the highest row that holds and lists the others under it.</p>
 </div>
 <div class="table-scroll">
 <table data-anchor="set-table">
-<thead><tr><th>Notification</th><th>Due when</th><th>Says</th><th>Opens</th></tr></thead>
+<thead><tr><th>Notification</th><th>Sent when</th><th>Says</th><th>Opens</th></tr></thead>
 <tbody>
 <tr data-anchor="set-way-over"><td>Way over</td><td>A budget category's spending this month reaches one and a half times its budget; once a month for each category</td><td>Which category</td><td>The month's budget</td></tr>
 <tr data-anchor="set-payment"><td>Payment due</td><td>A bill is due the next day</td><td>Which bills, and which one an account is short for</td><td>Bills</td></tr>
@@ -37,7 +37,7 @@
 </tbody>
 </table>
 </div>
-<p data-anchor="set-lock">The lock screen names each thing due, never an amount or a balance.</p>
+<p data-anchor="set-lock">The lock screen names each thing it tells, never an amount or a balance.</p>
 </div>
 
 <div data-anchor="when">
@@ -46,7 +46,7 @@
 <h2 data-anchor="when-heading">When it goes</h2>
 <p class="sec-note" data-anchor="when-note">8 am or 2 pm, whichever he opens more.</p>
 </div>
-<p data-anchor="when-hour">The day's notification goes at the send hour, in the owner's time zone, carrying everything due by then; anything due later waits for the next day's.</p>
+<p data-anchor="when-hour">The day's notification goes at the send hour, in the owner's time zone, carrying everything that holds by then; anything later waits for the next day's.</p>
 <div class="table-scroll">
 <table data-anchor="when-trial">
 <thead><tr><th>Weeks</th><th>Send hour</th></tr></thead>
@@ -80,16 +80,16 @@
 <p data-acceptance-criterion data-anchor="acceptance-way-over-opens" data-story="story-way-over"><span data-acceptance-scenario>Given a family owner with a Way over notification on the phone (a fixture must be added to provide it), When the owner presses it,</span> <span data-acceptance-observable>Then Sure opens on the month's budget.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-payment" data-story="story-payment"><span data-acceptance-scenario>Given a family owner with notifications on, a bill due the next day, and an account short for it (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Payment due notification naming the bill and that the account is short for it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-savings" data-story="story-savings"><span data-acceptance-scenario>Given a family owner with notifications on and a goal that turned Behind since the last send hour (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Behind on savings notification naming the goal.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-recap" data-story="story-recap"><span data-acceptance-scenario>Given a family owner with notifications on, a month's budget with categories over and under, and nothing else due on a Monday (a fixture must be added to provide it), When Monday's send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Weekly recap with how many categories are over and under, naming the ones over.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-recap" data-story="story-recap"><span data-acceptance-scenario>Given a family owner with notifications on, a month's budget with categories over and under, and nothing else to tell on a Monday (a fixture must be added to provide it), When Monday's send hour comes,</span> <span data-acceptance-observable>Then the phone shows a Weekly recap with how many categories are over and under, naming the ones over.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-one-a-day" data-story="story-quiet"><span data-acceptance-scenario>Given a family owner with notifications on, a budget category way over, and a bill due the next day on the same day (a fixture must be added to provide it), When the send hour comes,</span> <span data-acceptance-observable>Then the phone shows one notification, leading with Way over and listing Payment due under it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-trial" data-story="story-quiet"><span data-acceptance-scenario>Given a family owner whose notifications have been on for eight weeks and who opened a larger share of the 2 pm notifications, with a bill due the next day (a fixture must be added to provide it), When 8 am, then 2 pm come,</span> <span data-acceptance-observable>Then the phone shows the day's notification at 2 pm and none at 8 am.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-no-purchase" data-story="story-quiet"><span data-acceptance-scenario>Given a family owner with notifications on and nothing due, When a purchase and an income come in,</span> <span data-acceptance-observable>Then no notification goes for either.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-no-purchase" data-story="story-quiet"><span data-acceptance-scenario>Given a family owner with notifications on and nothing to tell, When a purchase and an income come in,</span> <span data-acceptance-observable>Then no notification goes for either.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-notifications">
-  <span data-boundary-responsibility>Spending notifications own what is due, the one notification a day and its order, the send hour and its eight-week trial, and where each notification opens.</span>
+  <span data-boundary-responsibility>Spending notifications own what each notification tells, the one notification a day and its order, the send hour and its eight-week trial, and where each notification opens.</span>
   <span data-boundary-seam>The caller-facing seam is the notification on the phone and the page it opens, Preferences, where the owner allows them, and the set table, where another feature adds a row.</span>
   <span data-boundary-dependency>Direction is self-contained: notifications read budgets, recurring bills, monthly statements, and goals, and send through Sure's browser push; none of them depends on it.</span>
   <span data-boundary-scope>Observable scope: the phone's notifications and the pages they open, the month's budget, Bills, Statements, a goal, and Preferences; no other page. Monthly statements sends its row through this set.</span>
