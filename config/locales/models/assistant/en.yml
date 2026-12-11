@@ -7,3 +7,201 @@ en:
       model_catalog:
         default_agent_label: "Default agent (%{id})"
         named_agent_label: "%{name} (%{id})"
+    functions:
+      apply_rule:
+        progress: "Applying the rule to transactions"
+        progress_named: "Applying the rule for %{name}"
+      create_bill:
+        progress: "Creating a bill"
+        progress_named: "Creating a bill for %{name}"
+        progress_income: "Adding an income schedule"
+        progress_income_named: "Adding income for %{name}"
+      create_category:
+        progress: "Creating a category"
+        progress_named: "Creating the %{name} category"
+      create_goal:
+        progress: "Creating a goal"
+        progress_named: "Creating the %{name} goal"
+      create_rule:
+        progress: "Creating a rule"
+        progress_named: "Creating a rule for %{name}"
+      create_tag:
+        progress: "Creating a tag"
+        progress_named: "Creating the %{name} tag"
+      create_transaction:
+        progress: "Adding a transaction"
+        progress_named: "Adding a transaction for %{name}"
+        progress_account: "Adding a transaction to %{name}"
+      delete_bill:
+        progress: "Deleting a bill"
+        progress_named: "Deleting the %{name} bill"
+      delete_category:
+        progress: "Deleting a category"
+        progress_named: "Deleting the %{name} category"
+      delete_transaction:
+        progress: "Deleting a transaction"
+        progress_named: "Deleting the %{name} transaction"
+      disable_account:
+        progress: "Disabling an account"
+        progress_named: "Disabling %{name}"
+      get_account_statement:
+        progress: "Checking an account statement"
+        progress_named: "Checking %{name}"
+      get_accounts:
+        progress: "Checking your accounts"
+      get_balance_sheet:
+        progress: "Checking your balance sheet"
+      get_bill_audit:
+        progress: "Reviewing your bills"
+      get_bill_details:
+        progress: "Checking bill details"
+        progress_named: "Checking the %{name} bill"
+      get_bills:
+        progress: "Checking your bills"
+        progress_named: "Searching bills for %{name}"
+      get_budget:
+        progress: "Checking your budget"
+        progress_named: "Checking your %{month} budget"
+      get_budget_proposal:
+        progress: "Drafting a budget proposal"
+        progress_named: "Drafting a %{month} budget proposal"
+      get_categories:
+        progress: "Checking your categories"
+      get_document_text:
+        progress: "Reading a statement document"
+        progress_named: "Reading %{name}"
+      get_exchange_rate:
+        progress: "Checking exchange rates"
+        progress_named: "Checking the %{from} to %{to} rate"
+      get_goals:
+        progress: "Checking your goals"
+      get_holdings:
+        progress: "Checking your holdings"
+        progress_account: "Checking holdings in %{name}"
+        progress_security: "Checking %{name} holdings"
+      get_income_statement:
+        progress: "Checking your income and spending"
+        progress_named: "Checking income and spending for %{name}"
+      get_insights:
+        progress: "Checking your insights"
+      get_merchants:
+        progress: "Checking your merchants"
+        progress_named: "Searching merchants for %{name}"
+      get_page_link:
+        progress: "Preparing a link"
+        progress_named: "Linking to %{name}"
+      get_paycheck_plan:
+        progress: "Checking your paycheck plan"
+      get_recurring_transactions:
+        progress: "Checking your recurring transactions"
+      get_rule_options:
+        progress: "Checking rule options"
+      get_rules:
+        progress: "Checking your rules"
+        progress_named: "Checking rules for %{name}"
+      get_sent_notifications:
+        progress: "Checking your notifications"
+      get_spending_pace:
+        progress: "Checking your spending pace"
+        progress_named: "Checking your %{month} spending pace"
+      get_statement_coverage:
+        progress: "Checking statement coverage"
+        progress_named: "Checking statement coverage for %{name}"
+      get_tags:
+        progress: "Checking your tags"
+      get_transactions:
+        progress: "Checking your transactions"
+        progress_named: "Looking at %{name} transactions"
+        progress_search: "Searching transactions for %{name}"
+      get_transfer_match_candidates:
+        progress: "Looking for matching transfers"
+        progress_named: "Looking for transfer matches for %{name}"
+      get_uncategorized_transactions:
+        progress: "Looking at uncategorized transactions"
+        progress_named: "Looking at uncategorized transactions in %{name}"
+      get_valuations:
+        progress: "Checking account valuations"
+        progress_named: "Checking valuations for %{name}"
+      import_bank_statement:
+        progress: "Importing a bank statement"
+        progress_account: "Importing a statement into %{name}"
+        progress_named: "Importing %{name}"
+      list_account_statements:
+        progress: "Checking your statements"
+        progress_named: "Checking statements for %{name}"
+      match_transfer:
+        progress: "Matching a transfer"
+        progress_named: "Matching transfer for %{name}"
+        progress_account: "Matching transfer to %{name}"
+      preview_rule:
+        progress: "Previewing a rule"
+        progress_named: "Previewing a rule for %{name}"
+      record_bill_payment:
+        progress: "Recording a bill payment"
+        progress_named: "Recording a payment for %{name}"
+      record_valuation:
+        progress: "Recording an account valuation"
+        progress_named: "Recording a valuation for %{name}"
+      review_transfer:
+        progress: "Reviewing a transfer"
+        progress_named: "Reviewing transfer for %{name}"
+        progress_confirm: "Confirming a transfer"
+        progress_confirm_named: "Confirming transfer for %{name}"
+        progress_reject: "Rejecting a transfer"
+        progress_reject_named: "Rejecting transfer for %{name}"
+      search_family_files:
+        progress: "Searching your documents"
+        progress_named: "Searching documents for %{name}"
+      set_opening_balance:
+        progress: "Setting an opening balance"
+        progress_named: "Setting the opening balance for %{name}"
+      suggest_security_classification:
+        progress: "Classifying securities"
+        progress_named: "Classifying %{name}"
+      unmatch_transfer:
+        progress: "Unlinking a transfer"
+        progress_named: "Unlinking transfer for %{name}"
+      update_account:
+        progress: "Updating an account"
+        progress_named: "Updating %{name}"
+        progress_balance: "Updating an account balance"
+        progress_balance_named: "Updating the %{name} balance"
+        progress_rename: "Renaming an account"
+        progress_rename_named: "Renaming %{name}"
+      update_bill:
+        progress: "Updating a bill"
+        progress_named: "Updating the %{name} bill"
+      update_bill_payment:
+        progress: "Updating a bill payment"
+        progress_named: "Updating a payment for %{name}"
+      update_budget:
+        progress: "Updating your budget"
+        progress_named: "Updating your %{month} budget"
+      update_category:
+        progress: "Updating a category"
+        progress_named: "Updating the %{name} category"
+      update_goal:
+        progress: "Updating a goal"
+        progress_named: "Updating the %{name} goal"
+      update_goal_order:
+        progress: "Reordering your goals"
+        progress_named: "Moving the %{name} goal"
+      update_memory:
+        progress: "Updating your memory"
+        progress_strategy: "Updating your Strategy memory"
+      update_rule:
+        progress: "Updating a rule"
+        progress_named: "Updating the rule for %{name}"
+      update_tag:
+        progress: "Updating a tag"
+        progress_named: "Updating the %{name} tag"
+      update_transaction:
+        progress: "Updating a transaction"
+        progress_named: "Updating the %{name} transaction"
+      update_transfer:
+        progress: "Updating a transfer"
+        progress_named: "Updating transfer for %{name}"
+      upload_account_statement:
+        progress: "Uploading a statement"
+        progress_named: "Uploading %{name}"
+        progress_account: "Uploading a statement for %{name}"

@@ -1,0 +1,10 @@
+<%# locals: (assistant_message:, compact: false) %>
+
+<%= tag.div id: dom_id(assistant_message, :status_region),
+            class: class_names("flex items-center gap-2", "min-h-8": !compact),
+            role: "status",
+            aria: { live: "polite" },
+            data: { testid: "assistant-status" } do %>
+  <%= icon("loader-circle", size: "sm", class: "animate-spin text-subdued") %>
+  <p id="<%= dom_id(assistant_message, :status) %>" class="min-w-0 truncate text-sm text-secondary animate-pulse"><%= assistant_message.chat.pending_status(assistant_message) %></p>
+<% end %>

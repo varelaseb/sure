@@ -66,6 +66,14 @@ class Assistant::Function::ImportBankStatement < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    account = lookup_account_name(progress_param(params, "account_id"))
+    return progress_t(:progress_account, name: account) if account
+
+    filename = lookup_pdf_import_name(progress_param(params, "pdf_import_id"))
+    filename ? progress_t(:progress_named, name: filename) : progress_t
+  end
+
   def call(params = {})
     if (error = validation_error(params))
       return error

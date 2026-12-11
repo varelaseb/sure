@@ -69,6 +69,14 @@ class Assistant::Function::UnmatchTransfer < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_transfer_name(
+      transfer_id: progress_param(params, "transfer_id"),
+      transaction_id: progress_param(params, "transaction_id")
+    )
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     transfer = lookup_transfer(params)
     return transfer if transfer.is_a?(Hash)

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-prototype" content="/prototype/reply-status">
+<title>Reply in progress - mockup</title>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+<ul data-mockup-regions>
+  <li data-anchor="status-line" data-select="[data-testid=assistant-status]" data-illustrates="status-line status-says status-moves acceptance-status-steps acceptance-status-thinking">Status line</li>
+  <li data-anchor="reply-words" data-select="[data-testid=assistant-reply-words]" data-illustrates="status-line acceptance-status-after-words">The reply's words so far</li>
+</ul>
+<ol data-mockup-steps>
+  <li data-step="running" data-illustrates="status-thinking status-summary status-step acceptance-status-steps acceptance-status-thinking">The owner asked to categorize every uncategorized transaction: the line opens on Thinking, then shows what the assistant thinks and each tool step as it starts
+    <ul>
+      <li data-hover="[data-testid=assistant-status][data-status-phase=steps]"></li>
+    </ul>
+  </li>
+  <li data-step="after-words" data-illustrates="status-writing status-step acceptance-status-after-words acceptance-status-names">After writing Previews look clean. Applying all seven., the assistant goes on to more steps with the status line below those words naming each merchant
+    <ul>
+      <li data-hover="[data-testid=assistant-status][data-status-phase=after-words-late]"></li>
+    </ul>
+  </li>
+  <li data-step="done" data-illustrates="status-moves acceptance-status-ends">Once the reply ends, the chat shows the complete answer and no status line
+    <ul>
+      <li data-hover="[data-testid=assistant-reply-words][data-status-phase=complete]"></li>
+    </ul>
+  </li>
+</ol>
+<ul data-mockup-directions data-anchor="directions">
+  <li data-direction="line" data-gives-up="A step that has ended leaves no trace until the answer says what was done." data-pick="One line that replaces itself is what was asked for, stays one line on a phone, and never pushes the answer down.">One line</li>
+  <li data-direction="steps" data-gives-up="Each ended step stays as a line above the current one, so a long reply's steps push its words down a phone screen." data-route="/prototype/reply-status?direction=steps">Steps so far</li>
+</ul>
+</body>
+</html>

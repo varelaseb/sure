@@ -53,6 +53,11 @@ class Assistant::Function::PreviewRule < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = rule_progress_target(params)
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     definition_given = params.key?("conditions") || params.key?("actions")
 

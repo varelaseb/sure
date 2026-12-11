@@ -76,7 +76,13 @@ class AiNestedCallTest < ActiveSupport::TestCase
 
     AssistantResponseJob.perform_now(@message, @reply)
 
-    assert_equal [ [ "Thinking ...", false ], [ "Thinking ...", true ], [ "Thinking ...", true ] ], held, "the job's start, then each request"
+    assert_equal [
+      [ "Thinking ...", false ],
+      [ "Thinking ...", true ],
+      [ "Searching documents for tax return", false ],
+      [ "Thinking ...", true ],
+      [ "Writing", true ]
+    ], held, "the job's start, each request at the gate, its tool step, and writing"
   end
 
   test "the time a chat request waits for its place isn't the reply's" do

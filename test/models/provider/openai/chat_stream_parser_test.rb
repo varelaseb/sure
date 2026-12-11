@@ -19,6 +19,52 @@ class Provider::Openai::ChatStreamParserTest < ActiveSupport::TestCase
     assert_equal "I cannot...", chunk.data
   end
 
+  test "parses reasoning summary part and text deltas without dropping whitespace" do
+    part = Provider::Openai::ChatStreamParser.new(
+      { "type" => "response.reasoning_summary_part.added", "part" => { "type" => "summary_text", "text" => "" } }
+    ).parsed
+    delta = Provider::Openai::ChatStreamParser.new(
+      { "type" => "response.reasoning_summary_text.delta", "delta" => "Checking rules" }
+    ).parsed
+    space = Provider::Openai::ChatStreamParser.new(
+      { "type" => "response.reasoning_summary_text.delta", "delta" => " " }
+    ).parsed
+
+    assert_equal "thinking_summary_part", part.type
+    assert_nil part.data
+    assert_equal "thinking_summary", delta.type
+    assert_equal "Checking rules", delta.data
+    assert_equal "thinking_summary", space.type
+    assert_equal " ", space.data
+  end
+
+  test "ignores empty reasoning summary deltas and summary done events" do
+    assert_nil Provider::Openai::ChatStreamParser.new({ "type" => "response.reasoning_summary_text.delta", "delta" => "" }).parsed
+    assert_nil Provider::Openai::ChatStreamParser.new({ "type" => "response.reasoning_summary_text.delta" }).parsed
+    assert_nil Provider::Openai::ChatStreamParser.new({ "type" => "response.reasoning_summary_text.done", "text" => "Checking rules" }).parsed
+    assert_nil Provider::Openai::ChatStreamParser.new({ "type" => "response.reasoning_summary_part.done" }).parsed
+  end
+
+  test "response.completed excludes reasoning items from parsed messages" do
+    chunk = Provider::Openai::ChatStreamParser.new(
+      {
+        "type" => "response.completed",
+        "response" => {
+          "id" => "resp_reason",
+          "model" => "gpt-5",
+          "output" => [
+            { "type" => "reasoning", "id" => "rs_1", "summary" => [ { "type" => "summary_text", "text" => "Checking bills" } ] },
+            { "type" => "message", "id" => "msg_1", "content" => [ { "type" => "output_text", "text" => "Pay rent first." } ] }
+          ],
+          "usage" => { "total_tokens" => 12 }
+        }
+      }
+    ).parsed
+
+    assert_equal "response", chunk.type
+    assert_equal [ "Pay rent first." ], chunk.data.messages.map(&:output_text)
+  end
+
   test "returns nil for unknown event types" do
     assert_nil Provider::Openai::ChatStreamParser.new({ "type" => "response.created" }).parsed
     assert_nil Provider::Openai::ChatStreamParser.new({ "type" => "response.in_progress" }).parsed

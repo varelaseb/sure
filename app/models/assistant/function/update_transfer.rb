@@ -64,6 +64,14 @@ class Assistant::Function::UpdateTransfer < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_transfer_name(
+      transfer_id: progress_param(params, "transfer_id"),
+      transaction_id: progress_param(params, "transaction_id")
+    )
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     enabled = parse_boolean(params["investment_contribution"])
     return error("invalid_arguments", "Pass investment_contribution: true or false.") if enabled.nil?

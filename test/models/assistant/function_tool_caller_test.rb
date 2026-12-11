@@ -117,6 +117,84 @@ class Assistant::FunctionToolCallerTest < ActiveSupport::TestCase
     assert_includes result.function_result["hint"], "Do not retry"
   end
 
+  test "on_step reports each tool's progress_label before executing the tool" do
+    events = []
+    fn = LabeledFunction.new(nil, events)
+    caller = Assistant::FunctionToolCaller.new([ fn ])
+    request = FunctionRequest.new(
+      id: "call_9", call_id: "call_9", function_name: "labeled",
+      function_args: { "merchant" => "Rappi" }.to_json
+    )
+
+    result = caller.fulfill_requests([ request ], on_step: ->(label) { events << [ :step, label ] }).first
+
+    assert_equal({ "merchant" => "Rappi" }, result.function_result)
+    assert_equal [ [ :step, "Creating a rule for Rappi" ], [ :call, { "merchant" => "Rappi" } ] ], events
+  end
+
+  test "on_step falls back to Working when progress_label is nil, tool is unknown, or JSON args are invalid" do
+    steps = []
+    requests = [
+      FunctionRequest.new(id: "call_a", call_id: "call_a", function_name: "echo", function_args: "{}"),
+      FunctionRequest.new(id: "call_b", call_id: "call_b", function_name: "unknown_tool", function_args: "{}"),
+      FunctionRequest.new(id: "call_c", call_id: "call_c", function_name: "echo", function_args: "{bad json")
+    ]
+
+    @caller.fulfill_requests(requests, on_step: ->(label) { steps << label })
+
+    assert_equal [ I18n.t("chats.working"), I18n.t("chats.working"), I18n.t("chats.working") ], steps
+  end
+
+  test "progress_label and on_step errors never crash tool execution" do
+    steps = []
+    failing_label_caller = Assistant::FunctionToolCaller.new([ FailingProgressLabelFunction.new(nil) ])
+    request = FunctionRequest.new(
+      id: "call_10", call_id: "call_10", function_name: "failing_label",
+      function_args: { "x" => 1 }.to_json
+    )
+
+    result = assert_nothing_raised do
+      failing_label_caller.fulfill_requests([ request ], on_step: ->(label) { steps << label }).first
+    end
+    assert_equal({ "x" => 1 }, result.function_result)
+    assert_equal [ I18n.t("chats.working") ], steps
+
+    echo_request = FunctionRequest.new(
+      id: "call_11", call_id: "call_11", function_name: "echo",
+      function_args: { "ok" => true }.to_json
+    )
+    echo_result = assert_nothing_raised do
+      @caller.fulfill_requests([ echo_request ], on_step: ->(_label) { raise "callback boom" }).first
+    end
+    assert_equal({ "ok" => true }, echo_result.function_result)
+  end
+
+  class LabeledFunction < Assistant::Function
+    def self.name = "labeled"
+    def self.description = "Reports a custom progress label"
+
+    def initialize(user, events)
+      super(user)
+      @events = events
+    end
+
+    def progress_label(params = {})
+      "Creating a rule for #{params['merchant']}" if params["merchant"].present?
+    end
+
+    def call(params = {})
+      @events << [ :call, params ]
+      params
+    end
+  end
+
+  class FailingProgressLabelFunction < Assistant::Function
+    def self.name = "failing_label"
+    def self.description = "Raises in progress_label"
+    def progress_label(_params = {}) = raise("label boom")
+    def call(params = {}) = params
+  end
+
   class NotFoundFunction < Assistant::Function
     def self.name = "not_found"
     def self.description = "Always raises RecordNotFound"

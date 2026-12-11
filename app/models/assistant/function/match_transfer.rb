@@ -70,6 +70,14 @@ class Assistant::Function::MatchTransfer < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_transaction_name(progress_param(params, "transaction_id"))
+    return progress_t(:progress_named, name:) if name
+
+    account = lookup_account_name(progress_param(params, "target_account_id"))
+    account ? progress_t(:progress_account, name: account) : progress_t
+  end
+
   def call(params = {})
     if params["counterpart_transaction_id"].present? == params["target_account_id"].present?
       return error("invalid_arguments", "Pass exactly one of counterpart_transaction_id or target_account_id.")

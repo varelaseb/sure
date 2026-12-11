@@ -91,6 +91,11 @@ class Assistant::Function::GetBudgetProposal < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    month = progress_month_label(progress_param(params, "month"))
+    month ? progress_t(:progress_named, month:) : progress_t
+  end
+
   def call(params = {})
     start_date = params["month"].present? ? resolve_month_start(params["month"]) : next_month_start
     draft = BudgetProposal::Draft.new(

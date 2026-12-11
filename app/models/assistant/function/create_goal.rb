@@ -84,6 +84,11 @@ class Assistant::Function::CreateGoal < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = progress_text(progress_param(params, "name")) || progress_text(progress_param(params, "debt_account_name"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     return create_debt_goal(params) if params["goal_type"] == "debt"
 

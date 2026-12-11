@@ -234,6 +234,112 @@ class Provider::AnthropicTest < ActiveSupport::TestCase
     assert_equal 10, response_chunks.first.usage["total_tokens"]
   end
 
+  test "chat_response requests summarized thinking when thinking_summary is true with reasoning_effort" do
+    sent = []
+    messages_api = mock
+    messages_api.stubs(:create).with { |**params| sent << params }.returns(
+      build_anthropic_message(id: "msg_ts", model: @subject_model, text_blocks: [ "ok" ], tool_use_blocks: [], usage: { input_tokens: 1, output_tokens: 1 })
+    )
+    client = mock
+    client.stubs(:messages).returns(messages_api)
+    @subject.instance_variable_set(:@client, client)
+
+    @subject.chat_response("hi", model: @subject_model, reasoning_effort: "medium", thinking_summary: true)
+    @subject.chat_response("hi", model: @subject_model, thinking_summary: true)
+
+    assert_equal({ type: "adaptive", display_: "summarized" }, sent.first[:thinking])
+    assert_not sent.last.key?(:thinking)
+  end
+
+  test "chat_response streams thinking summaries and block boundaries without leaking into output_text or messages" do
+    final_message = OpenStruct.new(
+      id: "msg_think",
+      model: @subject_model,
+      content: [
+        OpenStruct.new(type: :thinking, thinking: "Checking merchants\n\nComparing rules", signature: "sig_1"),
+        OpenStruct.new(type: :text, text: "Pay the card first.")
+      ],
+      usage: OpenStruct.new(input_tokens: 10, output_tokens: 6)
+    )
+    thinking_event_cls = Class.new(::Anthropic::Streaming::ThinkingEvent) do
+      def initialize(thinking:, snapshot: "")
+        @thinking = thinking
+        @snapshot = snapshot
+      end
+      attr_reader :thinking, :snapshot
+    end
+    text_event_cls = Class.new(::Anthropic::Streaming::TextEvent) do
+      def initialize(text:, snapshot: "")
+        @text = text
+        @snapshot = snapshot
+      end
+      attr_reader :text, :snapshot
+    end
+    stop_event_cls = Class.new(::Anthropic::Streaming::MessageStopEvent) do
+      def initialize(message:)
+        @message = message
+      end
+      attr_reader :message
+    end
+    events = [
+      ::Anthropic::Models::RawContentBlockStartEvent.new(
+        index: 0,
+        content_block: ::Anthropic::Models::ThinkingBlock.new(type: :thinking, thinking: "", signature: "")
+      ),
+      thinking_event_cls.new(thinking: "Checking"),
+      thinking_event_cls.new(thinking: " "),
+      thinking_event_cls.new(thinking: ""),
+      thinking_event_cls.new(thinking: "merchants"),
+      ::Anthropic::Models::RawContentBlockStartEvent.new(
+        index: 1,
+        content_block: ::Anthropic::Models::RedactedThinkingBlock.new(type: :redacted_thinking, data: "opaque")
+      ),
+      ::Anthropic::Models::RawContentBlockStartEvent.new(
+        index: 2,
+        content_block: ::Anthropic::Models::ThinkingBlock.new(type: :thinking, thinking: "", signature: "")
+      ),
+      thinking_event_cls.new(thinking: "Comparing rules"),
+      ::Anthropic::Models::RawContentBlockStartEvent.new(
+        index: 3,
+        content_block: ::Anthropic::Models::TextBlock.new(type: :text, text: "")
+      ),
+      text_event_cls.new(text: "Pay the card first."),
+      stop_event_cls.new(message: final_message)
+    ]
+
+    fake_stream = mock
+    fake_stream.stubs(:each).multiple_yields(*events.map { |e| [ e ] })
+    fake_stream.stubs(:accumulated_message).returns(final_message)
+
+    messages = mock
+    messages.stubs(:stream).returns(fake_stream)
+    client = mock
+    client.stubs(:messages).returns(messages)
+    @subject.instance_variable_set(:@client, client)
+
+    collected = []
+    response = @subject.chat_response(
+      "What should I pay next?",
+      model: @subject_model,
+      reasoning_effort: "medium",
+      thinking_summary: true,
+      streamer: ->(chunk) { collected << chunk }
+    )
+
+    assert response.success?
+    assert_equal [
+      [ "thinking_summary_part", nil ],
+      [ "thinking_summary", "Checking" ],
+      [ "thinking_summary", " " ],
+      [ "thinking_summary", "merchants" ],
+      [ "thinking_summary_part", nil ],
+      [ "thinking_summary", "Comparing rules" ],
+      [ "output_text", "Pay the card first." ]
+    ], collected.reject { |c| c.type == "response" }.map { |c| [ c.type, c.data ] }
+
+    assert_equal [ "Pay the card first." ], response.data.messages.map(&:output_text)
+  end
+
   test "chat_response surfaces tool_use blocks as function_requests" do
     fake_client = stub_anthropic_client_with(
       build_anthropic_message(

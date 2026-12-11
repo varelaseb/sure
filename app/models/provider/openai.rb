@@ -18,6 +18,9 @@ class Provider::Openai < Provider
   VISION_CAPABLE_MODEL_PREFIXES = %w[gpt-4o gpt-4-turbo gpt-4.1 gpt-5 gpt-6 o1 o3].freeze
   # api.openai.com and its regional hosts (us.api.openai.com), which some keys must use
   HOSTED_API_HOST = /\A(?:[a-z0-9-]+\.)?api\.openai\.com\z/
+  # Reasoning model families that accept `reasoning.summary` on the Responses API;
+  # non-reasoning models such as gpt-4.1 and gpt-4o reject `reasoning` with HTTP 400.
+  REASONING_SUMMARY_MODEL = /\A(?:o[1-9]\d*|gpt-(?:[5-9]|[1-9]\d+))(?:[.-]|\z)/i
 
   # Whether a base URL points at OpenAI's own API rather than an
   # OpenAI-compatible provider, so OpenAI-only features stay enabled.
@@ -205,7 +208,8 @@ class Provider::Openai < Provider
     session_id: nil,
     user_identifier: nil,
     family: nil,
-    reasoning_effort: nil
+    reasoning_effort: nil,
+    thinking_summary: false
   )
     if supports_responses_endpoint?
       # Native path uses the Responses API which chains history via
@@ -223,7 +227,8 @@ class Provider::Openai < Provider
         session_id: session_id,
         user_identifier: user_identifier,
         family: family,
-        reasoning_effort: reasoning_effort
+        reasoning_effort: reasoning_effort,
+        thinking_summary: thinking_summary
       )
     else
       generic_chat_response(
@@ -238,7 +243,8 @@ class Provider::Openai < Provider
         session_id: session_id,
         user_identifier: user_identifier,
         family: family,
-        reasoning_effort: reasoning_effort
+        reasoning_effort: reasoning_effort,
+        thinking_summary: thinking_summary
       )
     end
   end
@@ -276,6 +282,19 @@ class Provider::Openai < Provider
       default
     end
 
+    def native_reasoning_param(model:, reasoning_effort:, thinking_summary:)
+      reasoning = {}
+      reasoning[:effort] = reasoning_effort if reasoning_effort
+      if thinking_summary && (reasoning_effort || supports_reasoning_summary?(model))
+        reasoning[:summary] = "auto"
+      end
+      reasoning.presence
+    end
+
+    def supports_reasoning_summary?(model)
+      model.to_s.match?(REASONING_SUMMARY_MODEL)
+    end
+
     def native_chat_response(
       prompt:,
       model:,
@@ -288,7 +307,8 @@ class Provider::Openai < Provider
       session_id: nil,
       user_identifier: nil,
       family: nil,
-      reasoning_effort: nil
+      reasoning_effort: nil,
+      thinking_summary: false
     )
       with_provider_response do
         session_client = with_session_headers(session_id: session_id)
@@ -329,7 +349,12 @@ class Provider::Openai < Provider
           }
           request_params[:tool_choice] = "none" if tool_choice == :none && chat_config.tools.present?
           request_params[:max_output_tokens] = explicit_max_response_tokens if explicit_max_response_tokens
-          request_params[:reasoning] = { effort: reasoning_effort } if reasoning_effort
+          reasoning = native_reasoning_param(
+            model: model,
+            reasoning_effort: reasoning_effort,
+            thinking_summary: thinking_summary
+          )
+          request_params[:reasoning] = reasoning if reasoning
 
           raw_response = session_client.responses.create(parameters: request_params)
 
@@ -407,7 +432,8 @@ class Provider::Openai < Provider
       session_id: nil,
       user_identifier: nil,
       family: nil,
-      reasoning_effort: nil
+      reasoning_effort: nil,
+      thinking_summary: false
     )
       with_provider_response do
         session_client = with_session_headers(session_id: session_id)

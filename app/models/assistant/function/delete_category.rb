@@ -40,6 +40,11 @@ class Assistant::Function::DeleteCategory < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_category_name(progress_param(params, "id"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     category = find_category(params["id"])
     return error("not_found", "Category with id '#{params["id"]}' not found.") unless category

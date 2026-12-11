@@ -97,6 +97,16 @@ class Assistant::Function::SuggestSecurityClassification < Assistant::Function
     "ai" => "already classified from an approved proposal"
   }.freeze
 
+  def progress_label(params = {})
+    proposals = progress_param(params, "proposals")
+    tickers = if proposals.is_a?(Array)
+      proposals.grep(Hash).filter_map { |item| progress_text(progress_param(item, "ticker"))&.upcase }.uniq
+    else
+      []
+    end
+    tickers.size == 1 ? progress_t(:progress_named, name: tickers.first) : progress_t
+  end
+
   def call(params = {})
     recorded = 0
     skipped = []

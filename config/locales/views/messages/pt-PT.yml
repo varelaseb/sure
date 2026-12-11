@@ -5,5 +5,4 @@ pt-PT:
       chat_not_found: Este chat já não está disponível.
     chat_form:
       placeholder: "Pergunte o que quiser ..."
-      disclaimer: "As respostas da IA são apenas informativas. Não constituem aconselhamento financeiro!"
       coming_soon: Em breve

@@ -868,20 +868,98 @@ class Provider::OpenaiTest < ActiveSupport::TestCase
     end
   end
 
+  test "the native path merges summary auto when thinking_summary is true with effort set" do
+    with_env_overrides("OPENAI_SUPPORTS_RESPONSES_ENDPOINT" => nil) do
+      fake_responses = mock
+      @openai.stubs(:client).returns(stub(responses: fake_responses))
+      fake_responses.expects(:create).with { |parameters:| parameters[:reasoning] == { effort: "medium", summary: "auto" } }
+                    .returns("id" => "resp_1", "model" => "gpt-5", "output" => [])
+
+      assert @openai.chat_response("Hi", model: "gpt-5", reasoning_effort: "medium", thinking_summary: true).success?
+    end
+  end
+
+  test "the native path requests summary auto without effort on reasoning models only when effort is unset" do
+    with_env_overrides("OPENAI_SUPPORTS_RESPONSES_ENDPOINT" => nil) do
+      sent_by_model = {}
+      fake_responses = mock
+      @openai.stubs(:client).returns(stub(responses: fake_responses))
+      fake_responses.stubs(:create).with { |parameters:| sent_by_model[parameters[:model]] = parameters; true }
+                    .returns("id" => "resp_1", "model" => "gpt-5", "output" => [])
+
+      %w[o1 o1-pro o3 o3-mini o4-mini gpt-5 gpt-5.4 gpt-6 gpt-6.1-sol].each do |model|
+        assert @openai.chat_response("Hi", model: model, thinking_summary: true).success?, model
+        assert_equal({ summary: "auto" }, sent_by_model[model][:reasoning], model)
+        assert_not sent_by_model[model][:reasoning].key?(:effort), model
+      end
+
+      %w[gpt-4.1 gpt-4.1-mini gpt-4o gpt-4o-mini gpt-4-turbo].each do |model|
+        assert @openai.chat_response("Hi", model: model, thinking_summary: true).success?, model
+        assert_not sent_by_model[model].key?(:reasoning), model
+      end
+    end
+  end
+
+  test "the native path streams thinking summaries without leaking them into output_text or messages" do
+    with_env_overrides("OPENAI_SUPPORTS_RESPONSES_ENDPOINT" => nil) do
+      fake_responses = mock
+      @openai.stubs(:client).returns(stub(responses: fake_responses))
+      fake_responses.expects(:create).with do |parameters:|
+        stream = parameters[:stream]
+        stream.call({ "type" => "response.reasoning_summary_part.added" })
+        stream.call({ "type" => "response.reasoning_summary_text.delta", "delta" => "Checking bills" })
+        stream.call({ "type" => "response.reasoning_summary_text.done", "text" => "Checking bills" })
+        stream.call({ "type" => "response.output_text.delta", "delta" => "Pay rent first." })
+        stream.call({
+          "type" => "response.completed",
+          "response" => {
+            "id" => "resp_sum",
+            "model" => "gpt-5",
+            "output" => [
+              { "type" => "reasoning", "id" => "rs_1", "summary" => [ { "type" => "summary_text", "text" => "Checking bills" } ] },
+              { "type" => "message", "id" => "msg_1", "content" => [ { "type" => "output_text", "text" => "Pay rent first." } ] }
+            ],
+            "usage" => { "input_tokens" => 10, "output_tokens" => 5, "total_tokens" => 15 }
+          }
+        })
+        parameters[:reasoning] == { summary: "auto" }
+      end.returns(nil)
+
+      collected = []
+      response = @openai.chat_response(
+        "What should I pay next?",
+        model: "gpt-5",
+        thinking_summary: true,
+        streamer: ->(chunk) { collected << chunk }
+      )
+
+      assert response.success?
+      assert_equal [
+        [ "thinking_summary_part", nil ],
+        [ "thinking_summary", "Checking bills" ],
+        [ "output_text", "Pay rent first." ]
+      ], collected.reject { |c| c.type == "response" }.map { |c| [ c.type, c.data ] }
+      assert_equal [ "Pay rent first." ], response.data.messages.map(&:output_text)
+    end
+  end
+
   test "the Chat Completions path asks for the effort as reasoning_effort, and for none when unset" do
     provider = Provider::Openai.new("test-token", uri_base: "https://proxy.example.com/v1", model: "claude-opus-5-5")
     sent = []
-    provider.instance_variable_get(:@client).expects(:chat).twice.with { |parameters:| sent << parameters }.returns(
+    provider.instance_variable_get(:@client).expects(:chat).times(3).with { |parameters:| sent << parameters }.returns(
       "id" => "chatcmpl-1", "model" => "claude-opus-5-5",
       "choices" => [ { "message" => { "role" => "assistant", "content" => "ok" } } ]
     )
 
     provider.chat_response("Hi", model: "claude-opus-5-5", reasoning_effort: "medium")
     provider.chat_response("Hi", model: "claude-opus-5-5")
+    provider.chat_response("Hi", model: "claude-opus-5-5", thinking_summary: true)
 
-    assert_equal "medium", sent.first[:reasoning_effort]
-    assert_not sent.first.key?(:reasoning)
-    assert_not sent.last.key?(:reasoning_effort)
+    assert_equal "medium", sent[0][:reasoning_effort]
+    assert_not sent[0].key?(:reasoning)
+    assert_not sent[1].key?(:reasoning_effort)
+    assert_not sent[2].key?(:reasoning)
+    assert_not sent[2].key?(:reasoning_effort)
   end
 
   test "generic chat builder normalizes blank arguments to an empty JSON object" do

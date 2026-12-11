@@ -41,6 +41,11 @@ class Assistant::Function::GetBillDetails < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_bill_name(progress_param(params, "bill_id"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     return recurring_disabled_result if recurring_disabled?
 

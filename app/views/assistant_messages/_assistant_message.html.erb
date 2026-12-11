@@ -1,15 +1,7 @@
 <%# locals: (assistant_message:) %>
 
 <div id="<%= dom_id(assistant_message) %>">
-  <% if assistant_message.pending? %>
-    <div class="flex items-start gap-3 mb-6"
-         data-chat-target="pendingResponse"
-         data-pending-response-created-at="<%= assistant_message.created_at&.iso8601 %>"
-         data-pending-response-timeout-url="<%= report_timeout_chat_message_path(assistant_message.chat, assistant_message) %>">
-      <%= render "chats/ai_avatar" %>
-      <p id="<%= dom_id(assistant_message, :status) %>" class="text-sm text-secondary animate-pulse"><%= assistant_message.chat.pending_status(assistant_message) %></p>
-    </div>
-  <% elsif assistant_message.reasoning? %>
+  <% if assistant_message.reasoning? %>
     <details class="group mb-1">
       <summary class="flex items-center gap-2">
         <p class="text-secondary text-sm"><%= t(".assistant_reasoning") %></p>
@@ -19,14 +11,36 @@
       <div class="prose prose--ai-chat"><%= markdown(assistant_message.content) %></div>
     </details>
   <% else %>
-    <% if assistant_message.chat.debug_mode? && assistant_message.tool_calls.any? %>
+    <% if !assistant_message.pending? && assistant_message.chat.debug_mode? && assistant_message.tool_calls.any? %>
       <%= render "assistant_messages/tool_calls", message: assistant_message %>
     <% end %>
 
-    <div class="flex items-start gap-3 mb-6">
+    <% row_data = if assistant_message.pending?
+      {
+        chat_target: "pendingResponse",
+        pending_response_created_at: assistant_message.created_at&.iso8601,
+        pending_response_timeout_url: report_timeout_chat_message_path(assistant_message.chat, assistant_message)
+      }
+    else
+      {}
+    end %>
+
+    <%= tag.div class: "flex items-start gap-3 mb-6", data: row_data do %>
       <%= render "chats/ai_avatar" %>
 
-      <div class="prose prose--ai-chat"><%= markdown(assistant_message.content) %></div>
-    </div>
+      <div class="min-w-0 flex-1 space-y-2.5">
+        <% if assistant_message.content.present? %>
+          <%= tag.div class: "prose prose--ai-chat", data: { testid: "assistant-reply-words" } do %>
+            <%= markdown(assistant_message.content) %>
+          <% end %>
+        <% end %>
+
+        <% if assistant_message.pending? %>
+          <%= render "assistant_messages/status",
+                     assistant_message: assistant_message,
+                     compact: assistant_message.content.present? %>
+        <% end %>
+      </div>
+    <% end %>
   <% end %>
 </div>

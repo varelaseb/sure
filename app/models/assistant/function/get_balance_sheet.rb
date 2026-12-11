@@ -56,6 +56,10 @@ class Assistant::Function::GetBalanceSheet < Assistant::Function
     )
   end
 
+  def progress_label(_params = {})
+    progress_t
+  end
+
   def call(params = {})
     period = resolve_period(params)
     return period if period.is_a?(Hash)

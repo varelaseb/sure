@@ -55,6 +55,10 @@ class Assistant::Function::GetCategories < Assistant::Function
     )
   end
 
+  def progress_label(_params = {})
+    progress_t
+  end
+
   def call(params = {})
     categories_scope = family.categories.alphabetically_by_hierarchy
     page_size = resolved_page_size(params)

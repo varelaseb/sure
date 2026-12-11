@@ -11,6 +11,11 @@ class Provider::Openai::ChatStreamParser
     type = object.dig("type")
 
     case type
+    when "response.reasoning_summary_part.added"
+      Chunk.new(type: "thinking_summary_part", data: nil, usage: nil)
+    when "response.reasoning_summary_text.delta"
+      delta = object.dig("delta")
+      Chunk.new(type: "thinking_summary", data: delta, usage: nil) if delta.is_a?(String) && !delta.empty?
     when "response.output_text.delta", "response.refusal.delta"
       Chunk.new(type: "output_text", data: object.dig("delta"), usage: nil)
     when "response.completed"

@@ -67,6 +67,11 @@ class Assistant::Function::DeleteTransaction < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_transaction_name(progress_param(params, "id"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   # Tool entry point. Resolves a writable transaction, snapshots it, destroys
   # its root ledger entry (cascading to the transaction), enqueues the
   # post-delete account sync (best-effort), and returns a result hash. Returns

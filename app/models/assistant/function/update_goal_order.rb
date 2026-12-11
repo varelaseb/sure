@@ -36,6 +36,11 @@ class Assistant::Function::UpdateGoalOrder < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_goal_name(progress_param(params, "goal_id"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     strategy = params["debt_strategy"].presence
     return error("invalid_debt_strategy", "debt_strategy must be one of: #{Goal::Order::DEBT_STRATEGIES.join(', ')}.") if strategy && !Goal::Order::DEBT_STRATEGIES.include?(strategy)

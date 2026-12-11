@@ -89,6 +89,11 @@ class Assistant::Function::UpdateBudget < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    month = progress_month_label(progress_param(params, "month"))
+    month ? progress_t(:progress_named, month:) : progress_t
+  end
+
   def call(params = {})
     category_changes = Array(params["categories"])
     unless params.key?("budgeted_spending") || params.key?("expected_income") || category_changes.any?

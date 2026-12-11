@@ -20,7 +20,7 @@ class Assistant::Builtin < Assistant::Base
   def respond_to(message, assistant_message: nil)
     # The instance's chat model as set now answers, whatever model earlier answers came from.
     model = Chat.default_model
-    assistant_message ||= AssistantMessage.new(chat: chat, content: "", ai_model: model)
+    assistant_message ||= AssistantMessage.new(chat: chat, content: "", ai_model: model, status: :pending)
     assistant_message.update_columns(ai_model: model) if assistant_message.persisted? && assistant_message.ai_model != model
 
     llm_provider = get_model_provider(model)
@@ -40,20 +40,22 @@ class Assistant::Builtin < Assistant::Base
     latest_response_id = chat.latest_assistant_response_id
 
     responder.on(:request) do |waited|
-      next unless assistant_message.pending?
+      assistant_message.waited!(waited) if assistant_message.pending?
+    end
 
-      assistant_message.waited!(waited)
-      chat.broadcast_pending_status(assistant_message, I18n.t("chats.thinking"))
+    responder.on(:progress) do |label|
+      assistant_message.report_progress!(label)
     end
 
     responder.on(:output_text) do |text|
       if assistant_message.content.blank?
         Chat.transaction do
-          assistant_message.append_text!(text)
-          chat.update_latest_response!(latest_response_id)
+          if assistant_message.stream_text!(text)
+            chat.update_latest_response!(latest_response_id)
+          end
         end
       else
-        assistant_message.append_text!(text)
+        assistant_message.stream_text!(text)
       end
     end
 
@@ -67,13 +69,15 @@ class Assistant::Builtin < Assistant::Base
     end
 
     responder.respond(previous_response_id: latest_response_id)
+    assistant_message.finish!
   rescue => e
     if assistant_message&.persisted?
       if assistant_message.content.blank?
         assistant_message.destroy
       else
-        # Demote partially-streamed turns to `failed` so the responder's history builder (`#openai_messages_payload`) excludes them.
-        assistant_message.update_columns(status: "failed")
+        # Demote partially-streamed turns to `failed` and clear progress so history
+        # builders exclude them and open clients drop the status line.
+        assistant_message.fail!
       end
     end
     chat.add_error(e)
