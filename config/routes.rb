@@ -367,6 +367,7 @@ Rails.application.routes.draw do
   get "feedback", to: "pages#feedback"
 
   resource :current_session, only: %i[update]
+  resource :desktop_chrome, only: :show
 
   resource :registration, only: %i[new create]
   resources :sessions, only: %i[index new create destroy]
