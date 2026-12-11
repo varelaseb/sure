@@ -62,7 +62,7 @@ export default class extends Controller {
   showBadge() {
     // A sidebar sparkline sits in a wrapper Turbo carries across visits; the
     // badge must not be carried with it, so the next page fetches it again.
-    this.element.closest("[data-turbo-permanent]")?.removeAttribute("data-turbo-permanent")
+    this.element.closest("[data-controller~='kept-element']")?.removeAttribute("data-turbo-permanent")
 
     // Replace loading content with error state
     this.element.innerHTML = `

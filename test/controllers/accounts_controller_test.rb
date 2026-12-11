@@ -131,7 +131,7 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
   # Opening the account groups makes the list scroll; reserving the scrollbar's
   # space keeps the sidebar from shifting sideways when it appears.
   test "the sidebar keeps room for its scrollbar" do
-    get root_url
+    get desktop_chrome_path
 
     assert_select "#sidebar-scroll[class*='[scrollbar-gutter:stable]']"
   end
@@ -2023,7 +2023,7 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "sidebar sparkline URLs carry a version the browser may reuse" do
-    get account_url(@account)
+    get desktop_chrome_path(path: account_path(@account))
 
     [ sidebar_sparkline_src(dom_id(@account, :sparkline)), sidebar_sparkline_src("depository_sparkline") ].each do |src|
       assert_match(/[?&]v=\h{16}\z/, src)
@@ -2044,23 +2044,23 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a sidebar sparkline URL changes when the account's balances do" do
-    get account_url(@account)
+    get desktop_chrome_path(path: account_path(@account))
     before = sidebar_sparkline_src(dom_id(@account, :sparkline))
 
     travel 1.minute do
       @account.balances.create!(date: 40.days.ago.to_date, balance: 1, currency: @account.currency)
-      get account_url(@account)
+      get desktop_chrome_path(path: account_path(@account))
     end
 
     assert_not_equal before, sidebar_sparkline_src(dom_id(@account, :sparkline))
   end
 
   test "sidebar sparkline URLs change the next day" do
-    get account_url(@account)
+    get desktop_chrome_path(path: account_path(@account))
     before = [ sidebar_sparkline_src(dom_id(@account, :sparkline)), sidebar_sparkline_src("depository_sparkline") ]
 
     travel 1.day do
-      get account_url(@account)
+      get desktop_chrome_path(path: account_path(@account))
       after = [ sidebar_sparkline_src(dom_id(@account, :sparkline)), sidebar_sparkline_src("depository_sparkline") ]
 
       assert_not_equal before[0], after[0]
@@ -2448,7 +2448,7 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     ActionView::Base.logger = logger
     Rails.logger = logger
 
-    get accounts_path
+    get desktop_chrome_path
     assert_response :success
     assert_no_match(/Couldn't find template for digesting/, log.string)
   ensure
@@ -2572,11 +2572,11 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "sidebar shows drag handles only with the manual account order" do
-    get account_url(@account)
+    get desktop_chrome_path(path: account_path(@account))
     assert_select "[data-controller~='sortable-list']", count: 0
 
     @user.update!(default_account_order: "manual")
-    get account_url(@account)
+    get desktop_chrome_path(path: account_path(@account))
     assert_select "[data-controller~='sortable-list'][data-sortable-list-url-value=?]", reorder_accounts_path(group: "depository")
     assert_select "[data-sortable-list-target='item'][data-sortable-list-id=?]", @account.id
   end

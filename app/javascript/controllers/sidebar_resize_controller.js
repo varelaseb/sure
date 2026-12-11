@@ -33,8 +33,15 @@ export default class extends Controller {
   #handle = null;
 
   connect() {
-    this.#applyStoredWidth("left");
-    this.#applyStoredWidth("right");
+    this.#applyStoredWidthsIfPresent();
+  }
+
+  leftSidebarTargetConnected() {
+    this.#applyStoredWidthsIfPresent();
+  }
+
+  rightSidebarTargetConnected() {
+    this.#applyStoredWidthsIfPresent();
   }
 
   // Ends a drag in progress as a pointerup would: Stimulus reuses this
@@ -42,6 +49,12 @@ export default class extends Controller {
   // ignore every later pointerdown (and keep the drag's cursor).
   disconnect() {
     this.#endResize();
+  }
+
+  #applyStoredWidthsIfPresent() {
+    if (!this.hasLeftSidebarTarget && !this.hasRightSidebarTarget) return;
+    this.#applyStoredWidth("left");
+    this.#applyStoredWidth("right");
   }
 
   startLeft(event) {

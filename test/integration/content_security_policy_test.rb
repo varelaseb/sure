@@ -38,7 +38,7 @@ class ContentSecurityPolicyTest < ActionDispatch::IntegrationTest
     nonces = 2.times.map do
       reset!
       sign_in users(:family_admin)
-      get root_path
+      get desktop_chrome_path
 
       nonce = response.headers["Content-Security-Policy"][/'nonce-([0-9a-f]+)'/, 1]
       sidebar_script = css_select("script").find { |script| script.text.include?("__sidebarExpandAllBound") }

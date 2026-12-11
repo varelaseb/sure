@@ -13,12 +13,14 @@ export default class extends Controller {
   ];
 
   toggleLeftSidebar() {
+    if (!this.hasLeftSidebarTarget) return;
     const isOpen = this.leftSidebarTarget.classList.contains("w-full");
     this.#updateUserPreference("show_sidebar", !isOpen);
     this.#toggleSidebarWidth(this.leftSidebarTarget, isOpen, "left");
   }
 
   toggleRightSidebar() {
+    if (!this.hasRightSidebarTarget) return;
     const isOpen = this.rightSidebarTarget.classList.contains("w-full");
     this.#updateUserPreference("show_ai_sidebar", !isOpen);
     this.#toggleSidebarWidth(this.rightSidebarTarget, isOpen, "right");
@@ -27,6 +29,7 @@ export default class extends Controller {
   // For actions that send content into the chat sidebar (quick prompts,
   // AI review): make sure it is visible, and never close it.
   openRightSidebar() {
+    if (!this.hasRightSidebarTarget) return;
     const isOpen = this.rightSidebarTarget.classList.contains("w-full");
     if (isOpen) return;
 
