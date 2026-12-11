@@ -10,9 +10,14 @@ class MessagesController < ApplicationController
   guard_feature unless: -> { Current.user.ai_enabled? }, only: :report_timeout
 
   def create
+    requested_model = message_params[:ai_model].presence
+    if requested_model && Chat.model_supported?(requested_model) && requested_model != @chat.effective_ai_model
+      @chat.update!(ai_model: requested_model)
+    end
+
     @message = @chat.post_user_message(
       content: message_params[:content],
-      ai_model: message_params[:ai_model]
+      ai_model: @chat.effective_ai_model
     )
 
     if @message.persisted?

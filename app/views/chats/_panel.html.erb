@@ -37,7 +37,7 @@
   </div>
 
   <%# DESKTOP - Chat form %>
-  <div class="px-4 pt-4 lg:pt-0 lg:pb-4 lg:mt-auto sticky lg:static left-0 bottom-0 w-full bg-surface space-y-2">
+  <div class="px-4 pt-3 pb-3 lg:pt-0 lg:pb-4 lg:mt-auto sticky lg:static left-0 bottom-0 w-full bg-surface space-y-2">
     <%= render "chats/steer_queue", chat: chat, queued_messages: chat.queued_steering_messages.to_a %>
 
     <%= render "chats/chat_composer", chat: chat %>

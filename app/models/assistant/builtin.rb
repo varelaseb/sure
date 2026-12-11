@@ -18,12 +18,12 @@ class Assistant::Builtin < Assistant::Base
   end
 
   def respond_to(message, assistant_message: nil)
-    # The instance's chat model as set now answers, whatever model earlier answers came from.
-    model = Chat.default_model
+    # Use the thread's picked model when a configured provider supports it;
+    # otherwise fall back to the instance's current default chat model.
+    model, llm_provider = resolve_model_and_provider
     assistant_message ||= AssistantMessage.new(chat: chat, content: "", ai_model: model, status: :pending)
     assistant_message.update_columns(ai_model: model) if assistant_message.persisted? && assistant_message.ai_model != model
 
-    llm_provider = get_model_provider(model)
     unless llm_provider
       raise StandardError, build_no_provider_error_message(model)
     end
@@ -89,6 +89,16 @@ class Assistant::Builtin < Assistant::Base
   private
 
     attr_reader :functions
+
+    def resolve_model_and_provider
+      picked = chat.ai_model.presence
+      if picked && (picked_provider = get_model_provider(picked))
+        return [ picked, picked_provider ]
+      end
+
+      fallback = Chat.default_model
+      [ fallback, get_model_provider(fallback) ]
+    end
 
     def function_tool_caller
       @function_tool_caller ||= Assistant::FunctionToolCaller.new(

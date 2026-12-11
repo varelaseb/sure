@@ -36,17 +36,26 @@ class Chat < ApplicationRecord
 
   validates :title, presence: true
 
+  normalizes :ai_model, with: ->(value) { value.to_s.strip.presence }
+
   scope :ordered, -> { order(created_at: :desc) }
 
   class << self
     def start!(prompt, model:)
-      # Ensure we have a valid model by using the default if none provided
-      effective_model = model.presence || default_model
+      picked_model = model.to_s.strip.presence
+      supported_pick = picked_model if picked_model && model_supported?(picked_model)
+      stored_model = supported_pick if supported_pick && supported_pick != default_model
+      effective_model = supported_pick || default_model
 
       create!(
         title: generate_title(prompt),
+        ai_model: stored_model,
         messages: [ UserMessage.new(content: prompt, ai_model: effective_model) ]
       )
+    end
+
+    def model_supported?(model)
+      Assistant::Provided.provider_for_model(model).present?
     end
 
     def generate_title(prompt)
@@ -72,6 +81,12 @@ class Chat < ApplicationRecord
         Provider::Openai.effective_model.presence || Setting.openai_model
       end
     end
+  end
+
+  def effective_ai_model
+    return ai_model if ai_model.present? && self.class.model_supported?(ai_model)
+
+    self.class.default_model
   end
 
   def needs_assistant_response?
@@ -148,7 +163,7 @@ class Chat < ApplicationRecord
   # Atomically posts a user message on this chat: queues it as pending when an assistant
   # reply is already in progress, otherwise saves it complete and starts a new reply.
   def post_user_message(content:, ai_model: nil)
-    effective_model = ai_model.presence || self.class.default_model
+    effective_model = ai_model.presence || effective_ai_model
 
     with_lock do
       if in_progress_assistant_message.present?
@@ -167,7 +182,7 @@ class Chat < ApplicationRecord
   # When finish_if_empty is true and no messages wait, finishes assistant_message inside
   # the same lock so a concurrent post_user_message cannot race past finish!.
   # Returns nil if a persisted assistant_message is no longer pending (e.g. cleared/failed by watchdog).
-  def take_steering_messages!(assistant_message, model: self.class.default_model, finish_if_empty: false)
+  def take_steering_messages!(assistant_message, model: effective_ai_model, finish_if_empty: false)
     unless assistant_message&.persisted?
       promoted = promote_queued_steering_messages!
       return SteerIntake.new(taken_messages: promoted, assistant_message: assistant_message, split: false, finished: false)
@@ -295,7 +310,7 @@ class Chat < ApplicationRecord
     pending = messages.create!(
       type: "AssistantMessage",
       content: "",
-      ai_model: self.class.default_model,
+      ai_model: effective_ai_model,
       status: :pending,
       created_at: pending_at,
       updated_at: pending_at
@@ -339,9 +354,9 @@ class Chat < ApplicationRecord
 
   # How long a pending "Thinking…" bubble may wait before the browser watchdog
   # reports it as undelivered. Configurable because a local model on slow
-  # hardware can legitimately take minutes to produce its first token, and the
-  # custom OpenAI-compatible provider path is non-streaming — so nothing renders
-  # until the whole generation finishes.
+  # hardware can legitimately take minutes to produce its first token, and
+  # endpoints that ignore `stream: true` fall back to returning the full
+  # response only once generation finishes.
   DEFAULT_RESPONSE_TIMEOUT = 90.seconds
 
   # Floor on the configured value. Below this the watchdog would fire during

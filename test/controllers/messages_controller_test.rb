@@ -12,6 +12,56 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to chat_path(@chat, thinking: true)
   end
 
+  test "persists supported ai_model onto chat and applies it to user and pending assistant messages" do
+    stub_request(:get, "https://gateway.example.test/v1/models")
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: {
+          data: [
+            { id: "gemini-4-neon-high", owned_by: "antigravity" },
+            { id: "gemini-4-carbon-medium", owned_by: "antigravity" }
+          ]
+        }.to_json
+      )
+
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "gw-secret",
+      OPENAI_URI_BASE: "https://gateway.example.test/v1",
+      OPENAI_MODEL: "gemini-4-neon-high",
+      ANTHROPIC_ACCESS_TOKEN: nil,
+      ANTHROPIC_API_KEY: nil
+    ) do
+      post chat_messages_url(@chat), params: { message: { content: "What did I spend?", ai_model: "gemini-4-carbon-medium" } }
+
+      assert_redirected_to chat_path(@chat, thinking: true)
+      assert_equal "gemini-4-carbon-medium", @chat.reload.ai_model
+      assert_equal "gemini-4-carbon-medium", @chat.messages.where(type: "UserMessage").ordered.last.ai_model
+      assert_equal "gemini-4-carbon-medium", @chat.messages.where(type: "AssistantMessage").ordered.last.ai_model
+    end
+  end
+
+  test "keeps chat's pinned ai_model when message omits ai_model and ignores unsupported models" do
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "sk-openai",
+      OPENAI_URI_BASE: nil,
+      OPENAI_MODEL: "gpt-4.1",
+      ANTHROPIC_ACCESS_TOKEN: nil,
+      ANTHROPIC_API_KEY: nil
+    ) do
+      @chat.update!(ai_model: "gpt-4o")
+
+      post chat_messages_url(@chat), params: { message: { content: "Follow-up" } }
+      assert_equal "gpt-4o", @chat.reload.ai_model
+      assert_equal "gpt-4o", @chat.messages.where(type: "UserMessage").ordered.last.ai_model
+      assert_equal "gpt-4o", @chat.messages.where(type: "AssistantMessage").ordered.last.ai_model
+
+      post chat_messages_url(@chat), params: { message: { content: "Retired model attempt", ai_model: "claude-retired" } }
+      assert_equal "gpt-4o", @chat.reload.ai_model
+      assert_equal "gpt-4o", @chat.messages.where(type: "UserMessage").ordered.last.ai_model
+    end
+  end
+
   test "creates a message via turbo stream when idle without reloading the frame" do
     assert_enqueued_jobs 1, only: AssistantResponseJob do
       post chat_messages_url(@chat),

@@ -5,4 +5,15 @@ en:
       chat_not_found: This chat is no longer available.
     chat_form:
       placeholder: "Ask anything ..."
-      coming_soon: Coming soon
+      send: "Send message"
+    model_picker:
+      aria_label: "Choose chat model"
+      default_badge: "Default"
+      thinking_effort: "Thinking effort"
+      providers:
+        other: "Other"
+      tiers:
+        low: "Low"
+        medium: "Medium"
+        high: "High"
+        xhigh: "XHigh"

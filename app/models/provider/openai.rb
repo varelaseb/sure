@@ -2,6 +2,79 @@ class Provider::Openai < Provider
   include LlmConcept
   include LangfuseTraceable
 
+  # Preserves non-streaming JSON responses when a caller asks ruby-openai to
+  # stream (sets Faraday's `on_data`), because Faraday's NetHttp adapter clears
+  # `http_response.body` whenever `on_data` is present and ruby-openai's
+  # `EventStreamParser` emits nothing for a plain JSON payload.
+  class StreamingJsonFallbackMiddleware < Faraday::Middleware
+    def call(env)
+      original_on_data = env.request.on_data
+      return @app.call(env) unless original_on_data
+
+      raw_body = +"".b
+      response_kind = nil
+
+      env.request.on_data = proc do |chunk, overall_received_bytes, response_env|
+        if response_kind.nil? && response_env
+          content_type = response_env.response_headers&.[]("content-type").to_s.downcase
+          response_kind =
+            if response_env.status != 200
+              :error
+            elsif content_type.include?("text/event-stream")
+              :sse
+            elsif content_type.include?("json")
+              :json
+            else
+              :unknown
+            end
+        end
+
+        case response_kind
+        when :json
+          raw_body << chunk
+        when :unknown
+          if raw_body.empty?
+            trimmed = chunk.lstrip
+            if trimmed.empty? || trimmed.start_with?("{")
+              raw_body << chunk
+            else
+              response_kind = :sse
+            end
+          else
+            raw_body << chunk
+          end
+          original_on_data.call(chunk, overall_received_bytes, response_env)
+        else
+          original_on_data.call(chunk, overall_received_bytes, response_env)
+        end
+      end
+
+      @app.call(env).on_complete do |response_env|
+        next unless response_env.status == 200
+        next if response_env.body.present?
+        next if raw_body.empty?
+
+        if response_kind == :json || (response_kind == :unknown && raw_body.lstrip.start_with?("{"))
+          response_env.body = decode_body(raw_body, response_env.response_headers&.[]("content-type"))
+        end
+      end
+    end
+
+    private
+      def decode_body(raw_body, content_type)
+        encoding = Encoding::UTF_8
+        if content_type.to_s =~ /(?:\A|;)\s*charset=([^;]+)/i
+          charset = Regexp.last_match(1).strip.delete_prefix('"').delete_suffix('"')
+          encoding = begin
+            Encoding.find(charset)
+          rescue ArgumentError
+            Encoding::UTF_8
+          end
+        end
+        raw_body.force_encoding(encoding)
+      end
+  end
+
   # Subclass so errors caught in this provider are raised as Provider::Openai::Error
   Error = Class.new(Provider::Error)
 
@@ -21,6 +94,9 @@ class Provider::Openai < Provider
   # Reasoning model families that accept `reasoning.summary` on the Responses API;
   # non-reasoning models such as gpt-4.1 and gpt-4o reject `reasoning` with HTTP 400.
   REASONING_SUMMARY_MODEL = /\A(?:o[1-9]\d*|gpt-(?:[5-9]|[1-9]\d+))(?:[.-]|\z)/i
+  # Model identifiers that already encode their thinking effort tier as a suffix
+  # (e.g. `gemini-4-neon-xhigh`), so callers must not send a conflicting effort param.
+  MODEL_EFFORT_SUFFIX = /\A.+-(?:low|medium|high|xhigh)\z/i
 
   # Whether a base URL points at OpenAI's own API rather than an
   # OpenAI-compatible provider, so OpenAI-only features stay enabled.
@@ -115,7 +191,11 @@ class Provider::Openai < Provider
 
     # The proxy and TLS settings come from Ai::Transport::Http, the one resolver every AI client
     # uses (loopback never proxied, HTTPS_PROXY then HTTP_PROXY, NO_PROXY with CIDR blocks).
-    @client = ::OpenAI::Client.new(**client_options, &Ai::Transport::Http.faraday_options(llm_uri_base || Ai::Transport::Http::OPENAI_BASE))
+    faraday_config = Ai::Transport::Http.faraday_options(llm_uri_base || Ai::Transport::Http::OPENAI_BASE)
+    @client = ::OpenAI::Client.new(**client_options) do |faraday|
+      faraday_config.call(faraday)
+      faraday.use StreamingJsonFallbackMiddleware
+    end
     @uri_base = llm_uri_base
     if custom_provider? && llm_model.blank?
       raise Error, "Model is required when using a custom OpenAI‑compatible provider"
@@ -287,8 +367,9 @@ class Provider::Openai < Provider
 
     def native_reasoning_param(model:, reasoning_effort:, thinking_summary:)
       reasoning = {}
-      reasoning[:effort] = reasoning_effort if reasoning_effort
-      if thinking_summary && (reasoning_effort || supports_reasoning_summary?(model))
+      effective_effort = reasoning_effort unless model_encodes_effort?(model)
+      reasoning[:effort] = effective_effort if effective_effort
+      if thinking_summary && (effective_effort || supports_reasoning_summary?(model))
         reasoning[:summary] = "auto"
       end
       reasoning.presence
@@ -296,6 +377,10 @@ class Provider::Openai < Provider
 
     def supports_reasoning_summary?(model)
       model.to_s.match?(REASONING_SUMMARY_MODEL)
+    end
+
+    def model_encodes_effort?(model)
+      model.to_s.match?(MODEL_EFFORT_SUFFIX)
     end
 
     def native_chat_response(
@@ -454,7 +539,6 @@ class Provider::Openai < Provider
 
         tools = build_generic_tools(functions)
 
-        # Force synchronous calls for generic chat (streaming not supported for custom providers)
         params = {
           model: model,
           messages: messages
@@ -462,40 +546,44 @@ class Provider::Openai < Provider
         params[:tools] = tools if tools.present?
         params[:tool_choice] = "none" if tool_choice == :none && tools.present?
         params[:max_tokens] = explicit_max_response_tokens if explicit_max_response_tokens
-        params[:reasoning_effort] = reasoning_effort if reasoning_effort
+        params[:reasoning_effort] = reasoning_effort if reasoning_effort && !model_encodes_effort?(model)
+
+        accumulator = nil
+        if streamer.present?
+          accumulator = GenericChatStreamAccumulator.new(default_model: model)
+          # ruby-openai serializes `stream: true` on the wire when given a callable
+          # and feeds each parsed SSE JSON chunk to this proc.
+          params[:stream] = proc do |chunk, _bytesize = nil|
+            accumulator.consume(chunk).each { |emitted| streamer.call(emitted) }
+          end
+          params[:stream_options] = { include_usage: true }
+        end
 
         start_time = Time.current
 
         begin
           raw_response = session_client.chat(parameters: params)
-
-          parsed = GenericChatParser.new(raw_response).parsed
+          parsed, usage, streamed = resolve_generic_chat_result(raw_response: raw_response, accumulator: accumulator)
 
           log_langfuse_generation(
             name: "chat_response",
             model: model,
             input: messages,
             output: parsed.messages.map(&:output_text).join("\n"),
-            usage: raw_response["usage"],
+            usage: usage,
             session_id: session_id,
             user_identifier: user_identifier,
             start_time: start_time
           )
 
-          record_llm_usage(family: family, model: model, operation: "chat", usage: raw_response["usage"])
+          record_llm_usage(family: family, model: model, operation: "chat", usage: usage)
 
-          # If a streamer was provided, manually call it with the parsed response
-          # to maintain the same contract as the streaming version
           if streamer.present?
-            # Emit output_text chunks for each message
-            parsed.messages.each do |message|
-              if message.output_text.present?
-                streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: message.output_text, usage: nil))
-              end
+            if streamed
+              streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "response", data: parsed, usage: usage))
+            else
+              emit_non_streaming_chunks(raw_response: raw_response, parsed: parsed, streamer: streamer)
             end
-
-            # Emit response chunk
-            streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "response", data: parsed, usage: raw_response["usage"]))
           end
 
           parsed
@@ -509,10 +597,52 @@ class Provider::Openai < Provider
             user_identifier: user_identifier,
             start_time: start_time
           )
-          record_llm_usage(family: family, model: model, operation: "chat", error: e)
+          stream_usage = accumulator&.usage || (raw_response["usage"] if raw_response.is_a?(Hash))
+          record_llm_usage(family: family, model: model, operation: "chat", usage: stream_usage, error: e)
           raise
         end
       end
+    end
+
+    def resolve_generic_chat_result(raw_response:, accumulator:)
+      if accumulator&.received_chunks?
+        if accumulator.error?
+          raise Error.new(accumulator.error_message, details: accumulator.error.details)
+        end
+
+        [ accumulator.to_response, accumulator.usage, true ]
+      elsif raw_response.is_a?(Hash)
+        if (response_error = GenericChatStreamAccumulator.extract_error(raw_response))
+          raise Error.new(
+            GenericChatStreamAccumulator.format_error_message(response_error),
+            details: response_error.details
+          )
+        end
+
+        [ GenericChatParser.new(raw_response).parsed, raw_response["usage"], false ]
+      else
+        raise Error, "OpenAI-compatible stream ended without any response chunks"
+      end
+    end
+
+    def emit_non_streaming_chunks(raw_response:, parsed:, streamer:)
+      message = raw_response.dig("choices", 0, "message")
+      if message.is_a?(Hash)
+        reasoning = message["reasoning_content"]
+        reasoning = message["reasoning"] unless reasoning.is_a?(String) && !reasoning.empty?
+        if reasoning.is_a?(String) && !reasoning.empty?
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary_part", data: nil, usage: nil))
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary", data: reasoning, usage: nil))
+        end
+      end
+
+      parsed.messages.each do |parsed_message|
+        if parsed_message.output_text.present?
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: parsed_message.output_text, usage: nil))
+        end
+      end
+
+      streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "response", data: parsed, usage: raw_response["usage"]))
     end
 
     def build_generic_messages(prompt:, instructions: nil, function_results: [], steering_messages: [], messages: nil)

@@ -486,6 +486,154 @@ class ChatsTest < ApplicationSystemTestCase
     end
   end
 
+  test "desktop composer model picker shows grouped families, updates effort, and persists across reload" do
+    with_gateway_model_picker do
+      page.driver.browser.manage.window.resize_to(1440, 900)
+      chat = chats(:one)
+      @user.update!(ai_enabled: true, last_viewed_chat: chat)
+
+      visit root_url
+
+      within "#chat-container" do
+        assert_selector "[data-testid='model-picker-trigger']", text: "Gemini 4 Neon · High"
+        find("[data-testid='model-picker-trigger']").click
+
+        within "[data-testid='model-picker-popover']" do
+          assert_selector "[role='group'][aria-label='Antigravity']"
+          assert_selector "[role='group'][aria-label='Anthropic']"
+          assert_selector "[role='group'][aria-label='OpenAI']"
+          assert_selector "[data-testid='model-family-gemini-4-neon']", text: "Gemini 4 Neon"
+          assert_selector "[data-testid='model-family-gemini-4-carbon']", text: "Gemini 4 Carbon"
+          assert_selector "[data-testid='model-family-claude-opus-5-5']", text: "Claude Opus 5.5"
+          assert_selector "[data-testid='model-family-gpt-6-2-astra']", text: "GPT-6.2 Astra"
+          assert_no_text "gemini-4-neon-high"
+          assert_no_text "gemini-3-pro-image"
+          assert_no_text "Gemini 3 Pro Image"
+
+          find("[data-testid='model-family-gemini-4-carbon']").click
+
+          within "[data-testid='model-picker-effort']" do
+            assert_selector "[data-testid='model-effort-high'][aria-pressed='true']"
+            assert_no_selector "[data-testid='model-effort-xhigh']", visible: true
+            find("[data-testid='model-effort-medium']").click
+            assert_selector "[data-testid='model-effort-medium'][aria-pressed='true']"
+          end
+        end
+
+        assert_selector "[data-testid='model-picker-trigger']", text: "Gemini 4 Carbon · Medium"
+      end
+
+      wait_until { chat.reload.ai_model == "gemini-4-carbon-medium" }
+      assert_equal "gemini-4-carbon-medium", chat.reload.ai_model
+
+      visit root_url
+
+      within "#chat-container" do
+        assert_selector "[data-testid='model-picker-trigger']", text: "Gemini 4 Carbon · Medium"
+      end
+    end
+  end
+
+  test "starting a new chat shows the instance default model rather than another thread's pinned choice" do
+    with_gateway_model_picker do
+      pinned_chat = chats(:one)
+      pinned_chat.update!(ai_model: "gemini-4-carbon-medium")
+      @user.update!(ai_enabled: true, last_viewed_chat: pinned_chat)
+
+      visit root_url
+
+      within "#chat-container" do
+        assert_selector "[data-testid='model-picker-trigger']", text: "Gemini 4 Carbon · Medium"
+        find("#chat-nav-back").click
+        find("#new-chat").click
+
+        assert_selector "[data-testid='model-picker-trigger']", text: "Gemini 4 Neon · High"
+        assert_equal "", find("input[name='chat[ai_model]']", visible: :all).value
+      end
+    end
+  end
+
+  test "on a phone, the model picker fits without horizontal overflow and updates the composer trigger" do
+    with_gateway_model_picker do
+      @user.update!(ai_enabled: true)
+      page.driver.browser.manage.window.resize_to(390, 844)
+      chat = chats(:one)
+
+      visit chat_path(chat)
+
+      assert_selector "[data-testid='model-picker-trigger']", text: "Gemini 4 Neon · High"
+      find("[data-testid='model-picker-trigger']").click
+      assert_selector "[data-testid='model-picker-popover']", visible: true
+
+      assert_not page.evaluate_script("document.documentElement.scrollWidth > window.innerWidth"),
+        "expected no horizontal overflow on 390px phone viewport"
+
+      bounds = page.evaluate_script(<<~JS)
+        (() => {
+          const popover = document.querySelector("[data-testid='model-picker-popover']").getBoundingClientRect();
+          const firstHeading = document.querySelector("[data-testid='model-picker-popover'] [role='group'] > div").getBoundingClientRect();
+          return {
+            viewportWidth: window.innerWidth,
+            viewportHeight: window.innerHeight,
+            popover: { top: popover.top, bottom: popover.bottom, left: popover.left, right: popover.right },
+            firstHeading: { top: firstHeading.top, bottom: firstHeading.bottom, left: firstHeading.left, right: firstHeading.right }
+          };
+        })()
+      JS
+
+      %w[popover firstHeading].each do |key|
+        rect = bounds[key]
+        assert_operator rect["top"], :>=, 0, "expected #{key} top (#{rect['top']}) >= 0"
+        assert_operator rect["bottom"], :<=, bounds["viewportHeight"], "expected #{key} bottom (#{rect['bottom']}) <= #{bounds['viewportHeight']}"
+        assert_operator rect["left"], :>=, 0, "expected #{key} left (#{rect['left']}) >= 0"
+        assert_operator rect["right"], :<=, bounds["viewportWidth"], "expected #{key} right (#{rect['right']}) <= #{bounds['viewportWidth']}"
+      end
+
+      find("[data-testid='model-family-gemini-4-carbon']").click
+      find("[data-testid='model-effort-medium']").click
+      find("[data-testid='model-picker-trigger']").click
+
+      assert_no_selector "[data-testid='model-picker-popover']", visible: true
+      assert_selector "[data-testid='model-picker-trigger']", text: "Gemini 4 Carbon · Medium"
+
+      wait_until { chat.reload.ai_model == "gemini-4-carbon-medium" }
+      Chat.any_instance.expects(:ask_assistant_later).once
+
+      within "#chat-form" do
+        fill_in "message[content]", with: "Quick mobile check"
+        find("button[type='submit']").click
+      end
+
+      assert_text "Quick mobile check"
+      assert_equal "gemini-4-carbon-medium", chat.messages.where(type: "UserMessage").order(:created_at).last.ai_model
+    end
+  end
+
+  test "composer falls back to the instance default model and submits cleanly when discovery fails" do
+    with_gateway_model_picker(status: 503) do
+      @user.update!(ai_enabled: true)
+      @user.chats.destroy_all
+
+      visit root_url
+      Chat.any_instance.expects(:ask_assistant_later).once
+
+      within "#chat-container" do
+        assert_selector "[data-testid='model-picker-trigger']", text: "Gemini 4 Neon · High"
+
+        within "#chat-form" do
+          fill_in "chat[content]", with: "Can I afford dinner out?"
+          find("button[type='submit']").click
+        end
+
+        assert_text "Can I afford dinner out?"
+      end
+
+      created_chat = @user.chats.reload.first
+      assert_equal "gemini-4-neon-high", created_chat.effective_ai_model
+      assert_equal "gemini-4-neon-high", created_chat.messages.where(type: "UserMessage").first.ai_model
+    end
+  end
+
   test "desktop sidebar mid-reply steer queues in Next step strip, enters thread once below prior words, and finishes cleanly" do
     with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
       page.driver.browser.manage.window.resize_to(1440, 900)
@@ -835,4 +983,47 @@ class ChatsTest < ApplicationSystemTestCase
       assert_equal 1, @user.chats.reload.count
     end
   end
+
+  private
+    def gateway_catalog_models
+      [
+        { "id" => "gemini-4-neon-low", "owned_by" => "antigravity" },
+        { "id" => "gemini-4-neon-medium", "owned_by" => "antigravity" },
+        { "id" => "gemini-4-neon-high", "owned_by" => "antigravity" },
+        { "id" => "gemini-4-neon-xhigh", "owned_by" => "antigravity" },
+        { "id" => "gemini-4-carbon-low", "owned_by" => "antigravity" },
+        { "id" => "gemini-4-carbon-medium", "owned_by" => "antigravity" },
+        { "id" => "gemini-4-carbon-high", "owned_by" => "antigravity" },
+        { "id" => "gemini-3-flash", "owned_by" => "antigravity" },
+        { "id" => "gemini-3-pro-image", "owned_by" => "antigravity" },
+        { "id" => "claude-opus-5-5-low", "owned_by" => "antigravity" },
+        { "id" => "claude-opus-5-5-medium", "owned_by" => "antigravity" },
+        { "id" => "claude-opus-5-5-high", "owned_by" => "antigravity" },
+        { "id" => "gpt-6.2-astra", "owned_by" => "openai" }
+      ]
+    end
+
+    def with_gateway_model_picker(models: gateway_catalog_models, default_model: "gemini-4-neon-high", status: 200)
+      stub = stub_request(:get, "https://gateway.example.test/v1/models")
+      if status == 200
+        stub.to_return(
+          status: 200,
+          headers: { "Content-Type" => "application/json" },
+          body: { data: models }.to_json
+        )
+      else
+        stub.to_return(status: status, body: "unavailable")
+      end
+
+      with_env_overrides(
+        OPENAI_ACCESS_TOKEN: "gw-secret",
+        OPENAI_URI_BASE: "https://gateway.example.test/v1",
+        OPENAI_MODEL: default_model,
+        ANTHROPIC_ACCESS_TOKEN: nil,
+        ANTHROPIC_API_KEY: nil,
+        ASSISTANT_TYPE: "builtin"
+      ) do
+        yield
+      end
+    end
 end

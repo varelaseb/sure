@@ -13,8 +13,10 @@
 <header data-anchor="header">
 <h1 data-anchor="title">Sure's assistant plans its own steps, keeps a memory and a change log, and keeps the whole conversation</h1>
 <nav data-anchor="breadcrumbs">docs / specs / assistant.spec.html</nav>
-<p data-anchor="context">Owns how the chat assistant works a request: what its default prompt tells it, how many tool rounds it may take, what the chat says while a reply is in progress, how a message sent mid-reply steers that reply in the same chat, which pages its answers link to, what it remembers between chats, which account changes it can make, the server log of each change it makes, how much it thinks before it answers, how many tokens of a chat it sends its model, what happens to a chat that outgrows that, and which keys send a message from the chat's composer.</p>
-<p data-anchor="non-goals">Which model and endpoint the assistant uses stays the instance's existing AI settings. What a family's own chat prompt says is that family's data, never this spec's. The chat keeps its existing layout, with a reply in progress showing its status line and any message sent mid-reply steering it in the same chat; the one screen this spec adds is Memory in Settings.</p>
+<p data-anchor="context">Owns how the chat assistant works a request: what its default prompt tells it, how many tool rounds it may take, what the chat says while a reply is in progress, how a message sent mid-reply steers that reply in the same chat, which pages its answers link to, what it remembers between chats, which account changes it can make, the server log of each change it makes, how a chat selects its model and thinking effort across configured providers including Antigravity models, how many tokens of a chat it sends its model, what happens to a chat that outgrows that, and which keys send a message from the chat's composer.</p>
+<p data-anchor="non-goals">Which endpoints, credentials, and instance-wide default chat model are available stays in the instance's existing AI settings.
+What a family's own chat prompt says is that family's data, never this spec's.
+The chat keeps its existing layout, with a reply in progress showing its status line, any message sent mid-reply steering it in the same chat, and a per-thread model picker in the composer; the one settings screen this spec adds is Memory in Settings.</p>
 </header>
 
 <div data-anchor="intent">
@@ -172,14 +174,48 @@ When an answer draws on a past chat, it may link to that chat so pressing the li
 
 <div data-anchor="model">
 <h2 data-anchor="model-heading">Model</h2>
-<p data-anchor="model-current">Every answer, a retry included, comes from the instance's chat model as it is set when the answer starts, whatever model earlier answers of the same chat came from or the chat page held when it was opened.</p>
+<p data-anchor="model-current">A chat with no model picked for it, or whose picked model is no longer offered by any configured provider, answers every turn and retry from the instance's chat model as it is set when the answer starts, whatever model earlier answers of the same chat came from or the chat page held when it was opened.
+When a chat has a model picked for it (<a href="#model-picker">Per-thread model picker</a>), every answer and retry in that chat uses that picked model.</p>
 </div>
 
 <div data-anchor="effort">
 <h2 data-anchor="effort-heading">Thinking effort</h2>
-<p data-anchor="effort-setting">The instance has one assistant thinking effort, a word its model takes, such as <code>low</code>, <code>medium</code>, or <code>high</code>, set as the instance's other AI budgets are: an environment variable, else a stored setting.</p>
-<p data-anchor="effort-sent">Every request the assistant makes in a chat, each tool round included, asks its model to think at that effort, in the form its endpoint takes for that model.</p>
-<p data-anchor="effort-unset">With no effort set, the assistant asks for none, and the model thinks as it does by default.</p>
+<p data-anchor="effort-setting">The instance has one default assistant thinking effort, a word its model takes, such as <code>low</code>, <code>medium</code>, or <code>high</code>, set as the instance's other AI budgets are: an environment variable, else a stored setting.</p>
+<p data-anchor="effort-sent">Every request the assistant makes in a chat, each tool round included, asks its model to think at the chat's chosen effort tier when the user picked one for that chat, otherwise at the instance's default effort, in the form its endpoint takes for that model without sending a conflicting effort parameter when the model identifier itself encodes the tier.</p>
+<p data-anchor="effort-unset">With no effort picked for the chat and no instance effort set, the assistant asks for none, and the model thinks as it does by default.</p>
+</div>
+
+<div data-anchor="agy">
+<h2 data-anchor="agy-heading">Antigravity models and streaming gateway</h2>
+<p data-anchor="agy-gateway">Antigravity models (such as Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini 3 Flash, and other models offered by the instance's configured OpenAI-compatible gateway) run as first-class assistant chat models alongside configured OpenAI and Anthropic models, through the instance's authenticated HTTPS gateway with no local CLI subprocess inside the app container.</p>
+<p data-anchor="agy-tenancy">Every Antigravity or gateway chat turn runs through Sure's own in-process financial tools scoped to the chat's user and family, with the same account access checks, guest and preview gates, change log, and tool-round budget as every other chat model.
+No shell, terminal, or host filesystem tool is ever exposed to an assistant chat turn.</p>
+<p data-anchor="agy-streaming">Custom OpenAI-compatible chat requests stream responses live as tokens arrive, emitting answer words to the chat bubble, readable thinking summaries to the reply status line (<a href="#status">While a reply is in progress</a>), and tool calls across rounds with any provider thought signature preserved.
+If an endpoint answers with a non-streaming response instead of an event stream, the assistant reads the complete answer cleanly without failing.</p>
+<p data-anchor="agy-catalog">The assistant discovers available chat models from each configured provider, reading the model list of a configured OpenAI-compatible gateway (cached briefly per endpoint and falling back to the configured default model when discovery is unavailable) alongside configured native OpenAI and Anthropic models.
+Non-chat models (such as image generators, autocomplete models, and internal orchestrators), duplicate provider-prefixed aliases, and superseded dated snapshots are excluded from the picker so the list stays focused on current chat models.</p>
+<p data-anchor="agy-grouping">Model variants that share a family and an effort suffix (Low, Medium, High, XHigh) collapse into one model family with selectable effort tiers rather than appearing as separate raw identifier rows.
+When a user selects a family that offers effort tiers, it defaults to High when available, else the family's base tier.</p>
+</div>
+
+<div data-anchor="model-picker">
+<h2 data-anchor="model-picker-heading">Per-thread model picker</h2>
+<p data-anchor="model-picker-placement">The chat composer includes a compact model picker trigger beside the send action on both the desktop right sidebar and the phone chat screen, displaying the thread's active model family name and effort tier (when the family offers tiers) in human-readable words with no raw model slugs.</p>
+<p data-anchor="model-picker-panel">Opening the picker shows available chat model families grouped by provider (such as Antigravity, Anthropic, and OpenAI, showing only groups that have available models), with a visible selected state on the active family and a compact indicator on the instance default.
+When the selected family offers effort tiers, the picker displays a single-select effort tier control showing only the tiers that family supports (such as Low, Medium, High, and XHigh); families with no effort tiers hide the tier control.</p>
+<p data-anchor="model-picker-persist">Each chat thread stores its own chosen model.
+Picking a family or effort tier on an existing thread saves immediately to that thread and applies to every subsequent message and retry in that thread across reloads and devices without changing other threads or the instance default.
+Starting a new thread defaults to the instance's current chat model and honors any model and effort picked in the composer before the first message is sent.</p>
+<p data-anchor="model-picker-ds">The picker is built from Sure's existing design-system primitives (popover, segmented control, buttons, pills, icon helper, and functional tokens in <a href="../llm-guides/design-system.md">design-system.md</a>) and keeps touch targets comfortable on a phone without horizontal overflow.</p>
+<div class="table-scroll">
+<table data-anchor="model-picker-routes">
+<thead><tr><th>Surface</th><th>Route or shipped component</th></tr></thead>
+<tbody>
+<tr data-anchor="model-picker-route-composer"><td>Chat composer model picker</td><td><code>/prototype/model-picker</code> (ships in <code>app/views/messages/_chat_form.html.erb</code> using <code>DS::Popover</code>, <code>DS::SegmentedControl</code>, and <code>DS::Button</code>)</td></tr>
+<tr data-anchor="model-picker-route-header-sheet"><td>Alternative direction: header dialog picker</td><td><code>/prototype/model-picker?direction=header-sheet</code> (first-round comparison only, uses <code>DS::Dialog</code>)</td></tr>
+</tbody>
+</table>
+</div>
 </div>
 
 <div data-anchor="window">
@@ -229,6 +265,8 @@ When an answer draws on a past chat, it may link to that chat so pressing the li
 <p data-user-story data-user-facing="false" data-anchor="story-local">As an operator running a small local model, the assistant still fits my model's small window without my setting one.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-thread-search">As the box's owner, I ask my assistant about a decision or explanation from an earlier chat and it recalls the relevant past thread on demand while still using live app data for any current figures.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-thread-search-private">As a member of a shared family, my past chats stay private to me so no other family member or admin can search or read them through the assistant.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-agy">As the box's owner, I run my assistant on Antigravity models such as Gemini 4 Neon or Carbon with live streaming words, live thinking status, and all my Sure financial tools, so I can rely on fast frontier models whenever I want.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-model-picker">As the box's owner, I pick the model family and thinking effort per chat thread from a clean picker on my computer or phone, so each conversation keeps the model I chose without editing instance settings.</p>
 </section>
 
 <section data-spec-section="acceptance" data-acceptance-scope="assistant" data-anchor="acceptance">
@@ -281,6 +319,13 @@ When an answer draws on a past chat, it may link to that chat so pressing the li
 <p data-acceptance-criterion data-anchor="acceptance-thread-search-status" data-story="story-thread-search"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with an earlier chat about a car loan (a fixture must be added to provide it), When the owner starts a new chat, then asks the assistant what they decided about the car loan,</span> <span data-acceptance-observable>Then while the reply searches past chats, the status line under the reply names searching past chats in plain words with no tool name or id.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-thread-search-no-embeddings" data-story="story-thread-search"><span data-acceptance-scenario>Given the box's owner on an instance with no vector store or embedding provider configured and an earlier chat about a lease renewal (a fixture must be added to provide it), When the owner starts a new chat, then asks the assistant what they discussed about the lease renewal,</span> <span data-acceptance-observable>Then the answer recalls the discussion from that earlier chat.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-thread-search-compacted" data-story="story-thread-search"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with a long earlier chat whose oldest turns have been compacted into a summary and hold a specific decision (a fixture must be added to provide it), When the owner starts a new chat, then asks the assistant about that decision,</span> <span data-acceptance-observable>Then the answer recalls the decision from that earlier chat's original turns.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-agy-stream-tools" data-story="story-agy"><span data-acceptance-scenario>Given the box's owner on an instance connected to a gateway offering Antigravity models, with accounts in their family (a fixture must be added to provide it), When the owner picks an Antigravity model family in a chat and asks for their account balances,</span> <span data-acceptance-observable>Then while the reply runs, the status line shows thinking or tool progress and the answer streams words using only that family's Sure account data.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-agy-isolation" data-story="story-agy"><span data-acceptance-scenario>Given the box's owner on an instance connected to a gateway offering Antigravity models, When the owner asks an Antigravity chat to inspect files or run a shell command on the server,</span> <span data-acceptance-observable>Then no server command or file read runs, and the assistant answers in words using only its authorized Sure tools.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-picker-grouped" data-story="story-model-picker"><span data-acceptance-scenario>Given the box's owner on a computer on an instance whose configured providers offer Antigravity, Anthropic, and OpenAI chat models with effort tiers (a fixture must be added to provide it), When the owner opens the model picker in the chat composer,</span> <span data-acceptance-observable>Then the picker shows human-readable model families grouped by provider with an effort tier selector for the chosen family, and shows no raw model identifier slugs or non-chat image models.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-picker-select-persists" data-story="story-model-picker"><span data-acceptance-scenario>Given the box's owner in an existing chat on an instance with multiple model families and effort tiers (a fixture must be added to provide it), When the owner opens the model picker, then selects a different model family, then selects a different effort tier, then reloads the chat,</span> <span data-acceptance-observable>Then the composer trigger still displays that chosen model family and effort tier, and the next reply in that chat uses that chosen model and effort.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-picker-per-thread" data-story="story-model-picker"><span data-acceptance-scenario>Given the box's owner with an existing chat pinned to a non-default model family (a fixture must be added to provide it), When the owner starts a new chat,</span> <span data-acceptance-observable>Then the new chat's composer trigger shows the instance's default chat model rather than the other thread's choice.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-picker-phone" data-story="story-model-picker"><span data-acceptance-scenario>Given the box's owner on a phone in a chat on an instance with multiple model families and effort tiers (a fixture must be added to provide it), When the owner opens the model picker in the composer and selects a model family and effort tier,</span> <span data-acceptance-observable>Then the picker fits within the phone viewport with no horizontal overflow, updates the composer trigger to the chosen model family and effort tier, and leaves the composer ready to send.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-picker-fallback" data-story="story-model-picker"><span data-acceptance-scenario>Given the box's owner on an instance whose gateway model discovery fails (needs an induced failure: model discovery endpoint unavailable), When the owner opens a chat,</span> <span data-acceptance-observable>Then the composer still shows the instance's configured default model and lets the owner send a message without error.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
@@ -332,6 +377,18 @@ When an answer draws on a past chat, it may link to that chat so pressing the li
 <span data-boundary-seam>The model reaches past chats through the assistant's read-only search and turn-window tools, receiving dated excerpts, bounded turn windows, and chat links from the app's routes; external callers on the same user-scoped tool registry share the same user isolation with no active chat excluded.</span>
 <span data-boundary-dependency>Direction is self-contained: past-chat recall reads only the user's chats and messages and the app's route links, with no dependency on external embedding or search services.</span>
 <span data-boundary-scope>Observable scope: what the assistant recalls from earlier chats, its progress status while searching or reading, its links to matched chats, and per-user privacy across family members.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-model-catalog">
+<span data-boundary-responsibility>The assistant model catalog owns discovering available chat models from configured providers, filtering out non-chat and duplicate entries, and grouping effort-tier variants into human-readable families.</span>
+<span data-boundary-seam>Its caller-facing seam is the structured catalog of provider groups, families, effort tiers, and model lookup used by the chat composer and chat model resolution.</span>
+<span data-boundary-dependency>Direction is external-provider: the catalog reads configured LLM providers and an OpenAI-compatible gateway's model list endpoint; providers know nothing of the catalog or picker UI.</span>
+<span data-boundary-scope>Observable scope: which model families, effort tiers, and labels appear in the picker, and fallback to the instance default when discovery fails.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-model-picker">
+<span data-boundary-responsibility>Each chat owns its optional selected model override, the composer owns the picker UI for choosing a family and effort tier, and the OpenAI-compatible provider owns streaming words, thinking summaries, and tool calls for gateway-served models including Antigravity.</span>
+<span data-boundary-seam>Its caller-facing seam is the chat's persisted model field, the chat update and message submission parameters carrying the chosen model identifier, and the LLM provider's streaming chat response contract.</span>
+<span data-boundary-dependency>Direction is external-provider: the chat picker depends on the model catalog and Sure's design-system primitives, the assistant depends on the chat's resolved model and provider streaming contract, and tool execution stays inside Sure's existing user-scoped function registry.</span>
+<span data-boundary-scope>Observable scope: the model picker trigger and popover on desktop and phone, persisted per-thread model selection across turns and reloads, live streamed words and thinking summaries, and user-scoped tool execution.</span>
 </p>
 </section>
 

@@ -1,0 +1,95 @@
+<%# locals: (catalog:, form:, update_url: nil) %>
+
+<%= tag.div class: "min-w-0",
+            data: {
+              controller: "model-picker",
+              model_picker_catalog_value: catalog.client_payload.to_json,
+              model_picker_update_url_value: update_url
+            }.compact do %>
+  <%= form.hidden_field :ai_model, value: catalog.input_value, id: nil, data: { model_picker_target: "input" } %>
+
+  <%= render DS::Popover.new(
+        variant: :button,
+        placement: "top-start",
+        offset: 8,
+        no_padding: true,
+        mobile_fullwidth: true,
+        max_width: "358px"
+      ) do |popover| %>
+    <% popover.with_button(
+         type: "button",
+         aria: { label: t("messages.model_picker.aria_label") },
+         data: { testid: "model-picker-trigger" },
+         class: "inline-flex items-center gap-1.5 min-h-11 lg:min-h-8 max-w-full min-w-0 px-2.5 py-1.5 rounded-lg text-xs font-medium text-primary bg-container-inset hover:bg-container-inset-hover transition-colors focus-ring"
+       ) do %>
+      <%= icon("sparkles", size: "xs", color: "default", class: "shrink-0") %>
+      <span class="truncate" data-model-picker-target="triggerLabel"><%= catalog.trigger_label %></span>
+      <%= icon("chevron-down", size: "xs", color: "default", class: "shrink-0") %>
+    <% end %>
+
+    <% popover.with_custom_content do %>
+      <div data-testid="model-picker-popover" class="w-full md:w-78 flex flex-col overflow-hidden rounded-lg">
+        <div class="max-h-[min(17rem,calc(100dvh-20rem))] lg:max-h-96 overflow-y-auto p-1.5 space-y-2">
+          <% catalog.groups.each do |group| %>
+            <div class="space-y-0.5" role="group" aria-label="<%= group.label %>">
+              <div class="px-2.5 pt-1 pb-0.5 text-xs font-medium text-secondary"><%= group.label %></div>
+
+              <% group.families.each do |family| %>
+                <% selected = family.slug == catalog.selected_family.slug %>
+                <button type="button"
+                        data-testid="model-family-<%= family.slug %>"
+                        data-model-picker-target="familyOption"
+                        data-action="click->model-picker#selectFamily"
+                        data-family-slug="<%= family.slug %>"
+                        aria-pressed="<%= selected %>"
+                        class="<%= class_names(
+                          "w-full flex items-center justify-between gap-2 px-2.5 py-1.5 min-h-11 lg:min-h-8 rounded-lg text-left text-sm text-primary transition-colors focus-ring",
+                          selected ? "bg-container-inset font-medium" : "hover:bg-container-inset-hover"
+                        ) %>">
+                  <span class="flex items-center gap-2 min-w-0">
+                    <span class="truncate"><%= family.label %></span>
+                    <% if family.default? %>
+                      <%= render DS::Pill.new(label: t("messages.model_picker.default_badge"), tone: :neutral, style: :soft, size: :sm, marker: false) %>
+                    <% end %>
+                  </span>
+
+                  <span data-model-picker-check class="<%= class_names("shrink-0", selected ? "text-primary" : "invisible") %>" aria-hidden="true">
+                    <%= icon("check", size: "sm", color: "current") %>
+                  </span>
+                </button>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+
+        <div data-testid="model-picker-effort"
+             data-model-picker-target="effortSection"
+             class="<%= class_names("border-t border-tertiary bg-container px-3 py-2.5 space-y-1.5", "hidden" => !catalog.selected_family.supports_effort?) %>">
+          <div class="text-xs font-medium text-secondary"><%= t("messages.model_picker.thinking_effort") %></div>
+
+          <%= render DS::SegmentedControl.new(
+                full_width: true,
+                aria_label: t("messages.model_picker.thinking_effort"),
+                class: "w-full"
+              ) do |control| %>
+            <% catalog.all_tiers.each do |tier| %>
+              <% supported = catalog.selected_family.tiers.include?(tier.key) %>
+              <% active_tier = supported && catalog.selected_tier_key == tier.key %>
+              <% control.with_segment(
+                   tier.label,
+                   active: active_tier,
+                   class: class_names("min-h-11 lg:min-h-0", "hidden" => !supported),
+                   data: {
+                     testid: "model-effort-#{tier.key}",
+                     model_picker_target: "effortOption",
+                     tier: tier.key,
+                     action: "click->model-picker#selectEffort"
+                   }
+                 ) %>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

@@ -44,4 +44,71 @@ class Assistant::ProvidedTest < ActiveSupport::TestCase
 
     assert_nil @assistant.get_model_provider("gpt-4.1")
   end
+
+  test "routes models to their configured provider when custom OpenAI gateway and native Anthropic are both configured with llm_provider=openai" do
+    Provider::Registry.unstub(:openai)
+    Provider::Registry.unstub(:anthropic)
+
+    stub_request(:get, "https://gateway.example.test/v1/models")
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: {
+          data: [
+            { id: "gemini-4-neon-high", owned_by: "antigravity" },
+            { id: "claude-opus-5-5-high", owned_by: "antigravity" }
+          ]
+        }.to_json
+      )
+
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "gw-secret",
+      OPENAI_URI_BASE: "https://gateway.example.test/v1",
+      OPENAI_MODEL: "gemini-4-neon-high",
+      ANTHROPIC_ACCESS_TOKEN: "sk-ant-secret",
+      ANTHROPIC_BASE_URL: nil,
+      ANTHROPIC_MODEL: "claude-sonnet-4-6"
+    ) do
+      Setting.stubs(:llm_provider).returns("openai")
+
+      assert_instance_of Provider::Anthropic, Assistant::Provided.provider_for_model("claude-sonnet-4-6")
+      assert_instance_of Provider::Anthropic, Assistant::Provided.provider_for_model("claude-opus-4-6")
+      assert_instance_of Provider::Openai, Assistant::Provided.provider_for_model("gemini-4-neon-high")
+      assert_instance_of Provider::Openai, Assistant::Provided.provider_for_model("claude-opus-5-5-high")
+      assert_nil Assistant::Provided.provider_for_model("model-no-longer-offered")
+    end
+  end
+
+  test "routes models to their configured provider when native Anthropic and custom OpenAI gateway are both configured with llm_provider=anthropic" do
+    Provider::Registry.unstub(:openai)
+    Provider::Registry.unstub(:anthropic)
+
+    stub_request(:get, "https://gateway.example.test/v1/models")
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: {
+          data: [
+            { id: "gemini-4-neon-high", owned_by: "antigravity" },
+            { id: "claude-opus-5-5-high", owned_by: "antigravity" }
+          ]
+        }.to_json
+      )
+
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "gw-secret",
+      OPENAI_URI_BASE: "https://gateway.example.test/v1",
+      OPENAI_MODEL: "gemini-4-neon-high",
+      ANTHROPIC_ACCESS_TOKEN: "sk-ant-secret",
+      ANTHROPIC_BASE_URL: nil,
+      ANTHROPIC_MODEL: "claude-sonnet-4-6"
+    ) do
+      Setting.stubs(:llm_provider).returns("anthropic")
+
+      assert_instance_of Provider::Openai, Assistant::Provided.provider_for_model("claude-opus-5-5-high")
+      assert_instance_of Provider::Openai, Assistant::Provided.provider_for_model("gemini-4-neon-high")
+      assert_instance_of Provider::Anthropic, Assistant::Provided.provider_for_model("claude-sonnet-4-6")
+      assert_nil Assistant::Provided.provider_for_model("model-no-longer-offered")
+    end
+  end
 end
