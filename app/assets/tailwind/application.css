@@ -234,6 +234,7 @@
 
 .turbo-progress-bar {
   margin-top: env(safe-area-inset-top);
+  background-color: var(--color-nav-indicator);
 }
 
 .table-divider {
