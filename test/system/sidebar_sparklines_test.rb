@@ -229,7 +229,7 @@ class SidebarSparklinesTest < ApplicationSystemTestCase
       failed = page.evaluate_script(<<~JS)
         Array.from(document.querySelectorAll("#{ACCOUNT_SPARKLINE_FRAME}"))
           .filter((frame) => frame.textContent.includes("#{BADGE_TEXT}"))
-          .filter((frame) => frame.closest("[data-turbo-permanent]")).length
+          .filter((frame) => frame.closest("[id^='sparkline_keep_']")?.hasAttribute("data-turbo-permanent")).length
       JS
       assert_equal 0, failed, "a wrapper around a failed sparkline is still permanent"
     end
@@ -317,6 +317,7 @@ class SidebarSparklinesTest < ApplicationSystemTestCase
     mark_drawn_sparklines
 
     FreshSparklineVersions.salt = SecureRandom.hex(4)
+    @user.family.touch(:latest_sync_completed_at)
     visit_first_open_account
 
     assert_no_selector "#{SPARKLINE_FRAME}[data-kept]", visible: :all
@@ -367,7 +368,7 @@ class SidebarSparklinesTest < ApplicationSystemTestCase
           (() => {
             const frames = Array.from(document.querySelectorAll("#{ACCOUNT_SPARKLINE_FRAME}"))
               .filter((frame) => frame.textContent.includes("#{BADGE_TEXT}"))
-            return { count: frames.length, permanent: frames.filter((frame) => frame.closest("[data-turbo-permanent]")).length }
+            return { count: frames.length, permanent: frames.filter((frame) => frame.closest("[id^='sparkline_keep_']")?.hasAttribute("data-turbo-permanent")).length }
           })()
         JS
         assert_operator timed_out["count"], :>, 0

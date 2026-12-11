@@ -31,7 +31,7 @@ class SidebarScrollPreserveKeysTest < ActionDispatch::IntegrationTest
   end
 
   test "accepted group keys are derived from Accountable::TYPES (all nine)" do
-    get root_path
+    get desktop_chrome_path
     assert_response :ok
 
     expected = Accountable::TYPES.map(&:underscore)
@@ -42,7 +42,7 @@ class SidebarScrollPreserveKeysTest < ActionDispatch::IntegrationTest
   end
 
   test "the three previously-omitted group keys are accepted" do
-    get root_path
+    get desktop_chrome_path
     assert_response :ok
 
     rendered = group_keys_from(response.body)

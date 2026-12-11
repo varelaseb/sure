@@ -26,6 +26,7 @@
 
       <% if %w[buy sell].include?(type) %>
         <% if Security.providers.any? %>
+          <%= combobox_styles_once %>
           <div class="form-field combobox">
             <%= form.combobox :ticker,
                             securities_path(country_code: Current.family.country),

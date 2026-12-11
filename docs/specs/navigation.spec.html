@@ -13,7 +13,7 @@
 <header data-anchor="header">
 <h1 data-anchor="title">The phone holds Home, Goals, and Assistant</h1>
 <nav data-anchor="breadcrumbs">docs / specs / navigation.spec.html</nav>
-<p data-anchor="context">Owns how the owner moves around Sure on a phone: the bar, how every other page is reached, and what stands around the bar; and the Settings list.</p>
+<p data-anchor="context">Owns how the owner moves around Sure on a phone: the bar, how pages load and stay fast on a phone connection, how every other page is reached, what stands around the bar, and the Settings list.</p>
 <p data-anchor="rule">The phone holds three places; every other page is reached from the Home card it stands behind, or the owner asks the assistant.</p>
 <p data-anchor="non-goals">Every page has its own address. On a desktop, the sidebar lists every page; the phone is for checking, the desktop for doing.</p>
 <p data-anchor="deploy">Deploy: this spec adds no step of its own; it reaches production as every merge does (<a href="./box-deploy.spec.html#acceptance-deploy">box deploy</a>).</p>
@@ -37,7 +37,8 @@
 </div>
 <p data-anchor="bar-no-menu">On a phone, the top bar holds no menu button; the profile menu holds Settings and Log out.</p>
 <p data-anchor="bar-press">A pressed tab is marked in the bar the moment it is pressed, before its page arrives, and a line along the top of the screen runs until the page shows; a page pressed in the desktop sidebar is marked the same way.</p>
-<p data-anchor="bar-fast">Each tab's page shows within one second of the press.</p>
+<p data-anchor="bar-press-skeleton">When the pressed screen has no cached page ready, the main area swaps at once to that screen's skeleton while the page loads; a revisit with a cached page shows that cached page at once while refreshing in the background.</p>
+<p data-anchor="bar-fast">Each tab's page shows within one second of the press; on a phone, the three bar tabs warm ahead of the press so switching tabs stays fast over a mobile connection.</p>
 <p data-anchor="bar-keyboard">While the phone's on-screen keyboard is open, the bar hides, and nothing else on the page moves for it; the field being typed in stays in view. When the keyboard closes, the bar shows again in its place.</p>
 </div>
 
@@ -75,6 +76,44 @@
 <p data-anchor="settings-search">Settings search finds every page it found before, Advanced pages included.</p>
 </div>
 
+<div data-anchor="loading">
+<div class="sec-head">
+<span class="sec-num">05</span>
+<h2 data-anchor="loading-heading">Phone loading and speed</h2>
+<p class="sec-note" data-anchor="loading-note">Show the shape at once, and send only what the phone needs.</p>
+</div>
+<p data-anchor="loading-skeleton-rule">Uncached navigation to a main screen swaps the main area at once to that screen's skeleton while keeping the top bar and phone bar steady.
+Every loading placeholder across Sure uses the design system's single shared skeleton primitive (<a href="../llm-guides/design-system.md">design system</a>), honoring reduced motion, and a suite check fails on hand-rolled skeleton placeholders.
+A revisit whose page is already cached shows the cached page at once with no skeleton replacing it while the fresh page arrives.</p>
+<div class="table-scroll">
+<table data-anchor="loading-screens-table">
+<thead><tr><th>Screen</th><th>Route or part</th><th>Stays steady</th><th>Skeleton shape while loading</th><th>Content ready</th></tr></thead>
+<tbody>
+<tr data-anchor="loading-screen-home"><td>Home</td><td><code>/</code></td><td>Top bar and phone bar</td><td>Welcome heading line and stacked card blocks for pace, to review, top goal, and next income</td><td>Home cards and data freshness line</td></tr>
+<tr data-anchor="loading-screen-goals"><td>Goals</td><td><code>/goals</code></td><td>Top bar and phone bar</td><td>Page heading with action slot and stacked goal card blocks</td><td>Goal road cards with progress and payoff status</td></tr>
+<tr data-anchor="loading-screen-assistant"><td>Assistant</td><td><code>/chats</code></td><td>Top bar and phone bar</td><td>Conversation header, message rows, and composer bar</td><td>Active assistant chat and composer</td></tr>
+<tr data-anchor="loading-screen-transactions"><td>Transactions</td><td><code>/transactions</code></td><td>Top bar and phone bar</td><td>Page heading, search bar slot, summary block, and transaction row blocks</td><td>Summary totals and transaction rows</td></tr>
+<tr data-anchor="loading-screen-budgets"><td>Budgets</td><td><code>/budgets</code></td><td>Top bar and phone bar</td><td>Month header, circular spending ring block, summary rows, and category bar rows</td><td>Current month spending ring painted on first paint, available cash, and category bars</td></tr>
+<tr data-anchor="loading-screen-skeleton-part"><td>Shared skeleton primitive</td><td>New</td><td>Design system</td><td>Shared skeleton block primitive in the design system with suite check</td><td>Replaces ad-hoc loading placeholders across Sure</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="loading-data-intro">To keep cold loads and taps fast on a mobile connection, Sure trims what reaches the phone in measured priority order:</p>
+<div class="table-scroll">
+<table data-anchor="loading-speed-table">
+<thead><tr><th>Priority</th><th>Area</th><th>Rule</th></tr></thead>
+<tbody>
+<tr data-anchor="loading-speed-scripts"><td>1</td><td>On-demand scripts and inline budget ring</td><td>Cold phone loads fetch only the core scripts needed to boot and paint the current screen; page-specific controllers and charting libraries load only when a page uses them, and the Budgets spending ring draws inline so it paints without waiting for chart scripts.</td></tr>
+<tr data-anchor="loading-speed-chrome"><td>2</td><td>Phone-only layout payload</td><td>Phone page responses omit the desktop left rail, desktop account sidebar, and desktop right assistant sidebar so phones do not download, parse, or swap hidden desktop markup or duplicate chat frames; desktop viewports load those sidebars into a persistent desktop-only region.</td></tr>
+<tr data-anchor="loading-speed-routes"><td>3</td><td>Direct main routes</td><td>Opening Budgets renders the current month directly with no redirect hop, and opening Transactions applies saved filters directly with no redirect hop, keeping both screens eligible for cached previews on revisit.</td></tr>
+<tr data-anchor="loading-speed-prefetch"><td>4</td><td>Phone tab warming</td><td>Pressing a phone-bar tab starts fetching on touch start, and idle phones not in data-saver mode warm the other phone-bar tabs so tab switches answer within one second.</td></tr>
+<tr data-anchor="loading-speed-queries"><td>5</td><td>Lean screen queries and markup</td><td>Main screens avoid repeated per-request work: shared goal backing totals are cached and pace math is skipped where only totals are needed, family data freshness and Home's uncategorized count are cached, unread insights are counted once per page, the Budgets month picker loads when opened, and Transactions renders one responsive row shape instead of duplicate mobile and desktop rows while keeping transfer match lookups off the initial list render.</td></tr>
+<tr data-anchor="loading-speed-styles"><td>6</td><td>Scoped component styles</td><td>Page-specific component stylesheets such as combobox styles load only on pages that use them rather than as global render-blocking preloads.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
 <section data-spec-section="user-stories" data-anchor="user-stories">
 <h2>User stories</h2>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-bar">As the family's owner on my phone, I see only Home, Goals, and Assistant, so Sure shows only what I check.</p>
@@ -84,13 +123,15 @@
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-desktop">As the family's owner at my computer, I reach every page from the sidebar to do bigger work.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-chrome">As the family's owner, I see no icon or pop-up around the bar that holds nothing of mine, so what shows there is worth a look.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-settings">As the family's owner, I see a short Settings list of the pages I use, with box admin pages folded away until I open them.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-skeletons">As the family's owner on my phone, I see the next screen's skeleton shape at once while an unvisited page loads and the cached page at once on revisits, so Sure never feels frozen.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-phone-speed">As the family's owner on a mobile connection, Home, Goals, Assistant, Transactions, and Budgets arrive quickly without loading desktop chrome, off-screen scripts, or extra redirect hops.</p>
 </section>
 
 <section data-spec-section="acceptance" data-acceptance-scope="navigation" data-anchor="acceptance">
 <h2>Acceptance criteria</h2>
 <p data-acceptance-criterion data-anchor="acceptance-bar" data-story="story-bar"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on, When the owner opens Home,</span> <span data-acceptance-observable>Then the bar shows Home, Goals, and Assistant, and the top bar shows no menu button.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-goals" data-story="story-bar"><span data-acceptance-scenario>Given a family owner on a phone, When the owner opens Home, then presses Goals in the bar,</span> <span data-acceptance-observable>Then Goals shows, and Goals is marked in the bar.</span></p>
-<p data-acceptance-criterion data-anchor="acceptance-press" data-story="story-press"><span data-acceptance-scenario>Given a family owner on a phone, When the owner opens Home, then presses Goals in the bar (needs an induced failure: Goals' page held back from arriving),</span> <span data-acceptance-observable>Then Home still shows with Goals marked in the bar and a line running along the top of the screen.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-press" data-story="story-press story-skeletons"><span data-acceptance-scenario>Given a family owner on a phone who has not visited Goals in this session, When the owner opens Home, then presses Goals in the bar (needs an induced failure: Goals' page held back from arriving),</span> <span data-acceptance-observable>Then the main area shows Goals' skeleton with Goals marked in the bar and a line running along the top of the screen.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-goals-fast" data-story="story-press"><span data-acceptance-scenario>Given a family owner on a phone with goals, When the owner opens Home, then presses Goals in the bar,</span> <span data-acceptance-observable>Then Goals shows its goals within one second of the press.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-assistant-fast" data-story="story-press"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on and past chats, When the owner opens Home, then presses Assistant in the bar,</span> <span data-acceptance-observable>Then the assistant's chat shows within one second of the press.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-keyboard-open" data-story="story-keyboard"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on, When the owner opens the assistant's chat, then presses the composer,</span> <span data-acceptance-observable>Then the on-screen keyboard shows with the composer above it and no bar.</span></p>
@@ -106,15 +147,20 @@
 <p data-acceptance-criterion data-anchor="acceptance-settings-advanced" data-story="story-settings"><span data-acceptance-scenario>Given a family admin, When the admin opens Settings, then presses Advanced,</span> <span data-acceptance-observable>Then Advanced's pages, such as API keys and Imports, show beneath it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-settings-advanced-open" data-story="story-settings"><span data-acceptance-scenario>Given a family admin, When the admin opens Settings, then searches settings for API keys, then presses API keys,</span> <span data-acceptance-observable>Then API keys shows, with the Advanced group open and API keys marked in it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-settings-merchants" data-story="story-settings"><span data-acceptance-scenario>Given a family admin whose family has a merchant, When the admin opens Settings,</span> <span data-acceptance-observable>Then the list shows Merchants under Transactions.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-skeleton-revisit" data-story="story-skeletons"><span data-acceptance-scenario>Given a family owner on a phone with goals, When the owner opens Home, then presses Goals in the bar, then presses Home in the bar, then presses Goals in the bar (needs an induced failure: Goals' refresh held back from arriving),</span> <span data-acceptance-observable>Then Goals shows its cached goals at once with no skeleton replacing them while the top line runs.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-skeleton-transactions" data-story="story-skeletons"><span data-acceptance-scenario>Given a family owner on a phone who has not visited Transactions in this session, When the owner opens Transactions from a link (needs an induced failure: Transactions' page held back from arriving),</span> <span data-acceptance-observable>Then the main area shows Transactions' skeleton while the top line runs.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-budgets-direct" data-story="story-phone-speed"><span data-acceptance-scenario>Given a family owner on a phone with a current month budget, When the owner opens Budgets,</span> <span data-acceptance-observable>Then the current month's budget shows with its spending ring painted on first paint and no redirect hop.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-transactions-direct" data-story="story-phone-speed"><span data-acceptance-scenario>Given a family owner on a phone with saved transaction filters and transactions, When the owner opens Transactions,</span> <span data-acceptance-observable>Then the filtered transactions show directly with no redirect hop.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-phone-lean" data-story="story-phone-speed"><span data-acceptance-scenario>Given a family owner on a phone with accounts and this month's budget, When the owner opens Home on a cold load,</span> <span data-acceptance-observable>Then Home shows its cards with no desktop sidebars in the phone page and without downloading off-screen chart or admin scripts.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-navigation">
-  <span data-boundary-responsibility>Navigation owns the phone bar's tabs and when the bar hides, how a press on a tab or sidebar page answers and how soon a tab's page shows, the phone top bar's lack of a menu, which icons and pop-ups stand around the bar, and which entries the Settings list shows.</span>
-  <span data-boundary-seam>The caller-facing seams are the phone bar and the Settings list.</span>
-  <span data-boundary-dependency>Direction is self-contained: navigation links pages and owns none of them; Home's cards own where each leads.</span>
-  <span data-boundary-scope>Observable scope: the phone's bar and top bar, the desktop sidebar's pages and rail, the What's new dialog, and the Settings list.</span>
+  <span data-boundary-responsibility>Navigation owns the phone bar's tabs and when the bar hides, how a press on a tab or sidebar page answers with cached previews or design-system skeletons and how soon a page shows, phone-only layout payload and script/style loading boundaries, direct non-redirecting entry to Budgets and Transactions, the phone top bar's lack of a menu, which icons and pop-ups stand around the bar, and which entries the Settings list shows.</span>
+  <span data-boundary-seam>The caller-facing seams are the phone bar, the Settings list, the shared application layout, and the design system's shared skeleton primitive.</span>
+  <span data-boundary-dependency>Direction is self-contained: navigation links pages and provides shared loading chrome and skeletons without owning any page's domain data; Home's cards own where each leads.</span>
+  <span data-boundary-scope>Observable scope: the phone's bar and top bar, loading skeletons across main screens, cold and warm phone payloads on Home, Goals, Assistant, Transactions, and Budgets, the desktop sidebar's pages and rail, the What's new dialog, and the Settings list.</span>
 </p>
 </section>
 

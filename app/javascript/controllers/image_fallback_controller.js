@@ -23,7 +23,7 @@ export default class extends Controller {
     // tries the image again.
     if (this.releasePermanentValue) {
       this.element
-        .closest("[data-turbo-permanent]")
+        .closest("[data-controller~='kept-element']")
         ?.removeAttribute("data-turbo-permanent");
     }
     this.element.remove();

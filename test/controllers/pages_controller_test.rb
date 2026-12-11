@@ -17,16 +17,21 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
 
   test "dashboard has no chat sidebar or toggle when the assistant type is mcp_only" do
     get root_path
-    assert_select "#chat-container", count: 1
+    assert_select "#desktop-chrome-right", count: 1
     assert_select "[data-action='app-layout#toggleRightSidebar']", count: 1
+    get desktop_chrome_path
+    assert_select "#chat-container", count: 1
 
     @family.update!(assistant_type: "mcp_only")
     get root_path
 
     assert_response :ok
-    assert_select "#chat-container", count: 0
+    assert_select "#desktop-chrome-right", count: 0
     assert_select "[data-action='app-layout#toggleRightSidebar']", count: 0
     assert_select "a[href='#{chats_path}']", count: 0
+
+    get desktop_chrome_path
+    assert_select "#chat-container", count: 0
   end
 
   test "inactive user's existing session is revoked" do

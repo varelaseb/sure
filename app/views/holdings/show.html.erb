@@ -59,6 +59,7 @@
             <div data-holding-security-remap-target="form" class="hidden mt-3 space-y-3">
               <% if Security.providers.any? %>
                 <%= styled_form_with url: remap_security_holding_path(@holding), method: :patch, class: "space-y-3" do |f| %>
+                  <%= combobox_styles_once %>
                   <div class="form-field combobox">
                     <%= f.combobox :security_id,
                                   securities_path(country_code: Current.family.country),
@@ -195,6 +196,7 @@
                 <p class="text-secondary"><%= t(".switch_provider_description", provider: @holding.security.price_provider&.humanize || "Unknown") %></p>
                 <% if Security.providers.any? %>
                   <%= form_with url: remap_security_holding_path(@holding), method: :patch, data: { controller: "auto-submit-form", "auto-submit-form-trigger-event-value": "change" } do |f| %>
+                    <%= combobox_styles_once %>
                     <div class="form-field combobox mt-2">
                       <%= f.combobox :security_id,
                                     securities_path(country_code: Current.family.country),

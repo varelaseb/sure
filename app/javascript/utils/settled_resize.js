@@ -229,7 +229,14 @@ export default class SettledResize {
       return false;
     if (this.element.contains(target)) return false;
     if (target.contains(this.element)) return true;
-    if (!target.parentElement?.contains(this.element)) return false;
+    let layoutParent = target.parentElement;
+    while (
+      layoutParent &&
+      getComputedStyle(layoutParent).display === "contents"
+    ) {
+      layoutParent = layoutParent.parentElement;
+    }
+    if (!layoutParent?.contains(this.element)) return false;
     const position = getComputedStyle(target).position;
     return position !== "fixed" && position !== "absolute";
   }

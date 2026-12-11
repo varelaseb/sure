@@ -56,7 +56,7 @@
       <% if account.draft? %>
         <!-- Balance hidden for draft accounts -->
       <% elsif account.syncing? %>
-        <div class="w-16 h-6 bg-loader rounded-full animate-pulse"></div>
+        <%= render DS::Skeleton.new(variant: :pill, class: "w-16 h-6") %>
       <% else %>
         <% balance = DS::ValuePair.new(values: account.balance_values, size: :sm, tag: :p, class: class_names("justify-end text-sm font-medium privacy-sensitive", account.active? ? "text-primary" : "text-subdued")) %>
         <% if balance.other? %>

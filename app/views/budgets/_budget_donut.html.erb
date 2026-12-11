@@ -1,7 +1,10 @@
 <%# locals: (budget:, editable:) %>
 
-<%= tag.div data: { controller: "donut-chart", donut_chart_segments_value: budget.to_donut_segments_json }, class: "relative h-full" do %>
-  <div data-donut-chart-target="chartContainer" class="absolute inset-0 pointer-events-none"></div>
+<% segments = budget.to_donut_segments_json %>
+<%= tag.div data: { controller: "donut-chart", donut_chart_segments_value: segments }, class: "relative h-full" do %>
+  <div data-donut-chart-target="chartContainer" class="absolute inset-0 pointer-events-none">
+    <%= render DS::DonutRing.new(segments: segments) %>
+  </div>
 
   <div data-donut-chart-target="contentContainer" class="flex justify-center items-center h-full">
     <div data-donut-chart-target="defaultContent" class="flex flex-col items-center">

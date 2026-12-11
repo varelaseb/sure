@@ -420,32 +420,116 @@ class Goal < ApplicationRecord
   # partials plus the family-wide pooled-allocations + market-flows injection
   # so the per-goal backing math doesn't fire a query per row (N+1). Pass a
   # narrower scope to limit which of the family's goals are loaded.
-  def self.prepared_for(family, scope: family.goals)
+  def self.prepared_for(family, scope: family.goals, include_pace: true)
     goals = scope.alphabetically
                  .includes(:open_pledges, :goal_accounts, linked_accounts: :account_providers)
                  .to_a
-    inject_backing_math!(goals, family)
+    inject_backing_math!(goals, family, include_pace: include_pace)
     goals
   end
 
   # One family-wide earmark-pool + market-flows + pace read shared across
   # every goal in the list (see pooled_allocations_for / market_flows_for /
-  # pace_for).
-  def self.inject_backing_math!(goals, family)
-    pooled = pooled_allocations_for(family)
-    account_ids = linked_account_ids_for(family)
-    flows = market_flows_for(family, account_ids: account_ids)
-    pace_map = pace_for(family, account_ids: account_ids)
-    balance_pace_map = balance_pace_for(family, pace_map, account_ids: account_ids)
+  # pace_for). Pass `include_pace: false` when only backing totals are needed.
+  def self.inject_backing_math!(goals, family, include_pace: true)
+    return if goals.empty?
+
     converter = CurrencyConverter.new
-    goals.each do |goal|
-      goal.currency_converter = converter
-      goal.pooled_allocations = pooled
-      goal.market_flows = flows
-      goal.pooled_pace = pace_map
-      goal.pooled_balance_pace = balance_pace_map
+    if include_pace
+      data = cached_backing_math_for(family)
+      goals.each do |goal|
+        goal.currency_converter = converter
+        goal.pooled_allocations = data[:pooled]
+        goal.market_flows = data[:flows]
+        goal.pooled_pace = data[:pace_map]
+        goal.pooled_balance_pace = data[:balance_pace_map]
+      end
+    else
+      data = cached_backing_totals_for(family, include_flows: goals.any?(&:contributions_basis?))
+      goals.each do |goal|
+        goal.currency_converter = converter
+        goal.pooled_allocations = data[:pooled]
+        goal.market_flows = data[:flows]
+      end
     end
   end
+
+  def self.cached_backing_math_for(family)
+    account_ids = linked_account_ids_for(family)
+    if account_ids.empty?
+      return { pooled: {}, flows: {}, pace_map: {}, balance_pace_map: { balance: {}, dormant: [] } }
+    end
+
+    Rails.cache.fetch(backing_math_cache_key(family, account_ids: account_ids), expires_in: 12.hours) do
+      pooled = pooled_allocations_for(family)
+      flows = market_flows_for(family, account_ids: account_ids)
+      pace_map = pace_for(family, account_ids: account_ids)
+      balance_pace_map = balance_pace_for(family, pace_map, account_ids: account_ids)
+      { pooled: pooled, flows: flows, pace_map: pace_map, balance_pace_map: balance_pace_map }
+    end
+  end
+
+  def self.cached_backing_totals_for(family, include_flows: false)
+    account_ids = linked_account_ids_for(family)
+    return { pooled: {}, flows: {} } if account_ids.empty?
+
+    Rails.cache.fetch(backing_totals_cache_key(family, account_ids: account_ids, include_flows: include_flows), expires_in: 12.hours) do
+      {
+        pooled: pooled_allocations_for(family),
+        flows: include_flows ? market_flows_for(family, account_ids: account_ids) : {}
+      }
+    end
+  end
+
+  def self.backing_math_cache_key(family, account_ids:)
+    goals_count, goals_max = family.goals.pick(Arel.sql("count(*)"), Arel.sql('max("goals"."updated_at")'))
+    links_count, links_max = GoalAccount.joins(:goal).where(goals: { family_id: family.id })
+      .pick(Arel.sql("count(*)"), Arel.sql('max("goal_accounts"."updated_at")'))
+    accounts_count, accounts_max = Account.where(id: account_ids)
+      .pick(Arel.sql("count(*)"), Arel.sql('max("accounts"."updated_at")'))
+    entries_count, entries_max = Entry.where(account_id: account_ids)
+      .pick(Arel.sql("count(*)"), Arel.sql('max("entries"."updated_at")'))
+    balances_count, balances_max = Balance.where(account_id: account_ids)
+      .pick(Arel.sql("count(*)"), Arel.sql('max("balances"."updated_at")'))
+
+    [
+      "goal_backing_math/v1",
+      family.id,
+      family.currency,
+      Date.current.iso8601,
+      ExchangeRate.conversion_cache_key(:conservative),
+      "g:#{goals_count}-#{goals_max&.to_f}",
+      "ga:#{links_count}-#{links_max&.to_f}",
+      "a:#{accounts_count}-#{accounts_max&.to_f}",
+      "e:#{entries_count}-#{entries_max&.to_f}",
+      "b:#{balances_count}-#{balances_max&.to_f}"
+    ].join("/")
+  end
+
+  def self.backing_totals_cache_key(family, account_ids:, include_flows:)
+    goals_count, goals_max = family.goals.pick(Arel.sql("count(*)"), Arel.sql('max("goals"."updated_at")'))
+    links_count, links_max = GoalAccount.joins(:goal).where(goals: { family_id: family.id })
+      .pick(Arel.sql("count(*)"), Arel.sql('max("goal_accounts"."updated_at")'))
+
+    parts = [
+      "goal_backing_totals/v1",
+      family.id,
+      include_flows ? "flows" : "pooled",
+      "g:#{goals_count}-#{goals_max&.to_f}",
+      "ga:#{links_count}-#{links_max&.to_f}"
+    ]
+
+    if include_flows
+      balances_count, balances_max = Balance.where(account_id: account_ids)
+        .pick(Arel.sql("count(*)"), Arel.sql('max("balances"."updated_at")'))
+      parts << "b:#{balances_count}-#{balances_max&.to_f}"
+    end
+
+    parts.join("/")
+  end
+
+  private_class_method :cached_backing_math_for, :cached_backing_totals_for,
+                       :backing_math_cache_key, :backing_totals_cache_key
 
   # Display order shared by the goals index and the Plan hub: behind first,
   # then on-track, then open-ended, paused last, name as tie-breaker.
