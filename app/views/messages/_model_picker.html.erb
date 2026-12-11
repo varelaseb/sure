@@ -25,11 +25,11 @@
     <% end %>
 
     <% popover.with_custom_content do %>
-      <div data-testid="model-picker-popover" class="w-full md:w-84 flex flex-col overflow-hidden rounded-lg">
-        <div class="max-h-72 overflow-y-auto p-2 space-y-3">
+      <div data-testid="model-picker-popover" class="w-full md:w-78 flex flex-col overflow-hidden rounded-lg">
+        <div class="max-h-116 overflow-y-auto p-1.5 space-y-2">
           <% catalog.groups.each do |group| %>
             <div class="space-y-0.5" role="group" aria-label="<%= group.label %>">
-              <div class="px-2.5 pt-1 pb-1 text-xs font-medium text-secondary"><%= group.label %></div>
+              <div class="px-2.5 pt-1 pb-0.5 text-xs font-medium text-secondary"><%= group.label %></div>
 
               <% group.families.each do |family| %>
                 <% selected = family.slug == catalog.selected_family.slug %>
@@ -40,7 +40,7 @@
                         data-family-slug="<%= family.slug %>"
                         aria-pressed="<%= selected %>"
                         class="<%= class_names(
-                          "w-full flex items-center justify-between gap-2 px-2.5 py-2 min-h-11 lg:min-h-9 rounded-lg text-left text-sm text-primary transition-colors focus-ring",
+                          "w-full flex items-center justify-between gap-2 px-2.5 py-1.5 min-h-11 lg:min-h-8 rounded-lg text-left text-sm text-primary transition-colors focus-ring",
                           selected ? "bg-container-inset font-medium" : "hover:bg-container-inset-hover"
                         ) %>">
                   <span class="flex items-center gap-2 min-w-0">
@@ -61,7 +61,7 @@
 
         <div data-testid="model-picker-effort"
              data-model-picker-target="effortSection"
-             class="<%= class_names("border-t border-tertiary bg-surface px-3 py-2.5 space-y-1.5", "hidden" => !catalog.selected_family.supports_effort?) %>">
+             class="<%= class_names("border-t border-tertiary bg-container px-3 py-2.5 space-y-1.5", "hidden" => !catalog.selected_family.supports_effort?) %>">
           <div class="text-xs font-medium text-secondary"><%= t("messages.model_picker.thinking_effort") %></div>
 
           <%= render DS::SegmentedControl.new(
