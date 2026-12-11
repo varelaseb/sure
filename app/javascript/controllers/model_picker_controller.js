@@ -17,7 +17,14 @@ export default class extends Controller {
   connect() {
     this.selectedFamily = this.catalogValue?.selectedFamily || null;
     this.selectedTier = this.catalogValue?.selectedTier || null;
+    this.pinned = Boolean(this.catalogValue?.pinned);
+    this.abortController = null;
     this.#render();
+  }
+
+  disconnect() {
+    this.abortController?.abort();
+    this.abortController = null;
   }
 
   selectFamily(event) {
@@ -30,6 +37,7 @@ export default class extends Controller {
     );
     this.selectedFamily = slug;
     this.selectedTier = family.tiers.length > 0 ? family.defaultTier : null;
+    this.pinned = true;
     this.#render();
 
     const nextModelId = this.#selectedModelId(family);
@@ -45,6 +53,7 @@ export default class extends Controller {
 
     const previousModelId = this.#selectedModelId(family);
     this.selectedTier = tier;
+    this.pinned = true;
     this.#render();
 
     const nextModelId = this.#selectedModelId(family);
@@ -83,6 +92,10 @@ export default class extends Controller {
   #persistSelection(modelId) {
     if (!this.hasUpdateUrlValue || !this.updateUrlValue) return;
 
+    this.abortController?.abort();
+    const controller = new AbortController();
+    this.abortController = controller;
+
     const csrfToken =
       document.querySelector('meta[name="csrf-token"]')?.content || "";
 
@@ -94,10 +107,18 @@ export default class extends Controller {
         "X-CSRF-Token": csrfToken,
       },
       credentials: "same-origin",
+      signal: controller.signal,
       body: JSON.stringify({ chat: { ai_model: modelId } }),
-    }).catch(() => {
-      // Keep the composer responsive; submitting the next message also sends ai_model.
-    });
+    })
+      .catch((error) => {
+        if (error?.name === "AbortError") return;
+        // Keep the composer responsive; submitting the next message also sends ai_model.
+      })
+      .finally(() => {
+        if (this.abortController === controller) {
+          this.abortController = null;
+        }
+      });
   }
 
   #render() {
@@ -108,7 +129,7 @@ export default class extends Controller {
     const modelId = this.#selectedModelId(family);
 
     for (const input of this.inputTargets) {
-      input.value = modelId;
+      input.value = this.pinned ? modelId : "";
     }
 
     for (const el of this.triggerLabelTargets) {

@@ -118,6 +118,18 @@ class ChatsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "creates chat persisting picked non-default ai_model" do
+    stub_request(:get, "https://gateway.example.test/v1/models")
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: {
+          data: [
+            { id: "gemini-4-neon-high", owned_by: "antigravity" },
+            { id: "gemini-4-carbon-medium", owned_by: "antigravity" }
+          ]
+        }.to_json
+      )
+
     with_env_overrides(
       OPENAI_ACCESS_TOKEN: "gw-secret",
       OPENAI_URI_BASE: "https://gateway.example.test/v1",
@@ -136,8 +148,54 @@ class ChatsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "updates chat ai_model via json without full page reload" do
+  test "creates unpinned chat when default_model is unsuffixed on a tiered family and picker is untouched" do
+    stub_request(:get, "https://gateway.example.test/v1/models")
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: {
+          data: [
+            { id: "claude-opus-5-5", owned_by: "anthropic" },
+            { id: "claude-opus-5-5-low", owned_by: "antigravity" },
+            { id: "claude-opus-5-5-medium", owned_by: "antigravity" },
+            { id: "claude-opus-5-5-high", owned_by: "antigravity" }
+          ]
+        }.to_json
+      )
+
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "gw-secret",
+      OPENAI_URI_BASE: "https://gateway.example.test/v1",
+      OPENAI_MODEL: "claude-opus-5-5",
+      ANTHROPIC_ACCESS_TOKEN: nil,
+      ANTHROPIC_API_KEY: nil
+    ) do
+      get new_chat_url
+      assert_response :success
+      assert_select "input[type='hidden'][name='chat[ai_model]'][value='']"
+
+      post chats_url, params: { chat: { content: "Untouched picker submit", ai_model: "" } }
+
+      chat = Chat.order(created_at: :desc).first
+      assert_nil chat.ai_model
+      assert_equal "claude-opus-5-5", chat.effective_ai_model
+      assert_equal "claude-opus-5-5", chat.messages.find_by!(type: "UserMessage").ai_model
+    end
+  end
+
+  test "updates chat ai_model via json without full page reload and rejects unsupported models" do
     chat = chats(:one)
+    stub_request(:get, "https://gateway.example.test/v1/models")
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: {
+          data: [
+            { id: "gemini-4-neon-high", owned_by: "antigravity" },
+            { id: "gemini-4-carbon-low", owned_by: "antigravity" }
+          ]
+        }.to_json
+      )
 
     with_env_overrides(
       OPENAI_ACCESS_TOKEN: "gw-secret",
@@ -151,6 +209,18 @@ class ChatsControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_equal "gemini-4-carbon-low", chat.reload.ai_model
       assert_equal({ "ai_model" => "gemini-4-carbon-low" }, response.parsed_body)
+
+      patch chat_url(chat), params: { chat: { ai_model: "model-not-offered" } }, as: :json
+
+      assert_response :unprocessable_entity
+      assert_equal "gemini-4-carbon-low", chat.reload.ai_model
+      assert response.parsed_body["error"].present?
+
+      patch chat_url(chat), params: { chat: { ai_model: "" } }, as: :json
+
+      assert_response :success
+      assert_nil chat.reload.ai_model
+      assert_equal({ "ai_model" => "gemini-4-neon-high" }, response.parsed_body)
     end
   end
 

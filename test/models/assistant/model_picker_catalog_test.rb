@@ -113,12 +113,12 @@ class Assistant::ModelPickerCatalogTest < ActiveSupport::TestCase
     end
   end
 
-  test "resolves unsuffixed model on a tiered family cleanly and defaults to High" do
+  test "resolves unsuffixed model on a tiered family without upgrading selected_model_id to -high" do
     entries = [
-      { id: "claude-opus-5-5", owned_by: "anthropic" },
-      { id: "claude-opus-5-5-low", owned_by: "antigravity" },
-      { id: "claude-opus-5-5-medium", owned_by: "antigravity" },
-      { id: "claude-opus-5-5-high", owned_by: "antigravity" }
+      { id: "claude-opus-5-5", owned_by: "anthropic", configured_provider: :openai },
+      { id: "claude-opus-5-5-low", owned_by: "antigravity", configured_provider: :openai },
+      { id: "claude-opus-5-5-medium", owned_by: "antigravity", configured_provider: :openai },
+      { id: "claude-opus-5-5-high", owned_by: "antigravity", configured_provider: :openai }
     ]
 
     catalog = Assistant::ModelPickerCatalog.from_entries(
@@ -128,10 +128,27 @@ class Assistant::ModelPickerCatalogTest < ActiveSupport::TestCase
     )
 
     assert_equal "claude-opus-5-5", catalog.selected_family_slug
-    assert_equal "high", catalog.selected_tier_key
-    assert_equal "claude-opus-5-5-high", catalog.selected_model_id
-    assert_equal "Claude Opus 5.5 · High", catalog.trigger_label
+    assert_nil catalog.selected_tier_key
+    assert_equal "claude-opus-5-5", catalog.selected_model_id
+    assert_equal "Claude Opus 5.5", catalog.trigger_label
+    assert_equal "", catalog.input_value
+    assert_not catalog.pinned?
     assert catalog.selected_family.default?
+    assert catalog.selected_family.supports_effort?
+    assert_equal :openai, catalog.configured_provider_for("claude-opus-5-5-high")
+  end
+
+  test "localizes the Other provider group label via I18n" do
+    entries = [
+      { id: "qwen3-32b", owned_by: "local" }
+    ]
+
+    I18n.stubs(:t).with("messages.model_picker.providers.other", default: "Other").returns("Autre")
+
+    catalog = Assistant::ModelPickerCatalog.from_entries(entries, default_model: "qwen3-32b")
+
+    assert_equal [ "Autre" ], catalog.groups.map(&:label)
+    assert_equal "Autre", catalog.selected_family.provider_label
   end
 
   test "keeps dated snapshot when it is the configured default model or active selection" do
@@ -244,15 +261,21 @@ class Assistant::ModelPickerCatalogTest < ActiveSupport::TestCase
 
       pinned_catalog = Assistant::ModelPickerCatalog.for_chat(pinned_chat)
       assert_equal "gemini-4-carbon-medium", pinned_catalog.selected_model_id
+      assert_equal "gemini-4-carbon-medium", pinned_catalog.input_value
+      assert pinned_catalog.pinned?
       assert_equal "Gemini 4 Carbon · Medium", pinned_catalog.trigger_label
 
       unpinned_chat = chats(:two)
       unpinned_catalog = Assistant::ModelPickerCatalog.for_chat(unpinned_chat)
       assert_equal "gemini-4-neon-high", unpinned_catalog.selected_model_id
+      assert_equal "", unpinned_catalog.input_value
+      assert_not unpinned_catalog.pinned?
 
       retired_chat = users(:family_admin).chats.create!(title: "Retired", ai_model: "model-no-longer-offered")
       retired_catalog = Assistant::ModelPickerCatalog.for_chat(retired_chat)
       assert_equal "gemini-4-neon-high", retired_catalog.selected_model_id
+      assert_equal "", retired_catalog.input_value
+      assert_not retired_catalog.pinned?
     end
   end
 end

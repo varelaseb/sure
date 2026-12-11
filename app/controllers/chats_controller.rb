@@ -34,7 +34,21 @@ class ChatsController < ApplicationController
   end
 
   def update
-    @chat.update!(update_chat_params)
+    attrs = update_chat_params
+    if attrs.key?(:ai_model)
+      requested_model = attrs[:ai_model].to_s.strip.presence
+      if requested_model.present? && !Chat.model_supported?(requested_model)
+        @chat.errors.add(:ai_model, :inclusion)
+        respond_to do |format|
+          format.html { redirect_back_or_to chat_path(@chat), alert: @chat.errors.full_messages.to_sentence }
+          format.turbo_stream { head :unprocessable_entity }
+          format.json { render json: { error: @chat.errors.full_messages.to_sentence }, status: :unprocessable_entity }
+        end
+        return
+      end
+    end
+
+    @chat.update!(attrs)
 
     respond_to do |format|
       format.html { redirect_back_or_to chat_path(@chat), notice: t(".success") }

@@ -41,8 +41,9 @@ class Chat < ApplicationRecord
   class << self
     def start!(prompt, model:)
       picked_model = model.to_s.strip.presence
-      stored_model = picked_model if picked_model && picked_model != default_model
-      effective_model = picked_model || default_model
+      supported_pick = picked_model if picked_model && model_supported?(picked_model)
+      stored_model = supported_pick if supported_pick && supported_pick != default_model
+      effective_model = supported_pick || default_model
 
       create!(
         title: generate_title(prompt),
@@ -177,9 +178,9 @@ class Chat < ApplicationRecord
 
   # How long a pending "Thinking…" bubble may wait before the browser watchdog
   # reports it as undelivered. Configurable because a local model on slow
-  # hardware can legitimately take minutes to produce its first token, and the
-  # custom OpenAI-compatible provider path is non-streaming — so nothing renders
-  # until the whole generation finishes.
+  # hardware can legitimately take minutes to produce its first token, and
+  # endpoints that ignore `stream: true` fall back to returning the full
+  # response only once generation finishes.
   DEFAULT_RESPONSE_TIMEOUT = 90.seconds
 
   # Floor on the configured value. Below this the watchdog would fire during

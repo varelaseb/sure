@@ -548,7 +548,7 @@ class ChatsTest < ApplicationSystemTestCase
         find("#new-chat").click
 
         assert_selector "[data-testid='model-picker-trigger']", text: "Gemini 4 Neon · High"
-        assert_equal "gemini-4-neon-high", find("input[name='chat[ai_model]']", visible: :all).value
+        assert_equal "", find("input[name='chat[ai_model]']", visible: :all).value
       end
     end
   end
@@ -567,6 +567,27 @@ class ChatsTest < ApplicationSystemTestCase
 
       assert_not page.evaluate_script("document.documentElement.scrollWidth > window.innerWidth"),
         "expected no horizontal overflow on 390px phone viewport"
+
+      bounds = page.evaluate_script(<<~JS)
+        (() => {
+          const popover = document.querySelector("[data-testid='model-picker-popover']").getBoundingClientRect();
+          const firstHeading = document.querySelector("[data-testid='model-picker-popover'] [role='group'] > div").getBoundingClientRect();
+          return {
+            viewportWidth: window.innerWidth,
+            viewportHeight: window.innerHeight,
+            popover: { top: popover.top, bottom: popover.bottom, left: popover.left, right: popover.right },
+            firstHeading: { top: firstHeading.top, bottom: firstHeading.bottom, left: firstHeading.left, right: firstHeading.right }
+          };
+        })()
+      JS
+
+      %w[popover firstHeading].each do |key|
+        rect = bounds[key]
+        assert_operator rect["top"], :>=, 0, "expected #{key} top (#{rect['top']}) >= 0"
+        assert_operator rect["bottom"], :<=, bounds["viewportHeight"], "expected #{key} bottom (#{rect['bottom']}) <= #{bounds['viewportHeight']}"
+        assert_operator rect["left"], :>=, 0, "expected #{key} left (#{rect['left']}) >= 0"
+        assert_operator rect["right"], :<=, bounds["viewportWidth"], "expected #{key} right (#{rect['right']}) <= #{bounds['viewportWidth']}"
+      end
 
       find("[data-testid='model-family-gemini-4-carbon']").click
       find("[data-testid='model-effort-medium']").click

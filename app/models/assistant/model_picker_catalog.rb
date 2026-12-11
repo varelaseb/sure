@@ -44,7 +44,7 @@ module Assistant
       [ "antigravity", "Antigravity" ],
       [ "anthropic", "Anthropic" ],
       [ "openai", "OpenAI" ],
-      [ "other", "Other" ]
+      [ "other", nil ]
     ].freeze
 
     CACHE_KEY_PREFIX = "assistant/model_picker_catalog/models/v1"
@@ -90,26 +90,50 @@ module Assistant
 
       def for_chat(chat = nil)
         default_model = Chat.default_model
-        selected_model = chat&.effective_ai_model.presence || default_model
-        discover(selected_model: selected_model, default_model: default_model)
-      end
-
-      def discover(selected_model: nil, default_model: Chat.default_model)
-        from_entries(
-          discover_entries,
+        pinned_model = chat&.ai_model.presence
+        discover(
+          selected_model: pinned_model,
           default_model: default_model,
-          selected_model: selected_model
+          pinned: pinned_model.present? && pinned_model != default_model
         )
       end
 
-      def from_entries(entries, default_model: Chat.default_model, selected_model: nil)
+      def discover(selected_model: nil, default_model: Chat.default_model, pinned: false)
+        entries, gateway_discovered = discover_entries_with_status
+        from_entries(
+          entries,
+          default_model: default_model,
+          selected_model: selected_model,
+          pinned: pinned,
+          gateway_discovered: gateway_discovered
+        )
+      end
+
+      # Resolves which configured Sure provider (:openai, :anthropic, etc.) owns
+      # `model_id` from the discovered/configured catalog and reports whether a
+      # custom OpenAI-compatible gateway's `/models` discovery succeeded.
+      def provider_route_for(model_id, providers: nil)
+        target = model_id.to_s.strip
+        return { provider_key: nil, gateway_discovered: false } if target.blank?
+
+        entries, gateway_discovered = discover_entries_with_status(providers: providers)
+        matched = entries.find { |entry| entry[:id] == target && entry[:configured_provider].present? }
+        {
+          provider_key: matched&.dig(:configured_provider),
+          gateway_discovered: gateway_discovered
+        }
+      end
+
+      def from_entries(entries, default_model: Chat.default_model, selected_model: nil, pinned: false, gateway_discovered: false)
         resolved_default = default_model.to_s.strip.presence || Chat.default_model
         resolved_selected = selected_model.to_s.strip.presence
 
         normalized = normalize_entries(entries)
         unless normalized.any? { |entry| entry[:id] == resolved_default }
-          normalized << { id: resolved_default, owned_by: nil }
+          normalized << { id: resolved_default, owned_by: nil, configured_provider: nil }
         end
+
+        configured_providers = build_provider_map(normalized)
 
         preserved_ids = [ resolved_default, resolved_selected ].compact
         filtered = normalized.reject { |entry| excluded_model?(entry[:id], preserved_ids: preserved_ids) }
@@ -121,7 +145,7 @@ module Assistant
 
           Group.new(
             key: key,
-            label: label,
+            label: provider_group_label(key, label),
             families: sort_families(group_families)
           )
         end
@@ -132,11 +156,15 @@ module Assistant
           selected_model: resolved_selected,
           default_model: resolved_default
         )
+        is_pinned = pinned && resolved_selected.present? && selected_family.model_ids.values.include?(resolved_selected)
 
         new(
           groups: groups,
           selected_family_slug: selected_family.slug,
-          selected_tier_key: selected_tier
+          selected_tier_key: selected_tier,
+          pinned: is_pinned,
+          configured_providers: configured_providers,
+          gateway_discovered: gateway_discovered
         )
       end
 
@@ -154,48 +182,60 @@ module Assistant
       end
 
       private
-        def discover_entries
+        def discover_entries_with_status(providers: nil)
+          providers_by_key = providers || configured_llm_providers_by_key
           entries = []
+          gateway_discovered = false
 
-          configured_llm_providers.each do |provider|
+          providers_by_key.each do |provider_key, provider|
             if provider.is_a?(Provider::Openai)
-              entries.concat(entries_for_openai(provider))
+              provider_entries, discovered = entries_for_openai(provider)
+              gateway_discovered ||= discovered
+              entries.concat(provider_entries)
             elsif provider.is_a?(Provider::Anthropic)
               entries.concat(entries_for_anthropic(provider))
             elsif provider.respond_to?(:default_model) && provider.default_model.present?
-              entries << { id: provider.default_model, owned_by: nil }
+              entries << { id: provider.default_model, owned_by: nil, configured_provider: provider_key }
             end
           end
 
-          entries
+          [ entries, gateway_discovered ]
         end
 
-        def configured_llm_providers
-          Provider::Registry.for_concept(:llm).providers
-        rescue Provider::Error => e
-          Rails.logger.warn("[Assistant::ModelPickerCatalog] Failed to load configured LLM providers: #{e.message}")
-          []
+        def configured_llm_providers_by_key
+          Provider::Registry.llm_provider_order.each_with_object({}) do |key, map|
+            provider = begin
+              Provider::Registry.get_provider(key)
+            rescue Provider::Error => e
+              Rails.logger.warn("[Assistant::ModelPickerCatalog] Failed to load configured LLM provider #{key}: #{e.message}")
+              nil
+            end
+            map[key] = provider if provider
+          end
         end
 
         def entries_for_openai(provider)
           if provider.custom_provider?
             endpoint = Ai::Config.current.endpoint(:openai_compatible)
             discovered = endpoint&.base_url.present? ? fetch_gateway_models(endpoint) : nil
-            return discovered if discovered.present?
+            if discovered.present?
+              return [ discovered.map { |entry| entry.merge(configured_provider: :openai) }, true ]
+            end
 
-            provider.default_model.present? ? [ { id: provider.default_model, owned_by: nil } ] : []
+            fallback = provider.default_model.present? ? [ { id: provider.default_model, owned_by: nil, configured_provider: :openai } ] : []
+            [ fallback, false ]
           else
             ids = [ provider.default_model, *NATIVE_OPENAI_MODELS ].compact_blank.uniq
-            ids.map { |id| { id: id, owned_by: "openai" } }
+            [ ids.map { |id| { id: id, owned_by: "openai", configured_provider: :openai } }, false ]
           end
         end
 
         def entries_for_anthropic(provider)
           if provider.custom_endpoint?
-            provider.default_model.present? ? [ { id: provider.default_model, owned_by: "anthropic" } ] : []
+            provider.default_model.present? ? [ { id: provider.default_model, owned_by: "anthropic", configured_provider: :anthropic } ] : []
           else
             ids = [ provider.default_model, *NATIVE_ANTHROPIC_MODELS ].compact_blank.uniq
-            ids.map { |id| { id: id, owned_by: "anthropic" } }
+            ids.map { |id| { id: id, owned_by: "anthropic", configured_provider: :anthropic } }
           end
         end
 
@@ -271,13 +311,23 @@ module Assistant
             if entry.is_a?(Hash)
               id = (entry[:id] || entry["id"]).to_s.strip
               owned_by = (entry[:owned_by] || entry["owned_by"]).to_s.strip.presence
+              configured_provider = (entry[:configured_provider] || entry["configured_provider"])&.to_sym
             else
               id = entry.to_s.strip
               owned_by = nil
+              configured_provider = nil
             end
             next if id.blank?
 
-            { id: id, owned_by: owned_by }
+            { id: id, owned_by: owned_by, configured_provider: configured_provider }
+          end
+        end
+
+        def build_provider_map(entries)
+          entries.each_with_object({}) do |entry, map|
+            next if entry[:configured_provider].blank?
+
+            map[entry[:id]] ||= entry[:configured_provider]
           end
         end
 
@@ -362,7 +412,15 @@ module Assistant
           return [ "anthropic", "Anthropic" ] if owners.any? { |owner| owner.include?("anthropic") }
           return [ "openai", "OpenAI" ] if owners.any? { |owner| owner.include?("openai") }
 
-          [ "other", "Other" ]
+          [ "other", other_provider_label ]
+        end
+
+        def other_provider_label
+          I18n.t("messages.model_picker.providers.other", default: "Other")
+        end
+
+        def provider_group_label(key, default_label)
+          key == "other" ? other_provider_label : default_label
         end
 
         def sort_families(families)
@@ -410,21 +468,46 @@ module Assistant
             next unless family
 
             matched_key = family.model_ids.key(candidate)
+            return [ family, nil ] if matched_key == "base"
+
             tier = TIER_ORDER.include?(matched_key) ? matched_key : family.resolve_tier(nil)
             return [ family, tier ]
           end
 
           fallback = families.first
-          [ fallback, fallback.resolve_tier(nil) ]
+          tier = fallback.model_ids.key?("base") ? nil : fallback.resolve_tier(nil)
+          [ fallback, tier ]
         end
     end
 
     attr_reader :groups, :selected_family_slug, :selected_tier_key
 
-    def initialize(groups:, selected_family_slug:, selected_tier_key: nil)
+    def initialize(groups:, selected_family_slug:, selected_tier_key: nil, pinned: false, configured_providers: {}, gateway_discovered: false)
       @groups = groups
       @selected_family_slug = selected_family_slug
-      @selected_tier_key = selected_family.resolve_tier(selected_tier_key)
+      @selected_tier_key =
+        if selected_tier_key.present?
+          selected_family.resolve_tier(selected_tier_key)
+        elsif selected_family.model_ids.key?("base")
+          nil
+        else
+          selected_family.resolve_tier(nil)
+        end
+      @pinned = pinned
+      @configured_providers = configured_providers
+      @gateway_discovered = gateway_discovered
+    end
+
+    def pinned?
+      @pinned
+    end
+
+    def gateway_discovered?
+      @gateway_discovered
+    end
+
+    def configured_provider_for(model_id)
+      @configured_providers[model_id.to_s]
     end
 
     def families
@@ -436,7 +519,17 @@ module Assistant
     end
 
     def selected_model_id
-      selected_family.model_id_for(selected_tier_key)
+      if selected_tier_key.present?
+        selected_family.model_id_for(selected_tier_key)
+      elsif selected_family.model_ids.key?("base")
+        selected_family.model_ids.fetch("base")
+      else
+        selected_family.model_id_for(nil)
+      end
+    end
+
+    def input_value
+      pinned? ? selected_model_id : ""
     end
 
     def model_available?(model_id)
@@ -465,6 +558,7 @@ module Assistant
       {
         selectedFamily: selected_family.slug,
         selectedTier: selected_tier_key,
+        pinned: pinned?,
         tierLabels: all_tiers.each_with_object({}) { |tier, map| map[tier.key] = tier.label },
         families: families.each_with_object({}) do |family, map|
           map[family.slug] = {

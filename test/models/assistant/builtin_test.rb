@@ -235,6 +235,37 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
     assert @pending.complete?
   end
 
+  test "resolve_model_and_provider falls back to Chat.default_model for a retired custom gateway model" do
+    Chat.unstub(:default_model)
+    @chat.update!(ai_model: "model-no-longer-offered")
+
+    stub_request(:get, "https://gateway.example.test/v1/models")
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: {
+          data: [
+            { id: "gemini-4-neon-high", owned_by: "antigravity" },
+            { id: "gemini-4-carbon-medium", owned_by: "antigravity" }
+          ]
+        }.to_json
+      )
+
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "gw-secret",
+      OPENAI_URI_BASE: "https://gateway.example.test/v1",
+      OPENAI_MODEL: "gemini-4-neon-high",
+      ANTHROPIC_ACCESS_TOKEN: nil,
+      ANTHROPIC_API_KEY: nil
+    ) do
+      builtin = Assistant::Builtin.new(@chat, instructions: "test", functions: [])
+      model, provider = builtin.send(:resolve_model_and_provider)
+
+      assert_equal "gemini-4-neon-high", model
+      assert_instance_of Provider::Openai, provider
+    end
+  end
+
   private
     def chunk(type, data)
       Provider::LlmConcept::ChatStreamChunk.new(type: type, data: data, usage: nil)

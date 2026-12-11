@@ -13,6 +13,18 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "persists supported ai_model onto chat and applies it to user and pending assistant messages" do
+    stub_request(:get, "https://gateway.example.test/v1/models")
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: {
+          data: [
+            { id: "gemini-4-neon-high", owned_by: "antigravity" },
+            { id: "gemini-4-carbon-medium", owned_by: "antigravity" }
+          ]
+        }.to_json
+      )
+
     with_env_overrides(
       OPENAI_ACCESS_TOKEN: "gw-secret",
       OPENAI_URI_BASE: "https://gateway.example.test/v1",

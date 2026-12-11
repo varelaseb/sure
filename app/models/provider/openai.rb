@@ -2,6 +2,79 @@ class Provider::Openai < Provider
   include LlmConcept
   include LangfuseTraceable
 
+  # Preserves non-streaming JSON responses when a caller asks ruby-openai to
+  # stream (sets Faraday's `on_data`), because Faraday's NetHttp adapter clears
+  # `http_response.body` whenever `on_data` is present and ruby-openai's
+  # `EventStreamParser` emits nothing for a plain JSON payload.
+  class StreamingJsonFallbackMiddleware < Faraday::Middleware
+    def call(env)
+      original_on_data = env.request.on_data
+      return @app.call(env) unless original_on_data
+
+      raw_body = +"".b
+      response_kind = nil
+
+      env.request.on_data = proc do |chunk, overall_received_bytes, response_env|
+        if response_kind.nil? && response_env
+          content_type = response_env.response_headers&.[]("content-type").to_s.downcase
+          response_kind =
+            if response_env.status != 200
+              :error
+            elsif content_type.include?("text/event-stream")
+              :sse
+            elsif content_type.include?("json")
+              :json
+            else
+              :unknown
+            end
+        end
+
+        case response_kind
+        when :json
+          raw_body << chunk
+        when :unknown
+          if raw_body.empty?
+            trimmed = chunk.lstrip
+            if trimmed.empty? || trimmed.start_with?("{")
+              raw_body << chunk
+            else
+              response_kind = :sse
+            end
+          else
+            raw_body << chunk
+          end
+          original_on_data.call(chunk, overall_received_bytes, response_env)
+        else
+          original_on_data.call(chunk, overall_received_bytes, response_env)
+        end
+      end
+
+      @app.call(env).on_complete do |response_env|
+        next unless response_env.status == 200
+        next if response_env.body.present?
+        next if raw_body.empty?
+
+        if response_kind == :json || (response_kind == :unknown && raw_body.lstrip.start_with?("{"))
+          response_env.body = decode_body(raw_body, response_env.response_headers&.[]("content-type"))
+        end
+      end
+    end
+
+    private
+      def decode_body(raw_body, content_type)
+        encoding = Encoding::UTF_8
+        if content_type.to_s =~ /(?:\A|;)\s*charset=([^;]+)/i
+          charset = Regexp.last_match(1).strip.delete_prefix('"').delete_suffix('"')
+          encoding = begin
+            Encoding.find(charset)
+          rescue ArgumentError
+            Encoding::UTF_8
+          end
+        end
+        raw_body.force_encoding(encoding)
+      end
+  end
+
   # Subclass so errors caught in this provider are raised as Provider::Openai::Error
   Error = Class.new(Provider::Error)
 
@@ -118,7 +191,11 @@ class Provider::Openai < Provider
 
     # The proxy and TLS settings come from Ai::Transport::Http, the one resolver every AI client
     # uses (loopback never proxied, HTTPS_PROXY then HTTP_PROXY, NO_PROXY with CIDR blocks).
-    @client = ::OpenAI::Client.new(**client_options, &Ai::Transport::Http.faraday_options(llm_uri_base || Ai::Transport::Http::OPENAI_BASE))
+    faraday_config = Ai::Transport::Http.faraday_options(llm_uri_base || Ai::Transport::Http::OPENAI_BASE)
+    @client = ::OpenAI::Client.new(**client_options) do |faraday|
+      faraday_config.call(faraday)
+      faraday.use StreamingJsonFallbackMiddleware
+    end
     @uri_base = llm_uri_base
     if custom_provider? && llm_model.blank?
       raise Error, "Model is required when using a custom OpenAI‑compatible provider"

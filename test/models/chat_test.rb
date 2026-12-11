@@ -136,6 +136,18 @@ class ChatTest < ActiveSupport::TestCase
   end
 
   test "start! pins non-default model on the chat and uses it across follow-ups and retries while new chats keep default" do
+    stub_request(:get, "https://gateway.example.test/v1/models")
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: {
+          data: [
+            { id: "gemini-4-neon-high", owned_by: "antigravity" },
+            { id: "gemini-4-carbon-medium", owned_by: "antigravity" }
+          ]
+        }.to_json
+      )
+
     with_env_overrides(
       OPENAI_ACCESS_TOKEN: "gw-secret",
       OPENAI_URI_BASE: "https://gateway.example.test/v1",
@@ -158,6 +170,75 @@ class ChatTest < ActiveSupport::TestCase
       assert_nil fresh.ai_model
       assert_equal "gemini-4-neon-high", fresh.effective_ai_model
       assert_equal "gemini-4-neon-high", fresh.messages.find_by!(type: "AssistantMessage").ai_model
+
+      # Unsupported model is ignored on start! and falls back to default without pinning
+      ignored = @user.chats.start!("Unknown model", model: "model-no-longer-offered")
+      assert_nil ignored.ai_model
+      assert_equal "gemini-4-neon-high", ignored.effective_ai_model
+      assert_equal "gemini-4-neon-high", ignored.messages.find_by!(type: "UserMessage").ai_model
+    end
+  end
+
+  test "start! leaves ai_model nil when default_model is unsuffixed on a tiered family" do
+    stub_request(:get, "https://gateway.example.test/v1/models")
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: {
+          data: [
+            { id: "claude-opus-5-5", owned_by: "anthropic" },
+            { id: "claude-opus-5-5-low", owned_by: "antigravity" },
+            { id: "claude-opus-5-5-medium", owned_by: "antigravity" },
+            { id: "claude-opus-5-5-high", owned_by: "antigravity" }
+          ]
+        }.to_json
+      )
+
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "gw-secret",
+      OPENAI_URI_BASE: "https://gateway.example.test/v1",
+      OPENAI_MODEL: "claude-opus-5-5",
+      ANTHROPIC_ACCESS_TOKEN: nil,
+      ANTHROPIC_API_KEY: nil
+    ) do
+      catalog = Assistant::ModelPickerCatalog.for_chat(nil)
+      assert_equal "claude-opus-5-5", catalog.selected_model_id
+      assert_equal "", catalog.input_value
+
+      chat = @user.chats.start!("Budget question", model: catalog.input_value)
+      assert_nil chat.ai_model
+      assert_equal "claude-opus-5-5", chat.effective_ai_model
+      assert_equal "claude-opus-5-5", chat.messages.find_by!(type: "UserMessage").ai_model
+    end
+  end
+
+  test "effective_ai_model falls back to default_model for a retired gateway model when discovery succeeds, and keeps it during discovery outage" do
+    chat = @user.chats.create!(title: "Gateway thread", ai_model: "model-no-longer-offered")
+
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "gw-secret",
+      OPENAI_URI_BASE: "https://gateway.example.test/v1",
+      OPENAI_MODEL: "gemini-4-neon-high",
+      ANTHROPIC_ACCESS_TOKEN: nil,
+      ANTHROPIC_API_KEY: nil
+    ) do
+      stub_request(:get, "https://gateway.example.test/v1/models")
+        .to_return(
+          status: 200,
+          headers: { "Content-Type" => "application/json" },
+          body: { data: [ { id: "gemini-4-neon-high", owned_by: "antigravity" } ] }.to_json
+        )
+
+      assert_not Chat.model_supported?("model-no-longer-offered")
+      assert Chat.model_supported?("gemini-4-neon-high")
+      assert_equal "gemini-4-neon-high", chat.effective_ai_model
+
+      # When /models is temporarily unavailable, existing threads stay working.
+      stub_request(:get, "https://gateway.example.test/v1/models")
+        .to_return(status: 503, body: "unavailable")
+
+      assert Chat.model_supported?("model-no-longer-offered")
+      assert_equal "model-no-longer-offered", chat.effective_ai_model
     end
   end
 

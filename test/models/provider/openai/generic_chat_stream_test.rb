@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "socket"
 require "test_helper"
 
 class Provider::Openai::GenericChatStreamTest < ActiveSupport::TestCase
@@ -173,48 +174,105 @@ class Provider::Openai::GenericChatStreamTest < ActiveSupport::TestCase
     assert_equal [ "response" ], collected.map(&:type)
   end
 
-  test "falls back cleanly when stream proc receives nothing and client.chat returns a JSON Hash" do
-    usage = { "prompt_tokens" => 15, "completion_tokens" => 8, "total_tokens" => 23 }
+  test "streams SSE responses over real HTTP including reasoning_content, text, and LlmUsage" do
+    usage = { "prompt_tokens" => 24, "completion_tokens" => 9, "total_tokens" => 33 }
+    sse_frames = [
+      "data: #{{ id: 'chatcmpl-http-sse', model: 'gemini-4-neon-high', choices: [ { delta: { reasoning_content: 'Reading balances' } } ] }.to_json}\n\n",
+      "data: #{{ id: 'chatcmpl-http-sse', model: 'gemini-4-neon-high', choices: [ { delta: { content: 'Total is ' } } ] }.to_json}\n\n",
+      "data: #{{ id: 'chatcmpl-http-sse', model: 'gemini-4-neon-high', choices: [ { delta: { content: '€42.' } } ] }.to_json}\n\n",
+      "data: #{{ id: 'chatcmpl-http-sse', model: 'gemini-4-neon-high', choices: [], usage: usage }.to_json}\n\n",
+      "data: [DONE]\n\n"
+    ]
 
-    @provider.send(:client).expects(:chat).with do |parameters:|
-      parameters[:stream].respond_to?(:call) &&
-        parameters[:stream_options] == { include_usage: true }
-    end.returns({
+    with_http_gateway(content_type: "text/event-stream", body_chunks: sse_frames) do |base_url, captured|
+      provider = Provider::Openai.new("test-token", uri_base: base_url, model: "gemini-4-neon-high")
+      collected = []
+      response = nil
+
+      assert_difference -> { @family.llm_usages.count }, 1 do
+        response = provider.chat_response(
+          "What is my balance?",
+          model: "gemini-4-neon-high",
+          family: @family,
+          reasoning_effort: "medium",
+          streamer: ->(chunk) { collected << chunk }
+        )
+      end
+
+      assert response.success?, response.error&.message
+      assert_equal "chatcmpl-http-sse", response.data.id
+      assert_equal [ "Total is €42." ], response.data.messages.map(&:output_text)
+
+      sent_body = JSON.parse(captured.first[:body])
+      assert_equal true, sent_body["stream"]
+      assert_equal({ "include_usage" => true }, sent_body["stream_options"])
+      assert_not sent_body.key?("reasoning_effort")
+
+      assert_equal [
+        [ "thinking_summary_part", nil ],
+        [ "thinking_summary", "Reading balances" ],
+        [ "output_text", "Total is " ],
+        [ "output_text", "€42." ]
+      ], collected.reject { |c| c.type == "response" }.map { |c| [ c.type, c.data ] }
+      assert_equal usage, collected.last.usage
+
+      recorded = @family.llm_usages.order(:created_at).last
+      assert_equal [ 24, 9, 33 ], [ recorded.prompt_tokens, recorded.completion_tokens, recorded.total_tokens ]
+      assert_equal "succeeded", recorded.status
+    end
+  end
+
+  test "falls back cleanly over real HTTP when a streaming request returns 200 application/json" do
+    usage = { "prompt_tokens" => 15, "completion_tokens" => 8, "total_tokens" => 23 }
+    payload = {
       "id" => "chatcmpl-sync-fallback",
       "model" => "gemini-4-neon-high",
       "choices" => [ {
         "message" => {
           "role" => "assistant",
           "reasoning_content" => "Checking account list",
-          "content" => "All set."
+          "content" => "All set — €100."
         }
       } ],
       "usage" => usage
-    })
+    }.to_json
+    # Split across multiple writes (including mid-UTF-8 byte sequence) to prove raw-byte buffering.
+    split_at = payload.bytes.each_index.find { |i| payload.bytes[i] >= 0x80 } + 1
+    body_chunks = [ payload.byteslice(0, split_at), payload.byteslice(split_at..) ]
 
-    collected = []
-    response = nil
-    assert_difference -> { @family.llm_usages.count }, 1 do
-      response = @provider.chat_response(
-        "Hello",
-        model: "gemini-4-neon-high",
-        family: @family,
-        streamer: ->(chunk) { collected << chunk }
-      )
+    with_http_gateway(content_type: "application/json; charset=utf-8", body_chunks: body_chunks) do |base_url, captured|
+      provider = Provider::Openai.new("test-token", uri_base: base_url, model: "gemini-4-neon-high")
+      collected = []
+      response = nil
+
+      assert_difference -> { @family.llm_usages.count }, 1 do
+        response = provider.chat_response(
+          "Hello",
+          model: "gemini-4-neon-high",
+          family: @family,
+          streamer: ->(chunk) { collected << chunk }
+        )
+      end
+
+      assert response.success?, response.error&.message
+      assert_equal "chatcmpl-sync-fallback", response.data.id
+      assert_equal [ "All set — €100." ], response.data.messages.map(&:output_text)
+
+      sent_body = JSON.parse(captured.first[:body])
+      assert_equal true, sent_body["stream"]
+      assert_equal({ "include_usage" => true }, sent_body["stream_options"])
+
+      assert_equal [
+        [ "thinking_summary_part", nil ],
+        [ "thinking_summary", "Checking account list" ],
+        [ "output_text", "All set — €100." ]
+      ], collected.reject { |c| c.type == "response" }.map { |c| [ c.type, c.data ] }
+      assert_equal usage, collected.last.usage
+
+      recorded = @family.llm_usages.order(:created_at).last
+      assert_equal [ 15, 8, 23 ], [ recorded.prompt_tokens, recorded.completion_tokens, recorded.total_tokens ]
+      assert_equal "succeeded", recorded.status
     end
-
-    assert response.success?
-    assert_equal "chatcmpl-sync-fallback", response.data.id
-    assert_equal [ "All set." ], response.data.messages.map(&:output_text)
-    assert_equal [
-      [ "thinking_summary_part", nil ],
-      [ "thinking_summary", "Checking account list" ],
-      [ "output_text", "All set." ]
-    ], collected.reject { |c| c.type == "response" }.map { |c| [ c.type, c.data ] }
-    assert_equal usage, collected.last.usage
-
-    recorded = @family.llm_usages.order(:created_at).last
-    assert_equal [ 15, 8, 23 ], [ recorded.prompt_tokens, recorded.completion_tokens, recorded.total_tokens ]
   end
 
   test "omits stream and stream_options when streamer is nil" do
@@ -516,4 +574,42 @@ class Provider::Openai::GenericChatStreamTest < ActiveSupport::TestCase
     assert_includes progress_events, I18n.t("chats.writing")
     assert_equal "Your Checking balance is $2,500.", streamed_text.join
   end
+
+  private
+    def with_http_gateway(content_type:, body_chunks:, status: "200 OK")
+      server = TCPServer.new("127.0.0.1", 0)
+      port = server.addr[1]
+      captured = []
+
+      thread = Thread.new do
+        socket = server.accept
+        request_line = socket.gets.to_s
+        headers = {}
+        while (line = socket.gets) && line != "\r\n"
+          key, value = line.split(":", 2)
+          headers[key.downcase] = value.to_s.strip if key
+        end
+        content_length = headers["content-length"].to_i
+        body = content_length.positive? ? socket.read(content_length) : ""
+        captured << { request_line: request_line, headers: headers, body: body }
+
+        full_bytes = body_chunks.sum(&:bytesize)
+        socket.write("HTTP/1.1 #{status}\r\n")
+        socket.write("Content-Type: #{content_type}\r\n")
+        socket.write("Content-Length: #{full_bytes}\r\n")
+        socket.write("Connection: close\r\n\r\n")
+        body_chunks.each do |chunk|
+          socket.write(chunk)
+          socket.flush
+        end
+        socket.close
+      rescue IOError, SystemCallError
+        nil
+      end
+
+      yield "http://127.0.0.1:#{port}/v1", captured
+    ensure
+      server&.close
+      thread&.join(2)
+    end
 end

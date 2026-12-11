@@ -10,6 +10,8 @@ en:
       aria_label: "Choose chat model"
       default_badge: "Default"
       thinking_effort: "Thinking effort"
+      providers:
+        other: "Other"
       tiers:
         low: "Low"
         medium: "Medium"

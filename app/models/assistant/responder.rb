@@ -23,8 +23,8 @@ class Assistant::Responder
   end
 
   # reply: the id the reply has at its model host's gate (AssistantMessage#gate_id).
-  # model: the instance's chat model as set when the answer started (Chat.default_model), used for
-  # every request of the answer whatever model the message was stored with.
+  # model: the resolved chat model for this turn (the thread's pinned model when
+  # supported, otherwise Chat.default_model), used for every request of the answer.
   def initialize(message:, model:, instructions:, function_tool_caller:, llm:, reply: nil)
     @message = message
     @model = model

@@ -6,7 +6,7 @@
               model_picker_catalog_value: catalog.client_payload.to_json,
               model_picker_update_url_value: update_url
             }.compact do %>
-  <%= form.hidden_field :ai_model, value: catalog.selected_model_id, id: nil, data: { model_picker_target: "input" } %>
+  <%= form.hidden_field :ai_model, value: catalog.input_value, id: nil, data: { model_picker_target: "input" } %>
 
   <%= render DS::Popover.new(
         variant: :button,
@@ -29,7 +29,7 @@
 
     <% popover.with_custom_content do %>
       <div data-testid="model-picker-popover" class="w-full md:w-78 flex flex-col overflow-hidden rounded-lg">
-        <div class="max-h-116 overflow-y-auto p-1.5 space-y-2">
+        <div class="max-h-[min(17rem,calc(100dvh-20rem))] lg:max-h-96 overflow-y-auto p-1.5 space-y-2">
           <% catalog.groups.each do |group| %>
             <div class="space-y-0.5" role="group" aria-label="<%= group.label %>">
               <div class="px-2.5 pt-1 pb-0.5 text-xs font-medium text-secondary"><%= group.label %></div>
