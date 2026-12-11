@@ -1,5 +1,11 @@
+<% content_for :hide_desktop_chat_sidebar, true if full_page_chat_navigation? %>
+
 <div data-controller="chat hotkey" data-chat-response-timeout-value="<%= Chat.response_timeout_ms %>">
-  <%= turbo_frame_tag chat_frame do %>
+  <% if full_page_chat_navigation? %>
     <%= render "chats/panel", chat: @chat %>
+  <% else %>
+    <%= turbo_frame_tag chat_frame do %>
+      <%= render "chats/panel", chat: @chat %>
+    <% end %>
   <% end %>
 </div>

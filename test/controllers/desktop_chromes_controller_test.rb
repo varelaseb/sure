@@ -33,14 +33,14 @@ class DesktopChromesControllerTest < ActionDispatch::IntegrationTest
     assert_operator response.body.bytesize, :<, 100_000, "Home HTML was #{response.body.bytesize} bytes"
   end
 
-  test "chats page renders a single #sidebar_chat frame in the default layout" do
+  test "full-page chats omits #sidebar_chat and hides the duplicate desktop chat sidebar" do
     sign_in @user
 
     get chats_path
     assert_response :ok
 
-    assert_select "#sidebar_chat", count: 1
-    assert_select "#main #sidebar_chat", count: 1
+    assert_select "#sidebar_chat", count: 0
+    assert_select "#desktop-chrome-right", count: 0
   end
 
   test "Home counts unread insights with a single SQL query across mobile and desktop top bars" do

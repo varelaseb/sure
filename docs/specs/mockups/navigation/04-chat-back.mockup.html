@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-prototype" content="/prototype/chat-back">
+<title>Chat back to threads - mockup</title>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+<ul data-mockup-regions>
+  <li data-anchor="threads-list" data-select="[data-testid=chat-threads-list]" data-illustrates="chat-back-rule chat-back-from-list acceptance-chat-back-swipe acceptance-chat-back-control">Threads list</li>
+  <li data-anchor="chat-header-back" data-select="#chat-nav-back" data-illustrates="chat-back-control acceptance-chat-back-header acceptance-chat-back-control">Chat header back control</li>
+  <li data-anchor="chat-conversation" data-select="[data-testid=chat-conversation]" data-illustrates="chat-back-rule chat-back-from-home acceptance-chat-back-direct">Open chat</li>
+</ul>
+<ol data-mockup-steps>
+  <li data-step="threads-list" data-illustrates="chat-back-rule chat-back-from-list">The owner opens the Assistant tab and sees their threads list</li>
+  <li data-step="chat-open" data-illustrates="chat-back-rule chat-back-control acceptance-chat-back-header">The owner opens a thread, advancing browser history to the open chat with its back chevron in the header
+    <ul>
+      <li data-press="[data-testid=chat-thread-link]"></li>
+    </ul>
+  </li>
+  <li data-step="back-to-threads" data-illustrates="chat-back-rule chat-back-from-list chat-back-control acceptance-chat-back-swipe acceptance-chat-back-control">Navigating back from the open chat pops browser history cleanly to the threads list instead of Home
+    <ul>
+      <li data-press="#chat-nav-back"></li>
+    </ul>
+  </li>
+</ol>
+<ul data-mockup-directions data-anchor="directions">
+  <li data-direction="chevron" data-gives-up="Shows a back chevron icon without a visible Chats word beside it." data-pick="Matches Sure's back chevron convention on phone subpages, removes the menu icon from the phone chat screen, and leaves full width for the chat title.">Back chevron</li>
+  <li data-direction="labeled-back" data-gives-up="Takes horizontal space away from long chat titles in the narrow phone header." data-route="/prototype/chat-back?direction=labeled-back">Labeled back</li>
+</ul>
+</body>
+</html>

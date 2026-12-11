@@ -74,7 +74,7 @@ end %>
 
             <%= render "layouts/shared/privacy_toggle" %>
 
-            <% if assistant_enabled %>
+            <% if assistant_enabled && !content_for?(:hide_desktop_chat_sidebar) %>
               <%= icon("panel-right", as_button: true, data: { action: "app-layout#toggleRightSidebar" }) %>
             <% end %>
           </div>
@@ -92,7 +92,7 @@ end %>
       </div>
     <% end %>
 
-    <% if assistant_enabled %>
+    <% if assistant_enabled && !content_for?(:hide_desktop_chat_sidebar) %>
       <%# DESKTOP - Persistent right chrome (AI assistant sidebar), loaded once on >= 1024px viewports %>
       <div id="desktop-chrome-right" data-turbo-permanent class="hidden lg:contents" data-desktop-chrome-target="right"></div>
     <% end %>

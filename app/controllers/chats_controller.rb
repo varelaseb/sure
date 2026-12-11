@@ -31,6 +31,8 @@ class ChatsController < ApplicationController
   end
 
   def edit
+    @chat_title_ctx = chat_title_context
+    @chat_navigation_frame = chat_title_navigation_frame
   end
 
   def update
@@ -52,7 +54,17 @@ class ChatsController < ApplicationController
 
     respond_to do |format|
       format.html { redirect_back_or_to chat_path(@chat), notice: t(".success") }
-      format.turbo_stream { render turbo_stream: turbo_stream.replace(dom_id(@chat, :title), partial: "chats/chat_title", locals: { chat: @chat }) }
+      format.turbo_stream do
+        render turbo_stream: turbo_stream.replace(
+          dom_id(@chat, :title),
+          partial: "chats/chat_title",
+          locals: {
+            chat: @chat,
+            ctx: chat_title_context,
+            navigation_frame: chat_title_navigation_frame
+          }
+        )
+      end
       format.json { render json: { ai_model: @chat.effective_ai_model } }
     end
   end
@@ -88,6 +100,14 @@ class ChatsController < ApplicationController
 
     def update_chat_params
       params.require(:chat).permit(:title, :ai_model)
+    end
+
+    def chat_title_context
+      params[:ctx].presence_in(%w[list chat]) || "list"
+    end
+
+    def chat_title_navigation_frame
+      helpers.chat_frame if params[:frame] == helpers.chat_frame.to_s
     end
 
     def guard_create_ai_enabled

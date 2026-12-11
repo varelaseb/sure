@@ -1,4 +1,9 @@
-<%= turbo_frame_tag chat_frame do %>
+<% if full_page_chat_navigation? %>
+  <% content_for :hide_desktop_chat_sidebar, true %>
+  <% turbo_exempts_page_from_preview %>
+<% end %>
+
+<% body = capture do %>
   <div class="flex flex-col h-full md:p-4">
     <%= render "chats/chat_nav", chat: @chat %>
 
@@ -15,3 +20,13 @@
     <%= render "chats/chat_composer", chat: @chat, message_hint: (insight_dig_in_prompt(@insight) if @insight) %>
   </div>
 <% end %>
+
+<div data-controller="chat hotkey" data-chat-response-timeout-value="<%= Chat.response_timeout_ms %>" class="h-full">
+  <% if full_page_chat_navigation? %>
+    <%= body %>
+  <% else %>
+    <%= turbo_frame_tag chat_frame do %>
+      <%= body %>
+    <% end %>
+  <% end %>
+</div>

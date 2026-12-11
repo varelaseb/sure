@@ -1,5 +1,7 @@
 <%= turbo_frame_tag dom_id(@chat, :title), class: "block" do %>
   <%= styled_form_with model: @chat, data: { controller: "auto-submit-form", auto_submit_form_trigger_event_value: "blur" } do |f| %>
+    <%= hidden_field_tag :ctx, @chat_title_ctx, id: nil %>
+    <%= hidden_field_tag :frame, @chat_navigation_frame, id: nil if @chat_navigation_frame.present? %>
     <%= f.text_field :title,
       data: { auto_submit_form_target: "auto" },
       autofocus: true,
