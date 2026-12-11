@@ -3,12 +3,11 @@
 class UI::PaceCard::Bar < ApplicationComponent
   include UI::PaceCard::Wording
 
-  attr_reader :pace, :currency, :end_date
+  attr_reader :pace, :currency
 
-  def initialize(pace:, currency:, end_date:)
+  def initialize(pace:, currency:)
     @pace = pace
     @currency = currency
-    @end_date = end_date
   end
 
   def spent_percent

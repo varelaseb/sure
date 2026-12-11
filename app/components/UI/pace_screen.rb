@@ -20,14 +20,14 @@ class UI::PaceScreen < ApplicationComponent
         <%= render UI::PaceCard::Summary.new(pace: budget.pace, currency: budget.currency, end_date: budget.end_date) %>
       <% end %>
 
-      <%= render DS::Card.new(flush: true, class: "py-2", data: { testid: "pace-category-list" }) do %>
-        <div class="flex items-center gap-2 px-4 py-2 text-xs font-medium uppercase text-secondary" aria-hidden="true">
+      <%= render DS::Card.new(flush: true, class: "py-2 #{UI::PaceScreen::CategoryRow::LIST_GRID}", data: { testid: "pace-category-list" }) do %>
+        <div class="<%= UI::PaceScreen::CategoryRow::SUBGRID_ROW %> items-center px-4 py-2 text-xs font-medium uppercase text-secondary" aria-hidden="true">
           <span class="<%= UI::PaceScreen::CategoryRow::NAME_COLUMN %>"></span>
           <span class="<%= UI::PaceScreen::CategoryRow::SPENT_COLUMN %>"><%= t("UI.pace_screen.spent") %></span>
           <span class="<%= UI::PaceScreen::CategoryRow::BAR_COLUMN %>"></span>
           <span class="<%= UI::PaceScreen::CategoryRow::BUDGET_COLUMN %>"><%= t("UI.pace_screen.budget") %></span>
         </div>
-        <ul>
+        <ul class="<%= UI::PaceScreen::CategoryRow::SUBGRID_ROW %>">
           <% breakdown.rows.each do |row| %>
             <%= render UI::PaceScreen::CategoryRow.new(row: row, budget: budget) %>
           <% end %>

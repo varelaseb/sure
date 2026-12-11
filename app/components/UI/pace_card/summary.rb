@@ -18,7 +18,7 @@ class UI::PaceCard::Summary < ApplicationComponent
     </p>
     <p class="mt-1 text-base text-secondary privacy-sensitive" data-testid="pace-line"><%= line %></p>
     <div class="mt-4">
-      <%= render UI::PaceCard::Bar.new(pace: pace, currency: currency, end_date: end_date) %>
+      <%= render UI::PaceCard::Bar.new(pace: pace, currency: currency) %>
     </div>
   ERB
 end

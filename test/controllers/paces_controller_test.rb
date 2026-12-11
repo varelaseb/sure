@@ -28,13 +28,13 @@ class PacesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "every category lists the most spent first, each with what it spent, its budget, and a bar in its own verdict's color" do
-    with_lines("Dining out" => 620, "Shopping" => 310, "Groceries" => 310, "Transport" => 310) do
+    with_lines("Dining out" => 620, "Shopping" => 310, "Groceries" => 310, "Transportation" => 310) do
       spend("Dining out", 2 => 140, 9 => 140, 16 => 240)
       spend("Shopping", 16 => 100)
       spend("Groceries", 16 => 50)
       get pace_path
 
-      assert_equal [ "Dining out", "Shopping", "Groceries", "Transport" ], row_names
+      assert_equal [ "Dining out", "Shopping", "Groceries", "Transportation" ], row_names
       assert_equal [ "$520", "$100", "$50", "$0" ], row_texts("pace-row-spent")
       assert_equal [ "$620", "$310", "$310", "$310" ], row_texts("pace-row-budget")
       assert_equal %w[slow_down ease_off on_pace on_pace], bar_verdicts
@@ -175,6 +175,15 @@ class PacesControllerTest < ActionDispatch::IntegrationTest
       get pace_path
 
       assert_redirected_to budgets_path
+    end
+  end
+
+  test "default category names localize and tie-break by their displayed name" do
+    with_lines("Groceries" => 310, "Shopping" => 310) do
+      get pace_path(locale: :es)
+
+      assert_response :ok
+      assert_equal [ "Compras", "Supermercado" ], row_names
     end
   end
 

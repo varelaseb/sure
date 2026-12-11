@@ -1,7 +1,7 @@
 # How a pace reads (docs/specs/spending-pace.spec.html#verdict-table): its
 # verdict's word, icon and color, the line under it, and its amounts. Shared
 # by the pace card and the pace screen's category rows; the includer gives
-# `pace`, `currency` and `end_date`.
+# `pace` and `currency`, plus `end_date` when rendering `line`.
 module UI::PaceCard::Wording
   VERDICT_COLORS = {
     "on_pace" => "success",
