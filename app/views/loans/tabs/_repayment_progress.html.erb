@@ -21,8 +21,7 @@
 
         <div class="relative h-40"
              data-controller="donut-chart"
-             data-donut-chart-segments-value="<%= segments.to_json %>"
-             data-donut-chart-overage-segment-id-value="paid">
+             data-donut-chart-segments-value="<%= segments.to_json %>">
           <div data-donut-chart-target="chartContainer" class="absolute inset-0 pointer-events-none">
             <%= render DS::DonutRing.new(segments: segments, overage_segment_id: "paid") %>
           </div>

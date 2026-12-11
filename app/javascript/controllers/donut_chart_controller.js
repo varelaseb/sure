@@ -13,12 +13,8 @@ export default class extends Controller {
   ];
   static values = {
     segments: { type: Array, default: [] },
-    rings: { type: Array, default: [] },
-    ringGap: { type: Number, default: 1.5 },
     unusedSegmentId: { type: String, default: "unused" },
-    overageSegmentId: { type: String, default: "overage" },
     segmentHeight: { type: Number, default: 3 },
-    segmentOpacity: { type: Number, default: 1 },
     enableClick: { type: Boolean, default: false },
     startDate: String,
     endDate: String,
@@ -74,18 +70,6 @@ export default class extends Controller {
     }
   }
 
-  get #ringCount() {
-    return this.ringsValue.length || 1;
-  }
-
-  // Radial depth taken up by every ring plus the gaps between them.
-  get #ringDepth() {
-    return (
-      this.#ringCount * this.segmentHeightValue +
-      (this.#ringCount - 1) * this.ringGapValue
-    );
-  }
-
   #sync = () => {
     this.#bindSsrSvg();
     this.#fitAmountTargets();
@@ -109,13 +93,8 @@ export default class extends Controller {
     const { signal } = this.#segmentAbortController;
 
     const segmentsById = new Map();
-    const rawRings = this.ringsValue.length
-      ? this.ringsValue
-      : [this.segmentsValue];
-    for (const ring of rawRings) {
-      for (const segment of ring) {
-        segmentsById.set(String(segment.id), segment);
-      }
+    for (const segment of this.segmentsValue) {
+      segmentsById.set(String(segment.id), segment);
     }
 
     const groups = this.chartContainerTarget.querySelectorAll("g.arc");
@@ -272,7 +251,7 @@ export default class extends Controller {
     if (containerSize <= 0) return;
 
     const innerDiameterRatio =
-      (this.#viewBoxSize - 2 * this.#ringDepth) / this.#viewBoxSize;
+      (this.#viewBoxSize - 2 * this.segmentHeightValue) / this.#viewBoxSize;
     const availableWidth =
       containerSize * innerDiameterRatio * this.#innerRingTextWidthRatio;
     if (availableWidth <= 0) return;

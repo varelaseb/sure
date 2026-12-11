@@ -918,8 +918,7 @@ class TransactionsController < ApplicationController
     end
 
     def preserve_stored_filters?
-      !request.query_parameters.key?("q") &&
-        params[:filter_cleared].blank? &&
+      (request.query_parameters.keys - %w[page per_page]).empty? &&
         stored_params["q"].present?
     end
 

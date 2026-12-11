@@ -1193,6 +1193,38 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#transaction-search-filters li", count: 0
   end
 
+  test "clear_filters=true clears stored filters while per_page preserves them" do
+    coffee = create_transaction(account: accounts(:depository), name: "Morning Coffee Shop", amount: 6, date: Date.current)
+    other = create_transaction(account: accounts(:depository), name: "Hardware Supply", amount: 88, date: Date.current)
+
+    get transactions_url(q: { search: "Coffee" })
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_not_includes response.body, other.name
+
+    # Pagination-only query keeps stored q active.
+    get transactions_url(per_page: 20)
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_not_includes response.body, other.name
+    assert_select "#transactions-search input[name='q[search]'][value='Coffee']"
+
+    # Filter popover's "Clear filters" link clears stored filters and returns unfiltered rows.
+    get transactions_url(clear_filters: true)
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_includes response.body, other.name
+    assert_select "#transaction-search-filters li", count: 0
+    assert_select "#transactions-search input[name='q[search]'][value='Coffee']", count: 0
+
+    # Re-entering /transactions with no query params stays unfiltered.
+    get transactions_url
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_includes response.body, other.name
+    assert_select "#transaction-search-filters li", count: 0
+  end
+
   test "index runs zero transfer match queries on initial render and defers hints to transfer_hints endpoint" do
     outflow = create_transaction(account: accounts(:depository), name: "Cached Hint Outflow", amount: 555, date: Date.current)
     inflow = create_transaction(account: accounts(:credit_card), name: "Cached Hint Inflow", amount: -555, date: Date.current)

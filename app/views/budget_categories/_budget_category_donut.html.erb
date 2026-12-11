@@ -4,8 +4,7 @@
 <%= tag.div data: {
   controller: "donut-chart",
   donut_chart_segments_value: segments,
-  donut_chart_segment_height_value: 5,
-  donut_chart_segment_opacity_value: 0.2
+  donut_chart_segment_height_value: 5
 }, class: "relative h-full" do %>
   <div data-donut-chart-target="chartContainer" class="absolute inset-0 pointer-events-none">
     <%= render DS::DonutRing.new(segments: segments, segment_height: 5, segment_opacity: 0.2) %>
