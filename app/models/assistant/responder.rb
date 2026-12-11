@@ -25,13 +25,14 @@ class Assistant::Responder
   # reply: the id the reply has at its model host's gate (AssistantMessage#gate_id).
   # model: the instance's chat model as set when the answer started (Chat.default_model), used for
   # every request of the answer whatever model the message was stored with.
-  def initialize(message:, model:, instructions:, function_tool_caller:, llm:, reply: nil)
+  def initialize(message:, model:, instructions:, function_tool_caller:, llm:, reply: nil, take_steering_messages: nil)
     @message = message
     @model = model
     @instructions = instructions
     @function_tool_caller = function_tool_caller
     @llm = llm
     @reply = reply
+    @take_steering_messages = take_steering_messages
   end
 
   def on(event_name, &block)
@@ -39,59 +40,109 @@ class Assistant::Responder
   end
 
   def respond(previous_response_id: nil)
-    response, response_has_text = request_response(previous_response_id: previous_response_id)
-    any_response_has_text = response_has_text
-    in_flight_function_results = []
-    iteration = 0
+    current_prompt = message.content
+    pending_steering_texts = []
+    current_previous_response_id = previous_response_id
+    finished_under_lock = false
 
-    while response.function_requests.any?
-      iteration += 1
-      # The final request already forbade tools; an endpoint that ignores that gets no more rounds.
-      if iteration > max_tool_call_iterations
-        emit(:output_text, I18n.t("assistant.responder.round_limit")) unless any_response_has_text
-        any_response_has_text = true
+    # Take in steering messages that arrived before the first model request starts.
+    if (initial_intake = consume_steering(finish_if_empty: false))
+      initial_texts = steering_texts_from(initial_intake)
+      if initial_texts.any?
+        pending_steering_texts = initial_texts
+        reset_history_cache!
+      end
+    end
+
+    loop do
+      response, response_has_text = request_response(
+        prompt: current_prompt,
+        steering_messages: provider_preserves_response_context? ? pending_steering_texts : [],
+        previous_response_id: current_previous_response_id
+      )
+      current_bubble_has_text = response_has_text
+      in_flight_function_results = []
+      iteration = 0
+
+      while response.function_requests.any?
+        iteration += 1
+        # The final request already forbade tools; an endpoint that ignores that gets no more rounds.
+        if iteration > max_tool_call_iterations
+          emit(:output_text, I18n.t("assistant.responder.round_limit")) unless current_bubble_has_text
+          current_bubble_has_text = true
+          break
+        end
+
+        function_tool_calls = function_tool_caller.fulfill_requests(
+          response.function_requests,
+          message: message,
+          on_step: ->(label) { emit(:progress, label) }
+        )
+        function_results = with_rounds_left(function_tool_calls.map(&:to_result), max_tool_call_iterations - iteration)
+
+        emit(:response, {
+          id: response.id,
+          function_tool_calls: function_tool_calls
+        })
+
+        # Take in waiting steering messages right after tool execution finishes,
+        # before issuing the next model request.
+        round_steering_texts = []
+        if (round_intake = consume_steering(finish_if_empty: false))
+          round_steering_texts = steering_texts_from(round_intake)
+          current_bubble_has_text = false if round_intake.split
+        end
+
+        # Tag each result with its round (see .group_by_round), the turn that made it,
+        # and any steering messages taken in after this round.
+        round_tag = { round: iteration }
+        round_tag[:assistant_content] = response.assistant_content if response.assistant_content
+        round_tag[:steering_messages] = round_steering_texts if round_steering_texts.any?
+        tagged_round_results = function_results.map { |result| result.merge(round_tag) }
+        in_flight_function_results.concat(tagged_round_results)
+
+        # After the final permitted round the follow-up request forbids further
+        # tool calls via tool_choice, so the model answers in words with what it
+        # has. The real tool definitions stay in the request: Anthropic rejects
+        # messages containing tool blocks when no tools are defined.
+        final_round = iteration == max_tool_call_iterations
+
+        response, response_has_text = request_response(
+          prompt: current_prompt,
+          function_results: provider_preserves_response_context? ? tagged_round_results : in_flight_function_results.dup,
+          previous_response_id: response.id,
+          tool_choice: final_round ? :none : nil,
+          follows_text: current_bubble_has_text
+        )
+        current_bubble_has_text ||= response_has_text
+      end
+
+      raise EmptyResponseError, "Assistant returned neither text nor tool calls" unless current_bubble_has_text
+
+      emit(:response, { id: response.id })
+
+      # Atomically check for steering messages arrived during the final answer
+      # before finishing; continue this same reply if any are waiting.
+      final_intake = consume_steering(finish_if_empty: true)
+      if final_intake.nil? || final_intake.finished
+        finished_under_lock = true if final_intake&.finished
         break
       end
 
-      function_tool_calls = function_tool_caller.fulfill_requests(
-        response.function_requests,
-        message: message,
-        on_step: ->(label) { emit(:progress, label) }
-      )
-      function_results = with_rounds_left(function_tool_calls.map(&:to_result), max_tool_call_iterations - iteration)
-      # Tag each result with its round (see .group_by_round) and the turn that made it, for a
-      # provider that sends that turn back as it came.
-      round_tag = { round: iteration }
-      round_tag[:assistant_content] = response.assistant_content if response.assistant_content
-      in_flight_function_results.concat(function_results.map { |result| result.merge(round_tag) })
+      continuation_texts = steering_texts_from(final_intake)
+      break if continuation_texts.empty?
 
-      emit(:response, {
-        id: response.id,
-        function_tool_calls: function_tool_calls
-      })
-
-      # After the final permitted round the follow-up request forbids further
-      # tool calls via tool_choice, so the model answers in words with what it
-      # has. The real tool definitions stay in the request: Anthropic rejects
-      # messages containing tool blocks when no tools are defined.
-      final_round = iteration == max_tool_call_iterations
-
-      response, response_has_text = request_response(
-        function_results: provider_preserves_response_context? ? function_results : in_flight_function_results.dup,
-        previous_response_id: response.id,
-        tool_choice: final_round ? :none : nil,
-        follows_text: any_response_has_text
-      )
-      any_response_has_text ||= response_has_text
+      current_prompt = continuation_texts.first
+      pending_steering_texts = continuation_texts.drop(1)
+      current_previous_response_id = response.id
+      reset_history_cache!
     end
 
-    raise EmptyResponseError, "Assistant returned neither text nor tool calls" unless any_response_has_text
-
-    emit(:response, { id: response.id })
+    finished_under_lock
   end
 
   private
-    attr_reader :message, :model, :instructions, :function_tool_caller, :llm, :reply
+    attr_reader :message, :model, :instructions, :function_tool_caller, :llm, :reply, :take_steering_messages
 
     PARAGRAPH_BREAK = "\n\n"
 
@@ -189,7 +240,7 @@ class Assistant::Responder
 
     # follows_text: an earlier round of this answer already streamed text. Each round's text is its own
     # paragraph, so this round's opens with a paragraph break rather than running on from the last word.
-    def request_response(function_results: [], previous_response_id: nil, tool_choice: nil, follows_text: false)
+    def request_response(prompt: message.content, function_results: [], steering_messages: [], previous_response_id: nil, tool_choice: nil, follows_text: false)
       response_has_text = false
       leading_whitespace = +""
       summary_tracker = ThinkingSummaryTracker.new
@@ -220,8 +271,10 @@ class Assistant::Responder
       end
 
       response = get_llm_response(
+        prompt: prompt,
         streamer: streamer,
         function_results: function_results,
+        steering_messages: steering_messages,
         previous_response_id: previous_response_id,
         tool_choice: tool_choice
       )
@@ -238,28 +291,30 @@ class Assistant::Responder
       @max_tool_call_iterations ||= self.class.max_tool_call_iterations
     end
 
-    def get_llm_response(streamer:, function_results: [], previous_response_id: nil, tool_choice: nil)
+    def get_llm_response(prompt:, streamer:, function_results: [], steering_messages: [], previous_response_id: nil, tool_choice: nil)
       Usage.capture("ai_assistant_served_daily")
       # Built before the gate is held: compaction may make its own request through it.
       history = openai_messages_payload
 
+      request_options = {
+        model: model,
+        instructions: instructions,
+        functions: function_tool_caller.function_definitions,
+        function_results: function_results,
+        tool_choice: tool_choice,
+        messages: history,
+        streamer: streamer,
+        previous_response_id: previous_response_id,
+        session_id: chat_session_id,
+        user_identifier: chat_user_identifier,
+        family: message.chat&.user&.family,
+        reasoning_effort: reasoning_effort,
+        thinking_summary: true
+      }
+      request_options[:steering_messages] = steering_messages if steering_messages.present?
+
       response = Ai::Sequencer.hold_for_chat(chat_endpoint, user: chat&.user, reply:, on_place: on_request_place) do
-        llm.chat_response(
-          message.content,
-          model: model,
-          instructions: instructions,
-          functions: function_tool_caller.function_definitions,
-          function_results: function_results,
-          tool_choice: tool_choice,
-          messages: history,
-          streamer: streamer,
-          previous_response_id: previous_response_id,
-          session_id: chat_session_id,
-          user_identifier: chat_user_identifier,
-          family: message.chat&.user&.family,
-          reasoning_effort: reasoning_effort,
-          thinking_summary: true
-        )
+        llm.chat_response(prompt, **request_options)
       end
 
       unless response.success?
@@ -267,6 +322,28 @@ class Assistant::Responder
       end
 
       response.data
+    end
+
+    def consume_steering(finish_if_empty: false)
+      return nil unless take_steering_messages
+
+      intake = take_steering_messages.call(finish_if_empty: finish_if_empty)
+      if intake&.assistant_message.respond_to?(:gate_id) && intake.assistant_message
+        @reply = intake.assistant_message.gate_id
+      end
+      intake
+    end
+
+    def steering_texts_from(intake)
+      Array(intake&.taken_messages).filter_map do |item|
+        text = item.respond_to?(:content) ? item.content : item
+        text.presence
+      end
+    end
+
+    def reset_history_cache!
+      remove_instance_variable(:@complete_chat_messages) if defined?(@complete_chat_messages)
+      remove_instance_variable(:@openai_messages_payload) if defined?(@openai_messages_payload)
     end
 
     def emit(event_name, payload = nil)

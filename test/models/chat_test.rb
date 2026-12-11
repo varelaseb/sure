@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ChatTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     Setting.ai_local_chat_first = true
     @user = users(:family_admin)
@@ -452,6 +454,155 @@ class ChatTest < ActiveSupport::TestCase
     end
 
     assert pending.reload.pending?
+  end
+
+  test "post_user_message! queues pending steering messages when a reply is in progress and excludes them from thread_messages" do
+    chat = chats(:two)
+    pending_reply = chat.messages.create!(type: "AssistantMessage", content: "Working on it.", ai_model: "gpt-4.1", status: :pending)
+
+    assert_no_enqueued_jobs only: AssistantResponseJob do
+      before = capture_turbo_stream_broadcasts(chat).size
+      first_steer = chat.post_user_message!(content: "Skip transfers", ai_model: "gpt-4.1")
+      second_steer = chat.post_user_message!(content: "Only March", ai_model: "gpt-4.1")
+      streams = capture_turbo_stream_broadcasts(chat)[before..]
+
+      assert first_steer.pending?
+      assert second_steer.pending?
+      assert_equal [ first_steer, second_steer ], chat.queued_steering_messages.to_a
+      assert_not_includes chat.thread_messages.to_a, first_steer
+      assert_not_includes chat.thread_messages.to_a, second_steer
+      assert_equal pending_reply, chat.in_progress_assistant_message
+
+      assert_empty streams.select { |s| s["target"] == chat.messages_target }
+      queue_streams = streams.select { |s| s["action"] == "replace" && s["target"] == chat.steer_queue_target }
+      assert_equal 2, queue_streams.size
+      assert_includes queue_streams.last.to_html, "Skip transfers"
+      assert_includes queue_streams.last.to_html, "Only March"
+    end
+  end
+
+  test "post_user_message! starts a reply when idle and queues a follow-up right after" do
+    chat = chats(:two)
+
+    assert_enqueued_jobs 1, only: AssistantResponseJob do
+      first = chat.post_user_message!(content: "Categorize all", ai_model: "gpt-4.1")
+      second = chat.post_user_message!(content: "Actually only March", ai_model: "gpt-4.1")
+
+      assert first.complete?
+      assert second.pending?
+      assert_equal 1, chat.messages.where(type: "AssistantMessage", status: "pending").count
+      assert_equal [ second ], chat.queued_steering_messages.to_a
+    end
+  end
+
+  test "take_steering_messages! splits after written words and broadcasts in chronological order" do
+    chat = chats(:two)
+    pending_reply = chat.messages.create!(
+      type: "AssistantMessage",
+      content: "Found 411 uncategorized transactions.",
+      ai_model: "gpt-4.1",
+      status: :pending,
+      progress: "Creating a rule for Rappi"
+    )
+    steer = chat.post_user_message!(content: "Skip transfers and only March", ai_model: "gpt-4.1")
+
+    before = capture_turbo_stream_broadcasts(chat).size
+    intake = chat.take_steering_messages!(pending_reply, model: "gpt-4.1")
+    streams = capture_turbo_stream_broadcasts(chat)[before..]
+
+    assert intake.split
+    assert_not intake.finished
+    assert_equal [ steer ], intake.taken_messages
+    continuation = intake.assistant_message
+    assert_not_equal pending_reply.id, continuation.id
+    assert continuation.pending?
+    assert continuation.started?
+    assert_equal "", continuation.content
+
+    pending_reply.reload
+    steer.reload
+    assert pending_reply.complete?
+    assert_nil pending_reply.progress
+    assert steer.complete?
+    assert_empty chat.queued_steering_messages
+
+    ordered = chat.thread_messages.to_a
+    assert_equal [ pending_reply.id, steer.id, continuation.id ], ordered.last(3).map(&:id)
+
+    assert_equal [
+      [ "update", "assistant_message_#{pending_reply.id}" ],
+      [ "append", chat.messages_target ],
+      [ "append", chat.messages_target ],
+      [ "replace", chat.steer_queue_target ]
+    ], streams.map { |s| [ s["action"], s["target"] ] }
+    assert_includes streams[1].to_html, "user_message_#{steer.id}"
+    assert_includes streams[2].to_html, "assistant_message_#{continuation.id}"
+    assert_not_includes streams[3].to_html, 'data-testid="steer-queue"'
+  end
+
+  test "take_steering_messages! advances a blank pending reply below steering messages with no empty bubble" do
+    chat = chats(:two)
+    pending_reply = chat.messages.create!(
+      type: "AssistantMessage",
+      content: "",
+      ai_model: "gpt-4.1",
+      status: :pending,
+      progress: "Thinking ..."
+    )
+    pending_reply.started!
+    steer = chat.post_user_message!(content: "Only March", ai_model: "gpt-4.1")
+
+    before = capture_turbo_stream_broadcasts(chat).size
+    intake = chat.take_steering_messages!(pending_reply, model: "gpt-4.1")
+    streams = capture_turbo_stream_broadcasts(chat)[before..]
+
+    assert_not intake.split
+    assert_equal pending_reply.id, intake.assistant_message.id
+    assert pending_reply.reload.pending?
+    assert pending_reply.started?
+    assert steer.reload.complete?
+
+    ordered = chat.thread_messages.to_a
+    assert_equal [ steer.id, pending_reply.id ], ordered.last(2).map(&:id)
+    assert_operator pending_reply.created_at, :>, steer.created_at
+
+    assert_equal [
+      [ "remove", "assistant_message_#{pending_reply.id}" ],
+      [ "append", chat.messages_target ],
+      [ "append", chat.messages_target ],
+      [ "replace", chat.steer_queue_target ]
+    ], streams.map { |s| [ s["action"], s["target"] ] }
+    assert_includes streams[1].to_html, "user_message_#{steer.id}"
+    assert_includes streams[2].to_html, "assistant_message_#{pending_reply.id}"
+  end
+
+  test "promote_queued_steering_messages! keeps steering messages for retry after failure" do
+    chat = chats(:two)
+    failed_reply = chat.messages.create!(
+      type: "AssistantMessage",
+      content: "Partial text",
+      ai_model: "gpt-4.1",
+      status: :failed
+    )
+    steer = UserMessage.create!(chat: chat, content: "Skip transfers", ai_model: "gpt-4.1", status: :pending)
+
+    before = capture_turbo_stream_broadcasts(chat).size
+    promoted = chat.promote_queued_steering_messages!
+    streams = capture_turbo_stream_broadcasts(chat)[before..]
+
+    assert_equal [ steer ], promoted
+    assert steer.reload.complete?
+    assert_operator steer.created_at, :>, failed_reply.created_at
+    assert_empty chat.queued_steering_messages
+    assert chat.needs_assistant_response?
+    assert_equal [
+      [ "append", chat.messages_target ],
+      [ "replace", chat.steer_queue_target ]
+    ], streams.map { |s| [ s["action"], s["target"] ] }
+
+    assert_enqueued_with(job: AssistantResponseJob) do
+      chat.retry_last_message!
+    end
   end
 
   private

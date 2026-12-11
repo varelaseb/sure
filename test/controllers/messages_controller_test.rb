@@ -12,6 +12,17 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to chat_path(@chat, thinking: true)
   end
 
+  test "queues a pending steering message when a reply is already in progress without starting a second job" do
+    @chat.messages.create!(type: "AssistantMessage", content: "", ai_model: "gpt-4.1", status: :pending)
+
+    assert_no_enqueued_jobs only: AssistantResponseJob do
+      post chat_messages_url(@chat), params: { message: { content: "Skip transfers", ai_model: "gpt-4.1" } }
+    end
+
+    assert_redirected_to chat_path(@chat, thinking: true)
+    assert_equal [ "Skip transfers" ], @chat.queued_steering_messages.pluck(:content)
+  end
+
   test "redirects to chats when message save races with chat deletion" do
     UserMessage.any_instance.stubs(:save).raises(ActiveRecord::InvalidForeignKey)
 

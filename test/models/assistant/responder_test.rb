@@ -460,6 +460,52 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     assert_equal [ I18n.t("chats.thinking"), I18n.t("chats.writing") ], progress_events
   end
 
+  test "split steering round resets follows_text so continuation bubble does not start with paragraph break" do
+    function_request = Provider::LlmConcept::ChatFunctionRequest.new(
+      id: "1", call_id: "1", function_name: "echo", function_args: "{}"
+    )
+    tool_response = Provider::LlmConcept::ChatResponse.new(
+      id: "1", model: "gpt-4.1",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "1", output_text: "Part one.") ],
+      function_requests: [ function_request ]
+    )
+    text_response = Provider::LlmConcept::ChatResponse.new(
+      id: "2", model: "gpt-4.1",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "2", output_text: "Part two.") ],
+      function_requests: []
+    )
+    rounds = [ [ "Part one." ], [ "Part two." ] ]
+    @llm.stubs(:chat_response).with do |_prompt, **kwargs|
+      rounds.shift.each do |text|
+        kwargs[:streamer].call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: text, usage: nil))
+      end
+      true
+    end.returns(provider_success_response(tool_response), provider_success_response(text_response))
+
+    call_count = 0
+    take_steering = ->(finish_if_empty: false) do
+      call_count += 1
+      if call_count == 2
+        Chat::SteerIntake.new(taken_messages: [ "Only March" ], assistant_message: nil, split: true, finished: false)
+      else
+        Chat::SteerIntake.new(taken_messages: [], assistant_message: nil, split: false, finished: finish_if_empty)
+      end
+    end
+
+    responder = Assistant::Responder.new(
+      message: @message, model: "gpt-4.1", instructions: "instructions",
+      function_tool_caller: Assistant::FunctionToolCaller.new([ EchoFunction.new(nil) ]),
+      llm: @llm,
+      take_steering_messages: take_steering
+    )
+
+    streamed = []
+    responder.on(:output_text) { |text| streamed << text }
+    assert responder.respond
+
+    assert_equal [ "Part one.", "Part two." ], streamed
+  end
+
   private
     def with_iteration_cap(value)
       previous = ENV["ASSISTANT_MAX_TOOL_CALL_ITERATIONS"]

@@ -1,6 +1,8 @@
 class Chat < ApplicationRecord
   include Debuggable
 
+  SteerIntake = Data.define(:taken_messages, :assistant_message, :split, :finished)
+
   RATE_LIMIT_PATTERNS = [
     /\b429\b/i,
     /rate limit/i,
@@ -73,18 +75,17 @@ class Chat < ApplicationRecord
   end
 
   def needs_assistant_response?
-    conversation_messages.ordered.last.role != "assistant"
+    last_message = thread_messages.last
+    last_message.present? && (last_message.role != "assistant" || last_message.failed?)
   end
 
   def retry_last_message!
     update!(error: nil)
+    return if in_progress_assistant_message.present?
+    return unless needs_assistant_response?
 
-    last_message = conversation_messages.ordered.last
-
-    if last_message.present? && last_message.role == "user"
-
-      ask_assistant_later(last_message)
-    end
+    last_user_message = messages.where(type: "UserMessage", status: "complete").ordered.last
+    ask_assistant_later(last_user_message) if last_user_message.present?
   end
 
   def update_latest_response!(provider_response_id)
@@ -114,17 +115,205 @@ class Chat < ApplicationRecord
     messages.where(type: [ "UserMessage", "AssistantMessage" ])
   end
 
+  def in_progress_assistant_message
+    messages.where(type: "AssistantMessage", status: "pending").ordered.last
+  end
+
+  def queued_steering_messages
+    messages.where(type: "UserMessage", status: "pending").order(created_at: :asc, id: :asc)
+  end
+
+  def thread_messages
+    conversation_messages.where.not(type: "UserMessage", status: "pending").ordered
+  end
+
   def messages_target
     ActionView::RecordIdentifier.dom_id(self, :messages)
+  end
+
+  def steer_queue_target
+    ActionView::RecordIdentifier.dom_id(self, :steer_queue_region)
   end
 
   def error_target
     ActionView::RecordIdentifier.dom_id(self, :chat_error)
   end
 
+  def broadcast_steer_queue(queued_messages = queued_steering_messages.to_a)
+    broadcast_replace target: steer_queue_target,
+      partial: "chats/steer_queue",
+      locals: { chat: self, queued_messages: queued_messages }
+  end
+
+  # Atomically posts a user message on this chat: queues it as pending when an assistant
+  # reply is already in progress, otherwise saves it complete and starts a new reply.
+  def post_user_message(content:, ai_model: nil)
+    effective_model = ai_model.presence || self.class.default_model
+
+    with_lock do
+      if in_progress_assistant_message.present?
+        message = UserMessage.new(chat: self, content: content, ai_model: effective_model, status: :pending)
+        message.save
+        message
+      else
+        message = UserMessage.new(chat: self, content: content, ai_model: effective_model, status: :complete, skip_auto_ask: true)
+        ask_assistant_later(message) if message.save
+        message
+      end
+    end
+  end
+
+  def post_user_message!(content:, ai_model: nil)
+    effective_model = ai_model.presence || self.class.default_model
+
+    with_lock do
+      if in_progress_assistant_message.present?
+        UserMessage.create!(chat: self, content: content, ai_model: effective_model, status: :pending)
+      else
+        message = UserMessage.create!(chat: self, content: content, ai_model: effective_model, status: :complete, skip_auto_ask: true)
+        ask_assistant_later(message)
+        message
+      end
+    end
+  end
+
+  # Atomically takes in waiting pending UserMessages at the next step of a running reply.
+  # When finish_if_empty is true and no messages wait, finishes assistant_message inside
+  # the same lock so a concurrent post_user_message cannot race past finish!.
+  # Returns nil if a persisted assistant_message is no longer pending (e.g. cleared/failed by watchdog).
+  def take_steering_messages!(assistant_message, model: self.class.default_model, finish_if_empty: false)
+    unless assistant_message&.persisted?
+      promoted = promote_queued_steering_messages!
+      return SteerIntake.new(taken_messages: promoted, assistant_message: assistant_message, split: false, finished: false)
+    end
+
+    result = nil
+    had_words = false
+    next_assistant = nil
+
+    begin
+      with_lock do
+        current = messages.find_by(id: assistant_message.id)
+        next unless current&.is_a?(AssistantMessage) && current.pending?
+
+        pending_users = queued_steering_messages.to_a
+
+        if pending_users.empty?
+          if finish_if_empty
+            assistant_message.reload
+            assistant_message.skip_broadcast = true
+            assistant_message.update!(status: :complete, progress: nil)
+            result = SteerIntake.new(taken_messages: [], assistant_message: assistant_message, split: false, finished: true)
+          else
+            result = SteerIntake.new(taken_messages: [], assistant_message: assistant_message, split: false, finished: false)
+          end
+          next
+        end
+
+        assistant_message.reload
+        had_words = assistant_message.content.present?
+
+        if had_words
+          assistant_message.skip_broadcast = true
+          assistant_message.update!(status: :complete, progress: nil)
+
+          floor_ts = [ Time.current, assistant_message.created_at ].max
+          last_user_ts = promote_user_messages_in_lock(pending_users, starting_after: floor_ts)
+
+          next_ts = last_user_ts + 0.001
+          next_assistant = messages.create!(
+            type: "AssistantMessage",
+            content: "",
+            ai_model: model,
+            status: :pending,
+            progress: I18n.t("chats.thinking"),
+            created_at: next_ts,
+            updated_at: next_ts + 0.001,
+            skip_broadcast: true
+          )
+
+          result = SteerIntake.new(
+            taken_messages: pending_users,
+            assistant_message: next_assistant,
+            split: true,
+            finished: false
+          )
+        else
+          latest_thread_ts = thread_messages.where.not(id: assistant_message.id).maximum(:created_at)
+          floor_ts = [ latest_thread_ts, pending_users.first.created_at - 0.001 ].compact.max
+          last_user_ts = promote_user_messages_in_lock(pending_users, starting_after: floor_ts)
+
+          moved_ts = [ Time.current, last_user_ts + 0.001 ].max
+          moved_updated_at = moved_ts + 0.001
+          AssistantMessage.where(id: assistant_message.id, status: :pending)
+                          .update_all(created_at: moved_ts, updated_at: moved_updated_at)
+          sync_message_attributes(assistant_message, created_at: moved_ts, updated_at: moved_updated_at)
+
+          result = SteerIntake.new(
+            taken_messages: pending_users,
+            assistant_message: assistant_message,
+            split: false,
+            finished: false
+          )
+        end
+      end
+    ensure
+      assistant_message.skip_broadcast = false if assistant_message
+      next_assistant.skip_broadcast = false if next_assistant
+    end
+
+    return nil unless result
+
+    if result.finished
+      assistant_message.broadcast_update_to(self)
+    elsif result.taken_messages.any?
+      if had_words
+        assistant_message.broadcast_update_to(self)
+        result.taken_messages.each { |user_message| user_message.broadcast_append_to(self, target: messages_target) }
+        result.assistant_message.broadcast_append_to(self, target: messages_target)
+      else
+        assistant_message.broadcast_remove_to(self)
+        result.taken_messages.each { |user_message| user_message.broadcast_append_to(self, target: messages_target) }
+        assistant_message.broadcast_append_to(self, target: messages_target)
+      end
+      broadcast_steer_queue
+    end
+
+    result
+  end
+
+  # Promotes waiting pending UserMessages into the thread on failure so Retry answers from them.
+  def promote_queued_steering_messages!
+    promoted = []
+
+    with_lock do
+      pending_users = queued_steering_messages.to_a
+      next if pending_users.empty?
+
+      latest_thread_ts = thread_messages.maximum(:created_at)
+      floor_ts = [ Time.current, latest_thread_ts ].compact.max
+      promote_user_messages_in_lock(pending_users, starting_after: floor_ts)
+      promoted = pending_users
+    end
+
+    return promoted if promoted.empty?
+
+    promoted.each { |user_message| user_message.broadcast_append_to(self, target: messages_target) }
+    broadcast_steer_queue
+    promoted
+  end
+
   def ask_assistant_later(message)
     clear_error
-    pending = messages.create!(type: "AssistantMessage", content: "", ai_model: self.class.default_model, status: :pending)
+    pending_at = message&.created_at ? [ Time.current, message.created_at + 0.001 ].max : Time.current
+    pending = messages.create!(
+      type: "AssistantMessage",
+      content: "",
+      ai_model: self.class.default_model,
+      status: :pending,
+      created_at: pending_at,
+      updated_at: pending_at
+    )
     AssistantResponseJob.perform_later(message, pending)
     pending
   end
@@ -134,6 +323,7 @@ class Chat < ApplicationRecord
     # the pending "Thinking…" bubble rather than calling a provider.
     unless user.family.assistant_enabled?
       assistant_message&.destroy
+      promote_queued_steering_messages!
       return
     end
 
@@ -238,6 +428,7 @@ class Chat < ApplicationRecord
 
     return false unless resolved
 
+    promote_queued_steering_messages!
     capture_undelivered_response!(assistant_message)
     update!(error: undelivered_error_payload(assistant_message).to_json)
     broadcast_append target: messages_target, partial: "chats/error", locals: { chat: self }
@@ -245,6 +436,22 @@ class Chat < ApplicationRecord
   end
 
   private
+
+    def promote_user_messages_in_lock(user_messages, starting_after:)
+      cursor = starting_after
+      user_messages.each do |user_message|
+        cursor += 0.001
+        UserMessage.where(id: user_message.id, status: :pending)
+                   .update_all(status: "complete", created_at: cursor, updated_at: cursor)
+        sync_message_attributes(user_message, status: "complete", created_at: cursor, updated_at: cursor)
+      end
+      cursor
+    end
+
+    def sync_message_attributes(message, **attrs)
+      attrs.each { |key, value| message.write_attribute(key, value) }
+      message.clear_attribute_changes(attrs.keys.map(&:to_s))
+    end
 
     def model_gate = BackgroundJobHealth.model_gate(Ai::Sequencer.chat_endpoint(user))
 

@@ -1,6 +1,6 @@
 <%# locals: (chat:, queued_messages: []) %>
 
-<div id="<%= dom_id(chat, :steer_queue_region) %>">
+<div id="<%= chat.steer_queue_target %>">
   <% if queued_messages.any? %>
     <div class="rounded-lg bg-surface-inset border border-tertiary px-3 py-2 space-y-1.5"
          role="status"

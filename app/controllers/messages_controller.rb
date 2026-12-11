@@ -10,13 +10,12 @@ class MessagesController < ApplicationController
   guard_feature unless: -> { Current.user.ai_enabled? }, only: :report_timeout
 
   def create
-    @message = UserMessage.new(
-      chat: @chat,
+    @message = @chat.post_user_message(
       content: message_params[:content],
-      ai_model: message_params[:ai_model].presence || Chat.default_model
+      ai_model: message_params[:ai_model]
     )
 
-    if @message.save
+    if @message.persisted?
       redirect_to chat_path(@chat, thinking: true)
     else
       redirect_to chat_path(@chat), alert: @message.errors.full_messages.to_sentence
