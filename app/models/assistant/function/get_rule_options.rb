@@ -35,6 +35,10 @@ class Assistant::Function::GetRuleOptions < Assistant::Function
     build_schema
   end
 
+  def progress_label(_params = {})
+    progress_t
+  end
+
   def call(_params = {})
     rule = family.rules.build(resource_type: "transaction")
 

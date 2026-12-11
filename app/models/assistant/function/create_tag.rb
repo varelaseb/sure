@@ -37,6 +37,11 @@ class Assistant::Function::CreateTag < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = progress_text(progress_param(params, "name"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     name = params["name"].to_s.strip
     return error("name_required", "Please provide a name for the tag.") if name.blank?

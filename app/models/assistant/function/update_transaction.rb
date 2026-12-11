@@ -74,6 +74,11 @@ class Assistant::Function::UpdateTransaction < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_transaction_name(progress_param(params, "id")) || progress_text(progress_param(params, "name"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     transaction = find_transaction(params["id"])
     return error("not_found", "Transaction with id '#{params["id"]}' not found.") unless transaction

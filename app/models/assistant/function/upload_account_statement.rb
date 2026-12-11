@@ -63,6 +63,14 @@ class Assistant::Function::UploadAccountStatement < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    filename = progress_text(progress_param(params, "filename"))
+    return progress_t(:progress_named, name: filename) if filename
+
+    account = lookup_account_name(progress_param(params, "account_id"))
+    account ? progress_t(:progress_account, name: account) : progress_t
+  end
+
   def call(params = {})
     return not_a_statement_manager unless statement_manager?
 

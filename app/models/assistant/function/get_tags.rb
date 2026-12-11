@@ -54,6 +54,10 @@ class Assistant::Function::GetTags < Assistant::Function
     )
   end
 
+  def progress_label(_params = {})
+    progress_t
+  end
+
   def call(params = {})
     tags_scope = family.tags.alphabetically
     page_size = resolved_page_size(params)

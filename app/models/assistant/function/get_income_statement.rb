@@ -42,6 +42,11 @@ class Assistant::Function::GetIncomeStatement < Assistant::Function
     false
   end
 
+  def progress_label(params = {})
+    account = lookup_single_account_name(progress_param(params, "account_ids"))
+    account ? progress_t(:progress_named, name: account) : progress_t
+  end
+
   def call(params = {})
     period = Period.custom(start_date: Date.parse(params["start_date"]), end_date: Date.parse(params["end_date"]))
 

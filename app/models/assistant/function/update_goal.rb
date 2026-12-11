@@ -54,6 +54,11 @@ class Assistant::Function::UpdateGoal < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_goal_name(progress_param(params, "goal_id")) || progress_text(progress_param(params, "name"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     goal = valid_uuid?(params["goal_id"]) && family.goals.find_by(id: params["goal_id"])
     return error("not_found", "No goal with id '#{params["goal_id"]}'. Call get_goals for ids.") unless goal

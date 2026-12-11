@@ -48,6 +48,11 @@ class Assistant::Function::CreateCategory < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = progress_text(progress_param(params, "name"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     if family.categories_locked?
       return error("categories_locked", "Categories are locked. Unlock them before creating a new category.")

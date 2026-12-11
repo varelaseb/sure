@@ -49,6 +49,18 @@ class Assistant::Function::ReviewTransfer < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_transfer_name(transfer_id: progress_param(params, "transfer_id"))
+    case progress_param(params, "action").to_s
+    when "confirm"
+      name ? progress_t(:progress_confirm_named, name:) : progress_t(:progress_confirm)
+    when "reject"
+      name ? progress_t(:progress_reject_named, name:) : progress_t(:progress_reject)
+    else
+      name ? progress_t(:progress_named, name:) : progress_t
+    end
+  end
+
   def call(params = {})
     return error("invalid_arguments", "action must be one of: #{ACTIONS.join(", ")}.") unless ACTIONS.include?(params["action"])
 

@@ -88,6 +88,11 @@ class Assistant::Function::GetUncategorizedTransactions < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    account = lookup_single_account_name(progress_param(params, "account_ids"))
+    account ? progress_t(:progress_named, name: account) : progress_t
+  end
+
   def call(params = {})
     period = resolve_period(params)
     limit = resolve_limit(params)

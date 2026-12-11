@@ -91,6 +91,16 @@ class Assistant::Function::GetHoldings < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    securities = progress_string_list(progress_param(params, "securities"))
+    return progress_t(:progress_security, name: securities.first) if securities.size == 1
+
+    accounts = progress_string_list(progress_param(params, "accounts"))
+    return progress_t(:progress_account, name: accounts.first) if accounts.size == 1
+
+    progress_t
+  end
+
   def call(params = {})
     holdings = build_holdings_query(params).includes(:security, :account).to_a
 

@@ -47,6 +47,10 @@ class Assistant::Function::GetPaycheckPlan < Assistant::Function
     )
   end
 
+  def progress_label(_params = {})
+    progress_t
+  end
+
   def call(params = {})
     return recurring_disabled_result if recurring_disabled?
 

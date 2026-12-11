@@ -41,6 +41,11 @@ class Assistant::Function::UpdateTag < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = progress_text(progress_param(params, "name")) || progress_text(progress_param(params, "new_name"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     tag = family.tags.find_by(name: params["name"].to_s.strip)
     return error("not_found", "Tag '#{params["name"]}' not found.") unless tag

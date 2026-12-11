@@ -64,6 +64,21 @@ class Assistant::Function::UpdateAccount < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    account = lookup_account_name(progress_param(params, "account_id"))
+    has_balance = params.is_a?(Hash) && (params.key?("balance") || params.key?(:balance))
+    has_name = params.is_a?(Hash) && (params.key?("name") || params.key?(:name))
+    has_terms = params.is_a?(Hash) && (params.key?("terms") || params.key?(:terms))
+
+    if has_balance && !has_name && !has_terms
+      account ? progress_t(:progress_balance_named, name: account) : progress_t(:progress_balance)
+    elsif has_name && !has_balance && !has_terms
+      account ? progress_t(:progress_rename_named, name: account) : progress_t(:progress_rename)
+    else
+      account ? progress_t(:progress_named, name: account) : progress_t
+    end
+  end
+
   def call(params = {})
     account = find_manageable_account(params["account_id"])
     return account_not_found(params["account_id"]) unless account

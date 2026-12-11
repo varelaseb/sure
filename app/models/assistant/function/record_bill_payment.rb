@@ -45,6 +45,11 @@ class Assistant::Function::RecordBillPayment < Assistant::Function
 
   AMOUNT_HINT = "Check the occurrence's remaining amount via get_bill_details and retry once with a valid amount."
 
+  def progress_label(params = {})
+    name = lookup_bill_name(progress_param(params, "bill_id"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     return recurring_disabled_result if recurring_disabled?
 

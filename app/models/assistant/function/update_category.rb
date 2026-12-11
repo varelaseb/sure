@@ -53,6 +53,11 @@ class Assistant::Function::UpdateCategory < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_category_name(progress_param(params, "id")) || progress_text(progress_param(params, "name"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     return error("not_found", "Category with id '#{params["id"]}' not found.") unless valid_uuid?(params["id"])
     category = family.categories.find_by(id: params["id"])

@@ -62,6 +62,11 @@ class Assistant::Function::SetOpeningBalance < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_account_name(progress_param(params, "account_id"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     account = find_account(params["account_id"])
     return error("not_found", "No account with id '#{params["account_id"]}' that you can write to.") unless account

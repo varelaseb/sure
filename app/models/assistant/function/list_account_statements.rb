@@ -81,6 +81,11 @@ class Assistant::Function::ListAccountStatements < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_account_name(progress_param(params, "account_id"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     return not_a_statement_manager unless statement_manager?
 

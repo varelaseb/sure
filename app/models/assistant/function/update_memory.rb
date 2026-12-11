@@ -38,6 +38,14 @@ class Assistant::Function::UpdateMemory < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    if progress_param(params, "document").to_s == "strategy"
+      progress_t(:progress_strategy)
+    else
+      progress_t
+    end
+  end
+
   def call(params = {})
     document = params["document"].to_s
     unless Assistant::Memory::DOCUMENTS.include?(document)
