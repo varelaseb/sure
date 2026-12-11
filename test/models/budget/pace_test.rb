@@ -72,6 +72,21 @@ class Budget::PaceTest < ActiveSupport::TestCase
     assert_equal 0, pace.left_per_week
   end
 
+  test "a flexible budget of zero with nothing spent is on pace" do
+    assert_equal "on_pace", pace_for({}, flexible_budget: 0).verdict
+  end
+
+  test "any spending against a flexible budget of zero is over budget" do
+    pace = pace_for({ 3 => 5 }, flexible_budget: 0)
+
+    assert_equal "over_budget", pace.verdict
+    assert_equal 5, pace.over_by
+  end
+
+  test "spending that reaches the budget exactly is over budget" do
+    assert_equal "over_budget", pace_for({ 3 => 3_100 }).verdict
+  end
+
   test "once the month ends every week has ended, the last one counted in the surplus" do
     pace = pace_for({ 3 => 500, 9 => 700, 15 => 700, 22 => 700, 29 => 300 }, today: Date.new(2027, 1, 2))
 
@@ -89,9 +104,9 @@ class Budget::PaceTest < ActiveSupport::TestCase
   end
 
   private
-    def pace_for(spending_by_day, today: TODAY)
+    def pace_for(spending_by_day, today: TODAY, flexible_budget: 3_100)
       Budget::Pace.new(
-        flexible_budget: 3_100, start_date: START, end_date: FINISH, today: today,
+        flexible_budget: flexible_budget, start_date: START, end_date: FINISH, today: today,
         spent_through: ->(date) { spending_by_day.sum { |day, amount| START.change(day: day) <= date ? amount : 0 } }
       )
     end

@@ -364,9 +364,12 @@ class Goal < ApplicationRecord
 
       starts = in_account_currency
         .where("balances.date <= ?", cutoff)
-        .select("DISTINCT ON (balances.account_id) balances.account_id, #{Balance.column_at_sql(:end_balance, value)} AS year_ago_balance")
         .order("balances.account_id, balances.date DESC")
-        .to_h { |row| [ row.account_id, row.year_ago_balance ] }
+        .pluck(
+          Arel.sql("DISTINCT ON (balances.account_id) balances.account_id"),
+          Arel.sql(Balance.column_at_sql(:end_balance, value))
+        )
+        .to_h
 
       flows = in_account_currency
         .where("balances.date > ?", cutoff)

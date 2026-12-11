@@ -115,7 +115,7 @@ class AiTransportJudgeTest < ActiveSupport::TestCase
     stub_local_jev do |nth|
       next unless nth == 1
 
-      chat = Thread.new { gate.hold(:interactive) { released.pop(timeout: 5) } }
+      chat = Thread.new { gate.hold(:interactive) { released.pop } }
       sleep 0.01 until gate.waiters.any?
     end
     batch = Thread.new { Ai::Sequencer.with_lane(:background) { judge_local(local, 3) } }
@@ -140,7 +140,7 @@ class AiTransportJudgeTest < ActiveSupport::TestCase
       next unless nth == 1
 
       begun = Queue.new
-      chat = Thread.new { Ai::Sequencer.external_chat(users(:family_admin)) { begun << true; over.pop(timeout: 10) } }
+      chat = Thread.new { Ai::Sequencer.external_chat(users(:family_admin)) { begun << true; over.pop } }
       begun.pop(timeout: 5)
     end
 
@@ -157,7 +157,7 @@ class AiTransportJudgeTest < ActiveSupport::TestCase
     local = local_jev
     stub_local_jev
     released = Queue.new
-    chat = Thread.new { Ai::Sequencer.gate_for(local).hold(:interactive) { released.pop(timeout: 5) } }
+    chat = Thread.new { Ai::Sequencer.gate_for(local).hold(:interactive) { released.pop } }
     sleep 0.01 until Ai::Sequencer.gate_for(local).holders.any?
 
     assert_raises(Ai::Error::Busy) { Ai::Sequencer.with_lane(:background) { judge_local(local, 3) } }
