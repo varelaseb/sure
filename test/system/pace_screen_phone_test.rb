@@ -16,6 +16,10 @@ class PaceScreenPhoneTest < ApplicationSystemTestCase
       budget.budget_categories.create!(category: category, budgeted_spending: budgeted, currency: "USD")
       create_transaction(category: category, amount: spent, date: Date.current)
     end
+    parent = user.family.categories.find_by!(name: "Entertainment and going out")
+    sub = user.family.categories.create!(name: "Concerts", parent: parent, color: "#202020", lucide_icon: "circle")
+    budget.budget_categories.create!(category: sub, budgeted_spending: 0, currency: "USD")
+    create_transaction(category: sub, amount: 250, date: Date.current)
 
     sign_in user
     page.driver.browser.manage.window.resize_to(*PHONE)
@@ -42,5 +46,11 @@ class PaceScreenPhoneTest < ApplicationSystemTestCase
         .filter((row) => row.getBoundingClientRect().right > window.innerWidth || row.scrollWidth > row.clientWidth).length
     JS
     assert_equal 0, overflowing, "a row runs past the screen's width"
+
+    spent_edges = page.evaluate_script(<<~JS)
+      Array.from(document.querySelectorAll("[data-testid=pace-category-list] [data-testid=pace-row-spent]"))
+        .map((node) => Math.round(node.getBoundingClientRect().right))
+    JS
+    assert_equal 1, spent_edges.uniq.size, "spent column misaligned across rows: #{spent_edges.inspect}"
   end
 end

@@ -51,8 +51,8 @@ class UI::PaceScreen::CategoryRow < ApplicationComponent
   erb_template <<~ERB
     <li data-testid="<%= testid %>">
       <%= link_to href, class: "flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-container-inset active:bg-container-inset-hover transition-colors focus-ring" do %>
-        <span class="<%= NAME_COLUMN %> <%= "pl-5" if subcategory %>">
-          <span class="flex shrink-0" style="color: <%= category.color %>"><%= helpers.icon category.lucide_icon.presence || "circle", size: "sm", color: "current" %></span>
+        <span class="<%= NAME_COLUMN %>">
+          <span class="flex shrink-0 <%= "ml-5" if subcategory %>" style="color: <%= category.color %>"><%= helpers.icon category.lucide_icon.presence || "circle", size: "sm", color: "current" %></span>
           <span class="<%= name_classes %>" data-testid="pace-row-name"><%= row.name %></span>
         </span>
         <span class="<%= SPENT_COLUMN %> font-medium text-primary tabular-nums privacy-sensitive" data-testid="pace-row-spent"><%= spent_money %></span>
