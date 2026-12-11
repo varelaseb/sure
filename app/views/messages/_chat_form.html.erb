@@ -7,13 +7,15 @@
   <div class="chat-reservation" role="status" aria-live="polite"></div>
 
   <% model = chat && chat.persisted? ? [chat, Message.new] : Chat.new %>
+  <% form_data = {
+    chat_target: "form",
+    action: "submit->chat#handleSubmit submit->chat-reservation#hide turbo:submit-start->chat#handleSubmitStart turbo:submit-end->chat#handleSubmitEnd"
+  } %>
+  <% form_data[:turbo_action] = "replace" if full_page_chat_navigation? && chat&.new_record? %>
 
   <%= form_with model: model,
                 class: "flex items-center lg:flex-col lg:items-stretch gap-2 bg-container px-2 py-1.5 rounded-full lg:rounded-lg shadow-border-xs",
-                data: {
-                  chat_target: "form",
-                  action: "submit->chat#handleSubmit submit->chat-reservation#hide turbo:submit-start->chat#handleSubmitStart turbo:submit-end->chat#handleSubmitEnd"
-                } do |f| %>
+                data: form_data do |f| %>
 
     <%= f.text_area :content, placeholder: t(".placeholder"), value: message_hint, autofocus: message_hint.present?,
                   class: "w-full border-0 focus:ring-0 text-sm resize-none px-1 bg-transparent",

@@ -114,6 +114,42 @@ A revisit whose page is already cached shows the cached page at once with no ske
 </div>
 </div>
 
+<div data-anchor="chat-back">
+<div class="sec-head">
+<span class="sec-num">06</span>
+<h2 data-anchor="chat-back-heading">Returning from an open chat</h2>
+<p class="sec-note" data-anchor="chat-back-note">Back from a chat returns to the threads list, never straight to Home.</p>
+</div>
+<p data-anchor="chat-back-rule">On a phone, every open chat and new chat is its own page in browser history above the Assistant tab's threads list.
+Swiping back or using the browser's back action from an open chat lands on the owner's threads list.
+Swiping back again from the threads list returns to the page opened before it, such as Home.</p>
+<div class="table-scroll">
+<table data-anchor="chat-back-paths-table">
+<thead><tr><th>How the phone chat opened</th><th>What Back from the chat does</th></tr></thead>
+<tbody>
+<tr data-anchor="chat-back-from-list"><td>Opened an existing thread from the threads list</td><td>Lands on the threads list; a second Back returns to the page opened before the threads list.</td></tr>
+<tr data-anchor="chat-back-from-new"><td>Started a new chat from the threads list, before or after sending the first message</td><td>Lands on the threads list, never back on an empty new-chat form.</td></tr>
+<tr data-anchor="chat-back-from-home"><td>Started a chat from Home's To review card, or opened a chat directly from a link or notification</td><td>Lands on the threads list; a second Back returns to Home when reached from Home.</td></tr>
+<tr data-anchor="chat-back-from-link"><td>Pressed an in-app link inside an assistant answer, then pressed Back</td><td>First Back returns to that open chat (<a href="./assistant.spec.html#links-open">assistant links</a>); a second Back lands on the threads list.</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="chat-back-control">On a phone, an open chat's header holds a back chevron to the threads list (<a href="../llm-guides/design-system.md">design system</a>) and no menu icon.
+Pressing it returns cleanly to the threads list so a later back gesture from the threads list leaves Assistant instead of reopening the chat.</p>
+<p data-anchor="chat-back-desktop">On a desktop, opening a thread or returning to the threads list inside the assistant sidebar stays inside that sidebar and leaves the main page and its browser history unchanged.</p>
+<div class="table-scroll">
+<table data-anchor="chat-back-routes-table">
+<thead><tr><th>Prototype surface</th><th>Route or shipped component</th><th>Role</th></tr></thead>
+<tbody>
+<tr data-anchor="chat-back-route-list"><td>Threads list</td><td><code>/chats</code> (<code>chats/index</code>)</td><td>Lists the owner's threads on phone; opening a thread advances browser history to the open chat.</td></tr>
+<tr data-anchor="chat-back-route-show"><td>Open chat</td><td><code>/chats/:id</code> (<code>chats/show</code>, <code>chats/_panel</code>)</td><td>Renders the open conversation as its own history entry, ensuring the threads list sits beneath it on direct entry.</td></tr>
+<tr data-anchor="chat-back-route-new"><td>New chat</td><td><code>/chats/new</code> (<code>chats/new</code>)</td><td>Opens above the threads list and replaces itself with the saved chat once the first message sends.</td></tr>
+<tr data-anchor="chat-back-route-nav"><td>Chat header back control</td><td><code>chats/_chat_nav</code></td><td>Shows the back chevron on full-page phone chats and pops back to the threads list without stacking duplicate history entries.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
 <section data-spec-section="user-stories" data-anchor="user-stories">
 <h2>User stories</h2>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-bar">As the family's owner on my phone, I see only Home, Goals, and Assistant, so Sure shows only what I check.</p>
@@ -125,6 +161,7 @@ A revisit whose page is already cached shows the cached page at once with no ske
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-settings">As the family's owner, I see a short Settings list of the pages I use, with box admin pages folded away until I open them.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-skeletons">As the family's owner on my phone, I see the next screen's skeleton shape at once while an unvisited page loads and the cached page at once on revisits, so Sure never feels frozen.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-phone-speed">As the family's owner on a mobile connection, Home, Goals, Assistant, Transactions, and Budgets arrive quickly without loading desktop chrome, off-screen scripts, or extra redirect hops.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-chat-back">As the family's owner on my phone, swiping back or pressing Back from an open chat takes me to my threads list rather than Home, so I can switch or start another thread without losing my place.</p>
 </section>
 
 <section data-spec-section="acceptance" data-acceptance-scope="navigation" data-anchor="acceptance">
@@ -152,6 +189,15 @@ A revisit whose page is already cached shows the cached page at once with no ske
 <p data-acceptance-criterion data-anchor="acceptance-budgets-direct" data-story="story-phone-speed"><span data-acceptance-scenario>Given a family owner on a phone with a current month budget, When the owner opens Budgets,</span> <span data-acceptance-observable>Then the current month's budget shows with its spending ring painted on first paint and no redirect hop.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-transactions-direct" data-story="story-phone-speed"><span data-acceptance-scenario>Given a family owner on a phone with saved transaction filters and transactions, When the owner opens Transactions,</span> <span data-acceptance-observable>Then the filtered transactions show directly with no redirect hop.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-phone-lean" data-story="story-phone-speed"><span data-acceptance-scenario>Given a family owner on a phone with accounts and this month's budget, When the owner opens Home on a cold load,</span> <span data-acceptance-observable>Then Home shows its cards with no desktop sidebars in the phone page and without downloading off-screen chart or admin scripts.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chat-back-header" data-story="story-chat-back"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on and past chats, When the owner opens the threads list, then opens a chat,</span> <span data-acceptance-observable>Then the chat header shows a back chevron to the threads list and no menu icon.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chat-back-swipe" data-story="story-chat-back"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on and past chats, When the owner opens Home, then presses Assistant in the bar, then opens a chat, then swipes back,</span> <span data-acceptance-observable>Then the threads list shows the owner's past chats with Assistant marked in the bar.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chat-back-second" data-story="story-chat-back"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on and past chats, When the owner opens Home, then presses Assistant in the bar, then opens a chat, then swipes back, then swipes back again,</span> <span data-acceptance-observable>Then Home shows with Home marked in the bar.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chat-back-control" data-story="story-chat-back"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on and past chats, When the owner opens Home, then presses Assistant in the bar, then opens a chat, then presses the chat header's back control,</span> <span data-acceptance-observable>Then the threads list shows the owner's past chats with Assistant marked in the bar.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chat-back-control-home" data-story="story-chat-back"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on and past chats, When the owner opens Home, then presses Assistant in the bar, then opens a chat, then presses the chat header's back control, then swipes back,</span> <span data-acceptance-observable>Then Home shows with Home marked in the bar.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chat-back-new" data-story="story-chat-back"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on and past chats, When the owner opens the threads list, then starts a new chat, then sends a message, then swipes back,</span> <span data-acceptance-observable>Then the threads list shows the new chat among the owner's past chats.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chat-back-direct" data-story="story-chat-back"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on and uncategorized transactions, When the owner opens Home, then presses To review, then swipes back,</span> <span data-acceptance-observable>Then the threads list shows the owner's chats with Assistant marked in the bar.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chat-back-after-link" data-story="story-chat-back"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on and past chats, When the owner opens a chat with a link to Transactions, then presses that link, then swipes back, then swipes back again,</span> <span data-acceptance-observable>Then the threads list shows the owner's past chats with Assistant marked in the bar.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-chat-back-desktop-sidebar" data-story="story-chat-back" data-one-screen="Home and the assistant sidebar show side by side on one desktop screen"><span data-acceptance-scenario>Given a family owner on a desktop with the assistant sidebar open and past chats, When the owner opens Home, then opens a chat in the assistant sidebar, then presses the sidebar's threads control,</span> <span data-acceptance-observable>Then Home stays open as the main page while the assistant sidebar shows the owner's threads list.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
@@ -161,6 +207,12 @@ A revisit whose page is already cached shows the cached page at once with no ske
   <span data-boundary-seam>The caller-facing seams are the phone bar, the Settings list, the shared application layout, and the design system's shared skeleton primitive.</span>
   <span data-boundary-dependency>Direction is self-contained: navigation links pages and provides shared loading chrome and skeletons without owning any page's domain data; Home's cards own where each leads.</span>
   <span data-boundary-scope>Observable scope: the phone's bar and top bar, loading skeletons across main screens, cold and warm phone payloads on Home, Goals, Assistant, Transactions, and Budgets, the desktop sidebar's pages and rail, the What's new dialog, and the Settings list.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-chat-back">
+  <span data-boundary-responsibility>Chat navigation owns the phone back stack between the threads list, an open chat, and a new chat, the full-page chat header's back control, and keeping the desktop assistant sidebar's thread switches inside its own frame without altering main-page history.</span>
+  <span data-boundary-seam>The caller-facing seams are the full-page chat routes, the chat navigation header, and the assistant sidebar frame.</span>
+  <span data-boundary-dependency>Direction is self-contained: chat navigation coordinates with browser history and Sure's existing navigation layer without changing chat messages, assistant replies, or other pages.</span>
+  <span data-boundary-scope>Observable scope: phone navigation between Home, the threads list, open or new chats, and pages linked from chat answers, plus desktop sidebar thread switching.</span>
 </p>
 </section>
 

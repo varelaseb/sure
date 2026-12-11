@@ -2,6 +2,7 @@
 import "@hotwired/turbo-rails";
 import "controllers";
 import HwComboboxController from "controllers/hw_combobox_controller";
+import { startHistoryTracking } from "utils/replace_url";
 
 // Fix hotwire_combobox race condition: when typing quickly, a slow response for
 // an early query (e.g. "A") can overwrite the correct results for the final query
@@ -68,6 +69,8 @@ document.addEventListener("turbo:load", ({ detail: { url } }) => {
 // The line along the top shows the moment a page is asked for, not after
 // Turbo's default half second, so a press shows at once (navigation spec #bar-press).
 Turbo.config.drive.progressBarDelay = 0;
+
+startHistoryTracking();
 
 // Turbo's ProgressBar#show() is a no-op while hide()'s 450ms fade-out timer is
 // still running, so a new visit started within 450ms of the previous visit
