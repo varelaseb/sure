@@ -22,8 +22,9 @@ class Assistant::Function
 
   MAX_PAGE_SIZE = 100
 
-  def initialize(user)
+  def initialize(user, chat: nil)
     @user = user
+    @chat = chat
   end
 
   def call(params = {})
@@ -65,7 +66,7 @@ class Assistant::Function
   end
 
   private
-    attr_reader :user
+    attr_reader :user, :chat
 
     def build_schema(properties: {}, required: [])
       {
