@@ -16,6 +16,12 @@ export default class extends Controller {
   connect() {
     this.reportedUrls = new Set();
     this.inFlightUrls = new Set();
+    this.submitting = false;
+    this._onBeforeStreamRender = this.#deduplicateMessageAppend.bind(this);
+    document.addEventListener(
+      "turbo:before-stream-render",
+      this._onBeforeStreamRender,
+    );
     this.#configureAutoScroll();
     // Grow the box to fit a prefilled message (e.g. "Dig in with AI").
     if (this.hasInputTarget) this.autoResize();
@@ -24,12 +30,21 @@ export default class extends Controller {
   }
 
   disconnect() {
+    document.removeEventListener(
+      "turbo:before-stream-render",
+      this._onBeforeStreamRender,
+    );
     if (this.messagesObserver) {
       this.messagesObserver.disconnect();
     }
     if (this.watchdogTimer) {
       clearInterval(this.watchdogTimer);
     }
+  }
+
+  inputTargetConnected() {
+    this.submitting = false;
+    this.autoResize();
   }
 
   autoResize() {
@@ -52,11 +67,14 @@ export default class extends Controller {
   }
 
   submitSampleQuestion(e) {
+    if (this.submitting) return;
     this.inputTarget.value = e.target.dataset.chatQuestionParam;
     this.#updateSubmitState();
 
     setTimeout(() => {
-      this.formTarget.requestSubmit();
+      if (!this.submitting && this.hasFormTarget) {
+        this.formTarget.requestSubmit();
+      }
     }, 200);
   }
 
@@ -68,18 +86,96 @@ export default class extends Controller {
     if (!(e.metaKey || e.ctrlKey)) return;
 
     e.preventDefault();
-    if (this.#hasContent()) {
+    if (!this.submitting && this.#hasContent()) {
       this.formTarget.requestSubmit();
     }
   }
 
+  handleSubmit(event) {
+    if (this.submitting || !this.#hasContent()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+
+    this.submitting = true;
+    this.#updateSubmitState();
+  }
+
+  handleSubmitStart() {
+    this.submitting = true;
+    this.#updateSubmitState();
+  }
+
+  handleSubmitEnd(event) {
+    this.submitting = false;
+
+    if (
+      event.detail?.success &&
+      this.hasFormTarget &&
+      event.target === this.formTarget &&
+      this.hasInputTarget
+    ) {
+      const restoreFocus =
+        document.activeElement === document.body ||
+        (this.hasSubmitTarget && document.activeElement === this.submitTarget);
+      this.inputTarget.value = "";
+      this.autoResize();
+      if (restoreFocus) {
+        this.inputTarget.focus();
+      }
+    } else {
+      this.#updateSubmitState();
+    }
+  }
+
   #hasContent() {
-    return this.inputTarget.value.trim().length > 0;
+    return this.hasInputTarget && this.inputTarget.value.trim().length > 0;
   }
 
   #updateSubmitState() {
     if (!this.hasSubmitTarget) return;
-    this.submitTarget.disabled = !this.#hasContent();
+    this.submitTarget.disabled = this.submitting || !this.#hasContent();
+  }
+
+  // Prevent duplicate message rows when an HTTP Turbo Stream response or initial
+  // render races with ActionCable's broadcast_append_to for the same record id.
+  // Checking inside event.detail.render also guards two appends arriving in the
+  // same animation frame before either has mutated the DOM.
+  #deduplicateMessageAppend(event) {
+    const stream = event.target;
+    if (!this.hasMessagesTarget) return;
+    if (
+      stream.action !== "append" ||
+      stream.target !== this.messagesTarget.id
+    ) {
+      return;
+    }
+
+    const defaultRender = event.detail.render;
+    event.detail.render = (streamElement) => {
+      if (!this.hasMessagesTarget) {
+        defaultRender(streamElement);
+        return;
+      }
+
+      const template =
+        streamElement.templateElement ||
+        streamElement.querySelector("template");
+      const roots = Array.from(template?.content?.children || []);
+      if (
+        roots.length > 0 &&
+        roots.every(
+          (child) =>
+            child.id &&
+            this.messagesTarget.querySelector(`#${CSS.escape(child.id)}`),
+        )
+      ) {
+        return;
+      }
+
+      defaultRender(streamElement);
+    };
   }
 
   #configureAutoScroll() {
@@ -125,7 +221,8 @@ export default class extends Controller {
     this.pendingResponseTargets.forEach((el) => {
       const url = el.dataset.pendingResponseTimeoutUrl;
       // Skip if already reported (succeeded) or a report is in flight.
-      if (!url || this.reportedUrls.has(url) || this.inFlightUrls.has(url)) return;
+      if (!url || this.reportedUrls.has(url) || this.inFlightUrls.has(url))
+        return;
 
       const createdAt = Date.parse(el.dataset.pendingResponseCreatedAt);
       if (Number.isNaN(createdAt)) return;

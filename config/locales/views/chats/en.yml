@@ -9,7 +9,6 @@ en:
     working: "Working"
     steer:
       next_step: "Next step"
-      waiting_for_next_step: "Waiting for next step"
     reservation:
       ready_html: "I've put off some background tasks so I can get straight onto your message. They'll sneak back in %{countdown} s, so keep typing!"
       busy: "Just finishing off a background task, then I'm all yours. Keep typing!"

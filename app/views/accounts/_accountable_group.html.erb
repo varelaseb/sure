@@ -33,19 +33,13 @@
           <%= render DS::ValuePair.new(values: account_group.totals, size: :sm, tag: :p, primary_class: "whitespace-nowrap", class: "justify-end text-sm font-medium text-primary privacy-sensitive") %>
           <% group_version = sidebar_sparkline_versions(Current.family)[account_group.accountable_type] %>
           <%= tag.div id: sidebar_sparkline_wrapper_id(copy, "total", group_version), data: kept_element_data do %>
-            <% if @prototype_mode %>
+            <%= turbo_frame_tag "#{account_group.key}_sparkline",
+                                src: accountable_sparkline_path(account_group.key, v: group_version),
+                                loading: "lazy",
+                                data: sparkline_frame_data do %>
               <div class="flex items-center w-8 h-4 ml-auto">
                 <div class="w-6 h-px bg-loader"></div>
               </div>
-            <% else %>
-              <%= turbo_frame_tag "#{account_group.key}_sparkline",
-                                  src: accountable_sparkline_path(account_group.key, v: group_version),
-                                  loading: "lazy",
-                                  data: sparkline_frame_data do %>
-                <div class="flex items-center w-8 h-4 ml-auto">
-                  <div class="w-6 h-px bg-loader"></div>
-                </div>
-              <% end %>
             <% end %>
           <% end %>
         </div>
@@ -111,19 +105,13 @@
             <%= render DS::ValuePair.new(values: account.balance_values, size: :sm, tag: :p, primary_class: "whitespace-nowrap", class: "justify-end text-sm font-medium text-primary privacy-sensitive") %>
             <% account_version = sidebar_sparkline_versions(Current.family)[account.id] %>
             <%= tag.div id: sidebar_sparkline_wrapper_id(copy, account.id, account_version), data: kept_element_data do %>
-              <% if @prototype_mode %>
+              <%= turbo_frame_tag dom_id(account, :sparkline),
+                                  src: sparkline_account_path(account, v: account_version),
+                                  loading: "lazy",
+                                  data: sparkline_frame_data do %>
                 <div class="flex items-center w-8 h-4 ml-auto">
                   <div class="w-6 h-px bg-loader"></div>
                 </div>
-              <% else %>
-                <%= turbo_frame_tag dom_id(account, :sparkline),
-                                    src: sparkline_account_path(account, v: account_version),
-                                    loading: "lazy",
-                                    data: sparkline_frame_data do %>
-                  <div class="flex items-center w-8 h-4 ml-auto">
-                    <div class="w-6 h-px bg-loader"></div>
-                  </div>
-                <% end %>
               <% end %>
             <% end %>
           </div>
