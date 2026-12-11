@@ -72,8 +72,11 @@ class Budget::Pace
     spent + left_this_week
   end
 
+  # Over budget once spending passes the flexible budget, or reaches one above
+  # zero: a line its bills fill reads on pace until something else is spent
+  # (docs/specs/spending-pace.spec.html#verdict-used-up).
   def verdict
-    if spent >= flexible_budget then "over_budget"
+    if spent > flexible_budget || (spent == flexible_budget && flexible_budget.positive?) then "over_budget"
     elsif left_this_week >= 0 then "on_pace"
     elsif behind <= week_share / 2 then "ease_off"
     else "slow_down"
