@@ -1,12 +1,14 @@
 <%# locals: (budget:, previous_budget:, next_budget:, latest_budget:) %>
+<% previous_param = budget.previous_budget_param %>
+<% next_param = budget.next_budget_param %>
 
 <div class="flex items-center gap-1 mb-4">
   <div class="flex items-center gap-2">
-    <% if budget.previous_budget_param %>
+    <% if previous_param %>
       <%= render DS::Link.new(
         variant: "icon",
         icon: "chevron-left",
-        href: budget_path(budget.previous_budget_param, **budget_owner_query),
+        href: budget_path(previous_param, **budget_owner_query),
       ) %>
     <% else %>
       <span class="text-subdued">
@@ -14,11 +16,11 @@
       </span>
     <% end %>
 
-    <% if budget.next_budget_param %>
+    <% if next_param %>
       <%= render DS::Link.new(
         variant: "icon",
         icon: "chevron-right",
-        href: budget_path(budget.next_budget_param, **budget_owner_query),
+        href: budget_path(next_param, **budget_owner_query),
       ) %>
     <% else %>
       <span class="text-subdued">
@@ -36,7 +38,9 @@
     <% end %>
 
     <% popover.with_custom_content do %>
-      <%= render "budgets/picker", family: Current.family, year: budget.start_date.year %>
+      <%= turbo_frame_tag "budget_picker",
+            src: picker_budgets_path(year: budget.start_date.year, **budget_owner_query),
+            loading: :lazy %>
     <% end %>
   <% end %>
 

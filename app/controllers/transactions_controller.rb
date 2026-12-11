@@ -56,7 +56,11 @@ class TransactionsController < ApplicationController
                          }
                        )
 
-    @pagy, @transactions = pagy(base_scope, limit: safe_per_page(stored_params["per_page"]))
+    @pagy, @transactions = pagy(
+      base_scope,
+      limit: safe_per_page(stored_params["per_page"]),
+      params: @restored_query_params || {}
+    )
     Transaction::ActivitySecurityPreloader.new(@transactions).preload
 
     @transfer_hint_transaction_ids = Current.family.transaction_ids_with_transfer_candidates(@transactions, user: Current.user)
@@ -83,9 +87,7 @@ class TransactionsController < ApplicationController
 
     # Counts what the categorize wizard can act on, so read-only shares don't
     # keep the "Categorize" menu item visible.
-    @uncategorized_count = Rails.cache.fetch(uncategorized_count_cache_key) do
-      Current.annotatable_entries.uncategorized_transactions.count
-    end
+    @uncategorized_count = Current.uncategorized_transactions_count
 
     # Load projected recurring transactions for next 10 days. Only the IDs are
     # cached: cached ActiveRecord objects outlive schema changes across
@@ -286,13 +288,13 @@ class TransactionsController < ApplicationController
       format.html { redirect_back_or_to transaction_path(@entry) }
       format.turbo_stream do
         transaction = @entry.transaction
-        streams = %i[desktop mobile].map do |variant|
+        streams = [
           turbo_stream.replace(
-            dom_id(transaction, "tag_summary_#{variant}"),
+            dom_id(transaction, "tag_summary_desktop"),
             partial: "tags/summary",
-            locals: { transaction: transaction, variant: variant }
+            locals: { transaction: transaction, variant: :desktop }
           )
-        end
+        ]
         if @toggled_tag
           # autofocus hands keyboard focus back to the re-rendered option,
           # which Turbo focuses after the stream renders.
@@ -575,11 +577,6 @@ class TransactionsController < ApplicationController
   end
 
   private
-    def uncategorized_count_cache_key
-      "transactions_uncategorized_count/v5/#{Current.family.id}/#{Current.user.id}/" \
-        "#{Current.family.entries_version}/#{Current.family.accounts_status_version}/#{Current.account_share_version}"
-    end
-
     def projected_recurring_cache_key
       "transactions_projected_recurring/v6/#{Current.family.id}/#{Current.user.id}/#{Date.current}/" \
         "#{Current.family.recurring_transactions_version}/#{Current.family.accounts_status_version}/" \
@@ -861,13 +858,14 @@ class TransactionsController < ApplicationController
 
     def store_params!
       if should_restore_params?
-        params_to_restore = {}
+        @restored_query_params = {}
+        @restored_query_params["q"] = stored_params["q"] if stored_params["q"].present?
+        @restored_query_params["page"] = stored_params["page"] if stored_params["page"].present?
+        @restored_query_params["per_page"] = stored_params["per_page"] if stored_params["per_page"].present?
 
-        params_to_restore[:q] = stored_params["q"].presence || {}
-        params_to_restore[:page] = stored_params["page"].presence || 1
-        params_to_restore[:per_page] = stored_params["per_page"].presence || 50
-
-        redirect_to transactions_path(params_to_restore)
+        params[:q] = stored_params["q"] if stored_params["q"].present?
+        params[:page] = stored_params["page"] if stored_params["page"].present?
+        params[:per_page] = stored_params["per_page"] if stored_params["per_page"].present?
       else
         Current.session.update!(
           prev_transaction_page_params: {

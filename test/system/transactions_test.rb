@@ -476,7 +476,7 @@ class TransactionsTest < ApplicationSystemTestCase
     assert_selector "##{option_id}[aria-selected='true']"
 
     page.current_window.resize_to(390, 900)
-    assert_selector "##{dom_id(transaction, "tag_summary_mobile")}", text: tags(:one).name
+    assert_selector "##{dom_id(transaction, "tag_summary_desktop")}", text: tags(:one).name
   ensure
     page.current_window.resize_to(1400, 1400)
   end

@@ -4,6 +4,7 @@ class Budget < ApplicationRecord
   PARAM_DATE_FORMAT = "%b-%Y"
 
   attr_accessor :current_user
+  attr_writer :valid_budget_date_range
 
   # Overrides the account scope `income_statement` would otherwise infer.
   # Budget::RolloverCalculator sets it on the household chain: the carry it
@@ -54,10 +55,13 @@ class Budget < ApplicationRecord
       end
     end
 
-    def budget_date_valid?(date, family:)
+    def valid_budget_date_range(family)
+      oldest_valid_budget_date(family).to_date..latest_valid_budget_start_date(family).to_date
+    end
+
+    def budget_date_valid?(date, family:, valid_range: nil)
       budget_start, _ = period_for(date, family: family)
-      budget_start >= oldest_valid_budget_date(family) &&
-        budget_start <= latest_valid_budget_start_date(family)
+      (valid_range || valid_budget_date_range(family)).cover?(budget_start.to_date)
     end
 
     def period_for(date, family:)
@@ -78,7 +82,8 @@ class Budget < ApplicationRecord
     # Returns nil if the household budget was explicitly requested but the
     # family opted out of it via `household_budget_enabled?`.
     def find_or_bootstrap(family, start_date:, user: nil, household: false)
-      return nil unless budget_date_valid?(start_date, family: family)
+      valid_range = valid_budget_date_range(family)
+      return nil unless budget_date_valid?(start_date, family: family, valid_range: valid_range)
       return nil if household && family.personal_budgets? && !family.household_budget_enabled?
 
       Budget.transaction do
@@ -95,6 +100,7 @@ class Budget < ApplicationRecord
         end
 
         budget.current_user = user
+        budget.valid_budget_date_range = valid_range
         budget.sync_budget_categories
 
         Budget::RolloverCalculator.new(family: family, user: owner).recompute!
@@ -278,8 +284,22 @@ class Budget < ApplicationRecord
         # subtract euros from dollars: a fully earmarked EUR 1,000 account in
         # a USD budget would read 1,200 available, 1,000 earmarked and 200
         # free, when none of it is free.
-        Goal.prepared_for(family, scope: family.goals.where.not(state: Goal::RELEASED_STATES))
-            .sum { |goal| goal.backing_within(ids, currency: currency) }
+        # Only backing totals are needed here, so skip goal pace math and load
+        # only non-released goals linked to these cash accounts.
+        goals = family.goals
+                      .where.not(state: Goal::RELEASED_STATES)
+                      .joins(:goal_accounts)
+                      .where(goal_accounts: { account_id: ids })
+                      .distinct
+                      .includes(:goal_accounts, :linked_accounts)
+                      .to_a
+
+        if goals.empty?
+          0.to_d
+        else
+          Goal.inject_backing_math!(goals, family, include_pace: false)
+          goals.sum { |goal| goal.backing_within(ids, currency: currency) }
+        end
       end
     end
   end
@@ -449,14 +469,14 @@ class Budget < ApplicationRecord
 
   def previous_budget_param
     previous_date = start_date - 1.month
-    return nil unless self.class.budget_date_valid?(previous_date, family: family)
+    return nil unless self.class.budget_date_valid?(previous_date, family: family, valid_range: valid_budget_date_range)
 
     self.class.date_to_param(previous_date)
   end
 
   def next_budget_param
     next_date = start_date + 1.month
-    return nil unless self.class.budget_date_valid?(next_date, family: family)
+    return nil unless self.class.budget_date_valid?(next_date, family: family, valid_range: valid_budget_date_range)
 
     self.class.date_to_param(next_date)
   end
@@ -716,6 +736,10 @@ class Budget < ApplicationRecord
   end
 
   private
+    def valid_budget_date_range
+      @valid_budget_date_range ||= self.class.valid_budget_date_range(family)
+    end
+
     def family_cash_accounts
       family.accounts.visible.included_in_reports.where(accountable_type: "Depository")
     end

@@ -16,9 +16,16 @@ class Family::DataFreshness
     @family = family
   end
 
+  CACHE_TTL = 10.minutes
+
   # Oldest first.
   def sources
-    @sources ||= (connection_sources + import_sources).sort_by(&:updated_at)
+    @sources ||= begin
+      raw = Rails.cache.fetch(cache_key, expires_in: CACHE_TTL) do
+        (connection_sources + import_sources).sort_by(&:updated_at).map { |s| [ s.name, s.updated_at ] }
+      end
+      raw.map { |name, updated_at| Source.new(name: name, updated_at: updated_at) }
+    end
   end
 
   def oldest
@@ -30,6 +37,22 @@ class Family::DataFreshness
   end
 
   private
+    def cache_key
+      sync_completed_at, sync_activity_at = Family.where(id: family.id)
+        .pick(:latest_sync_completed_at, :latest_sync_activity_at)
+      imports_count, imports_max = family.imports.complete
+        .pick(Arel.sql("count(*)"), Arel.sql('max("imports"."updated_at")'))
+
+      [
+        "family_data_freshness/v1",
+        family.id,
+        sync_completed_at&.to_f,
+        sync_activity_at&.to_f,
+        "imp:#{imports_count}-#{imports_max&.to_f}",
+        family.accounts_status_version
+      ].join("/")
+    end
+
     def connection_sources
       ProviderConnectionStatus.for_family(family).filter_map do |connection|
         next if connection[:scheduled_for_deletion]
