@@ -209,8 +209,13 @@ class BudgetsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "renders no Plan links without preview features" do
-    get budget_url(Budget.date_to_param(Date.current))
+    budget_month_path = budget_path(Budget.date_to_param(Date.current))
+    get budget_month_path
 
+    assert_response :success
+    assert_select "a[href=?]", plan_path, count: 0
+
+    get desktop_chrome_path(path: budget_month_path)
     assert_response :success
     assert_select "a[href=?]", plan_path, count: 0
     assert_select "a[href=?]", budgets_path, minimum: 1

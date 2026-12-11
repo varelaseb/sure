@@ -48,6 +48,8 @@ class NavPressTest < ApplicationSystemTestCase
     within(bar) { click_link "Home" }
     assert_current_path root_path
     assert_selector "main#main h1", text: @user.first_name
+    assert_no_selector "html[data-turbo-preview]"
+    assert_no_selector "html[aria-busy]"
 
     hold_back_and_time(goals_path)
     within(bar) { click_link "Goals" }
@@ -244,6 +246,63 @@ class NavPressTest < ApplicationSystemTestCase
     assert_selector "main#main h1", text: @user.first_name
     assert_selector "#{bar} a[href='#{root_path}'][aria-current=page]"
     assert_no_selector "#{bar} a[href='#{goals_path}'][aria-current]"
+  end
+
+  test "switching tabs while a prefetched visit is still in flight aborts the canceled visit" do
+    page.driver.browser.manage.window.resize_to(390, 844)
+    visit root_path
+
+    bar = "nav[data-viewport-target=bottomNav]"
+    within(bar) { click_link "Goals" }
+    assert_current_path goals_path
+    assert_selector "main#main h1", text: "Goals"
+    assert_no_selector "html[data-turbo-preview]"
+    assert_no_selector "html[aria-busy]"
+
+    # Hold Home's prefetch fetch open so we can verify that switching back to
+    # Goals while Home's cached preview is active aborts Home's prefetch,
+    # ignores any late resolution, and keeps the progress bar visible past
+    # Turbo's 450ms fade-out window.
+    page.execute_script(<<~JS)
+      document.dispatchEvent(new CustomEvent("turbo:submit-start"));
+      const originalFetch = window.fetch;
+      window.homePrefetchAborted = false;
+      window.fetch = function(input, init) {
+        const url = new URL(typeof input === "string" ? input : input.url, document.baseURI);
+        if (url.pathname === "/") {
+          return new Promise((resolve) => {
+            init?.signal?.addEventListener("abort", () => {
+              window.homePrefetchAborted = true;
+            }, { once: true });
+            window.resolveStaleHomeFetch = () => resolve(
+              new Response("<html><body><main id='main'><h1>Stale Home</h1></main></body></html>", {
+                status: 200,
+                headers: { "Content-Type": "text/html" }
+              })
+            );
+          });
+        }
+        return originalFetch.apply(this, arguments);
+      };
+    JS
+
+    within(bar) { click_link "Home" }
+    assert_current_path root_path
+    assert_selector "main#main h1", text: @user.first_name
+
+    hold_back_and_time(goals_path)
+    within(bar) { click_link "Goals" }
+
+    assert_selector "main#main h1", text: "Goals"
+    assert_selector "#{bar} a[href='#{goals_path}'][aria-current=page]"
+    assert page.evaluate_script("window.homePrefetchAborted"), "expected canceled Home prefetch to abort"
+    assert page.evaluate_script("window.navPressHeld"), "the page was not held back"
+    assert_selector ".turbo-progress-bar", visible: true
+
+    page.execute_script("window.resolveStaleHomeFetch?.()")
+    sleep 0.55
+    assert_selector "main#main h1", text: "Goals"
+    assert_selector ".turbo-progress-bar", visible: true
   end
 
   private

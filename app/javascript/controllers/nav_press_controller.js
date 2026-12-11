@@ -17,6 +17,7 @@ function prefetchTtlMs() {
 
 function canIdleWarm() {
   if (document.visibilityState === "hidden") return false;
+  if (document.documentElement.hasAttribute("data-turbo-preview")) return false;
   if (!window.matchMedia("(max-width: 1023px)").matches) return false;
 
   const connection = navigator.connection;
@@ -53,7 +54,9 @@ function warmUrl(href) {
   const existing = prefetchedRequests.get(url.href);
   if (existing && existing.expire > now) return;
 
+  const abortController = new AbortController();
   const entry = {
+    abortController,
     response: null,
     settled: false,
     expire: now + prefetchTtlMs(),
@@ -62,6 +65,7 @@ function warmUrl(href) {
   const responsePromise = fetch(url.href, {
     credentials: "same-origin",
     redirect: "follow",
+    signal: abortController.signal,
     headers: {
       Accept: "text/html, application/xhtml+xml",
       "X-Sec-Purpose": "prefetch",
@@ -90,6 +94,37 @@ function warmUrl(href) {
   prefetchedRequests.set(url.href, entry);
 }
 
+function abortError() {
+  return new DOMException("The operation was aborted.", "AbortError");
+}
+
+function withAbortSignal(promise, signal, onAbort) {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    onAbort?.();
+    return Promise.reject(abortError());
+  }
+
+  return new Promise((resolve, reject) => {
+    const handleAbort = () => {
+      onAbort?.();
+      reject(abortError());
+    };
+
+    signal.addEventListener("abort", handleAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", handleAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener("abort", handleAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 function consumePrefetchedRequest(event) {
   if (event.detail?.fetchRequest) return;
   if (event.target?.tagName === "FORM") return;
@@ -107,13 +142,20 @@ function consumePrefetchedRequest(event) {
   prefetchedRequests.delete(url);
   if (entry.expire <= Date.now()) return;
 
-  event.detail.fetchRequest = { response: entry.response };
+  const response = withAbortSignal(entry.response, options?.signal, () => {
+    entry.abortController.abort();
+  });
+
+  event.detail.fetchRequest = { response };
   if (entry.settled) {
     window.__sureSettledPrefetchUrl = url;
   }
 }
 
 function clearPrefetchCache() {
+  for (const entry of prefetchedRequests.values()) {
+    entry.abortController.abort();
+  }
   prefetchedRequests.clear();
   window.__sureSettledPrefetchUrl = null;
 }
