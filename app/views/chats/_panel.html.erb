@@ -23,7 +23,7 @@
     <% thread_messages = chat.thread_messages.to_a %>
     <% if thread_messages.any? %>
       <% thread_messages.each do |message| %>
-        <%= render partial: message.to_partial_path, object: message %>
+        <%= render message %>
       <% end %>
     <% else %>
       <div class="mt-auto">

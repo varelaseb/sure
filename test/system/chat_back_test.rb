@@ -59,6 +59,35 @@ class ChatBackTest < ApplicationSystemTestCase
     assert_no_selector "#{PHONE_BAR} a[href='#{chats_path}'][aria-current]"
   end
 
+  # acceptance-chat-back-swipe, acceptance-chat-back-second
+  test "phone reload of an open chat does not duplicate threads list in browser history" do
+    page.driver.browser.manage.window.resize_to(390, 844)
+    chat = chats(:one)
+
+    visit root_path
+    within(PHONE_BAR) { click_link "Assistant" }
+    assert_current_path chats_path
+    assert_selector "[data-testid='chat-threads-list']"
+
+    find("[data-testid='chat-thread-link'][href='#{chat_path(chat)}']").click
+    assert_current_path chat_path(chat)
+    assert_selector "[data-testid='chat-conversation']"
+
+    page.refresh
+    assert_current_path chat_path(chat)
+    assert_selector "[data-testid='chat-conversation']"
+
+    page.go_back
+    assert_current_path chats_path
+    assert_selector "[data-testid='chat-threads-list']"
+    assert_selector "#{PHONE_BAR} a[href='#{chats_path}'][aria-current='page']"
+
+    page.go_back
+    assert_current_path root_path
+    assert_selector "[data-testid='home-cards']"
+    assert_selector "#{PHONE_BAR} a[href='#{root_path}'][aria-current='page']"
+  end
+
   # acceptance-chat-back-control, acceptance-chat-back-control-home
   test "phone header back control pops history cleanly so a later swipe back returns to Home" do
     page.driver.browser.manage.window.resize_to(390, 844)
@@ -228,6 +257,46 @@ class ChatBackTest < ApplicationSystemTestCase
         find("#chat-nav-back").click
         assert_selector "[data-testid='chat-threads-list']"
         assert_selector "h1", text: I18n.t("chats.index.chats")
+      end
+
+      assert_current_path root_path
+      assert_selector "[data-testid='home-cards']"
+      assert_equal initial_history_length, page.evaluate_script("window.history.length")
+    end
+  end
+
+  # acceptance-chat-back-desktop-sidebar
+  test "desktop sidebar rename keeps Home open when clicking the renamed thread" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      page.driver.browser.manage.window.resize_to(1440, 900)
+      chat = chats(:one)
+      @user.update!(show_ai_sidebar: true, last_viewed_chat: nil)
+
+      visit root_path
+      assert_selector "[data-testid='home-cards']"
+      assert_selector "#chat-container turbo-frame#sidebar_chat"
+
+      initial_history_length = page.evaluate_script("window.history.length")
+
+      within "#chat-container" do
+        assert_selector "[data-testid='chat-threads-list']"
+        title_frame = find("turbo-frame#title_chat_#{chat.id}")
+        row = title_frame.ancestor("div.flex.items-center.justify-between")
+
+        within(row) do
+          find("[data-DS--menu-target='button']").click
+          click_link I18n.t("chats.chat.edit_chat_title")
+        end
+
+        input = find("turbo-frame#title_chat_#{chat.id} input[name='chat[title]']")
+        input.set("Renamed sidebar thread")
+        input.send_keys(:enter)
+
+        renamed_link = find("turbo-frame#title_chat_#{chat.id} [data-testid='chat-thread-link'][data-turbo-frame='sidebar_chat']", text: "Renamed sidebar thread")
+        renamed_link.click
+
+        assert_selector "[data-testid='chat-conversation']"
+        assert_selector "turbo-frame#title_chat_#{chat.id} h3", text: "Renamed sidebar thread"
       end
 
       assert_current_path root_path

@@ -13,7 +13,7 @@
     <% menu.with_item(
       variant: "link",
       text: t(".edit_chat_title"),
-      href: edit_chat_path(chat, ctx: "list"),
+      href: edit_chat_path(chat, ctx: "list", frame: chat_navigation_frame),
       icon: "pencil",
       frame: dom_id(chat, "title")) %>
 

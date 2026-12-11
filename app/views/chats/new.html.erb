@@ -1,4 +1,7 @@
-<% content_for :hide_desktop_chat_sidebar, true if full_page_chat_navigation? %>
+<% if full_page_chat_navigation? %>
+  <% content_for :hide_desktop_chat_sidebar, true %>
+  <% turbo_exempts_page_from_preview %>
+<% end %>
 
 <% body = capture do %>
   <div class="flex flex-col h-full md:p-4">

@@ -22,7 +22,7 @@
           ) %>
         </div>
         <div class="space-y-2 px-0.5" data-testid="chat-threads-list">
-          <%= render partial: "chats/chat", collection: @chats, as: :chat %>
+          <%= render @chats %>
         </div>
         <%# The mobile "Assistant" nav item lands here and the layout's
             consent prompt only lives in the desktop sidebar, so an

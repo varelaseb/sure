@@ -11,7 +11,6 @@ import { previousHistoryMatches } from "utils/replace_url";
 export default class extends Controller {
   static values = {
     expectedPath: String,
-    seedParent: Boolean,
   };
 
   back(event) {

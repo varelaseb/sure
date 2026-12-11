@@ -1,21 +1,18 @@
 const HISTORY_TRAIL_KEY = "__sureHistoryTrail";
-
-function getTrailState() {
-  if (!window[HISTORY_TRAIL_KEY]) {
-    window[HISTORY_TRAIL_KEY] = {
-      entries: [],
-      index: -1,
-      pendingAction: null,
-      lastNavigationAction: "load",
-    };
-  }
-  return window[HISTORY_TRAIL_KEY];
-}
+const HISTORY_TRAIL_STORAGE_KEY = "sure:historyTrail";
 
 function currentEntryId() {
   return (
     Turbo.session?.history?.restorationIdentifier ??
     window.history.state?.turbo?.restorationIdentifier ??
+    null
+  );
+}
+
+function currentEntryIndex() {
+  return (
+    window.history.state?.turbo?.restorationIndex ??
+    Turbo.session?.history?.currentIndex ??
     null
   );
 }
@@ -45,43 +42,155 @@ function sameDestination(previousLocation, targetHref) {
   }
 }
 
+function readStoredTrail() {
+  try {
+    const raw = window.sessionStorage?.getItem(HISTORY_TRAIL_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed?.entries) || typeof parsed?.index !== "number") {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function persistTrailState(state) {
+  try {
+    window.sessionStorage?.setItem(
+      HISTORY_TRAIL_STORAGE_KEY,
+      JSON.stringify({ entries: state.entries, index: state.index }),
+    );
+  } catch {
+    // Ignore storage failures (private mode / quota).
+  }
+}
+
+function findReloadMatchIndex(
+  entries,
+  preferredIndex,
+  restorationIndex,
+  location,
+) {
+  if (typeof restorationIndex !== "number") return -1;
+
+  const matches = (entry) =>
+    entry &&
+    entry.restorationIndex === restorationIndex &&
+    sameDestination(entry.location, location);
+
+  if (
+    preferredIndex >= 0 &&
+    preferredIndex < entries.length &&
+    matches(entries[preferredIndex])
+  ) {
+    return preferredIndex;
+  }
+
+  return entries.findIndex(matches);
+}
+
+function hydrateTrailState() {
+  const id = currentEntryId();
+  const restorationIndex = currentEntryIndex();
+  const location = currentLocationKey();
+  const stored = readStoredTrail();
+
+  if (stored) {
+    const matchIndex = findReloadMatchIndex(
+      stored.entries,
+      stored.index,
+      restorationIndex,
+      location,
+    );
+    if (matchIndex !== -1) {
+      const entries = stored.entries.map((entry) => ({ ...entry }));
+      entries[matchIndex] = {
+        ...entries[matchIndex],
+        id,
+        restorationIndex,
+        location,
+      };
+      const state = {
+        entries,
+        index: matchIndex,
+        pendingAction: null,
+        lastNavigationAction: "load",
+      };
+      persistTrailState(state);
+      return state;
+    }
+  }
+
+  const referrer = document.referrer || null;
+  const state = {
+    entries: [{ id, restorationIndex, location, referrer }],
+    index: 0,
+    pendingAction: null,
+    lastNavigationAction: "load",
+  };
+  persistTrailState(state);
+  return state;
+}
+
+function getTrailState() {
+  if (!window[HISTORY_TRAIL_KEY]) {
+    window[HISTORY_TRAIL_KEY] = hydrateTrailState();
+  }
+  return window[HISTORY_TRAIL_KEY];
+}
+
 function recordCurrentEntry() {
   const state = getTrailState();
   const id = currentEntryId();
+  const restorationIndex = currentEntryIndex();
   const location = currentLocationKey();
 
   if (id) {
     const existingIndex = state.entries.findIndex((entry) => entry.id === id);
     if (existingIndex !== -1) {
       state.index = existingIndex;
-      state.entries[existingIndex].location = location;
+      state.entries[existingIndex] = {
+        ...state.entries[existingIndex],
+        restorationIndex,
+        location,
+      };
       state.pendingAction = null;
+      persistTrailState(state);
       return;
     }
   }
 
   if (state.pendingAction === "replace" && state.index >= 0) {
-    state.entries[state.index] = { id, location };
+    state.entries[state.index] = { id, restorationIndex, location };
   } else if (
     state.index >= 0 &&
     state.entries[state.index].id === null &&
     id !== null &&
     state.entries[state.index].location === location
   ) {
-    state.entries[state.index].id = id;
+    state.entries[state.index] = {
+      ...state.entries[state.index],
+      id,
+      restorationIndex,
+    };
   } else if (
     state.index >= 0 &&
     state.entries[state.index].id === id &&
     state.entries[state.index].location === location
   ) {
     // Same entry already recorded.
+    state.pendingAction = null;
+    return;
   } else {
     state.entries = state.entries.slice(0, state.index + 1);
-    state.entries.push({ id, location });
+    state.entries.push({ id, restorationIndex, location });
     state.index = state.entries.length - 1;
   }
 
   state.pendingAction = null;
+  persistTrailState(state);
 }
 
 export function previousHistoryMatches(targetHref) {
@@ -92,8 +201,9 @@ export function previousHistoryMatches(targetHref) {
     return sameDestination(state.entries[state.index - 1].location, targetHref);
   }
 
-  if (document.referrer) {
-    return sameDestination(document.referrer, targetHref);
+  const referrer = state.entries[0]?.referrer || document.referrer;
+  if (referrer) {
+    return sameDestination(referrer, targetHref);
   }
 
   return false;
@@ -126,17 +236,28 @@ export function seedParentHistory(parentUrl) {
   const currentId = session.history.restorationIdentifier;
   session.history.replace(parentLocation);
   const parentId = session.history.restorationIdentifier;
+  const parentIndex = currentEntryIndex();
 
   session.history.push(currentLocation, currentId);
+  const nextCurrentIndex = currentEntryIndex();
   session.view.lastRenderedLocation = currentLocation;
 
   state.entries.splice(
     state.index,
     1,
-    { id: parentId, location: locationKey(parentLocation) },
-    { id: currentId, location: locationKey(currentLocation) },
+    {
+      id: parentId,
+      restorationIndex: parentIndex,
+      location: locationKey(parentLocation),
+    },
+    {
+      id: currentId,
+      restorationIndex: nextCurrentIndex,
+      location: locationKey(currentLocation),
+    },
   );
   state.index += 1;
+  persistTrailState(state);
 
   return true;
 }
@@ -200,8 +321,11 @@ export default function replaceUrl(url) {
   const state = getTrailState();
   if (state.index >= 0) {
     state.entries[state.index] = {
+      ...state.entries[state.index],
       id: session.history.restorationIdentifier,
+      restorationIndex: currentEntryIndex(),
       location: locationKey(location),
     };
+    persistTrailState(state);
   }
 }

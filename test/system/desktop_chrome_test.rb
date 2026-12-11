@@ -40,7 +40,7 @@ class DesktopChromeTest < ApplicationSystemTestCase
     assert_selector "[data-app-layout-target='rightSidebar'] #chat-container"
   end
 
-  test "desktop viewport persists sidebars across navigation, updates active links, and keeps one #sidebar_chat on /chats" do
+  test "desktop viewport persists sidebars across navigation, updates active links, and hides #sidebar_chat on full-page /chats" do
     page.driver.browser.manage.window.resize_to(1440, 900)
     visit root_path
 
