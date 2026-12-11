@@ -1,6 +1,7 @@
 require "application_system_test_case"
 
 class ChatsTest < ApplicationSystemTestCase
+  include ProviderTestHelper
   setup do
     @user = users(:family_admin)
     login_as(@user)
@@ -281,6 +282,206 @@ class ChatsTest < ApplicationSystemTestCase
 
       assert_current_path chat_path(chat)
       assert_link "this month's transactions"
+    end
+  end
+
+  test "live reply status progresses through thinking summary, tool steps, written words, and clears when complete" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      chat = chats(:one)
+      @user.update!(ai_enabled: true, last_viewed_chat: chat)
+      user_message = chat.messages.where(type: "UserMessage").first
+      rule = @user.family.rules.create!(
+        resource_type: "transaction",
+        name: "Rappi",
+        active: false,
+        actions_attributes: [ { action_type: "set_transaction_name", value: "Rappi" } ]
+      )
+      pending = chat.messages.create!(
+        type: "AssistantMessage",
+        content: "",
+        ai_model: "claude-sonnet-4-6",
+        status: :pending
+      )
+
+      visit root_url
+
+      reply_selector = "#assistant_message_#{pending.id}"
+      within "#chat-container" do
+        assert_selector "turbo-cable-stream-source[connected]", visible: :all
+        assert_no_selector "#chat-form p", text: /AI can make mistakes/i
+        assert_selector "#{reply_selector} [data-testid='assistant-status'][role='status'][aria-live='polite']", text: I18n.t("chats.thinking")
+      end
+
+      reached = Queue.new
+      proceed = Queue.new
+      pause = ->(stage) do
+        reached << stage
+        proceed.pop(timeout: 15)
+      end
+
+      create_req = Provider::LlmConcept::ChatFunctionRequest.new(
+        id: "call_1", call_id: "call_1", function_name: "create_rule",
+        function_args: { name: "Rappi", conditions: [], actions: [] }.to_json
+      )
+      apply_req = Provider::LlmConcept::ChatFunctionRequest.new(
+        id: "call_2", call_id: "call_2", function_name: "apply_rule",
+        function_args: { rule_id: rule.id, preview_token: "tok" }.to_json
+      )
+      round1 = Provider::LlmConcept::ChatResponse.new(
+        id: "resp_1", model: "claude-sonnet-4-6", messages: [], function_requests: [ create_req ]
+      )
+      round2 = Provider::LlmConcept::ChatResponse.new(
+        id: "resp_2", model: "claude-sonnet-4-6",
+        messages: [ Provider::LlmConcept::ChatMessage.new(id: "m1", output_text: "Previews look clean.") ],
+        function_requests: [ apply_req ]
+      )
+      round3 = Provider::LlmConcept::ChatResponse.new(
+        id: "resp_3", model: "claude-sonnet-4-6",
+        messages: [ Provider::LlmConcept::ChatMessage.new(id: "m2", output_text: "All Rappi transactions are now categorized.") ],
+        function_requests: []
+      )
+
+      provider = mock
+      provider.stubs(:supports_responses_endpoint?).returns(true)
+      round = 0
+      provider.stubs(:chat_response).with do |_prompt, **kwargs|
+        round += 1
+        streamer = kwargs[:streamer]
+        if round == 1
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary_part", data: nil, usage: nil))
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary", data: "**Checking which merchants already have rules**\n", usage: nil))
+          pause.call(:thinking_summary)
+        elsif round == 2
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: "Previews look clean.", usage: nil))
+          pause.call(:writing)
+        else
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: "All Rappi transactions are now categorized.", usage: nil))
+        end
+        true
+      end.returns(
+        provider_success_response(round1),
+        provider_success_response(round2),
+        provider_success_response(round3)
+      )
+
+      Assistant::Function::CreateRule.any_instance.stubs(:call).with do |_params|
+        pause.call(:create_rule)
+        true
+      end.returns({ success: true })
+      Assistant::Function::ApplyRule.any_instance.stubs(:call).with do |_params|
+        pause.call(:apply_rule)
+        true
+      end.returns({ success: true })
+      Chat.stubs(:default_model).returns("claude-sonnet-4-6")
+
+      builtin = Assistant::Builtin.new(
+        chat,
+        instructions: "test",
+        functions: [ Assistant::Function::CreateRule, Assistant::Function::ApplyRule ]
+      )
+      builtin.stubs(:get_model_provider).with("claude-sonnet-4-6").returns(provider)
+
+      worker = Thread.new { builtin.respond_to(user_message, assistant_message: pending) }
+
+      begin
+        within "#chat-container" do
+          assert_equal :thinking_summary, reached.pop(timeout: 15)
+          assert_selector "#{reply_selector} [data-testid='assistant-status']", text: "Checking which merchants already have rules"
+          proceed << :go
+
+          assert_equal :create_rule, reached.pop(timeout: 15)
+          assert_selector "#{reply_selector} [data-testid='assistant-status']", text: /Creating a rule.*Rappi/i
+          create_status = find("#{reply_selector} [data-testid='assistant-status']").text
+          assert_not_includes create_status, "create_rule"
+          assert_not_includes create_status, rule.id
+          proceed << :go
+
+          assert_equal :writing, reached.pop(timeout: 15)
+          assert_selector "#{reply_selector} [data-testid='assistant-reply-words']", text: "Previews look clean."
+          assert_selector "#{reply_selector} [data-testid='assistant-status']", text: I18n.t("chats.writing")
+          proceed << :go
+
+          assert_equal :apply_rule, reached.pop(timeout: 15)
+          assert_selector "#{reply_selector} [data-testid='assistant-status']", text: /Applying.*Rappi/i
+          apply_status = find("#{reply_selector} [data-testid='assistant-status']").text
+          assert_not_includes apply_status, "apply_rule"
+          assert_not_includes apply_status, rule.id
+          words_rect = find("#{reply_selector} [data-testid='assistant-reply-words']").evaluate_script("this.getBoundingClientRect().toJSON()")
+          status_rect = find("#{reply_selector} [data-testid='assistant-status']").evaluate_script("this.getBoundingClientRect().toJSON()")
+          assert_operator status_rect["top"], :>=, words_rect["bottom"] - 1
+          proceed << :go
+
+          assert_no_selector "#{reply_selector} [data-testid='assistant-status']"
+          assert_selector "#{reply_selector} [data-testid='assistant-reply-words']", text: "Previews look clean."
+          assert_selector "#{reply_selector} [data-testid='assistant-reply-words']", text: "All Rappi transactions are now categorized."
+          assert_no_text "Checking which merchants already have rules"
+        end
+      ensure
+        5.times { proceed << :go }
+        worker.join(15)
+      end
+    end
+  end
+
+  test "reopening a chat mid-reply shows the persisted current step below written words" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      @user.update!(ai_enabled: true)
+      page.driver.browser.manage.window.resize_to(390, 844)
+      chat = chats(:one)
+      chat.messages.create!(
+        type: "AssistantMessage",
+        content: "Previews look clean.",
+        ai_model: "claude-sonnet-4-6",
+        status: :pending,
+        progress: "Creating a rule for Rappi"
+      )
+
+      visit root_path
+      visit chat_path(chat)
+
+      assert_selector "[data-testid='assistant-reply-words']", text: "Previews look clean."
+      assert_selector "[data-testid='assistant-status']", text: "Creating a rule for Rappi"
+    end
+  end
+
+  test "a failed reply clears the status line and shows the chat error" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      chat = chats(:one)
+      @user.update!(ai_enabled: true, last_viewed_chat: chat)
+      user_message = chat.messages.where(type: "UserMessage").first
+      pending = chat.messages.create!(
+        type: "AssistantMessage",
+        content: "",
+        ai_model: "claude-sonnet-4-6",
+        status: :pending,
+        progress: "Creating a rule for Rappi"
+      )
+
+      visit root_url
+      reply_selector = "#assistant_message_#{pending.id}"
+      within "#chat-container" do
+        assert_selector "turbo-cable-stream-source[connected]", visible: :all
+        assert_selector "#{reply_selector} [data-testid='assistant-status']", text: "Creating a rule for Rappi"
+      end
+
+      provider = mock
+      provider.stubs(:supports_responses_endpoint?).returns(true)
+      provider.stubs(:chat_response).with do |_prompt, **kwargs|
+        kwargs[:streamer].call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: "Partial answer", usage: nil))
+        true
+      end.returns(provider_error_response(StandardError.new("provider timeout")))
+
+      Chat.stubs(:default_model).returns("claude-sonnet-4-6")
+      builtin = Assistant::Builtin.new(chat, instructions: "test", functions: [])
+      builtin.stubs(:get_model_provider).with("claude-sonnet-4-6").returns(provider)
+
+      builtin.respond_to(user_message, assistant_message: pending)
+
+      within "#chat-container" do
+        assert_no_selector "#{reply_selector} [data-testid='assistant-status']"
+        assert_selector "#{reply_selector} [data-testid='assistant-reply-words']", text: "Partial answer"
+        assert_selector "##{chat.error_target}"
+      end
     end
   end
 end

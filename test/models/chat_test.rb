@@ -237,18 +237,47 @@ class ChatTest < ActiveSupport::TestCase
     assert_equal I18n.t("chat.errors.no_response"), chat.reload.presentable_error_message
   end
 
-  test "handle_undelivered_response! demotes a partially-streamed pending bubble to failed" do
+  test "handle_undelivered_response! demotes a partially-streamed pending bubble to failed, clears progress, and broadcasts" do
     BackgroundJobHealth.stubs(:snapshot).returns({})
     BackgroundJobHealth.stubs(:summary).returns("")
 
     chat = chats(:two)
-    pending = chat.messages.create!(type: "AssistantMessage", content: "partial answer", ai_model: "gpt-4.1", status: :pending, created_at: (sent = 5.minutes.ago), updated_at: sent)
+    pending = chat.messages.create!(
+      type: "AssistantMessage",
+      content: "partial answer",
+      ai_model: "gpt-4.1",
+      status: :pending,
+      progress: "Applying rule for Rappi",
+      created_at: (sent = 5.minutes.ago),
+      updated_at: sent
+    )
 
-    assert_no_difference -> { Message.count } do
-      assert chat.handle_undelivered_response!(pending)
+    streams = capture_turbo_stream_broadcasts(chat) do
+      assert_no_difference -> { Message.count } do
+        assert chat.handle_undelivered_response!(pending)
+      end
     end
 
-    assert_equal "failed", pending.reload.status
+    pending.reload
+    assert_equal "failed", pending.status
+    assert_nil pending.progress
+
+    message_update = streams.find { |s| s["action"] == "update" && s["target"] == "assistant_message_#{pending.id}" }
+    assert_not_nil message_update
+    assert_not_includes message_update.to_html, "data-testid=\"assistant-status\""
+  end
+
+  test "broadcast_pending_status escapes HTML in dynamic progress labels" do
+    chat = chats(:one)
+    pending = AssistantMessage.create!(chat: chat, content: "", ai_model: "gpt-4.1", status: :pending)
+
+    before = capture_turbo_stream_broadcasts(chat).size
+    chat.broadcast_pending_status(pending, "Creating a rule for AT&T <script>alert(1)</script>")
+    streams = capture_turbo_stream_broadcasts(chat)[before..]
+
+    html = streams.sole.to_html
+    assert_includes html, "AT&amp;T &lt;script&gt;alert(1)&lt;/script&gt;"
+    assert_not_includes html, "<script>"
   end
 
   test "handle_undelivered_response! ignores a pending bubble younger than the server timeout" do

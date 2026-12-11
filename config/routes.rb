@@ -308,11 +308,6 @@ Rails.application.routes.draw do
 
   mount Lookbook::Engine, at: "/design-system" unless Rails.env.production?
 
-  if Rails.env.development? || Rails.env.test?
-    get "prototype/reply-status", to: "prototype/reply_status#show", as: :prototype_reply_status
-    get "prototype/reply-status/step", to: "prototype/reply_status#step", as: :prototype_reply_status_step
-  end
-
   if Rails.env.development?
     mount Rswag::Api::Engine => "/api-docs"
     mount Rswag::Ui::Engine => "/api-docs"

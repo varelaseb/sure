@@ -53,7 +53,11 @@ class Assistant::Responder
         break
       end
 
-      function_tool_calls = function_tool_caller.fulfill_requests(response.function_requests, message: message)
+      function_tool_calls = function_tool_caller.fulfill_requests(
+        response.function_requests,
+        message: message,
+        on_step: ->(label) { emit(:progress, label) }
+      )
       function_results = with_rounds_left(function_tool_calls.map(&:to_result), max_tool_call_iterations - iteration)
       # Tag each result with its round (see .group_by_round) and the turn that made it, for a
       # provider that sends that turn back as it came.
@@ -106,24 +110,107 @@ class Assistant::Responder
       [ *earlier, last.merge(output: tagged) ]
     end
 
+    # Extracts the newest single-line readable point from streamed provider thinking
+    # summaries, stripping markdown formatting and throttling rapid token deltas so
+    # status updates stay live without spamming DB writes or Turbo broadcasts.
+    class ThinkingSummaryTracker
+      THROTTLE_SECONDS = 0.5
+      MIN_LIVE_CHARS = 12
+      MIN_LIVE_WORDS = 2
+      MAX_LINE_LENGTH = 160
+
+      def initialize(throttle_seconds: THROTTLE_SECONDS, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
+        @throttle_seconds = throttle_seconds
+        @clock = clock
+        @buffer = +""
+        @last_emitted = nil
+        @part_last_emitted_at = nil
+      end
+
+      def reset_part!
+        @buffer = +""
+        @part_last_emitted_at = nil
+      end
+
+      def push(delta)
+        return nil if delta.to_s.empty?
+
+        @buffer << delta
+        completed_newline = delta.include?("\n")
+        candidate = extract_newest_point
+        return nil if candidate.blank? || candidate == @last_emitted
+
+        now = @clock.call
+        if @part_last_emitted_at.nil? || completed_newline || (now - @part_last_emitted_at) >= @throttle_seconds
+          @last_emitted = candidate
+          @part_last_emitted_at = now
+          candidate
+        end
+      end
+
+      private
+        def extract_newest_point
+          raw_lines = @buffer.split(/\r?\n/, -1)
+          in_progress = clean_line(raw_lines.last)
+          return in_progress if readable_live_point?(in_progress)
+
+          raw_lines[0..-2].reverse_each do |raw|
+            cleaned = clean_line(raw)
+            return cleaned if cleaned.present?
+          end
+
+          nil
+        end
+
+        def readable_live_point?(line)
+          line.length >= MIN_LIVE_CHARS && line.split.size >= MIN_LIVE_WORDS
+        end
+
+        def clean_line(raw)
+          text = raw.to_s.strip
+          loop do
+            stripped = text.sub(/\A(?:>+\s*|#+\s+|[-*+]\s+|\d+[.)]\s+)/, "")
+            break if stripped == text
+
+            text = stripped
+          end
+
+          text = text.gsub(/\*\*(.+?)\*\*/, '\1')
+          text = text.gsub(/__(.+?)__/, '\1')
+          text = text.gsub(/`([^`]+)`/, '\1')
+          text = text.gsub(/(?<!\w)\*([^*]+)\*(?!\w)/, '\1')
+          text = text.gsub(/\*\*|__|`|(?:\A[\*_]+)|(?:[\*_]+\z)/, "")
+          text = text.gsub(/\s+/, " ").strip
+          return "" unless text.match?(/[[:alnum:]]/)
+
+          text.truncate(MAX_LINE_LENGTH, separator: /\s/)
+        end
+    end
+
     # follows_text: an earlier round of this answer already streamed text. Each round's text is its own
     # paragraph, so this round's opens with a paragraph break rather than running on from the last word.
     def request_response(function_results: [], previous_response_id: nil, tool_choice: nil, follows_text: false)
       response_has_text = false
-
       leading_whitespace = +""
+      summary_tracker = ThinkingSummaryTracker.new
 
       streamer = proc do |chunk|
+        if chunk.type == "thinking_summary_part"
+          summary_tracker.reset_part!
+        elsif chunk.type == "thinking_summary"
+          point = summary_tracker.push(chunk.data)
+          emit(:progress, point) if point
         # A whitespace-only chunk is real text (OpenAI streams the space before a number as its own chunk),
         # but a message cannot be saved with whitespace-only content, so hold leading whitespace back
         # until the first non-blank chunk arrives and emit it together with that chunk.
-        if chunk.type == "output_text" && !chunk.data.to_s.empty?
+        elsif chunk.type == "output_text" && !chunk.data.to_s.empty?
           if response_has_text
             emit(:output_text, chunk.data)
           elsif chunk.data.blank?
             leading_whitespace << chunk.data
           else
             response_has_text = true
+            emit(:progress, I18n.t("chats.writing"))
             text = leading_whitespace + chunk.data
             text = PARAGRAPH_BREAK + text.lstrip if follows_text
             emit(:output_text, text)
@@ -155,7 +242,12 @@ class Assistant::Responder
       Usage.capture("ai_assistant_served_daily")
       # Built before the gate is held: compaction may make its own request through it.
       history = openai_messages_payload
-      response = Ai::Sequencer.hold_for_chat(chat_endpoint, user: chat&.user, reply:, on_place: ->(waited) { emit(:request, waited) }) do
+      on_place = ->(waited) do
+        emit(:request, waited)
+        emit(:progress, I18n.t("chats.thinking"))
+      end
+
+      response = Ai::Sequencer.hold_for_chat(chat_endpoint, user: chat&.user, reply:, on_place: on_place) do
         llm.chat_response(
           message.content,
           model: model,
@@ -169,7 +261,8 @@ class Assistant::Responder
           session_id: chat_session_id,
           user_identifier: chat_user_identifier,
           family: message.chat&.user&.family,
-          reasoning_effort: reasoning_effort
+          reasoning_effort: reasoning_effort,
+          thinking_summary: true
         )
       end
 

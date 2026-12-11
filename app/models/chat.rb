@@ -155,7 +155,7 @@ class Chat < ApplicationRecord
   end
 
   def broadcast_pending_status(assistant_message, status = pending_status(assistant_message))
-    broadcast_update target: ActionView::RecordIdentifier.dom_id(assistant_message, :status), html: status
+    broadcast_update target: ActionView::RecordIdentifier.dom_id(assistant_message, :status), html: ERB::Util.html_escape(status)
   end
 
   # The id its tools' AI requests carry (Ai::CallContext.job).
@@ -229,8 +229,9 @@ class Chat < ApplicationRecord
       if assistant_message.content.blank?
         assistant_message.destroy!
       else
-        # Demote partially-streamed turns to `failed` so history builders exclude them.
-        assistant_message.update_columns(status: "failed")
+        # Demote partially-streamed turns to `failed` and clear progress so history
+        # builders exclude them and open clients drop the status line.
+        assistant_message.update!(status: :failed, progress: nil)
       end
       true
     end

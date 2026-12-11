@@ -9,8 +9,10 @@ class Assistant::FunctionToolCaller
   end
 
   # message: the chat message that asked, named on each change line the call logs.
-  def fulfill_requests(function_requests, message: nil)
+  # on_step: optional callback invoked with a plain-words label before each tool runs.
+  def fulfill_requests(function_requests, message: nil, on_step: nil)
     function_requests.map do |function_request|
+      report_step(function_request, on_step) if on_step
       result = execute(function_request, message)
 
       ToolCall::Function.from_function_request(function_request, result)
@@ -77,5 +79,28 @@ class Assistant::FunctionToolCaller
 
     def find_function(function_request)
       functions.find { |f| f.name == function_request.function_name }
+    end
+
+    def report_step(function_request, on_step)
+      label = resolve_progress_label(function_request)
+      on_step.call(label)
+    rescue => e
+      Rails.logger.warn("Assistant tool #{function_request.function_name} progress callback failed: #{e.class}: #{e.message}")
+    end
+
+    def resolve_progress_label(function_request)
+      fn = find_function(function_request)
+      fn_args = parse_progress_args(function_request.function_args)
+      fn&.progress_label(fn_args).presence || I18n.t("chats.working")
+    rescue => e
+      Rails.logger.warn("Assistant tool #{function_request.function_name} progress_label failed: #{e.class}: #{e.message}")
+      I18n.t("chats.working")
+    end
+
+    def parse_progress_args(raw_args)
+      parsed = JSON.parse(raw_args.presence || "{}")
+      parsed.is_a?(Hash) ? parsed : {}
+    rescue JSON::ParserError, TypeError
+      {}
     end
 end

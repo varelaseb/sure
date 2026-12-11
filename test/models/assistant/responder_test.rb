@@ -261,6 +261,167 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     with_iteration_cap(1) { assert_equal 1, Assistant::Responder.max_tool_call_iterations }
   end
 
+  test "every chat request asks for thinking summaries, while history compaction does not" do
+    function_request = Provider::LlmConcept::ChatFunctionRequest.new(id: "1", call_id: "1", function_name: "echo", function_args: "{}")
+    tool_response = Provider::LlmConcept::ChatResponse.new(id: "1", model: "gpt-4.1", messages: [], function_requests: [ function_request ])
+    text_response = Provider::LlmConcept::ChatResponse.new(
+      id: "2", model: "gpt-4.1", messages: [ Provider::LlmConcept::ChatMessage.new(id: "2", output_text: "Done") ], function_requests: []
+    )
+    summary_response = Provider::LlmConcept::ChatResponse.new(
+      id: "s", model: "gpt-4.1", messages: [ Provider::LlmConcept::ChatMessage.new(id: "s", output_text: "Summary") ], function_requests: []
+    )
+
+    @message.destroy!
+    12.times { |i| @chat.messages.create!(type: "UserMessage", content: "Filler turn #{i} about groceries and budgets.", ai_model: "gpt-4.1", created_at: (100 - i).seconds.ago) }
+    message = @chat.messages.create!(type: "UserMessage", content: "Latest question", ai_model: "gpt-4.1")
+
+    seen = []
+    llm = mock
+    llm.stubs(:supports_responses_endpoint?).returns(false)
+    llm.stubs(:max_history_tokens).returns(250)
+    llm.stubs(:chat_response).with do |_prompt, **kwargs|
+      seen << { functions: kwargs[:functions].present?, thinking_summary: kwargs.fetch(:thinking_summary, :omitted) }
+      true
+    end.returns(
+      provider_success_response(summary_response),
+      provider_success_response(tool_response),
+      provider_success_response(text_response)
+    )
+
+    responder = Assistant::Responder.new(
+      message: message, model: "gpt-4.1", instructions: "instructions",
+      function_tool_caller: Assistant::FunctionToolCaller.new([ EchoFunction.new(nil) ]), llm: llm
+    )
+    responder.respond
+
+    assert_equal [
+      { functions: false, thinking_summary: :omitted },
+      { functions: true, thinking_summary: true },
+      { functions: true, thinking_summary: true }
+    ], seen
+  end
+
+  test "emits progress across thinking summaries, tool steps, multi-round thinking, and writing without leaking summaries into output_text" do
+    labeled_fn = Class.new(Assistant::Function) do
+      def self.name = "create_rule"
+      def self.description = "Creates a rule"
+      def progress_label(params = {}) = "Creating a rule for #{params['merchant']}"
+      def call(params = {}) = { ok: true, merchant: params["merchant"] }
+    end
+
+    function_request = Provider::LlmConcept::ChatFunctionRequest.new(
+      id: "1", call_id: "1", function_name: "create_rule", function_args: { merchant: "Rappi" }.to_json
+    )
+    round1_response = Provider::LlmConcept::ChatResponse.new(
+      id: "1", model: "claude-sonnet-4-6",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "1", output_text: "Previews look clean.") ],
+      function_requests: [ function_request ]
+    )
+    round2_response = Provider::LlmConcept::ChatResponse.new(
+      id: "2", model: "claude-sonnet-4-6",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "2", output_text: "All done.") ],
+      function_requests: []
+    )
+
+    round = 0
+    @llm.stubs(:chat_response).with do |_prompt, **kwargs|
+      round += 1
+      streamer = kwargs[:streamer]
+      if round == 1
+        streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary_part", data: nil, usage: nil))
+        streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary", data: "### **Checking** which merchants already have rules\n", usage: nil))
+        streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary_part", data: nil, usage: nil))
+        streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary", data: "- Planning rule for `Rappi`", usage: nil))
+        streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: "Previews look clean.", usage: nil))
+      else
+        streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary_part", data: nil, usage: nil))
+        streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary", data: "**Confirming** all transactions updated\n", usage: nil))
+        streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: "All done.", usage: nil))
+      end
+      true
+    end.returns(provider_success_response(round1_response), provider_success_response(round2_response))
+
+    responder = Assistant::Responder.new(
+      message: @message, model: "claude-sonnet-4-6", instructions: "instructions",
+      function_tool_caller: Assistant::FunctionToolCaller.new([ labeled_fn.new(nil) ]), llm: @llm
+    )
+
+    progress_events = []
+    text_events = []
+    responder.on(:progress) { |label| progress_events << label }
+    responder.on(:output_text) { |text| text_events << text }
+    responder.respond
+
+    assert_equal [
+      I18n.t("chats.thinking"),
+      "Checking which merchants already have rules",
+      "Planning rule for Rappi",
+      I18n.t("chats.writing"),
+      "Creating a rule for Rappi",
+      I18n.t("chats.thinking"),
+      "Confirming all transactions updated",
+      I18n.t("chats.writing")
+    ], progress_events
+
+    assert_equal "Previews look clean.\n\nAll done.", text_events.join
+    assert_not_includes text_events.join, "Checking which merchants"
+    assert_not_includes text_events.join, "Confirming all transactions"
+  end
+
+  test "thinking summary tracker throttles rapid token deltas while updating on completed lines and elapsed intervals" do
+    now = 0.0
+    tracker = Assistant::Responder::ThinkingSummaryTracker.new(throttle_seconds: 0.5, clock: -> { now })
+
+    assert_nil tracker.push("**")
+    assert_nil tracker.push("Checking")
+
+    now = 0.05
+    assert_equal "Checking upcoming", tracker.push(" upcoming")
+
+    # Within throttle window on the same line: suppressed
+    now = 0.10
+    assert_nil tracker.push(" bills")
+
+    # Completing the line with a newline flushes the full cleaned heading
+    now = 0.12
+    assert_equal "Checking upcoming bills", tracker.push("**\n\n")
+
+    # Single-word start of next paragraph does not overwrite the heading
+    now = 0.15
+    assert_nil tracker.push("I")
+
+    # After throttle interval, live text updates
+    now = 0.70
+    assert_equal "I will compare due dates", tracker.push(" will compare due dates")
+
+    # New summary part resets buffer and throttle immediately
+    tracker.reset_part!
+    now = 0.71
+    assert_equal "Comparing interest rates", tracker.push("**Comparing interest rates**")
+  end
+
+  test "empty or formatting-only thinking summary chunks leave progress on Thinking" do
+    reply = Provider::LlmConcept::ChatResponse.new(
+      id: "1", model: "gpt-4.1",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "1", output_text: "Hello") ],
+      function_requests: []
+    )
+
+    @llm.stubs(:chat_response).with do |_prompt, **kwargs|
+      streamer = kwargs[:streamer]
+      streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary_part", data: nil, usage: nil))
+      streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary", data: "   \n***\n---", usage: nil))
+      streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: "Hello", usage: nil))
+      true
+    end.returns(provider_success_response(reply))
+
+    progress_events = []
+    @responder.on(:progress) { |label| progress_events << label }
+    @responder.respond
+
+    assert_equal [ I18n.t("chats.thinking"), I18n.t("chats.writing") ], progress_events
+  end
+
   private
     def with_iteration_cap(value)
       previous = ENV["ASSISTANT_MAX_TOOL_CALL_ITERATIONS"]

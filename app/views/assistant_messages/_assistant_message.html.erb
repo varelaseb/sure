@@ -1,4 +1,4 @@
-<%# locals: (assistant_message:, status_steps: nil, status_phase: nil) %>
+<%# locals: (assistant_message:) %>
 
 <div id="<%= dom_id(assistant_message) %>">
   <% if assistant_message.reasoning? %>
@@ -30,8 +30,7 @@
 
       <div class="min-w-0 flex-1 space-y-2.5">
         <% if assistant_message.content.present? %>
-          <%= tag.div class: "prose prose--ai-chat",
-                      data: { testid: "assistant-reply-words", status_phase: (status_phase if !assistant_message.pending?) }.compact do %>
+          <%= tag.div class: "prose prose--ai-chat", data: { testid: "assistant-reply-words" } do %>
             <%= markdown(assistant_message.content) %>
           <% end %>
         <% end %>
@@ -39,8 +38,6 @@
         <% if assistant_message.pending? %>
           <%= render "assistant_messages/status",
                      assistant_message: assistant_message,
-                     status_steps: status_steps,
-                     status_phase: status_phase,
                      compact: assistant_message.content.present? %>
         <% end %>
       </div>
