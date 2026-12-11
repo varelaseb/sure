@@ -120,4 +120,14 @@ class AssistantConfigurableTest < ActiveSupport::TestCase
     assert_includes Assistant.config_for(chat)[:instructions], "Highest interest first."
     assert_includes Assistant.config_for(chats(:intro))[:instructions], "Call the bank on Monday."
   end
+
+  test "default static prompt directs searching past chats on demand and separates historical from live figures" do
+    prompt = Assistant::Configurable::STATIC_INSTRUCTIONS
+
+    assert_match(/search past chats on demand/i, prompt)
+    assert_match(/live tool result.*past chat/i, prompt)
+    assert_match(/historical figure from a past chat to its date/i, prompt)
+    refute_includes prompt, "search_past_chats"
+    refute_includes prompt, "read_past_chat"
+  end
 end
