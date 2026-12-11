@@ -1,7 +1,8 @@
 class Provider::Openai::ChatConfig
-  def initialize(functions: [], function_results: [])
+  def initialize(functions: [], function_results: [], steering_messages: [])
     @functions = functions
     @function_results = function_results
+    @steering_messages = Array(steering_messages).select(&:present?)
   end
 
   def tools
@@ -17,9 +18,35 @@ class Provider::Openai::ChatConfig
   end
 
   def build_input(prompt: nil)
-    input_messages = prompt.present? ? [ { role: "user", content: prompt } ] : []
+    if function_results.any?
+      items = []
+      Assistant::Responder.group_by_round(function_results).each do |round_results|
+        round_results.each do |fn_result|
+          items << build_function_call_output(fn_result)
+        end
 
-    results = function_results.map do |fn_result|
+        Array(round_results.first[:steering_messages]).each do |text|
+          items << { role: "user", content: text } if text.present?
+        end
+      end
+
+      steering_messages.each do |text|
+        items << { role: "user", content: text }
+      end
+      items
+    else
+      items = prompt.present? ? [ { role: "user", content: prompt } ] : []
+      steering_messages.each do |text|
+        items << { role: "user", content: text }
+      end
+      items
+    end
+  end
+
+  private
+    attr_reader :functions, :function_results, :steering_messages
+
+    def build_function_call_output(fn_result)
       # Handle nil explicitly to avoid serializing to "null"
       output = fn_result[:output]
       serialized_output = if output.nil?
@@ -36,13 +63,4 @@ class Provider::Openai::ChatConfig
         output: serialized_output
       }
     end
-
-    [
-      *input_messages,
-      *results
-    ]
-  end
-
-  private
-    attr_reader :functions, :function_results
 end

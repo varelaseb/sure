@@ -1084,6 +1084,89 @@ class Provider::OpenaiTest < ActiveSupport::TestCase
     assert_not_includes third_request.to_json, "\"round\":", "the round tag must not leak into the request"
   end
 
+  test "ChatConfig#build_input puts function_call_output before steering messages and omits original prompt on tool rounds" do
+    config = Provider::Openai::ChatConfig.new(
+      functions: [],
+      function_results: [
+        { call_id: "call_1", output: { count: 411 }, round: 1, steering_messages: [ "Skip transfers", "Only March" ] }
+      ]
+    )
+
+    input = config.build_input(prompt: "Categorize all transactions")
+
+    assert_equal [
+      { type: "function_call_output", call_id: "call_1", output: { count: 411 }.to_json },
+      { role: "user", content: "Skip transfers" },
+      { role: "user", content: "Only March" }
+    ], input
+  end
+
+  test "ChatConfig#build_input appends steering messages after prompt on non-tool requests" do
+    config = Provider::Openai::ChatConfig.new(
+      functions: [],
+      function_results: [],
+      steering_messages: [ "Only March" ]
+    )
+
+    assert_equal [
+      { role: "user", content: "Categorize all" },
+      { role: "user", content: "Only March" }
+    ], config.build_input(prompt: "Categorize all")
+  end
+
+  test "build_generic_messages appends steering user messages after a tool round and preserves prefix across rounds" do
+    provider = Provider::Openai.new("test-token", uri_base: "https://example.com/v1", model: "test-model")
+    round_1 = [
+      { call_id: "call_a", name: "get_accounts", arguments: "{}", output: { "accounts" => [] }, round: 1, steering_messages: [ "Skip transfers" ] }
+    ]
+    round_2 = [
+      { call_id: "call_b", name: "get_categories", arguments: "{}", output: { "categories" => [] }, round: 2 }
+    ]
+
+    second_request = provider.send(:build_generic_messages, prompt: "hi", instructions: "system", function_results: round_1)
+    third_request = provider.send(:build_generic_messages, prompt: "hi", instructions: "system", function_results: round_1 + round_2)
+
+    assert_equal second_request, third_request.first(second_request.size)
+    assert_equal({ role: "user", content: "Skip transfers" }, second_request.last)
+    assert_equal [ "system", "user", "assistant", "tool", "user", "assistant", "tool" ], third_request.map { |m| m[:role] }
+  end
+
+  test "native chat_response sends function_call_output before steering messages and chains previous_response_id on continuation" do
+    with_env_overrides("OPENAI_SUPPORTS_RESPONSES_ENDPOINT" => nil) do
+      sent = []
+      fake_responses = mock
+      @openai.stubs(:client).returns(stub(responses: fake_responses))
+      fake_responses.stubs(:create).with { |parameters:| sent << parameters; true }
+                    .returns("id" => "resp_next", "model" => "gpt-4.1", "output" => [])
+
+      assert @openai.chat_response(
+        "Original prompt",
+        model: "gpt-4.1",
+        previous_response_id: "resp_1",
+        function_results: [ { call_id: "call_1", output: { ok: true }, round: 1, steering_messages: [ "Skip transfers" ] } ]
+      ).success?
+
+      assert @openai.chat_response(
+        "Follow-up steer 1",
+        model: "gpt-4.1",
+        previous_response_id: "resp_next",
+        steering_messages: [ "Follow-up steer 2" ]
+      ).success?
+
+      assert_equal [
+        { type: "function_call_output", call_id: "call_1", output: { ok: true }.to_json },
+        { role: "user", content: "Skip transfers" }
+      ], sent.first[:input]
+      assert_equal "resp_1", sent.first[:previous_response_id]
+
+      assert_equal [
+        { role: "user", content: "Follow-up steer 1" },
+        { role: "user", content: "Follow-up steer 2" }
+      ], sent.second[:input]
+      assert_equal "resp_next", sent.second[:previous_response_id]
+    end
+  end
+
   test "OpenRouter chat records provider cost and tokens for an unknown model with a streamer" do
     provider = Provider::Openai.new("test-token", uri_base: "https://openrouter.ai/api/v1", model: "deepseek/example-model")
     usage = { "prompt_tokens" => 10, "completion_tokens" => 5, "total_tokens" => 15, "cost" => 0.012345 }

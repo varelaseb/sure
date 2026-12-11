@@ -137,13 +137,18 @@ class McpController < ApplicationController
       envelope = { content: [ { type: "text", text: result.to_json } ] }
       envelope[:isError] = true if tool_error
       envelope
+    rescue ActiveRecord::RecordNotFound => e
+      Rails.logger.warn "MCP tools/call not found (#{name}): #{e.class}: #{e.message}"
+
+      # Keep raised SQL and access-control details server-side and return one generic
+      # not-found error so missing and unauthorized records are indistinguishable.
+      { content: [ { type: "text", text: { error: "No such record, or it is not one you have access to", tool: name }.to_json } ], isError: true }
     rescue => e
       Rails.logger.error "MCP tools/call error: #{e.class}: #{e.message}"
 
       # Whatever the tool raised, its message was written for a log, not for an
-      # external client: a RecordNotFound carries the access-control SQL, and a
-      # PG range error carries the column definition. The full text stays in the
-      # log above, where an operator can read it.
+      # external client: a PG range error carries the column definition. The full
+      # text stays in the log above, where an operator can read it.
       { content: [ { type: "text", text: { error: "The tool failed to run", tool: name }.to_json } ], isError: true }
     end
 

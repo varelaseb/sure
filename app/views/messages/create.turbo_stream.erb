@@ -1,0 +1,15 @@
+<% if @message.pending? %>
+  <%= turbo_stream.replace @chat.steer_queue_target,
+                           partial: "chats/steer_queue",
+                           locals: { chat: @chat, queued_messages: @queued_messages } %>
+<% else %>
+  <%= turbo_stream.remove @chat.error_target %>
+  <%= turbo_stream.append @chat.messages_target,
+                          partial: "user_messages/user_message",
+                          locals: { user_message: @message } %>
+  <% if @pending_assistant_message %>
+    <%= turbo_stream.append @chat.messages_target,
+                            partial: "assistant_messages/assistant_message",
+                            locals: { assistant_message: @pending_assistant_message } %>
+  <% end %>
+<% end %>

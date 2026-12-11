@@ -2,6 +2,7 @@
 <% model_picker = Assistant::ModelPickerCatalog.for_chat(chat) if Current.family&.effective_assistant_type != "external" %>
 
 <div id="chat-form" class="space-y-2"
+     data-testid="chat-composer"
      data-controller="chat-reservation"
      data-chat-reservation-url-value="<%= chat_reservation_path %>">
   <div class="chat-reservation" role="status" aria-live="polite"></div>
@@ -10,10 +11,18 @@
 
   <%= form_with model: model,
                 class: "flex flex-col items-stretch gap-2 bg-container px-3 py-2 rounded-xl shadow-border-xs",
-                data: { testid: "chat-composer", chat_target: "form", action: "submit->chat-reservation#hide" } do |f| %>
+                data: {
+                  testid: "chat-composer",
+                  chat_target: "form",
+                  action: "submit->chat#handleSubmit submit->chat-reservation#hide turbo:submit-start->chat#handleSubmitStart turbo:submit-end->chat#handleSubmitEnd"
+                } do |f| %>
     <%= f.text_area :content, placeholder: t(".placeholder"), value: message_hint, autofocus: message_hint.present?,
                   class: "w-full border-0 focus:ring-0 text-sm resize-none px-1 py-1 bg-transparent text-primary placeholder:text-secondary",
-                  data: { chat_target: "input", action: "input->chat#autoResize focus->chat-reservation#hold input->chat-reservation#hold keydown->chat#handleInputKeyDown" },
+                  data: {
+                    chat_target: "input",
+                    testid: "chat-composer-input",
+                    action: "input->chat#autoResize focus->chat-reservation#hold input->chat-reservation#hold keydown->chat#handleInputKeyDown"
+                  },
                   rows: 1 %>
 
     <div class="flex items-center justify-between gap-2">
@@ -29,7 +38,7 @@
       <%= icon("arrow-up", as_button: true, type: "submit",
               aria_label: t(".send"),
               class: "shrink-0 min-h-11 min-w-11 lg:min-h-0 lg:min-w-0",
-              data: { chat_target: "submit" }) %>
+              data: { chat_target: "submit", testid: "chat-composer-submit" }) %>
     </div>
   <% end %>
 </div>

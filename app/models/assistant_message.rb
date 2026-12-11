@@ -9,7 +9,8 @@ class AssistantMessage < Message
 
   # Marks that the reply's job runs, where the watchdog's time starts (Chat#handle_undelivered_response!).
   def started!
-    update_columns(updated_at: Time.current)
+    now = Time.current
+    update_columns(updated_at: now > created_at ? now : created_at + 0.001)
   end
 
   def started? = updated_at > created_at

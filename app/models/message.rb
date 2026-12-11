@@ -2,6 +2,8 @@ class Message < ApplicationRecord
   belongs_to :chat
   has_many :tool_calls, dependent: :destroy
 
+  attr_accessor :skip_broadcast
+
   enum :status, {
     pending: "pending",
     complete: "complete",
@@ -15,10 +17,10 @@ class Message < ApplicationRecord
   # Clears the "Thinking…" bubble if the provider errors before any text streams.
   after_destroy_commit -> { broadcast_remove_to chat }, if: :broadcast?
 
-  scope :ordered, -> { order(created_at: :asc) }
+  scope :ordered, -> { order(created_at: :asc, id: :asc) }
 
   private
     def broadcast?
-      true
+      !skip_broadcast
     end
 end

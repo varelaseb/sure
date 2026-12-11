@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-prototype" content="/prototype/mid-reply-steer">
+<title>Mid-reply steering - mockup</title>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+<ul data-mockup-regions>
+  <li data-anchor="chat-thread" data-select="[data-testid=chat-messages]" data-illustrates="steer-same-chat steer-order steer-once acceptance-steer-after-words acceptance-steer-no-duplicate">Chat thread</li>
+  <li data-anchor="status-line" data-select="[data-testid=assistant-status]" data-illustrates="steer-same-chat steer-order acceptance-steer-mid-tool acceptance-steer-mid-think">Single status line</li>
+  <li data-anchor="steer-queue" data-select="[data-testid=steer-queue]" data-illustrates="steer-queued steer-reopen acceptance-steer-mid-tool acceptance-steer-reopen">Next step strip</li>
+  <li data-anchor="composer" data-select="[data-testid=chat-composer]" data-illustrates="steer-composer steer-same-chat">Chat composer</li>
+</ul>
+<ol data-mockup-steps>
+  <li data-step="mid-reply" data-illustrates="steer-same-chat steer-composer">The assistant is mid-reply categorizing 411 uncategorized transactions, showing its opening words and live status line while the composer stays open</li>
+  <li data-step="steer-sent" data-illustrates="steer-queued steer-composer steer-once acceptance-steer-mid-tool acceptance-steer-reopen acceptance-steer-no-duplicate">The owner types a steering note and sends it: the composer clears and the message waits in the Next step strip above it while the current step finishes
+    <ul>
+      <li data-type="[data-testid=chat-composer-input]" data-text="Skip transfers and only do March"></li>
+      <li data-press="[data-testid=chat-composer-submit]"></li>
+    </ul>
+  </li>
+  <li data-step="steer-taken" data-illustrates="steer-next-step steer-order acceptance-steer-mid-tool acceptance-steer-after-words">At its next step, the assistant takes the steer in: the message moves once into the thread below the earlier words, and the single status line continues beneath it on March transactions
+    <ul>
+      <li data-hover="[data-testid=assistant-status][data-steer-phase=taken]"></li>
+    </ul>
+  </li>
+  <li data-step="steered-done" data-illustrates="steer-order steer-once acceptance-steer-after-words acceptance-steer-no-duplicate">The assistant finishes with the steered March-only answer, each user message appearing once and no status line left
+    <ul>
+      <li data-hover="[data-testid=assistant-reply-words][data-steer-phase=complete]"></li>
+    </ul>
+  </li>
+</ol>
+<ul data-mockup-directions data-anchor="directions">
+  <li data-direction="queued-strip" data-gives-up="Your sent message waits above the composer until the current step finishes, instead of entering the thread immediately." data-pick="Keeps the running reply's streaming words from shifting your sent message, shows clearly that it will steer the next step, and preserves exact causal order when it enters the thread.">Next step strip</li>
+  <li data-direction="in-thread" data-gives-up="While the current step finishes, streaming words can grow above your sent message until the assistant picks it up." data-route="/prototype/mid-reply-steer?direction=in-thread">In the thread</li>
+</ul>
+</body>
+</html>

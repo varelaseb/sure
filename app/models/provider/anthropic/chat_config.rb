@@ -4,6 +4,7 @@ class Provider::Anthropic::ChatConfig
     instructions: nil,
     functions: [],
     function_results: [],
+    steering_messages: [],
     tool_choice: nil,
     messages: [],
     default_max_tokens: 4096,
@@ -14,6 +15,7 @@ class Provider::Anthropic::ChatConfig
     @instructions = instructions
     @functions = functions
     @function_results = function_results
+    @steering_messages = steering_messages
     @tool_choice = tool_choice
     @messages = messages
     @default_max_tokens = default_max_tokens
@@ -75,7 +77,8 @@ class Provider::Anthropic::ChatConfig
       Provider::Anthropic::MessageFormatter.new(
         prompt: @prompt,
         messages: @messages,
-        function_results: @function_results
+        function_results: @function_results,
+        steering_messages: @steering_messages
       ).build
     end
 

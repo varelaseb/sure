@@ -6,19 +6,12 @@ class Api::V1::MessagesController < Api::V1::BaseController
   before_action :set_chat
 
   def create
-    @message = @chat.messages.build(
+    @message = @chat.post_user_message(
       content: message_params[:content],
-      type: "UserMessage",
-      ai_model: message_params[:model].presence || Chat.default_model
+      ai_model: message_params[:model]
     )
 
-    if @message.save
-      # NOTE: Commenting out duplicate job enqueue to fix mobile app receiving duplicate AI responses
-      # UserMessage model already triggers AssistantResponseJob via after_create_commit callback
-      # in app/models/user_message.rb:10-12, so this manual enqueue causes the job to run twice,
-      # resulting in duplicate AI responses with different content and wasted tokens.
-      # See: https://github.com/dwvwdv/sure (mobile app integration issue)
-      # AssistantResponseJob.perform_later(@message)
+    if @message.persisted?
       render :show, status: :created
     else
       render json: { error: "Failed to create message", details: @message.errors.full_messages }, status: :unprocessable_entity

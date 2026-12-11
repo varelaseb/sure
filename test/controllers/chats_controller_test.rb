@@ -330,6 +330,18 @@ class ChatsControllerTest < ActionDispatch::IntegrationTest
     assert_equal chat, @user.reload.last_viewed_chat
   end
 
+  test "show renders waiting steering messages in the Next step strip and not in the thread" do
+    chat = chats(:one)
+    chat.messages.create!(type: "AssistantMessage", content: "Working...", ai_model: "gpt-4.1", status: :pending, progress: "Looking at transactions")
+    steer = chat.messages.create!(type: "UserMessage", content: "Only March please", ai_model: "gpt-4.1", status: :pending)
+
+    get chat_url(chat)
+
+    assert_response :success
+    assert_select "##{chat.steer_queue_target} [data-testid='steer-queue']", text: /Only March please/
+    assert_select "##{chat.messages_target} #user_message_#{steer.id}", count: 0
+  end
+
   test "a summarized chat shows every message and never its summary" do
     chat = chats(:one)
     chat.update!(history_summary: "Kept summary of the oldest turns", history_summary_through: 1.minute.ago)

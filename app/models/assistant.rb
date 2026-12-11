@@ -140,7 +140,9 @@ module Assistant
         Function::ReviewTransfer,
         Function::GetBudgetProposal,
         Function::UpdateBudget,
-        Function::UpdateMemory
+        Function::UpdateMemory,
+        Function::SearchPastChats,
+        Function::ReadPastChat
       ]
 
       classes += PREVIEW_FUNCTION_CLASSES if user&.preview_features_enabled?

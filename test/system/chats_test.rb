@@ -634,6 +634,356 @@ class ChatsTest < ApplicationSystemTestCase
     end
   end
 
+  test "desktop sidebar mid-reply steer queues in Next step strip, enters thread once below prior words, and finishes cleanly" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      page.driver.browser.manage.window.resize_to(1440, 900)
+      chat = chats(:one)
+      @user.update!(ai_enabled: true, last_viewed_chat: chat)
+      user_message = chat.messages.where(type: "UserMessage").first
+      pending = chat.messages.create!(
+        type: "AssistantMessage",
+        content: "",
+        ai_model: "claude-sonnet-4-6",
+        status: :pending
+      )
+
+      visit root_url
+      within "#chat-container" do
+        assert_selector "turbo-cable-stream-source[connected]", visible: :all
+        assert_selector "#assistant_message_#{pending.id} [data-testid='assistant-status']"
+      end
+
+      reached = Queue.new
+      proceed = Queue.new
+      pause = ->(stage) do
+        reached << stage
+        proceed.pop(timeout: 15)
+      end
+
+      create_req = Provider::LlmConcept::ChatFunctionRequest.new(
+        id: "call_1", call_id: "call_1", function_name: "create_rule",
+        function_args: { name: "Rappi", conditions: [], actions: [] }.to_json
+      )
+      round1 = Provider::LlmConcept::ChatResponse.new(
+        id: "resp_1", model: "claude-sonnet-4-6",
+        messages: [ Provider::LlmConcept::ChatMessage.new(id: "m1", output_text: "Starting through your uncategorized transactions.") ],
+        function_requests: [ create_req ]
+      )
+      round2 = Provider::LlmConcept::ChatResponse.new(
+        id: "resp_2", model: "claude-sonnet-4-6",
+        messages: [ Provider::LlmConcept::ChatMessage.new(id: "m2", output_text: "Categorized March transactions and skipped transfers.") ],
+        function_requests: []
+      )
+
+      provider = mock
+      provider.stubs(:supports_responses_endpoint?).returns(true)
+      round = 0
+      provider.stubs(:chat_response).with do |_prompt, **kwargs|
+        round += 1
+        streamer = kwargs[:streamer]
+        if round == 1
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: "Starting through your uncategorized transactions.", usage: nil))
+        else
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary_part", data: nil, usage: nil))
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary", data: "**Focusing on March and skipping transfers**\n", usage: nil))
+          pause.call(:after_steer_taken)
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: "Categorized March transactions and skipped transfers.", usage: nil))
+        end
+        true
+      end.returns(
+        provider_success_response(round1),
+        provider_success_response(round2)
+      )
+
+      Assistant::Function::CreateRule.any_instance.stubs(:call).with do |_params|
+        pause.call(:mid_tool)
+        true
+      end.returns({ success: true })
+      Chat.stubs(:default_model).returns("claude-sonnet-4-6")
+
+      builtin = Assistant::Builtin.new(
+        chat,
+        instructions: "test",
+        functions: [ Assistant::Function::CreateRule ]
+      )
+      builtin.stubs(:get_model_provider).with("claude-sonnet-4-6").returns(provider)
+
+      worker = Thread.new { builtin.respond_to(user_message, assistant_message: pending) }
+
+      begin
+        assert_equal :mid_tool, reached.pop(timeout: 15)
+
+        initial_chat_count = Chat.count
+        within "#chat-container" do
+          assert_selector "#assistant_message_#{pending.id} [data-testid='assistant-reply-words']", text: "Starting through your uncategorized transactions."
+          assert_selector "[data-testid='assistant-status']", count: 1
+
+          find("[data-testid='chat-composer-input']").set("Skip transfers and only do March")
+          find("[data-testid='chat-composer-submit']").click
+
+          assert_selector "[data-testid='steer-queue']", text: "Skip transfers and only do March"
+          assert_selector "[data-testid='steer-queue']", text: I18n.t("chats.steer.next_step")
+          assert_equal "", find("[data-testid='chat-composer-input']").value
+          assert_no_selector "[data-testid='chat-messages']", text: "Skip transfers and only do March"
+        end
+        assert_equal initial_chat_count, Chat.count
+
+        steer_message = chat.queued_steering_messages.last
+        assert_not_nil steer_message
+
+        proceed << :go
+        assert_equal :after_steer_taken, reached.pop(timeout: 15)
+
+        within "#chat-container" do
+          assert_no_selector "[data-testid='steer-queue']"
+          assert_selector "#user_message_#{steer_message.id}", text: "Skip transfers and only do March", count: 1
+          assert_selector "[data-testid='assistant-status']", text: "Focusing on March and skipping transfers", count: 1
+
+          prior_rect = find("#assistant_message_#{pending.id} [data-testid='assistant-reply-words']").evaluate_script("this.getBoundingClientRect().toJSON()")
+          steer_rect = find("#user_message_#{steer_message.id}").evaluate_script("this.getBoundingClientRect().toJSON()")
+          status_rect = find("[data-testid='assistant-status']").evaluate_script("this.getBoundingClientRect().toJSON()")
+          assert_operator steer_rect["top"], :>=, prior_rect["bottom"] - 1
+          assert_operator status_rect["top"], :>=, steer_rect["bottom"] - 1
+        end
+
+        proceed << :go
+
+        within "#chat-container" do
+          assert_no_selector "[data-testid='assistant-status']"
+          assert_selector "#user_message_#{steer_message.id}", text: "Skip transfers and only do March", count: 1
+          assert_selector "[data-testid='assistant-reply-words']", text: "Starting through your uncategorized transactions."
+          assert_selector "[data-testid='assistant-reply-words']", text: "Categorized March transactions and skipped transfers."
+        end
+        assert_equal initial_chat_count, Chat.count
+      ensure
+        3.times { proceed << :go }
+        worker.join(15)
+      end
+    end
+  end
+
+  test "phone mid-reply steer while thinking leaves no empty assistant bubble above the follow-up" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      @user.update!(ai_enabled: true)
+      page.driver.browser.manage.window.resize_to(390, 844)
+      chat = chats(:one)
+      user_message = chat.messages.where(type: "UserMessage").first
+      pending = chat.messages.create!(
+        type: "AssistantMessage",
+        content: "",
+        ai_model: "claude-sonnet-4-6",
+        status: :pending
+      )
+
+      visit chat_path(chat)
+      assert_selector "turbo-cable-stream-source[connected]", visible: :all
+      assert_selector "#assistant_message_#{pending.id} [data-testid='assistant-status']"
+
+      reached = Queue.new
+      proceed = Queue.new
+      pause = ->(stage) do
+        reached << stage
+        proceed.pop(timeout: 15)
+      end
+
+      create_req = Provider::LlmConcept::ChatFunctionRequest.new(
+        id: "call_1", call_id: "call_1", function_name: "create_rule",
+        function_args: { name: "Dining", conditions: [], actions: [] }.to_json
+      )
+      round1 = Provider::LlmConcept::ChatResponse.new(
+        id: "resp_1", model: "claude-sonnet-4-6", messages: [], function_requests: [ create_req ]
+      )
+      round2 = Provider::LlmConcept::ChatResponse.new(
+        id: "resp_2", model: "claude-sonnet-4-6",
+        messages: [ Provider::LlmConcept::ChatMessage.new(id: "m2", output_text: "You spent $240 on dining this month.") ],
+        function_requests: []
+      )
+
+      provider = mock
+      provider.stubs(:supports_responses_endpoint?).returns(true)
+      round = 0
+      provider.stubs(:chat_response).with do |_prompt, **kwargs|
+        round += 1
+        streamer = kwargs[:streamer]
+        if round == 1
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary_part", data: nil, usage: nil))
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary", data: "**Checking your spending categories**\n", usage: nil))
+        else
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary_part", data: nil, usage: nil))
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary", data: "**Filtering dining transactions this month**\n", usage: nil))
+          pause.call(:after_steer_taken)
+          streamer.call(Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: "You spent $240 on dining this month.", usage: nil))
+        end
+        true
+      end.returns(
+        provider_success_response(round1),
+        provider_success_response(round2)
+      )
+
+      Assistant::Function::CreateRule.any_instance.stubs(:call).with do |_params|
+        pause.call(:mid_step_no_words)
+        true
+      end.returns({ success: true })
+      Chat.stubs(:default_model).returns("claude-sonnet-4-6")
+
+      builtin = Assistant::Builtin.new(
+        chat,
+        instructions: "test",
+        functions: [ Assistant::Function::CreateRule ]
+      )
+      builtin.stubs(:get_model_provider).with("claude-sonnet-4-6").returns(provider)
+
+      worker = Thread.new { builtin.respond_to(user_message, assistant_message: pending) }
+
+      begin
+        assert_equal :mid_step_no_words, reached.pop(timeout: 15)
+
+        initial_chat_count = Chat.count
+        find("[data-testid='chat-composer-input']").set("Only check dining this month")
+        find("[data-testid='chat-composer-submit']").click
+
+        assert_selector "[data-testid='steer-queue']", text: "Only check dining this month"
+        assert_equal "", find("[data-testid='chat-composer-input']").value
+        assert_equal initial_chat_count, Chat.count
+
+        steer_message = chat.queued_steering_messages.last
+        assert_not_nil steer_message
+
+        proceed << :go
+        assert_equal :after_steer_taken, reached.pop(timeout: 15)
+
+        assert_no_selector "[data-testid='steer-queue']"
+        assert_selector "#user_message_#{steer_message.id}", text: "Only check dining this month", count: 1
+        assert_selector "[data-testid='assistant-status']", text: "Filtering dining transactions this month", count: 1
+
+        # Verify no empty assistant bubble sits above the steering message and the pending reply sits below it.
+        ordered_ids = page.evaluate_script(<<~JS)
+          Array.from(document.querySelectorAll("[data-testid='chat-messages'] > [id]")).map((el) => ({
+            id: el.id,
+            hasContent: (el.querySelector(".prose--ai-chat")?.textContent?.trim()?.length || 0) > 0,
+            hasStatus: !!el.querySelector("[data-testid='assistant-status']")
+          }))
+        JS
+        steer_index = ordered_ids.index { |entry| entry["id"] == "user_message_#{steer_message.id}" }
+        pending_index = ordered_ids.index { |entry| entry["id"] == "assistant_message_#{pending.id}" }
+        assert_not_nil steer_index
+        assert_not_nil pending_index
+        assert_operator pending_index, :>, steer_index
+        ordered_ids[0...steer_index].each do |entry|
+          next unless entry["id"].start_with?("assistant_message_")
+
+          assert entry["hasContent"], "expected no empty assistant bubble above steer, found #{entry.inspect}"
+        end
+
+        proceed << :go
+
+        assert_no_selector "[data-testid='assistant-status']"
+        assert_selector "#assistant_message_#{pending.id} [data-testid='assistant-reply-words']", text: "You spent $240 on dining this month."
+        assert_selector "#user_message_#{steer_message.id}", count: 1
+        assert_equal initial_chat_count, Chat.count
+      ensure
+        3.times { proceed << :go }
+        worker.join(15)
+      end
+    end
+  end
+
+  test "reopening a chat after sending a mid-reply steer preserves the Next step strip and status line" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      @user.update!(ai_enabled: true)
+      page.driver.browser.manage.window.resize_to(390, 844)
+      chat = chats(:one)
+      chat.messages.create!(
+        type: "AssistantMessage",
+        content: "Previews look clean.",
+        ai_model: "claude-sonnet-4-6",
+        status: :pending,
+        progress: "Creating a rule for Rappi"
+      )
+
+      visit chat_path(chat)
+      assert_selector "turbo-cable-stream-source[connected]", visible: :all
+
+      find("[data-testid='chat-composer-input']").set("Skip transfers")
+      find("[data-testid='chat-composer-submit']").click
+      assert_selector "[data-testid='steer-queue']", text: "Skip transfers"
+
+      visit root_path
+      visit chat_path(chat)
+
+      assert_selector "[data-testid='steer-queue']", text: "Skip transfers"
+      assert_selector "[data-testid='assistant-status']", text: "Creating a rule for Rappi"
+      assert_no_selector "[data-testid='chat-messages']", text: "Skip transfers"
+    end
+  end
+
+  test "duplicate append turbo streams for the same user message render it only once" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      page.driver.browser.manage.window.resize_to(1440, 900)
+      chat = chats(:one)
+      @user.update!(ai_enabled: true, last_viewed_chat: chat)
+      Chat.any_instance.expects(:ask_assistant_later).once
+
+      visit root_url
+      within "#chat-container" do
+        assert_selector "turbo-cable-stream-source[connected]", visible: :all
+
+        find("[data-testid='chat-composer-input']").set("Render once only")
+        find("[data-testid='chat-composer-submit']").click
+
+        assert_selector "[data-testid='chat-messages']", text: "Render once only"
+      end
+
+      user_message = chat.messages.where(type: "UserMessage").ordered.last
+      assert_equal "Render once only", user_message.content
+
+      duplicate_stream = <<~HTML
+        <turbo-stream action="append" target="#{chat.messages_target}">
+          <template>
+            <div id="user_message_#{user_message.id}" class="bg-surface-inset px-3 py-2 rounded-lg max-w-[85%] w-fit ml-auto mb-6">
+              <div class="prose prose--ai-chat"><p>Render once only</p></div>
+            </div>
+          </template>
+        </turbo-stream>
+      HTML
+
+      page.execute_script(<<~JS, duplicate_stream)
+        Turbo.renderStreamMessage(arguments[0]);
+        Turbo.renderStreamMessage(arguments[0]);
+      JS
+
+      # Wait two animation frames so both queued Turbo stream renders have executed.
+      page.evaluate_async_script("const done = arguments[0]; requestAnimationFrame(() => requestAnimationFrame(done));")
+
+      within "#chat-container" do
+        assert_selector "#user_message_#{user_message.id}", count: 1
+      end
+    end
+  end
+
+  test "rapid double submit on a new chat creates only one chat" do
+    with_env_overrides OPENAI_ACCESS_TOKEN: "test-token" do
+      page.driver.browser.manage.window.resize_to(1440, 900)
+      @user.update!(ai_enabled: true)
+      @user.chats.destroy_all
+      Chat.any_instance.expects(:ask_assistant_later).once
+
+      visit root_url
+      within "#chat-container" do
+        find("[data-testid='chat-composer-input']").set("Only open one chat")
+        page.execute_script(<<~JS)
+          const form = document.querySelector("#chat-container form");
+          form.requestSubmit();
+          form.requestSubmit();
+        JS
+
+        assert_selector "[data-testid='chat-messages']", text: "Only open one chat"
+      end
+
+      assert_equal 1, @user.chats.reload.count
+    end
+  end
+
   private
     def gateway_catalog_models
       [

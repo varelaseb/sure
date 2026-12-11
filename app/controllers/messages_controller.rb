@@ -15,16 +15,27 @@ class MessagesController < ApplicationController
       @chat.update!(ai_model: requested_model)
     end
 
-    @message = UserMessage.new(
-      chat: @chat,
+    @message = @chat.post_user_message(
       content: message_params[:content],
       ai_model: @chat.effective_ai_model
     )
 
-    if @message.save
-      redirect_to chat_path(@chat, thinking: true)
+    if @message.persisted?
+      respond_to do |format|
+        format.turbo_stream do
+          @queued_messages = @chat.queued_steering_messages.to_a
+          @pending_assistant_message = @chat.in_progress_assistant_message unless @message.pending?
+        end
+        format.html { redirect_to chat_path(@chat, thinking: true) }
+      end
     else
-      redirect_to chat_path(@chat), alert: @message.errors.full_messages.to_sentence
+      respond_to do |format|
+        format.turbo_stream do
+          flash.now[:alert] = @message.errors.full_messages.to_sentence
+          render turbo_stream: flash_notification_stream_items, status: :unprocessable_entity
+        end
+        format.html { redirect_to chat_path(@chat), alert: @message.errors.full_messages.to_sentence }
+      end
     end
   rescue ActiveRecord::InvalidForeignKey
     redirect_to chats_path, alert: t(".chat_not_found")
