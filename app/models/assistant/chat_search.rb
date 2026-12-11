@@ -244,12 +244,12 @@ class Assistant::ChatSearch
       order_sql = sort_mode == "recent" ? ORDER_BY_RECENT : ORDER_BY_RELEVANCE
 
       sql = <<~SQL
-        WITH queries AS (
+        WITH queries AS NOT MATERIALIZED (
           SELECT
             websearch_to_tsquery('simple', :query) AS q_simple,
             websearch_to_tsquery('english', :query) AS q_english
         ),
-        user_chats AS (
+        user_chats AS NOT MATERIALIZED (
           SELECT chats.id, chats.title, chats.created_at, chats.updated_at
           FROM chats
           WHERE #{user_chat_where}
@@ -330,7 +330,7 @@ class Assistant::ChatSearch
       order_sql = sort_mode == "recent" ? ORDER_BY_RECENT : ORDER_BY_RELEVANCE
 
       sql = <<~SQL
-        WITH user_chats AS (
+        WITH user_chats AS NOT MATERIALIZED (
           SELECT chats.id, chats.title, chats.created_at, chats.updated_at
           FROM chats
           WHERE #{user_chat_where}
@@ -477,7 +477,7 @@ class Assistant::ChatSearch
       msg_date_where = date_bounds_sql("m.created_at", after_time:, before_time:, binds:)
 
       sql = <<~SQL
-        WITH queries AS (
+        WITH queries AS NOT MATERIALIZED (
           SELECT
             websearch_to_tsquery('simple', :query) AS q_simple,
             websearch_to_tsquery('english', :query) AS q_english
@@ -886,22 +886,23 @@ class Assistant::ChatSearch
       text = content.squish
       return text if text.length <= max_chars
 
+      ellipsis = "..."
       center = best_trigram_match_offset(text, query)
-      return truncate_text(text, max_chars) if center.nil? || center < (max_chars / 2)
-
-      half = max_chars / 2
-      start_idx = [ center - half, 0 ].max
-      end_idx = start_idx + max_chars
-      if end_idx >= text.length
-        end_idx = text.length
-        start_idx = [ end_idx - max_chars, 0 ].max
+      if max_chars <= ellipsis.length * 2 || center.nil? || center < (max_chars / 2)
+        return truncate_text(text, max_chars)
       end
 
-      prefix = start_idx.positive? ? "..." : ""
-      suffix = end_idx < text.length ? "..." : ""
-      inner_limit = max_chars - prefix.length - suffix.length
-      slice = text[start_idx, inner_limit].to_s.strip
-      "#{prefix}#{slice}#{suffix}"
+      tail_limit = max_chars - ellipsis.length
+      mid_limit = max_chars - (ellipsis.length * 2)
+      start_idx = center - (mid_limit / 2)
+
+      if start_idx + tail_limit >= text.length
+        slice = text[text.length - tail_limit, tail_limit].lstrip
+        "#{ellipsis}#{slice}"
+      else
+        slice = text[start_idx, mid_limit].strip
+        "#{ellipsis}#{slice}#{ellipsis}"
+      end
     end
 
     def best_trigram_match_offset(text, query)

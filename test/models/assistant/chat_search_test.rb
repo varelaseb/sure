@@ -114,6 +114,55 @@ class Assistant::ChatSearchTest < ActiveSupport::TestCase
     assert_equal 2, filled[:result_count]
   end
 
+  test "trigram excerpt preserves match at the very end of a long message without dropping characters" do
+    chat = create_chat(@owner, title: "Long financing note", created_at: 2.days.ago)
+    padding = ("We reviewed several monthly cashflow scenarios and reserve targets. " * 5).strip
+    ending = "Ultimately we settled on refinancing mortgage"
+    long_content = "#{padding} #{ending}"
+    assert_operator long_content.length, :>, 300
+    add_turn(chat, :assistant, long_content, at: 2.days.ago)
+
+    # Cloud 300-char snippet budget: leading ellipsis, exact ending preserved, no trailing ellipsis
+    cloud = Assistant::ChatSearch.new(@owner).search(query: "morgage")
+    assert_equal "fts_with_trigram_fallback", cloud[:search_mode]
+    cloud_excerpt = cloud[:results].first[:matches].first[:excerpt]
+    assert_operator cloud_excerpt.length, :<=, 300
+    assert cloud_excerpt.start_with?("..."), "Expected leading ellipsis in #{cloud_excerpt.inspect}"
+    assert cloud_excerpt.end_with?(ending), "Expected full ending preserved, got #{cloud_excerpt.inspect}"
+    assert_not cloud_excerpt.end_with?("...")
+
+    # Local 160-char snippet budget: same guarantee at tighter limit
+    Assistant::TokenBudget.stubs(:small_context?).returns(true)
+    local = Assistant::ChatSearch.new(@owner).search(query: "morgage")
+    local_excerpt = local[:results].first[:matches].first[:excerpt]
+    assert_operator local_excerpt.length, :<=, 160
+    assert local_excerpt.start_with?("...")
+    assert local_excerpt.end_with?(ending), "Expected full ending preserved under local budget, got #{local_excerpt.inspect}"
+    assert_not local_excerpt.end_with?("...")
+
+    # Middle match in a long message gets both leading and trailing ellipses within max_chars
+    Assistant::TokenBudget.stubs(:small_context?).returns(false)
+    mid_chat = create_chat(@owner, title: "Middle note", created_at: 1.day.ago)
+    mid_content = "#{padding} Bancolombia wire details #{padding}"
+    add_turn(mid_chat, :assistant, mid_content, at: 1.day.ago)
+
+    mid = Assistant::ChatSearch.new(@owner).search(query: "bancolomb")
+    mid_excerpt = mid[:results].first[:matches].first[:excerpt]
+    assert_operator mid_excerpt.length, :<=, 300
+    assert mid_excerpt.start_with?("...")
+    assert mid_excerpt.end_with?("...")
+    assert_includes mid_excerpt, "Bancolombia"
+  end
+
+  test "trigram fallback matches thread titles via title_hits" do
+    title_chat = create_chat(@owner, title: "Bancolombia Transfer Strategy", created_at: 2.days.ago)
+    add_turn(title_chat, :user, "We should compare international fees before sending funds.", at: 2.days.ago)
+
+    res = Assistant::ChatSearch.new(@owner).search(query: "bancolomb")
+    assert_equal "fts_with_trigram_fallback", res[:search_mode]
+    assert_equal [ title_chat.id ], res[:results].map { |r| r[:chat_id] }
+  end
+
   test "blank query browses recent threads ordered by latest completed message and respects after/before ISO dates" do
     old_chat = create_chat(@owner, title: "Old January chat", created_at: Time.utc(2026, 1, 10, 10, 0))
     add_turn(old_chat, :user, "January question", at: Time.utc(2026, 1, 10, 10, 0))
