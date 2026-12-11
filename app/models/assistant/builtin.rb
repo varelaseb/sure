@@ -28,16 +28,27 @@ class Assistant::Builtin < Assistant::Base
       raise StandardError, build_no_provider_error_message(model)
     end
 
+    take_steering_messages = ->(finish_if_empty: false) do
+      intake = chat.take_steering_messages!(
+        assistant_message,
+        model: model,
+        finish_if_empty: finish_if_empty
+      )
+      return nil unless intake
+
+      assistant_message = intake.assistant_message if intake.assistant_message
+      intake
+    end
+
     responder = Assistant::Responder.new(
       message: message,
       model: model,
       instructions: instructions,
       function_tool_caller: function_tool_caller,
       llm: llm_provider,
-      reply: assistant_message.gate_id
+      reply: assistant_message.gate_id,
+      take_steering_messages: take_steering_messages
     )
-
-    latest_response_id = chat.latest_assistant_response_id
 
     responder.on(:request) do |waited|
       assistant_message.waited!(waited) if assistant_message.pending?
@@ -48,28 +59,19 @@ class Assistant::Builtin < Assistant::Base
     end
 
     responder.on(:output_text) do |text|
-      if assistant_message.content.blank?
-        Chat.transaction do
-          if assistant_message.stream_text!(text)
-            chat.update_latest_response!(latest_response_id)
-          end
-        end
-      else
-        assistant_message.stream_text!(text)
-      end
+      assistant_message.stream_text!(text)
     end
 
     responder.on(:response) do |data|
       if data[:function_tool_calls].present?
         assistant_message.tool_calls.concat(data[:function_tool_calls])
-        latest_response_id = data[:id]
       else
         chat.update_latest_response!(data[:id])
       end
     end
 
-    responder.respond(previous_response_id: latest_response_id)
-    assistant_message.finish!
+    finished_under_lock = responder.respond(previous_response_id: chat.latest_assistant_response_id)
+    assistant_message.finish! unless finished_under_lock
   rescue => e
     if assistant_message&.persisted?
       if assistant_message.content.blank?
@@ -80,6 +82,7 @@ class Assistant::Builtin < Assistant::Base
         assistant_message.fail!
       end
     end
+    chat.promote_queued_steering_messages!
     chat.add_error(e)
   end
 

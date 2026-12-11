@@ -22,6 +22,7 @@ module Provider::LlmConcept
     instructions: nil,
     functions: [],
     function_results: [],
+    steering_messages: [],
     tool_choice: nil,
     messages: nil,
     streamer: nil,
