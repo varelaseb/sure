@@ -93,17 +93,22 @@ class IncomeStatement
   # two subtract cleanly. A payment counts once at its entry's amount, however
   # many occurrences it settles. A payment that was split counts through its
   # children, so only the parts that are spending, each in its own category.
-  def bill_expense_totals(period: Period.current_month)
-    key = period_cache_key(period)
+  # With toward_debts_and_goals it also counts the money toward a debt or a
+  # goal the pace leaves out with them (docs/specs/spending-pace.spec.html#term-spent),
+  # a payment that is both still counted once.
+  def bill_expense_totals(period: Period.current_month, toward_debts_and_goals: false)
+    key = [ period_cache_key(period), toward_debts_and_goals ]
     @bill_expense_totals_by_period ||= {}
     return @bill_expense_totals_by_period[key] if @bill_expense_totals_by_period.key?(key)
 
     paying_bills = Entry.where(entryable_type: "Transaction")
                         .with_split_children(RecurringAllocation.to_family_bills(family).select(:entry_id))
                         .select(:entryable_id)
+    counted = Transaction.where(id: paying_bills)
+    counted = counted.or(toward_debts_and_goals_scope) if toward_debts_and_goals
     rows = totals_query(
       transactions_scope: family.transactions.visible.excluding_pending.merge(Entry.excluding_scheduled)
-                                .in_period(period).where(id: paying_bills),
+                                .in_period(period).merge(counted),
       date_range: period.date_range,
       freshness: bill_allocations_version
     )
@@ -432,6 +437,23 @@ class IncomeStatement
     # excluded as of "today", so the key also rolls over daily.
     # Linking or unlinking a payment doesn't touch its entry, so the bill
     # totals' cache key also tracks the allocations and series they read.
+    # Money toward a debt or a goal (docs/specs/spending-pace.spec.html#term-toward-goal):
+    # a loan payment, or the paying leg of a transfer into an account an active
+    # or paused goal links. A payment into a credit card, or any debt but a
+    # loan, is a cc_payment, never spending (Transfer.kind_for_account), so a
+    # debt goal's account needs no lookup. The goal-linked account ids are
+    # inlined, so the totals' cache key, which hashes the scope's SQL, follows
+    # goals linked and unlinked.
+    def toward_debts_and_goals_scope
+      goal_account_ids = GoalAccount.joins(:goal).where(goals: { family_id: family.id })
+                                    .where.not(goals: { state: Goal::RELEASED_STATES })
+                                    .distinct.order(:account_id).pluck(:account_id)
+      into_goal_accounts = Transfer.joins(inflow_transaction: :entry)
+                                   .where(entries: { account_id: goal_account_ids })
+                                   .select(:outflow_transaction_id)
+      Transaction.where(kind: "loan_payment").or(Transaction.where(id: into_goal_accounts))
+    end
+
     def bill_allocations_version
       @bill_allocations_version ||= begin
         count, allocated_at, series_at = RecurringAllocation.to_family_bills(family).pick(

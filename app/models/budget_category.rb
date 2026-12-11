@@ -401,28 +401,30 @@ class BudgetCategory < ApplicationRecord
   end
 
   # This line's pace by the month's terms, over its own budget less its own
-  # bills up to that budget; nil for a line with no budget of its own.
+  # bills and money toward a debt or a goal up to that budget; nil for a line
+  # with no budget of its own.
   def pace
     return @pace if defined?(@pace)
     return @pace = nil if category_id.nil? || inherits_parent_budget? || self[:budgeted_spending].to_d <= 0
 
     @pace = Budget::Pace.new(
-      flexible_budget: self[:budgeted_spending] - bills_within_budget,
+      flexible_budget: self[:budgeted_spending] - outside_pace_within_budget,
       start_date: budget.start_date,
       end_date: budget.end_date,
-      spent_through: ->(date) { budget.spending_outside_bills_through(date, budget_category: self) }
+      spent_through: ->(date) { budget.pace_spent_through(date, budget_category: self) }
     )
   end
 
-  # The bills this line's budget plans for, paid and still due, its own and
-  # its subcategories', up to its budget. The part past it, or a bill on a
+  # What this line's budget plans for that the pace leaves out, its own and
+  # its subcategories', up to its budget: bills paid and still due, and money
+  # toward a debt or a goal paid so far. The part past it, or a bill on a
   # line with nothing budgeted, such as an uncategorized bill when the whole
   # budget is allocated, stays out of pace, paid or still due: spent excludes
-  # every bill paid, and this keeps it out of the flexible budget too.
-  # Bills paid count as far as actual_spending does: a line's refunds can bring
-  # its spending below its bills.
-  def bills_within_budget
-    paid = [ bills_paid, actual_spending ].min
+  # every such payment, and this keeps it out of the flexible budget too.
+  # Payments count as far as actual_spending does: a line's refunds can bring
+  # its spending below them.
+  def outside_pace_within_budget
+    paid = [ budget.budget_category_paid_outside_pace(self), actual_spending ].min
     due = ([ self ] + subcategories).sum { |bc| bc.bills_reserved.amount }
     [ paid + due, [ self[:budgeted_spending].to_d, 0 ].max ].min
   end

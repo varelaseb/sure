@@ -36,6 +36,9 @@
 </table>
 </div>
 <p data-anchor="bar-no-menu">On a phone, the top bar holds no menu button; the profile menu holds Settings and Log out.</p>
+<p data-anchor="bar-press">A pressed tab is marked in the bar the moment it is pressed, before its page arrives, and a line along the top of the screen runs until the page shows; a page pressed in the desktop sidebar is marked the same way.</p>
+<p data-anchor="bar-fast">Each tab's page shows within one second of the press.</p>
+<p data-anchor="bar-keyboard">While the phone's on-screen keyboard is open, the bar hides, and nothing else on the page moves for it; the field being typed in stays in view. When the keyboard closes, the bar shows again in its place.</p>
 </div>
 
 <div data-anchor="reach">
@@ -75,6 +78,8 @@
 <section data-spec-section="user-stories" data-anchor="user-stories">
 <h2>User stories</h2>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-bar">As the family's owner on my phone, I see only Home, Goals, and Assistant, so Sure shows only what I check.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-press">As the family's owner on my phone, a tab I press answers at once and its page follows within a second, so I never wonder whether Sure heard me.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-keyboard">As the family's owner on my phone, the bar stays out of the way while I type, so the screen holds still around what I am writing.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-reach">As the family's owner, I get to anything else from the Home card it belongs to.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-desktop">As the family's owner at my computer, I reach every page from the sidebar to do bigger work.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-chrome">As the family's owner, I see no icon or pop-up around the bar that holds nothing of mine, so what shows there is worth a look.</p>
@@ -85,6 +90,11 @@
 <h2>Acceptance criteria</h2>
 <p data-acceptance-criterion data-anchor="acceptance-bar" data-story="story-bar"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on, When the owner opens Home,</span> <span data-acceptance-observable>Then the bar shows Home, Goals, and Assistant, and the top bar shows no menu button.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-goals" data-story="story-bar"><span data-acceptance-scenario>Given a family owner on a phone, When the owner opens Home, then presses Goals in the bar,</span> <span data-acceptance-observable>Then Goals shows, and Goals is marked in the bar.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-press" data-story="story-press"><span data-acceptance-scenario>Given a family owner on a phone, When the owner opens Home, then presses Goals in the bar (needs an induced failure: Goals' page held back from arriving),</span> <span data-acceptance-observable>Then Home still shows with Goals marked in the bar and a line running along the top of the screen.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-goals-fast" data-story="story-press"><span data-acceptance-scenario>Given a family owner on a phone with goals, When the owner opens Home, then presses Goals in the bar,</span> <span data-acceptance-observable>Then Goals shows its goals within one second of the press.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-assistant-fast" data-story="story-press"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on and past chats, When the owner opens Home, then presses Assistant in the bar,</span> <span data-acceptance-observable>Then the assistant's chat shows within one second of the press.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-keyboard-open" data-story="story-keyboard"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on, When the owner opens the assistant's chat, then presses the composer,</span> <span data-acceptance-observable>Then the on-screen keyboard shows with the composer above it and no bar.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-keyboard-closed" data-story="story-keyboard"><span data-acceptance-scenario>Given a family owner on a phone with the assistant on, When the owner opens the assistant's chat, then presses the composer, then closes the on-screen keyboard,</span> <span data-acceptance-observable>Then the bar shows Home, Goals, and Assistant again.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-reach-card" data-story="story-reach"><span data-acceptance-scenario>Given a family owner on a phone with a goal, When the owner opens Home, then presses the Top goal card,</span> <span data-acceptance-observable>Then Goals shows, with Goals marked in the bar.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-desktop" data-story="story-desktop"><span data-acceptance-scenario>Given a family owner on a desktop, When the owner opens Home,</span> <span data-acceptance-observable>Then the sidebar shows Transactions, Bills, and Plan among its pages.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-chrome-help" data-story="story-chrome"><span data-acceptance-scenario>Given a family owner on a desktop, When the owner opens Home,</span> <span data-acceptance-observable>Then the rail shows no community chat link.</span></p>
@@ -101,7 +111,7 @@
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
 <h2>Modular boundaries</h2>
 <p data-modular-boundary data-anchor="boundary-navigation">
-  <span data-boundary-responsibility>Navigation owns the phone bar's tabs, the phone top bar's lack of a menu, which icons and pop-ups stand around the bar, and which entries the Settings list shows.</span>
+  <span data-boundary-responsibility>Navigation owns the phone bar's tabs and when the bar hides, how a press on a tab or sidebar page answers and how soon a tab's page shows, the phone top bar's lack of a menu, which icons and pop-ups stand around the bar, and which entries the Settings list shows.</span>
   <span data-boundary-seam>The caller-facing seams are the phone bar and the Settings list.</span>
   <span data-boundary-dependency>Direction is self-contained: navigation links pages and owns none of them; Home's cards own where each leads.</span>
   <span data-boundary-scope>Observable scope: the phone's bar and top bar, the desktop sidebar's pages and rail, the What's new dialog, and the Settings list.</span>
