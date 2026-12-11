@@ -18,12 +18,13 @@ class HeadAndComboboxStylesTest < ActionDispatch::IntegrationTest
     preloads = css_select("head link[rel='modulepreload']").map { |el| el["href"] }
     assert_operator preloads.size, :<=, 12, "expected <= 12 core boot modulepreloads, got #{preloads.size}: #{preloads.inspect}"
     assert preloads.any? { |href| href.include?("nav_press_controller") }
+    assert preloads.any? { |href| href.include?("screen_skeleton_controller") }
     assert preloads.any? { |href| href.include?("viewport_controller") }
     assert preloads.none? { |href| href.include?("d3") || href.include?("pickr") || href.include?("donut_chart_controller") }
   end
 
   test "budgets page renders inline SSR donut ring without combobox stylesheet or d3 preloads" do
-    get budget_url(Budget.date_to_param(Date.current))
+    get budgets_url
 
     assert_response :success
     assert_equal 1, response.body.scan(/<head\b/i).size

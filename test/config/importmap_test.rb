@@ -31,6 +31,7 @@ class ImportmapTest < ActiveSupport::TestCase
 
     assert_includes controllers, "controllers/DS/dialog_controller"
     assert_includes controllers, "controllers/nav_press_controller"
+    assert_includes controllers, "controllers/screen_skeleton_controller"
     assert_includes controllers, "controllers/viewport_controller"
 
     controllers.each do |path|
