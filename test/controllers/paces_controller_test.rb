@@ -27,60 +27,94 @@ class PacesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the categories behind pace list the most money behind first, each with its bar and mark" do
-    with_lines("Dining out" => 620, "Shopping" => 310, "Groceries" => 310) do
+  test "every category lists the most spent first, each with what it spent, its budget, and a bar in its own verdict's color" do
+    with_lines("Dining out" => 620, "Shopping" => 310, "Groceries" => 310, "Transport" => 310) do
       spend("Dining out", 2 => 140, 9 => 140, 16 => 240)
       spend("Shopping", 16 => 100)
       spend("Groceries", 16 => 50)
       get pace_path
 
-      assert_equal [ "Dining out", "Shopping" ], behind_names
-      assert_select "[data-testid=pace-behind-row]", count: 2 do |rows|
-        assert_select rows.first, "[data-testid=pace-behind-amount]", text: "$100 behind"
-        assert_select rows.first, "[data-testid=pace-behind-line]", text: "Slow down · 1 week behind · $47/week left"
-        assert_select rows.last, "[data-testid=pace-behind-amount]", text: "$30 behind"
-        assert_select rows.last, "[data-testid=pace-behind-line]", text: /\AEase off · /
-        rows.each { |row| assert_select row, "[data-testid=pace-mark]" }
-      end
+      assert_equal [ "Dining out", "Shopping", "Groceries", "Transport" ], row_names
+      assert_equal [ "$520", "$100", "$50", "$0" ], row_texts("pace-row-spent")
+      assert_equal [ "$620", "$310", "$310", "$310" ], row_texts("pace-row-budget")
+      assert_equal %w[slow_down ease_off on_pace on_pace], bar_verdicts
+      assert_select "[data-testid=pace-row-bar] .bg-destructive", count: 1
+      assert_select "[data-testid=pace-row-bar] .bg-warning", count: 1
+      assert_select "[data-testid=pace-row-bar] .bg-success", count: 2
     end
   end
 
-  test "a category spent past its budget after bills reads Over budget with how much over" do
+  test "a category spent past its budget has a red bar" do
     with_lines("Shopping" => 310) do
       spend("Shopping", 16 => 400)
       get pace_path
 
-      assert_select "[data-testid=pace-behind-amount]", text: "$90 over"
-      assert_select "[data-testid=pace-behind-line]", text: "Over budget until Mar 31"
-      assert_select "[data-testid=pace-behind-amount].text-destructive"
+      assert_equal %w[over_budget], bar_verdicts
+      assert_select "[data-testid=pace-row-bar] .bg-destructive"
     end
   end
 
-  test "the categories on pace fold under one row naming how many and what they have left this week" do
-    with_lines("Shopping" => 310, "Groceries" => 310, "Transport" => 310, "Fun" => 310) do
-      spend("Shopping", 16 => 100)
-      spend("Groceries", 16 => 50)
+  test "subcategories show under their parent, the most spent first, one sharing its budget with no bar of its own" do
+    with_lines("Food" => 310) do
+      food = category("Food")
+      [ [ "Coffee", 30 ], [ "Dinners out", 120 ] ].each do |name, amount|
+        sub = @family.categories.create!(name: name, parent: food, color: "#101010", lucide_icon: "utensils")
+        @budget.budget_categories.create!(category: sub, budgeted_spending: 0, currency: "USD")
+        create_transaction(category: sub, amount: amount, date: TODAY.change(day: 16))
+      end
+      spend("Food", 9 => 40)
       get pace_path
 
-      assert_select "details[data-testid=pace-on-pace-row]:not([open])" do
-        assert_select "summary", text: /On pace · 3.*\$160 left this week/m
-        assert_select "dt", count: 3
-        assert_select "div", text: /Groceries\s*\$20 left/
-        assert_select "div", text: /Transport\s*\$70 left/
+      assert_equal [ "Food" ], row_names
+      assert_select "[data-testid=pace-category-list] > ul > li [data-testid=pace-row-spent]", text: "$190"
+      assert_equal %w[slow_down], bar_verdicts
+      assert_select "[data-testid=pace-subcategories] > li[data-testid=pace-row]", count: 2 do |subs|
+        assert_equal [ "Dinners out", "Coffee" ], subs.map { |sub| css_select(sub, "[data-testid=pace-row-name]").text.strip }
+        assert_equal [ "$120", "$30" ], subs.map { |sub| css_select(sub, "[data-testid=pace-row-spent]").text.strip }
+        subs.each { |sub| assert_select sub, "[data-testid=pace-row-bar]", count: 0 }
       end
     end
   end
 
-  test "a budget its subcategories share shows under it each that spent this week" do
-    with_lines("Food" => 310) do
-      dinners = @family.categories.create!(name: "Dinners out", parent: category("Food"), color: "#101010", lucide_icon: "utensils")
-      @budget.budget_categories.create!(category: dinners, budgeted_spending: 0, currency: "USD")
-      create_transaction(category: dinners, amount: 120, date: TODAY.change(day: 16))
-      spend("Food", 9 => 40)
+  test "a category with no budget, and uncategorized, show what they spent among the rest, with no bar or budget" do
+    with_lines("Groceries" => 310) do
+      spend("Groceries", 16 => 50)
+      gifts = @family.categories.create!(name: "Gifts", color: "#303030", lucide_icon: "gift")
+      @budget.budget_categories.create!(category: gifts, budgeted_spending: 0, currency: "USD")
+      create_transaction(category: gifts, amount: 85, date: TODAY.change(day: 4))
+      create_transaction(amount: 40, date: TODAY.change(day: 10))
       get pace_path
 
-      assert_equal [ "Food" ], behind_names
-      assert_select "[data-testid=pace-behind-row] [data-testid=pace-subcategories]", text: /Dinners out\s*\$120 this week/
+      assert_equal [ "Gifts", "Groceries", "Uncategorized" ], row_names
+      assert_select "[data-testid=pace-row-no-budget]", count: 2 do |rows|
+        assert_equal [ "$85", "$40" ], rows.map { |row| css_select(row, "[data-testid=pace-row-spent]").text.strip }
+        rows.each do |row|
+          assert_select row, "[data-testid=pace-row-bar]", count: 0
+          assert_equal "", css_select(row, "[data-testid=pace-row-budget]").text.strip
+        end
+      end
+    end
+  end
+
+  test "a category with no budget that spent nothing has no row" do
+    with_lines("Groceries" => 310) do
+      gifts = @family.categories.create!(name: "Gifts", color: "#303030", lucide_icon: "gift")
+      @budget.budget_categories.create!(category: gifts, budgeted_spending: 0, currency: "USD")
+      get pace_path
+
+      assert_equal [ "Groceries" ], row_names
+    end
+  end
+
+  test "a category's spending counts its bills, as the month's budget shows it" do
+    with_lines("Rent" => 1_500, "Shopping" => 310) do
+      pay_bill(create_bill(category: category("Rent"), amount: 1_500, name: "Rent"), date: TODAY.change(day: 1))
+      spend("Shopping", 16 => 100)
+      get pace_path
+
+      assert_equal [ "Rent", "Shopping" ], row_names
+      assert_equal [ "$1,500", "$100" ], row_texts("pace-row-spent")
+      assert_equal [ "$1,500", "$310" ], row_texts("pace-row-budget")
     end
   end
 
@@ -88,61 +122,13 @@ class PacesControllerTest < ActionDispatch::IntegrationTest
     with_lines("Shopping" => 310) do
       spend("Shopping", 16 => 100)
       get pace_path
-      href = css_select("a[data-testid=pace-behind-row]").first["href"]
+      href = css_select("[data-testid=pace-category-list] [data-testid=pace-row] a").first["href"]
       line = @budget.budget_categories.find_by!(category: category("Shopping"))
       assert_equal budget_path(@budget, anchor: ActionView::RecordIdentifier.dom_id(line)), href
 
       get href
       assert_response :ok
       assert_select "##{ActionView::RecordIdentifier.dom_id(line)}"
-    end
-  end
-
-  test "with no category behind, the screen says so and the On pace row shows its categories open" do
-    with_lines("Groceries" => 310, "Transport" => 310) do
-      spend("Groceries", 16 => 50)
-      get pace_path
-
-      assert_select "[data-testid=pace-behind-list]", count: 0
-      assert_select "[data-testid=pace-none-behind]", text: "No category is behind pace"
-      assert_select "details[data-testid=pace-on-pace-row][open] dt", count: 2
-    end
-  end
-
-  test "spending in a category with no budget, and uncategorized, is one No budget row" do
-    with_lines("Groceries" => 310) do
-      gifts = @family.categories.create!(name: "Gifts", color: "#303030", lucide_icon: "gift")
-      @budget.budget_categories.create!(category: gifts, budgeted_spending: 0, currency: "USD")
-      create_transaction(category: gifts, amount: 85, date: TODAY.change(day: 4))
-      create_transaction(amount: 40, date: TODAY.change(day: 10))
-      get pace_path
-
-      assert_select "details[data-testid=pace-no-budget-row]" do
-        assert_select "summary", text: /No budget.*\$125 spent/m
-        assert_select "div", text: /Gifts\s*\$85/
-        assert_select "dt", count: 2
-      end
-    end
-  end
-
-  test "with no spending outside budgets, there is no No budget row" do
-    with_lines("Groceries" => 310) do
-      spend("Groceries", 16 => 50)
-      get pace_path
-
-      assert_select "[data-testid=pace-no-budget-row]", count: 0
-    end
-  end
-
-  test "a category whose rent bill takes its whole budget has no row" do
-    with_lines("Rent" => 1_500, "Shopping" => 310) do
-      pay_bill(create_bill(category: category("Rent"), amount: 1_500, name: "Rent"), date: TODAY.change(day: 1))
-      spend("Shopping", 16 => 100)
-      get pace_path
-
-      assert_equal [ "Shopping" ], behind_names
-      assert_select "details[data-testid=pace-on-pace-row]", count: 0
-      assert_no_match(/Rent/, css_select("main").text)
     end
   end
 
@@ -160,16 +146,6 @@ class PacesControllerTest < ActionDispatch::IntegrationTest
       get pace_path
 
       assert_redirected_to budgets_path
-    end
-  end
-
-  test "the budget-first direction leads the budget page with the categories behind pace" do
-    with_lines("Shopping" => 310) do
-      spend("Shopping", 16 => 100)
-      get budget_first_pace_path
-
-      assert_response :ok
-      assert_select "[data-testid=pace-behind-list] [data-testid=pace-behind-name]", text: "Shopping"
     end
   end
 
@@ -197,7 +173,16 @@ class PacesControllerTest < ActionDispatch::IntegrationTest
       end
     end
 
-    def behind_names
-      css_select("[data-testid=pace-behind-list] [data-testid=pace-behind-name]").map { |node| node.text.strip }
+    # The top-level rows' texts, in order.
+    def row_texts(testid)
+      css_select("[data-testid=pace-category-list] > ul > li > a [data-testid=#{testid}]").map { |node| node.text.strip }
+    end
+
+    def row_names
+      row_texts("pace-row-name")
+    end
+
+    def bar_verdicts
+      css_select("[data-testid=pace-category-list] > ul > li > a [data-testid=pace-row-bar]").map { |node| node["data-verdict"] }
     end
 end

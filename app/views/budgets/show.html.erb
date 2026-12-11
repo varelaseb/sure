@@ -6,11 +6,6 @@
             latest_budget: @latest_budget %>
 
   <div class="space-y-4">
-    <%# The pace screen's budget-first direction leads with what is behind pace. %>
-    <% if @breakdown %>
-      <%= render UI::PaceScreen::BehindList.new(breakdown: @breakdown) %>
-    <% end %>
-
     <%# Top Section: Donut and Summary side by side %>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <%# Budget Donut %>

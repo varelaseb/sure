@@ -4,7 +4,6 @@ import replaceUrl from "utils/replace_url";
 // Connects to data-controller="auto-open"
 // Auto-opens a <details> element based on URL param
 // Use data-auto-open-param-value="paramName" to open when ?paramName=1 is in URL
-// Use data-action="toggle->auto-open#reveal" to bring what a <details> opens into view
 export default class extends Controller {
   static values = { param: String };
 
@@ -27,13 +26,5 @@ export default class extends Controller {
         this.element.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     }
-  }
-
-  reveal() {
-    if (!this.element.open) return;
-
-    requestAnimationFrame(() => {
-      this.element.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    });
   }
 }

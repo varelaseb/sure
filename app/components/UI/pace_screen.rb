@@ -1,7 +1,6 @@
 # The pace screen (docs/specs/spending-pace.spec.html#behind): the month's
-# verdict as the pace card shows it, the categories behind pace, the
-# spending no budget judges, the categories on pace folded, and one link to
-# the month's budget.
+# verdict as the pace card shows it, every category by its own pace, and one
+# link to the month's budget.
 class UI::PaceScreen < ApplicationComponent
   attr_reader :breakdown
 
@@ -9,18 +8,6 @@ class UI::PaceScreen < ApplicationComponent
 
   def initialize(breakdown:)
     @breakdown = breakdown
-  end
-
-  def money(amount)
-    Money.new(amount, budget.currency).format(precision: 0)
-  end
-
-  def no_budget_items
-    breakdown.no_budget.map { |spending| [ spending.name, money(spending.spent) ] }
-  end
-
-  def on_pace_items
-    breakdown.on_pace.map { |line| [ line.name, t("UI.pace_screen.on_pace.left", amount: money(line.pace.left_this_week)) ] }
   end
 
   def month_name
@@ -33,25 +20,18 @@ class UI::PaceScreen < ApplicationComponent
         <%= render UI::PaceCard::Summary.new(pace: budget.pace, currency: budget.currency, end_date: budget.end_date) %>
       <% end %>
 
-      <%= render UI::PaceScreen::BehindList.new(breakdown: breakdown) %>
-
-      <% if breakdown.no_budget.any? %>
-        <%= render UI::PaceScreen::FoldRow.new(
-          title: t("UI.pace_screen.no_budget.title"),
-          total: t("UI.pace_screen.no_budget.spent", amount: money(breakdown.no_budget_spent)),
-          items: no_budget_items,
-          testid: "pace-no-budget-row"
-        ) %>
-      <% end %>
-
-      <% if breakdown.on_pace.any? %>
-        <%= render UI::PaceScreen::FoldRow.new(
-          title: t("UI.pace_screen.on_pace.title", count: breakdown.on_pace.size),
-          total: t("UI.pace_screen.on_pace.left_this_week", amount: money(breakdown.left_this_week_on_pace)),
-          items: on_pace_items,
-          testid: "pace-on-pace-row",
-          open: breakdown.behind.empty?
-        ) %>
+      <%= render DS::Card.new(flush: true, class: "py-2", data: { testid: "pace-category-list" }) do %>
+        <div class="flex items-center gap-2 px-4 py-2 text-xs font-medium uppercase text-secondary" aria-hidden="true">
+          <span class="<%= UI::PaceScreen::CategoryRow::NAME_COLUMN %>"></span>
+          <span class="<%= UI::PaceScreen::CategoryRow::SPENT_COLUMN %>"><%= t("UI.pace_screen.spent") %></span>
+          <span class="<%= UI::PaceScreen::CategoryRow::BAR_COLUMN %>"></span>
+          <span class="<%= UI::PaceScreen::CategoryRow::BUDGET_COLUMN %>"><%= t("UI.pace_screen.budget") %></span>
+        </div>
+        <ul>
+          <% breakdown.rows.each do |row| %>
+            <%= render UI::PaceScreen::CategoryRow.new(row: row, budget: budget) %>
+          <% end %>
+        </ul>
       <% end %>
 
       <%= render DS::Link.new(
