@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-prototype" content="/prototype/model-picker">
+<title>Assistant model picker - mockup</title>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+<ul data-mockup-regions>
+  <li data-anchor="chat-composer" data-select="[data-testid=chat-composer]" data-illustrates="model-picker-placement model-picker-ds acceptance-picker-phone">Chat composer</li>
+  <li data-anchor="model-picker-trigger" data-select="[data-testid=model-picker-trigger]" data-illustrates="model-picker-placement model-picker-persist acceptance-picker-select-persists acceptance-picker-per-thread">Model picker trigger</li>
+  <li data-anchor="model-picker-popover" data-select="[data-testid=model-picker-popover]" data-illustrates="agy-catalog agy-grouping model-picker-panel acceptance-picker-grouped">Model picker panel</li>
+  <li data-anchor="model-picker-effort" data-select="[data-testid=model-picker-effort]" data-illustrates="effort-sent agy-grouping model-picker-panel acceptance-picker-select-persists">Effort tier selector</li>
+</ul>
+<ol data-mockup-steps>
+  <li data-step="closed" data-illustrates="model-picker-placement acceptance-picker-per-thread">The chat composer shows the thread's active model family and effort tier beside the send button</li>
+  <li data-step="open" data-illustrates="agy-catalog agy-grouping model-picker-panel acceptance-picker-grouped">Pressing the model trigger opens grouped model families (Antigravity, Anthropic, OpenAI) and the effort tier bar
+    <ul>
+      <li data-press="[data-testid=model-picker-trigger]"></li>
+    </ul>
+  </li>
+  <li data-step="switch-family" data-illustrates="agy-grouping model-picker-persist acceptance-picker-select-persists">Selecting Gemini 4 Carbon switches the thread to Carbon at its High default and updates the available effort tiers
+    <ul>
+      <li data-press="[data-testid=model-family-gemini-4-carbon]"></li>
+    </ul>
+  </li>
+  <li data-step="switch-effort" data-illustrates="effort-sent model-picker-persist acceptance-picker-select-persists">Selecting Medium updates the thread's effort tier to Medium immediately
+    <ul>
+      <li data-press="[data-testid=model-effort-medium]"></li>
+    </ul>
+  </li>
+  <li data-step="applied" data-illustrates="model-picker-placement model-picker-persist acceptance-picker-phone">Closing the picker leaves the composer showing Gemini 4 Carbon · Medium ready to send
+    <ul>
+      <li data-press="[data-testid=model-picker-trigger]"></li>
+    </ul>
+  </li>
+</ol>
+<ul data-mockup-directions data-anchor="directions">
+  <li data-direction="popover" data-gives-up="Changing both model and effort takes opening the popover, though both live in one panel without leaving the composer." data-pick="Keeps the composer calm inside a 400px sidebar and on a 390px phone while putting every model family and effort tier one tap away with zero raw slugs.">Composer popover</li>
+  <li data-direction="header-sheet" data-gives-up="Moves model switching away from the composer where you type and covers the conversation behind a modal dialog." data-route="/prototype/model-picker?direction=header-sheet">Header dialog</li>
+</ul>
+</body>
+</html>
