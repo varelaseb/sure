@@ -13,8 +13,8 @@
 <header data-anchor="header">
 <h1 data-anchor="title">Sure's assistant plans its own steps, keeps a memory and a change log, and keeps the whole conversation</h1>
 <nav data-anchor="breadcrumbs">docs / specs / assistant.spec.html</nav>
-<p data-anchor="context">Owns how the chat assistant works a request: what its default prompt tells it, how many tool rounds it may take, what the chat says while a reply is in progress, which pages its answers link to, what it remembers between chats, which account changes it can make, the server log of each change it makes, how much it thinks before it answers, how many tokens of a chat it sends its model, what happens to a chat that outgrows that, and which keys send a message from the chat's composer.</p>
-<p data-anchor="non-goals">Which model and endpoint the assistant uses stays the instance's existing AI settings. What a family's own chat prompt says is that family's data, never this spec's. The chat shows every message as it does today, and a reply in progress gains its status line; the one screen this spec adds is Memory in Settings.</p>
+<p data-anchor="context">Owns how the chat assistant works a request: what its default prompt tells it, how many tool rounds it may take, what the chat says while a reply is in progress, how a message sent mid-reply steers that reply in the same chat, which pages its answers link to, what it remembers between chats, which account changes it can make, the server log of each change it makes, how much it thinks before it answers, how many tokens of a chat it sends its model, what happens to a chat that outgrows that, and which keys send a message from the chat's composer.</p>
+<p data-anchor="non-goals">Which model and endpoint the assistant uses stays the instance's existing AI settings. What a family's own chat prompt says is that family's data, never this spec's. The chat keeps its existing layout, with a reply in progress showing its status line and any message sent mid-reply steering it in the same chat; the one screen this spec adds is Memory in Settings.</p>
 </header>
 
 <div data-anchor="intent">
@@ -88,6 +88,34 @@
 <p data-anchor="status-summary-asked">Every request of a reply asks its model for a readable summary of its thinking, in the form its endpoint takes for that model, where its endpoint offers one; an endpoint that offers none leaves the line on Thinking while its model thinks.</p>
 <p data-anchor="status-summary-only">The thinking summary shows only in the line: the finished reply holds only its answer, as today.</p>
 <p data-anchor="status-reopen">Opened while a reply is in progress, on any device, the chat shows the line at the step the reply is on.</p>
+</div>
+
+<div data-anchor="steer">
+<h2 data-anchor="steer-heading">Steering a reply in progress</h2>
+<p data-anchor="steer-same-chat">Sending a message while a reply is in progress stays in that same chat and steers the running reply.
+It never opens a new chat and never starts a second concurrent reply.</p>
+<p data-anchor="steer-composer">The chat's composer stays open while a reply is in progress on both desktop and phone.
+Sending clears the composer immediately and leaves it ready for another message.</p>
+<p data-anchor="steer-queued">Until the running reply takes a steering message in, the message waits in a compact Next step strip directly above the composer in the order sent, showing what the assistant will read next while the running reply finishes its current step.</p>
+<p data-anchor="steer-next-step">The running reply takes in every waiting message at its next step: before its first model request when that request has not started yet, right after the current tool round's results before the next model request, or right after the current model step finishes when that step made no tool calls, so no message sent mid-reply is dropped.</p>
+<p data-anchor="steer-order">Once taken in, each steering message moves from the Next step strip into the chat thread in chronological order.
+When the running reply had already written words before taking the steer in, those words stay above the steering message and the steered continuation and single status line continue below it.
+When the running reply had written no words yet, the steering message sits after the user's earlier message with the single status line and answer below it, leaving no empty reply bubble behind.</p>
+<p data-anchor="steer-reopen">Each steering message is saved as soon as it is sent, so reopening the chat on any device while the reply is in progress shows the same waiting message in the Next step strip, and once taken in shows the thread in order.</p>
+<p data-anchor="steer-once">Each message the user sends appears once in the chat, never duplicated during live streaming or page updates, whether sent while idle or while a reply is in progress.</p>
+<p data-anchor="steer-error">If the running reply fails before taking a waiting message in, the chat shows the error as today and keeps the message in the thread so Retry answers from it.</p>
+<figure data-anchor="steer-routes">
+<h3 data-anchor="steer-routes-heading">Prototype surfaces</h3>
+<div class="table-scroll">
+<table data-anchor="steer-routes-table">
+<thead><tr><th>Surface</th><th>Route or shipped component</th><th>Change</th></tr></thead>
+<tbody>
+<tr data-anchor="steer-route-desktop"><td>Desktop chat sidebar</td><td><code>/chats/:id</code> (desktop sidebar panel)</td><td>Keeps composer active mid-reply, queues steering messages in Next step strip until taken in, moves them into the thread without duplicate renders</td></tr>
+<tr data-anchor="steer-route-phone"><td>Phone chat screen</td><td><code>/chats/:id</code></td><td>Same mid-reply steering strip, thread handoff, and single-render message stream at phone width</td></tr>
+</tbody>
+</table>
+</div>
+</figure>
 </div>
 
 <div data-anchor="memory">
@@ -166,6 +194,7 @@
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-links">As the family's owner on my phone, I ask the assistant for a page no Home card opens, such as this month's transactions, and it links me there, so I reach every page without a menu.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-compose">As the box's owner, I press Enter in a message to the assistant and get a new line, never a half-written message sent, on my phone and my computer alike.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-sees-work">As the box's owner, I ask my assistant for something that takes many steps, such as categorizing every uncategorized transaction, and see what it is thinking and doing as it works, so I never wonder whether it stopped.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-steer">As the box's owner, I send a message while the assistant is still thinking or working, and it stays in the same chat and steers the running reply, so I redirect long work without opening a new thread or starting a conflicting answer.</p>
 <p data-user-story data-user-facing="false" data-anchor="story-local">As an operator running a small local model, the assistant still fits my model's small window without my setting one.</p>
 </section>
 
@@ -206,6 +235,12 @@
 <p data-acceptance-criterion data-anchor="acceptance-status-thinking" data-story="story-sees-work"><span data-acceptance-scenario>Given the box's owner on an instance whose chat model gives a summary of its thinking, When the owner asks the assistant a question that needs thought, such as what to pay next,</span> <span data-acceptance-observable>Then before the answer's first words, the status line shows a line of what the assistant is thinking, and it changes as the assistant thinks.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-status-ends" data-story="story-sees-work"><span data-acceptance-scenario>Given the box's owner with uncategorized transactions at several merchants (a fixture must be added to provide it), When the owner asks the assistant to categorize every uncategorized transaction, then waits for the reply to end,</span> <span data-acceptance-observable>Then the chat shows the answer and no status line.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-status-reopen" data-story="story-sees-work"><span data-acceptance-scenario>Given the box's owner with uncategorized transactions at several merchants (a fixture must be added to provide it), When the owner asks the assistant to categorize every uncategorized transaction, then opens Home, then opens that chat again before the reply ends,</span> <span data-acceptance-observable>Then the status line shows under the reply, naming the step it is on.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-steer-mid-tool" data-story="story-steer"><span data-acceptance-scenario>Given the box's owner on a computer in a chat where the assistant is running a multi-step reply to categorize uncategorized transactions (a fixture must be added to provide it), When the owner types a steering message to skip transfers and only categorize March, then sends it while the reply is still in progress,</span> <span data-acceptance-observable>Then the chat stays on the same conversation with no new chat opened, the composer clears, the steering message shows in the Next step strip above the composer while the current step finishes, and at the next step it moves into the thread with one status line and a steered answer below it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-steer-mid-think" data-story="story-steer"><span data-acceptance-scenario>Given the box's owner on a phone in a chat where the assistant is thinking on a question and has written no words yet (a fixture must be added to provide it), When the owner sends a follow-up message narrowing the question while the reply is still thinking,</span> <span data-acceptance-observable>Then the chat stays on the same conversation with one status line and no empty assistant bubble above the follow-up, and the assistant answers the narrowed question once in the same chat.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-steer-after-words" data-story="story-steer"><span data-acceptance-scenario>Given the box's owner on a computer in a chat where the assistant has written part of its reply and is still running another step (a fixture must be added to provide it), When the owner sends a steering message while the reply is still running, then waits for the reply to finish,</span> <span data-acceptance-observable>Then the words written before the steer stay above the steering message, the steered continuation shows below it, and no status line remains.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-steer-final-step" data-story="story-steer"><span data-acceptance-scenario>Given the box's owner in a chat where the assistant is writing its final answer with no further tool steps planned (a fixture must be added to provide it), When the owner sends a steering message before that answer finishes, then waits for the assistant to finish,</span> <span data-acceptance-observable>Then the assistant answers the steering message directly below in the same chat, with no second concurrent reply.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-steer-no-duplicate" data-story="story-steer"><span data-acceptance-scenario>Given the box's owner in an open chat receiving live updates while a reply is in progress (a fixture must be added to provide it), When the owner sends a message, then waits for live updates to settle,</span> <span data-acceptance-observable>Then the sent message shows once in the chat thread, never duplicated.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-steer-reopen" data-story="story-steer"><span data-acceptance-scenario>Given the box's owner in a chat where a reply is in progress (a fixture must be added to provide it), When the owner sends a steering message, then opens Home, then opens that chat again before the next step starts,</span> <span data-acceptance-observable>Then the chat shows the waiting steering message in the Next step strip and the running reply's status line.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
@@ -245,6 +280,12 @@
 <span data-boundary-seam>Its seam is the composer's form: a send submits it as the send button does.</span>
 <span data-boundary-dependency>Direction is self-contained: the composer reads no other module, and the assistant sees only the message sent.</span>
 <span data-boundary-scope>Observable scope: what the composer holds and which messages the chat shows.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-steer">
+<span data-boundary-responsibility>The chat owns routing a message sent while a reply is in progress to that running reply rather than starting a second reply or a new chat, and the assistant owns folding waiting messages into the running reply at its next step in chronological order.</span>
+<span data-boundary-seam>The chat's message creation seam records a waiting message on the active chat when a reply is in progress; the assistant's turn loop reads waiting messages from that chat between steps and passes them to the model provider on the next request; the chat page renders each message at most once by identity and shows waiting messages in the Next step strip until taken in.</span>
+<span data-boundary-dependency>Direction is external-provider: the chat page depends on the chat and assistant state, and the assistant depends on the model provider for the follow-up request; the provider reads no chat.</span>
+<span data-boundary-scope>Observable scope: the active chat's messages, its Next step strip while a steer waits, its single live status line, and the steered answer.</span>
 </p>
 </section>
 

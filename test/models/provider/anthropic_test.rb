@@ -251,6 +251,32 @@ class Provider::AnthropicTest < ActiveSupport::TestCase
     assert_not sent.last.key?(:thinking)
   end
 
+  test "chat_response forwards mid-round steering messages into the tool round user turn" do
+    sent = nil
+    messages_api = mock
+    messages_api.stubs(:create).with { |**params| sent = params }.returns(
+      build_anthropic_message(id: "msg_steer", model: @subject_model, text_blocks: [ "Steered" ], tool_use_blocks: [], usage: { input_tokens: 1, output_tokens: 1 })
+    )
+    client = mock
+    client.stubs(:messages).returns(messages_api)
+    @subject.instance_variable_set(:@client, client)
+
+    response = @subject.chat_response(
+      "Categorize all",
+      model: @subject_model,
+      function_results: [
+        { call_id: "toolu_1", name: "get_accounts", arguments: "{}", output: { ok: true }, round: 1, steering_messages: [ "Only March" ] }
+      ]
+    )
+
+    assert response.success?
+    assert_equal %w[user assistant user], sent[:messages].map { |m| m[:role] }
+    assert_equal [
+      { type: "tool_result", tool_use_id: "toolu_1", content: { ok: true }.to_json },
+      { type: "text", text: "Only March" }
+    ], sent[:messages].last[:content]
+  end
+
   test "chat_response streams thinking summaries and block boundaries without leaking into output_text or messages" do
     final_message = OpenStruct.new(
       id: "msg_think",

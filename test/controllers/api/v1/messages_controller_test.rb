@@ -58,6 +58,19 @@ class Api::V1::MessagesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "queues a pending steering message when a reply is already in progress" do
+    @chat.messages.create!(type: "AssistantMessage", content: "", ai_model: "gpt-4.1", status: :pending)
+
+    assert_no_enqueued_jobs only: AssistantResponseJob do
+      post "/api/v1/chats/#{@chat.id}/messages",
+        params: { content: "Skip transfers" },
+        headers: bearer_auth_header(@write_token)
+    end
+
+    assert_response :created
+    assert_equal [ "Skip transfers" ], @chat.queued_steering_messages.pluck(:content)
+  end
+
   test "a retry answers the last question again with the instance's current chat model" do
     Chat.stubs(:default_model).returns("gpt-current")
     question = @chat.messages.create!(type: "UserMessage", content: "What is my balance?", ai_model: "gpt-retired")

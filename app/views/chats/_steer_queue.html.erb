@@ -1,0 +1,23 @@
+<%# locals: (chat:, queued_messages: []) %>
+
+<div id="<%= chat.steer_queue_target %>">
+  <% if queued_messages.any? %>
+    <div class="rounded-lg bg-surface-inset border border-tertiary px-3 py-2 space-y-1.5"
+         role="status"
+         aria-live="polite"
+         data-testid="steer-queue">
+      <div class="flex items-center gap-1.5 text-xs font-medium text-secondary">
+        <%= icon("corner-down-right", size: "xs", class: "text-subdued") %>
+        <span><%= t("chats.steer.next_step") %></span>
+      </div>
+
+      <ul class="space-y-1">
+        <% queued_messages.each do |message| %>
+          <li class="text-sm text-primary leading-snug break-words">
+            <%= message.content %>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+</div>
