@@ -1,13 +1,13 @@
 import { Controller } from "@hotwired/stimulus";
 import {
+  holdLayoutAnimating,
+  markLayoutAnimating,
+} from "utils/layout_animating";
+import {
   SIDEBAR_ABS_MAX,
   SIDEBAR_DEFAULTS,
   clampSidebarWidth,
 } from "utils/sidebar_resize";
-import {
-  holdLayoutAnimating,
-  markLayoutAnimating,
-} from "utils/layout_animating";
 
 // Drives the draggable dividers on the left (accounts) and right (assistant)
 // sidebars. The chosen width is stored as a CSS variable on the root layout
@@ -260,7 +260,10 @@ export default class extends Controller {
   // new page start at the old width and slide to this one.
   #setWidth(side, width) {
     this.element.style.setProperty(`--${side}-sidebar-width`, `${width}px`);
-    document.documentElement.style.setProperty(`--${side}-sidebar-width`, `${width}px`);
+    document.documentElement.style.setProperty(
+      `--${side}-sidebar-width`,
+      `${width}px`,
+    );
   }
 
   #currentWidth(side) {

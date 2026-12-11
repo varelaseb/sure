@@ -1,10 +1,9 @@
 # A server-rendered segmented donut ring SVG, paired with the `donut-chart`
 # Stimulus controller for hover/click interactivity and amount text fitting.
 #
-# Renders the annular arc paths inline so the ring paints on first paint
-# without waiting for client-side chart scripts. Geometry (viewBox 100x100,
-# corner radius, pad angle, minimum visible arc widening, overage/unused
-# ordering) matches `donut_chart_controller.js`.
+# Renders the annular arc paths inline so every donut ring paints on first paint
+# without client-side chart geometry or D3 scripts (viewBox 100x100, corner
+# radius, pad angle, minimum visible arc widening, overage/unused ordering).
 class DS::DonutRing < DesignSystemComponent
   VIEW_BOX_SIZE = 100.0
   MIN_SEGMENT_ANGLE = 0.02
@@ -14,11 +13,12 @@ class DS::DonutRing < DesignSystemComponent
   TAU = 2.0 * Math::PI
   HALF_PI = Math::PI / 2.0
 
-  attr_reader :segment_height, :unused_segment_id, :overage_segment_id
+  attr_reader :segment_height, :segment_opacity, :unused_segment_id, :overage_segment_id
 
-  def initialize(segments:, segment_height: 3.0, unused_segment_id: "unused", overage_segment_id: "overage")
+  def initialize(segments:, segment_height: 3.0, segment_opacity: 1.0, unused_segment_id: "unused", overage_segment_id: "overage")
     @segments = Array(segments)
     @segment_height = segment_height.to_f
+    @segment_opacity = segment_opacity.to_f
     @unused_segment_id = unused_segment_id.to_s
     @overage_segment_id = overage_segment_id.to_s
   end
@@ -46,7 +46,7 @@ class DS::DonutRing < DesignSystemComponent
 
         {
           id: segment[:id],
-          color: segment[:color],
+          color: transform_color(segment[:id], segment[:color]),
           path: arc_path(
             inner_radius: inner_radius,
             outer_radius: outer_radius,
@@ -56,6 +56,24 @@ class DS::DonutRing < DesignSystemComponent
             pad_angle: PAD_ANGLE
           )
         }
+      end
+    end
+
+    def transform_color(id, color)
+      return color if id == unused_segment_id || id == overage_segment_id || segment_opacity >= 1.0
+
+      trimmed = color.to_s.strip
+      if (match = /\A#([0-9a-f]{3}|[0-9a-f]{6})\z/i.match(trimmed))
+        hex = match[1]
+        hex = hex.chars.map { |c| c * 2 }.join if hex.length == 3
+        r = hex[0, 2].to_i(16)
+        g = hex[2, 2].to_i(16)
+        b = hex[4, 2].to_i(16)
+        "rgba(#{r}, #{g}, #{b}, #{segment_opacity})"
+      elsif (match = /\Argba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*[\d.]+)?\s*\)\z/i.match(trimmed))
+        "rgba(#{match[1]}, #{match[2]}, #{match[3]}, #{segment_opacity})"
+      else
+        color
       end
     end
 

@@ -76,4 +76,8 @@
   <div class="pt-4">
     <%= render "shared/pagination", pagy: @pagy %>
   </div>
+
+  <% if defined?(@transfer_hint_frame_ids) && @transfer_hint_frame_ids.present? %>
+    <%= turbo_frame_tag "transaction_transfer_hints", src: transfer_hints_transactions_path(ids: @transfer_hint_frame_ids.join(",")), class: "hidden" %>
+  <% end %>
 </div>

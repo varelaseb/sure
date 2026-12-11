@@ -1885,8 +1885,6 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     get transactions_url
-    assert_response :redirect
-    follow_redirect!
     assert_response :success
     assert_select "select[name='per_page'] option[value='50'][selected]"
   end
@@ -1940,7 +1938,7 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_select "##{dom_id(entry.entryable, "category_menu_desktop")} button.w-full"
     assert_select "##{dom_id(entry.entryable, "category_menu_desktop")} button.overflow-hidden"
     assert_select "##{dom_id(entry.entryable, "category_menu_desktop")} [data-testid='category-name']"
-    assert_select "div.hidden.md\\:flex.min-w-0"
+    assert_select "div.flex.min-w-0.md\\:col-span-3 > ##{dom_id(entry.entryable, "category_menu_desktop")}"
   end
 
   test "should sync account" do

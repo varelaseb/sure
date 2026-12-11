@@ -406,13 +406,26 @@ class TransactionsTest < ApplicationSystemTestCase
     [ 820, 1024, 1440 ].each do |width|
       page.current_window.resize_to(width, 900)
       visit transactions_url(per_page: @page_size)
+      assert_selector "[data-app-layout-target='leftSidebar']" if width >= 1024
 
       row = find("##{dom_id(outflow)} [data-controller='clickable-row']")
-      row_bounds = row.evaluate_script("this.getBoundingClientRect().toJSON()")
-      amount_bounds = row.find("p.privacy-sensitive").evaluate_script("this.getBoundingClientRect().toJSON()")
-      tags_bounds = row.find("[id^='tag_summary_desktop']").evaluate_script("this.getBoundingClientRect().toJSON()")
-      match_bounds = row.find("[id^='transfer_match']").evaluate_script("this.getBoundingClientRect().toJSON()")
-      controls_bounds = row.find("[data-tag-fit-bounds='1']").find(:xpath, "..").evaluate_script("this.getBoundingClientRect().toJSON()")
+      bounds = row.evaluate_script(<<~JS)
+        (() => {
+          const rect = (el) => el.getBoundingClientRect().toJSON();
+          return {
+            row: rect(this),
+            amount: rect(this.querySelector("p.privacy-sensitive")),
+            tags: rect(this.querySelector("[id^='tag_summary_desktop']")),
+            match: rect(this.querySelector("[id^='transfer_match']")),
+            controls: rect(this.querySelector("[data-tag-fit-bounds='1']").parentElement)
+          };
+        })()
+      JS
+      row_bounds = bounds["row"]
+      amount_bounds = bounds["amount"]
+      tags_bounds = bounds["tags"]
+      match_bounds = bounds["match"]
+      controls_bounds = bounds["controls"]
 
       assert_operator match_bounds["left"], :>=, controls_bounds["left"], "matching controls must not spill into the category at #{width}px"
       assert_operator match_bounds["right"], :<=, controls_bounds["right"]
@@ -423,6 +436,18 @@ class TransactionsTest < ApplicationSystemTestCase
       assert tags_bounds["right"] <= match_bounds["left"] || tags_bounds["bottom"] <= match_bounds["top"],
              "tags and matching controls must not overlap at #{width}px"
     end
+  end
+
+  test "loads transfer hint badges asynchronously after the list paints and lets the user dismiss them" do
+    outflow = create_transaction("Async hint outflow", Date.current, 250)
+    create_transaction("Async hint inflow", Date.current, -250, account: accounts(:credit_card))
+    hint = "##{dom_id(outflow.entryable, :transfer_hint)}"
+
+    visit transactions_url(per_page: @page_size)
+
+    assert_selector hint, text: I18n.t("transactions.transaction.transfer_hint"), wait: 5
+    within(hint) { find("button[title='#{I18n.t("transactions.transaction.transfer_hint_dismiss")}']").click }
+    assert_no_selector hint
   end
 
   test "can toggle tags from the transaction row" do

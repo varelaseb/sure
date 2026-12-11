@@ -126,13 +126,14 @@ export default class extends Controller {
 
   show(screen, template) {
     const main = document.getElementById("main");
-    if (!main) return;
+    const container = document.getElementById("main-content") || main;
+    if (!container) return;
 
     if (!this.savedNodes) {
-      this.savedScrollTop = main.scrollTop;
+      this.savedScrollTop = main ? main.scrollTop : 0;
       this.savedNodes = document.createDocumentFragment();
-      while (main.firstChild) {
-        this.savedNodes.append(main.firstChild);
+      while (container.firstChild) {
+        this.savedNodes.append(container.firstChild);
       }
     }
 
@@ -142,17 +143,18 @@ export default class extends Controller {
     wrapper.setAttribute("aria-busy", "true");
     wrapper.append(template.content.cloneNode(true));
 
-    main.replaceChildren(wrapper);
-    main.scrollTop = 0;
+    container.replaceChildren(wrapper);
+    if (main) main.scrollTop = 0;
   }
 
   restore() {
     if (!this.savedNodes) return;
 
     const main = document.getElementById("main");
-    if (main) {
-      main.replaceChildren(this.savedNodes);
-      main.scrollTop = this.savedScrollTop;
+    const container = document.getElementById("main-content") || main;
+    if (container) {
+      container.replaceChildren(this.savedNodes);
+      if (main) main.scrollTop = this.savedScrollTop;
     }
 
     this.savedNodes = null;

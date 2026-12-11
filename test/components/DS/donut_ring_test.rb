@@ -39,4 +39,37 @@ class DS::DonutRingTest < ViewComponent::TestCase
     assert_selector "svg[data-ssr='true']"
     assert_no_selector "path.visible-path"
   end
+
+  test "applies segment_opacity to regular hex and rgb segments while passing unused, overage, and CSS variables through" do
+    segments = [
+      { id: "cat_hex", color: "#407706", amount: 60 },
+      { id: "cat_short", color: "#0f8", amount: 20 },
+      { id: "cat_rgb", color: "rgb(10, 20, 30)", amount: 15 },
+      { id: "cat_var", color: "var(--color-primary)", amount: 10 },
+      { id: "overage", color: "var(--color-destructive)", amount: 5 },
+      { id: "unused", color: "#cccccc", amount: 25 }
+    ]
+
+    render_inline(DS::DonutRing.new(segments: segments, segment_height: 5, segment_opacity: 0.2))
+
+    assert_selector "path.visible-path[data-segment-id='cat_hex'][fill='rgba(64, 119, 6, 0.2)'][data-original-color='rgba(64, 119, 6, 0.2)']"
+    assert_selector "path.visible-path[data-segment-id='cat_short'][fill='rgba(0, 255, 136, 0.2)']"
+    assert_selector "path.visible-path[data-segment-id='cat_rgb'][fill='rgba(10, 20, 30, 0.2)']"
+    assert_selector "path.visible-path[data-segment-id='cat_var'][fill='var(--color-primary)']"
+    assert_selector "path.visible-path[data-segment-id='overage'][fill='var(--color-destructive)']"
+    assert_selector "path.visible-path[data-segment-id='unused'][fill='#cccccc']"
+  end
+
+  test "supports custom overage_segment_id for loan repayment ring" do
+    segments = [
+      { id: "paid", color: "var(--color-warning)", amount: 0.17 },
+      { id: "unused", color: "var(--budget-unused-fill)", amount: 0.83 }
+    ]
+
+    render_inline(DS::DonutRing.new(segments: segments, overage_segment_id: "paid"))
+
+    rendered_ids = page.all("path.visible-path").map { |el| el["data-segment-id"] }
+    assert_equal %w[paid unused], rendered_ids
+    assert_selector "path.visible-path[data-segment-id='paid'][fill='var(--color-warning)']"
+  end
 end

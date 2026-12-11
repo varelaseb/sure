@@ -6,6 +6,9 @@ class TransactionsController < ApplicationController
   before_action :set_entry_for_tags, only: :update_tags
   before_action :store_params!, only: :index
 
+  skip_before_action :sync_family, :detect_os, only: :transfer_hints
+  skip_after_action :capture_daily_web_usage, only: :transfer_hints
+
   helper_method :new_transaction_idempotency_key
 
   def show
@@ -63,7 +66,9 @@ class TransactionsController < ApplicationController
     )
     Transaction::ActivitySecurityPreloader.new(@transactions).preload
 
-    @transfer_hint_transaction_ids = Current.family.transaction_ids_with_transfer_candidates(@transactions, user: Current.user)
+    # Defer transfer-hint candidate lookup off the initial list render
+    # (docs/specs/navigation.spec.html#loading-speed-queries).
+    @transfer_hint_frame_ids = @transactions.reject { |t| t.transfer? || t.transfer.present? }.map(&:id)
 
     # Preload split parent data
     entry_ids = @transactions.map { |t| t.entry.id }
@@ -109,6 +114,25 @@ class TransactionsController < ApplicationController
     end
 
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.transactions"), nil ] ]
+  end
+
+  def transfer_hints
+    ids = params[:ids].to_s.split(",").map(&:strip).reject(&:blank?).uniq.first(100)
+    @hint_entries = if ids.any?
+      transactions = Transaction
+                       .joins(entry: :account)
+                       .where(accounts: { family_id: Current.family.id })
+                       .merge(Account.accessible_by(Current.user))
+                       .where(id: ids)
+                       .includes(:transfer_as_outflow, :transfer_as_inflow, entry: :account)
+                       .to_a
+      hint_ids = Current.family.transaction_ids_with_transfer_candidates(transactions, user: Current.user)
+      transactions.select { |transaction| hint_ids.include?(transaction.id) }.map(&:entry)
+    else
+      []
+    end
+
+    render layout: false
   end
 
   def clear_filter
@@ -867,6 +891,18 @@ class TransactionsController < ApplicationController
         params[:page] = stored_params["page"] if stored_params["page"].present?
         params[:per_page] = stored_params["per_page"] if stored_params["per_page"].present?
       else
+        if preserve_stored_filters?
+          params[:q] = stored_params["q"]
+          @restored_query_params ||= {}
+          @restored_query_params["q"] = stored_params["q"]
+        end
+
+        if params[:per_page].blank? && stored_params["per_page"].present?
+          params[:per_page] = stored_params["per_page"]
+          @restored_query_params ||= {}
+          @restored_query_params["per_page"] = stored_params["per_page"]
+        end
+
         Current.session.update!(
           prev_transaction_page_params: {
             q: search_params,
@@ -879,6 +915,12 @@ class TransactionsController < ApplicationController
 
     def should_restore_params?
       request.query_parameters.blank? && (stored_params["q"].present? || stored_params["page"].present? || stored_params["per_page"].present?)
+    end
+
+    def preserve_stored_filters?
+      !request.query_parameters.key?("q") &&
+        params[:filter_cleared].blank? &&
+        stored_params["q"].present?
     end
 
     def stored_params

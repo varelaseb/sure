@@ -310,7 +310,7 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#{match} [role=tooltip]", text: /#{Regexp.escape(accounts(:credit_card).name)}/
   end
 
-  test "index points an unmatched transaction with a counterpart to the transfer matcher" do
+  test "index points an unmatched transaction with a counterpart to the transfer matcher via deferred frame" do
     outflow = create_transaction(account: accounts(:depository), name: "Hint outflow", amount: 500, date: Date.current)
     inflow = create_transaction(account: accounts(:credit_card), name: "Hint inflow", amount: -500, date: Date.current)
     lone = create_transaction(account: accounts(:depository), name: "Hint lone", amount: 77, date: Date.current)
@@ -318,7 +318,14 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     get transactions_url
 
     assert_response :success
+    assert_select "##{dom_id(outflow.transaction, :transfer_hint)}", count: 0
+    frame = css_select("turbo-frame#transaction_transfer_hints[src]").first
+    assert frame, "expected deferred transaction_transfer_hints turbo-frame"
+
+    get frame["src"]
+    assert_response :success
     [ outflow, inflow ].each do |entry|
+      assert_select "turbo-stream[action=update][target=?]", dom_id(entry.transaction, :transfer_hint_slot)
       assert_select "a[href='#{new_transaction_transfer_match_path(entry)}'][data-turbo-frame=modal]",
                     text: I18n.t("transactions.transaction.transfer_hint")
     end
@@ -1157,7 +1164,36 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#transaction-search-filters li", count: 0
   end
 
-  test "index caches transfer_match_candidates across warm renders and invalidates on transfer or entry changes" do
+  test "changing per_page or page on restored /transactions preserves saved filters and badge" do
+    coffee = create_transaction(account: accounts(:depository), name: "Morning Coffee Shop", amount: 6, date: Date.current)
+    other = create_transaction(account: accounts(:depository), name: "Hardware Supply", amount: 88, date: Date.current)
+
+    get transactions_url(q: { search: "Coffee" })
+    assert_response :success
+
+    get transactions_url
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_not_includes response.body, other.name
+
+    # Changing per_page without q in the query string preserves the restored filter
+    get transactions_url(per_page: 20)
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_not_includes response.body, other.name
+    assert_select "select[name='per_page'] option[value='20'][selected]"
+    assert_select "#transactions-search input[name='q[search]'][value='Coffee']"
+    assert_select "#transaction-search-filters li form[action*='q%5Bsearch%5D=Coffee']", count: 1
+
+    # Explicit search submission with blank q[search] still clears the filter
+    get transactions_url(q: { search: "" }, per_page: 20)
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_includes response.body, other.name
+    assert_select "#transaction-search-filters li", count: 0
+  end
+
+  test "index runs zero transfer match queries on initial render and defers hints to transfer_hints endpoint" do
     outflow = create_transaction(account: accounts(:depository), name: "Cached Hint Outflow", amount: 555, date: Date.current)
     inflow = create_transaction(account: accounts(:credit_card), name: "Cached Hint Inflow", amount: -555, date: Date.current)
 
@@ -1165,10 +1201,27 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     Rails.stubs(:cache).returns(memory_store)
 
     self_join_queries = ->(sqls) { sqls.select { |sql| sql.include?("SELECT transfer_match_candidates.*") } }
+    transfer_version_queries = ->(sqls) {
+      sqls.select { |sql| sql.include?('max("transfers"."updated_at")') || sql.include?("rejected_transfers") }
+    }
 
+    # Both cold and warm initial GET /transactions run 0 transfer match or version queries
+    frame_src = nil
+    2.times do |attempt|
+      queries = []
+      ActiveSupport::Notifications.subscribed(->(*, payload) { queries << payload[:sql] }, "sql.active_record") do
+        get transactions_url
+      end
+      assert_response :success
+      assert_equal 0, self_join_queries.call(queries).size, "initial GET /transactions (attempt #{attempt + 1}) must not run transfer_match_candidates"
+      assert_equal 0, transfer_version_queries.call(queries).size, "initial GET /transactions (attempt #{attempt + 1}) must not run transfer-version queries"
+      frame_src = css_select("turbo-frame#transaction_transfer_hints[src]").first["src"]
+    end
+
+    # Deferred transfer_hints endpoint runs the lookup on cold fetch and caches on warm fetch
     first_queries = []
     ActiveSupport::Notifications.subscribed(->(*, payload) { first_queries << payload[:sql] }, "sql.active_record") do
-      get transactions_url
+      get frame_src
     end
     assert_response :success
     assert_equal 1, self_join_queries.call(first_queries).size
@@ -1176,16 +1229,16 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
 
     second_queries = []
     ActiveSupport::Notifications.subscribed(->(*, payload) { second_queries << payload[:sql] }, "sql.active_record") do
-      get transactions_url
+      get frame_src
     end
     assert_response :success
-    assert_equal 0, self_join_queries.call(second_queries).size, "warm list render should skip transfer_match_candidates self-join"
+    assert_equal 0, self_join_queries.call(second_queries).size, "warm transfer_hints fetch should skip transfer_match_candidates self-join"
     assert_select "##{dom_id(outflow.transaction, :transfer_hint)}", count: 1
 
     # Dismissing the hint creates a RejectedTransfer and invalidates the cache immediately.
     RejectedTransfer.create!(inflow_transaction_id: inflow.entryable_id, outflow_transaction_id: outflow.entryable_id)
 
-    get transactions_url
+    get frame_src
     assert_response :success
     assert_select "##{dom_id(outflow.transaction, :transfer_hint)}", count: 0
   end

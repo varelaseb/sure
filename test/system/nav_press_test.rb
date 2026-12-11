@@ -19,7 +19,7 @@ class NavPressTest < ApplicationSystemTestCase
     visit root_path
     hold_back_and_time(goals_path)
 
-    bar = "nav[data-viewport-target=bottomNav]"
+    bar = "nav[aria-label='Main'][data-viewport-target=bottomNav]"
     within(bar) { click_link "Goals" }
 
     assert_selector "#{bar} a[href='#{goals_path}'][aria-current=page]"
@@ -40,7 +40,7 @@ class NavPressTest < ApplicationSystemTestCase
     page.driver.browser.manage.window.resize_to(390, 844)
     visit root_path
 
-    bar = "nav[data-viewport-target=bottomNav]"
+    bar = "nav[aria-label='Main'][data-viewport-target=bottomNav]"
     within(bar) { click_link "Goals" }
     assert_current_path goals_path
     assert_selector "main#main h1", text: "Goals"
@@ -87,6 +87,7 @@ class NavPressTest < ApplicationSystemTestCase
 
   test "on a desktop, pressing a sidebar page marks it at once and shows its skeleton" do
     visit root_path
+    assert_selector "[data-app-layout-target='leftSidebar']"
     hold_back_and_time(transactions_path)
 
     sidebar = "nav[data-controller=nav-press]:not([data-viewport-target])"
@@ -96,6 +97,7 @@ class NavPressTest < ApplicationSystemTestCase
     assert_no_selector "#{sidebar} a[href='#{root_path}'][aria-current]"
     assert_current_path root_path
     assert_selector "main#main [data-screen-skeleton-active='transactions']"
+    assert_selector "main#main [data-action='app-layout#toggleLeftSidebar']", visible: true
     assert_marked_and_line_at_once
   end
 
@@ -103,7 +105,7 @@ class NavPressTest < ApplicationSystemTestCase
     page.driver.browser.manage.window.resize_to(390, 844)
     visit root_path
 
-    bar = "nav[data-viewport-target=bottomNav]"
+    bar = "nav[aria-label='Main'][data-viewport-target=bottomNav]"
     within(bar) { click_link "Goals" }
     assert_current_path goals_path
     assert_selector "main#main h1", text: "Goals"
@@ -142,7 +144,7 @@ class NavPressTest < ApplicationSystemTestCase
 
     wait_until { page.evaluate_script("window.prefetchLog.some((r) => r.pathname === '/goals')") }
 
-    bar = "nav[data-viewport-target=bottomNav]"
+    bar = "nav[aria-label='Main'][data-viewport-target=bottomNav]"
     within(bar) { click_link "Goals" }
     assert_current_path goals_path
     assert_selector "main#main h1", text: "Goals"
@@ -235,7 +237,7 @@ class NavPressTest < ApplicationSystemTestCase
     visit root_path
     hold_back_and_time(goals_path)
 
-    bar = "nav[data-viewport-target=bottomNav]"
+    bar = "nav[aria-label='Main'][data-viewport-target=bottomNav]"
     within(bar) { click_link "Goals" }
     assert_selector "main#main [data-screen-skeleton-active='goals']"
     assert_selector "#{bar} a[href='#{goals_path}'][aria-current=page]"
@@ -252,7 +254,7 @@ class NavPressTest < ApplicationSystemTestCase
     page.driver.browser.manage.window.resize_to(390, 844)
     visit root_path
 
-    bar = "nav[data-viewport-target=bottomNav]"
+    bar = "nav[aria-label='Main'][data-viewport-target=bottomNav]"
     within(bar) { click_link "Goals" }
     assert_current_path goals_path
     assert_selector "main#main h1", text: "Goals"

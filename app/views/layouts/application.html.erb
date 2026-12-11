@@ -81,13 +81,15 @@ end %>
         </div>
       <% end %>
 
-      <%= yield :system_alerts %>
+      <div id="main-content" class="contents" data-screen-skeleton-container>
+        <%= yield :system_alerts %>
 
-      <% if content_for?(:page_header) %>
-        <%= yield :page_header %>
-      <% end %>
+        <% if content_for?(:page_header) %>
+          <%= yield :page_header %>
+        <% end %>
 
-      <%= yield %>
+        <%= yield %>
+      </div>
     <% end %>
 
     <% if assistant_enabled %>
@@ -97,6 +99,7 @@ end %>
 
     <%# MOBILE - Bottom Nav, hidden while the on-screen keyboard is open (viewport_controller.js) %>
     <%= tag.nav class: "lg:hidden in-data-keyboard-open:hidden fixed bottom-0 left-0 right-0 bg-surface z-10 border-t border-tertiary flex justify-around pb-[env(safe-area-inset-bottom)]",
+      aria: { label: "Main" },
       data: { controller: "nav-press", viewport_target: "bottomNav" } do %>
       <% mobile_nav_items.each do |nav_item| %>
         <%= render "layouts/shared/nav_item", **nav_item, id: (nav_item[:id] && "#{nav_item[:id]}-mobile") %>

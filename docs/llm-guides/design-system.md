@@ -106,6 +106,36 @@ assistive technology and honor reduced motion everywhere at once.
   fails on hand-rolled `bg-loader` blocks or pulsing placeholder surfaces
   outside `DS::Skeleton`.
 
+## Donut rings
+
+Render segmented donut rings inline with [`DS::DonutRing`](../../app/components/DS/donut_ring.rb),
+not hand-rolled SVG arc paths or client-side D3 rendering
+([navigation loading](../specs/navigation.spec.html#loading-speed-scripts)).
+`DS::DonutRing` computes the `100x100` viewBox annular arcs on the server so
+every ring paints on first paint, and pairs with the lazy-loaded `donut-chart`
+Stimulus controller for hover/click interactivity and inner amount fitting.
+
+```erb
+<div data-donut-chart-target="chartContainer" class="absolute inset-0 pointer-events-none">
+  <%= render DS::DonutRing.new(segments: segments, segment_height: 5, segment_opacity: 0.2) %>
+</div>
+```
+
+- `segments:` is an array of hashes with `:id`, `:color` (hex, `rgb()`, or CSS
+  variable), and `:amount`. Zero or negative amounts are dropped; tiny positive
+  slices are widened so they stay visible; `overage_segment_id:` (default
+  `"overage"`) sorts first and `unused_segment_id:` (default `"unused"`) sorts
+  last.
+- `segment_height:` (default `3.0`) controls ring thickness in viewBox units;
+  `segment_opacity:` (default `1.0`) applies alpha to non-overage, non-unused
+  hex/`rgb()` colors while passing CSS variables through unchanged.
+- Pair inside `[data-controller="donut-chart"] [data-donut-chart-target="chartContainer"]`.
+  The controller adopts the server-rendered `svg[data-ssr="true"]` without
+  importing D3 or rebuilding SVG paths in JavaScript.
+- [`test/architecture/donut_ring_test.rb`](../../test/architecture/donut_ring_test.rb)
+  fails on hand-rolled SVG donut rings outside `DS::DonutRing`, `donut-chart`
+  views missing `DS::DonutRing`, or D3 imports in `donut_chart_controller.js`.
+
 ## Form actions
 
 A form with one action ends in [`f.submit`](../../app/helpers/styled_form_builder.rb),

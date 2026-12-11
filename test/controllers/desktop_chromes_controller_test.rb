@@ -129,4 +129,93 @@ class DesktopChromesControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_select "nav ul li a[href=?][aria-current='page']", root_path
   end
+
+  test "desktop_chrome_key changes when accounts are created, updated, or destroyed" do
+    sign_in @user
+
+    chrome_key = -> {
+      get root_path
+      assert_response :ok
+      css_select("[data-desktop-chrome-key-value]").first["data-desktop-chrome-key-value"]
+    }
+
+    initial_key = chrome_key.call
+
+    account = @family.accounts.create!(
+      name: "Chrome Key Checking",
+      balance: 250,
+      currency: @family.currency,
+      accountable: Depository.new
+    )
+    created_key = chrome_key.call
+    refute_equal initial_key, created_key, "creating an account should bust desktop_chrome_key"
+
+    travel 2.seconds do
+      account.update!(name: "Chrome Key Checking Renamed")
+      updated_key = chrome_key.call
+      refute_equal created_key, updated_key, "updating an account should bust desktop_chrome_key"
+
+      account.destroy!
+      destroyed_key = chrome_key.call
+      refute_equal updated_key, destroyed_key, "destroying an account should bust desktop_chrome_key"
+    end
+  end
+
+  test "desktop_chrome_key reflects shares, conversion mode, Brandfetch settings, and is deterministic across Ruby processes" do
+    sign_in @user
+    manual_order = { "depository" => [ accounts(:depository).id ] }
+    expanded_groups = %w[depository credit_card]
+    @user.update!(
+      preferences: (@user.preferences || {}).merge(
+        "manual_account_order" => manual_order,
+        "always_expanded_account_groups" => expanded_groups
+      )
+    )
+
+    chrome_key = -> {
+      get root_path
+      assert_response :ok
+      css_select("[data-desktop-chrome-key-value]").first["data-desktop-chrome-key-value"]
+    }
+
+    key_before = chrome_key.call
+
+    # Independent Ruby process with its own hash seed produces identical digests
+    require "open3"
+    expected_digests, status = Open3.capture2(
+      RbConfig.ruby, "-rdigest", "-rjson", "-e",
+      "puts Digest::SHA256.hexdigest(ARGV[0]); puts Digest::SHA256.hexdigest(ARGV[1])",
+      manual_order.to_json,
+      expanded_groups.sort.to_json
+    )
+    assert status.success?
+    manual_digest, expanded_digest = expected_digests.lines.map(&:strip)
+    assert_includes key_before, manual_digest
+    assert_includes key_before, expanded_digest
+
+    # Changing converted_amounts busts the key via ExchangeRate.conversion_cache_key
+    @user.update!(converted_amounts: @user.converted_amounts == "market" ? "conservative" : "market")
+    key_after_conversion = chrome_key.call
+    refute_equal key_before, key_after_conversion
+
+    # Changing Brandfetch settings busts the key
+    original_logo_size = Setting.brand_fetch_logo_size
+    Setting.stubs(:brand_fetch_logo_size).returns("#{original_logo_size}-alt")
+    key_after_brandfetch = chrome_key.call
+    refute_equal key_after_conversion, key_after_brandfetch
+
+    # AccountShare changes bust the key
+    member_account = @family.accounts.create!(
+      name: "Member Shared Checking",
+      balance: 100,
+      currency: @family.currency,
+      owner: users(:family_member),
+      accountable: Depository.new
+    )
+    key_before_share = chrome_key.call
+    share = AccountShare.create!(account: member_account, user: @user, permission: "read_only")
+    key_after_share = chrome_key.call
+    refute_equal key_before_share, key_after_share
+    share.destroy!
+  end
 end
