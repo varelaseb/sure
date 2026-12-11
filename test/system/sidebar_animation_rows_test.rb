@@ -15,6 +15,7 @@ class SidebarAnimationRowsTest < ApplicationSystemTestCase
   test "activity rows skip layout only while a sidebar animates" do
     page.driver.browser.manage.window.resize_to(1400, 1000)
     visit account_path(accounts(:depository))
+    assert_selector "[data-app-layout-target='leftSidebar']"
     row = "#main [data-controller~='clickable-row']"
     assert_selector row, minimum: 1
 
@@ -240,6 +241,7 @@ class SidebarAnimationRowsTest < ApplicationSystemTestCase
   test "trade rows skip layout only while a sidebar animates" do
     page.driver.browser.manage.window.resize_to(1400, 1000)
     visit account_path(accounts(:investment))
+    assert_selector "[data-app-layout-target='leftSidebar']"
     row = "#main turbo-frame[id^='trade_'] > div"
     assert_selector row, minimum: 1
     page.execute_script(%(if (!document.querySelector("[name='csrf-token']")) { const m = document.createElement("meta"); m.name = "csrf-token"; m.content = "test"; document.head.append(m) }))
@@ -442,6 +444,7 @@ class SidebarAnimationRowsTest < ApplicationSystemTestCase
   test "a sidebar toggled again mid-animation keeps the page marked until it stops" do
     page.driver.browser.manage.window.resize_to(1400, 1000)
     visit account_path(accounts(:depository))
+    assert_selector "[data-app-layout-target='leftSidebar']"
     page.execute_script(%(if (!document.querySelector("[name='csrf-token']")) { const m = document.createElement("meta"); m.name = "csrf-token"; m.content = "test"; document.head.append(m) }))
 
     marks = page.evaluate_async_script(<<~JS)
@@ -472,6 +475,7 @@ class SidebarAnimationRowsTest < ApplicationSystemTestCase
   test "a row with an open tag picker is not contained while a sidebar is dragged" do
     page.driver.browser.manage.window.resize_to(1400, 1000)
     visit account_path(accounts(:depository))
+    assert_selector "[data-action~='pointerdown->sidebar-resize#startLeft']"
     row = "#main [data-controller~='clickable-row']"
     picker = "[data-DS--popover-target='button']"
     assert_selector "#{row} #{picker}", minimum: 1
@@ -509,6 +513,7 @@ class SidebarAnimationRowsTest < ApplicationSystemTestCase
   test "a trade row with an open activity-label dropdown is not contained while a sidebar is dragged" do
     page.driver.browser.manage.window.resize_to(1400, 1000)
     visit account_path(accounts(:investment))
+    assert_selector "[data-action~='pointerdown->sidebar-resize#startLeft']"
     row = "#main turbo-frame[id^='trade_'] > div"
     badge = "button[data-activity-label-quick-edit-target='badge']"
     assert_selector "#{row} #{badge}", minimum: 1
@@ -662,6 +667,7 @@ class SidebarAnimationRowsTest < ApplicationSystemTestCase
     page.execute_script(%(localStorage.setItem("sure.sidebarWidth.left", "480"); localStorage.setItem("sure.sidebarWidth.right", "240")))
     visit account_path(accounts(:depository))
     root = "[data-controller~='sidebar-resize']"
+    assert_selector "#{root}[style*='--left-sidebar-width']"
     assert_equal "480px", page.evaluate_script(%(document.querySelector(#{root.to_json}).style.getPropertyValue("--left-sidebar-width")))
 
     # The toggle saves the preference first; the test layout has no csrf meta tag.

@@ -28,6 +28,7 @@ class HomeCardsTest < ApplicationSystemTestCase
   test "on a desktop Home shows its cards in two columns, the pace card first, beside the sidebar" do
     page.driver.browser.manage.window.resize_to(1440, 900)
     visit root_path
+    assert_selector "[data-app-layout-target='leftSidebar']"
 
     pace, review, goal = CARDS.map { |id| box(id) }
     sidebar = page.evaluate_script(%(document.querySelector("[data-app-layout-target='leftSidebar']").getBoundingClientRect().toJSON()))

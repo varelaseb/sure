@@ -4,7 +4,7 @@
     principal/interest split. Each card appears only when its figure can be
     measured; an account with no balance to compare against what was borrowed
     gets no ring rather than an empty one. %>
-<% segments = loan.to_donut_segments_json %>
+<% segments = loan.to_donut_segments %>
 <%# The instalment and totals for the Overview's own reference date, so these
     cards answer for the same day as the ones above them. %>
 <% breakdown = loan.payment_breakdown(as_of: as_of) %>
@@ -19,15 +19,12 @@
       <%= render DS::Card.new do %>
         <p class="text-sm text-secondary mb-2"><%= t(".repaid") %></p>
 
-        <%# The paid arc is declared as the controller's pass-through segment so
-            its `var(--color-warning)` reaches the SVG fill as written. Every
-            other segment goes through `d3.color()`, which returns null for a
-            CSS variable and takes the whole chart down with it. %>
         <div class="relative h-40"
              data-controller="donut-chart"
-             data-donut-chart-segments-value="<%= segments %>"
-             data-donut-chart-overage-segment-id-value="paid">
-          <div data-donut-chart-target="chartContainer" class="absolute inset-0 pointer-events-none"></div>
+             data-donut-chart-segments-value="<%= segments.to_json %>">
+          <div data-donut-chart-target="chartContainer" class="absolute inset-0 pointer-events-none">
+            <%= render DS::DonutRing.new(segments: segments, overage_segment_id: "paid") %>
+          </div>
 
           <div data-donut-chart-target="contentContainer" class="flex justify-center items-center h-full">
             <div data-donut-chart-target="defaultContent" class="flex flex-col items-center">

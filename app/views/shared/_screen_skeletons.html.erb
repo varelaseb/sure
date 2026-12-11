@@ -1,0 +1,185 @@
+<%# Inert <template> silhouettes for the 5 main screens
+    (docs/specs/navigation.spec.html#loading-screens-table) plus the shared
+    DS::Popover lazy-frame placeholder. Cloned by screen_skeleton_controller
+    only on uncached Turbo Drive navigations. %>
+<div hidden data-controller="screen-skeleton">
+  <template data-screen-skeleton-target="template" data-screen="home">
+    <div class="mb-4 lg:mb-6 space-y-2">
+      <%= render DS::Skeleton.new(class: "h-7 lg:h-9 w-48") %>
+      <%= render DS::Skeleton.new(class: "h-4 w-36") %>
+    </div>
+
+    <div class="flex flex-col gap-3 pb-6 xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 lg:pb-12">
+      <%# Pace card %>
+      <%= render DS::Skeleton.new(variant: :card, class: "space-y-4") do %>
+        <%= render DS::Skeleton.new(class: "h-3 w-24") %>
+        <%= render DS::Skeleton.new(class: "h-8 w-40") %>
+        <%= render DS::Skeleton.new(variant: :pill, class: "h-2.5 w-full") %>
+        <%= render DS::Skeleton.new(class: "h-4 w-2/3") %>
+      <% end %>
+
+      <div class="contents xl:flex xl:flex-col xl:gap-4 xl:row-span-2">
+        <%# To review card %>
+        <%= render DS::Skeleton.new(variant: :card) do %>
+          <div class="flex items-center justify-between gap-4">
+            <div class="space-y-2.5 flex-1 min-w-0">
+              <%= render DS::Skeleton.new(class: "h-3 w-20") %>
+              <%= render DS::Skeleton.new(class: "h-5 w-44") %>
+              <%= render DS::Skeleton.new(class: "h-3.5 w-32") %>
+            </div>
+            <%= render DS::Skeleton.new(variant: :circle, class: "size-10") %>
+          </div>
+        <% end %>
+
+        <%# Top goal card %>
+        <%= render DS::Skeleton.new(variant: :card) do %>
+          <div class="flex items-center gap-3.5">
+            <%= render DS::Skeleton.new(variant: :ring, class: "size-11 p-1.5") %>
+            <div class="space-y-2.5 flex-1 min-w-0">
+              <%= render DS::Skeleton.new(class: "h-3 w-20") %>
+              <%= render DS::Skeleton.new(class: "h-5 w-40") %>
+              <%= render DS::Skeleton.new(class: "h-3.5 w-28") %>
+            </div>
+          </div>
+        <% end %>
+      </div>
+
+      <%# Next income card %>
+      <%= render DS::Skeleton.new(variant: :card, class: "xl:col-start-1 space-y-2.5") do %>
+        <%= render DS::Skeleton.new(class: "h-3 w-24") %>
+        <%= render DS::Skeleton.new(class: "h-5 w-36") %>
+        <%= render DS::Skeleton.new(class: "h-3.5 w-44") %>
+      <% end %>
+    </div>
+  </template>
+
+  <template data-screen-skeleton-target="template" data-screen="goals">
+    <div class="space-y-8 pb-6 lg:pb-12">
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-4">
+          <%= render DS::Skeleton.new(class: "h-8 w-28") %>
+          <%= render DS::Skeleton.new(variant: :pill, class: "h-9 w-28 rounded-lg") %>
+        </div>
+        <%= render DS::Skeleton.new(class: "h-4 w-56") %>
+      </div>
+
+      <div class="space-y-3.5">
+        <%= render DS::Skeleton.new(class: "h-3 w-24") %>
+        <% 3.times do %>
+          <%= render DS::Skeleton.new(variant: :card, class: "space-y-4") do %>
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <%= render DS::Skeleton.new(variant: :ring, class: "size-12 p-1.5") %>
+                <div class="space-y-2 flex-1 min-w-0">
+                  <%= render DS::Skeleton.new(class: "h-5 w-40") %>
+                  <%= render DS::Skeleton.new(class: "h-3.5 w-28") %>
+                </div>
+              </div>
+              <%= render DS::Skeleton.new(variant: :pill, class: "h-6 w-20") %>
+            </div>
+            <%= render DS::Skeleton.new(variant: :pill, class: "h-2.5 w-full") %>
+          <% end %>
+        <% end %>
+      </div>
+    </div>
+  </template>
+
+  <template data-screen-skeleton-target="template" data-screen="assistant">
+    <div class="flex flex-col h-full md:p-4">
+      <div class="flex items-center justify-between my-6">
+        <%= render DS::Skeleton.new(class: "h-7 w-32") %>
+        <%= render DS::Skeleton.new(variant: :circle, class: "size-9") %>
+      </div>
+
+      <div class="grow space-y-4">
+        <div class="flex justify-end">
+          <%= render DS::Skeleton.new(variant: :block, class: "h-12 w-3/4 max-w-sm") %>
+        </div>
+        <div class="space-y-2 max-w-md">
+          <%= render DS::Skeleton.new(class: "h-4 w-full") %>
+          <%= render DS::Skeleton.new(class: "h-4 w-5/6") %>
+          <%= render DS::Skeleton.new(class: "h-4 w-2/3") %>
+        </div>
+        <div class="flex justify-end">
+          <%= render DS::Skeleton.new(variant: :block, class: "h-10 w-2/3 max-w-xs") %>
+        </div>
+        <div class="space-y-2 max-w-md">
+          <%= render DS::Skeleton.new(class: "h-4 w-full") %>
+          <%= render DS::Skeleton.new(class: "h-4 w-3/4") %>
+        </div>
+      </div>
+
+      <div class="pt-4 mt-auto">
+        <%= render DS::Skeleton.new(variant: :block, class: "h-14") %>
+      </div>
+    </div>
+  </template>
+
+  <template data-screen-skeleton-target="template" data-screen="transactions">
+    <div class="space-y-4 pb-6 lg:pb-12 flex flex-col">
+      <div class="flex justify-between items-center">
+        <%= render DS::Skeleton.new(class: "h-7 w-36") %>
+        <%= render DS::Skeleton.new(variant: :circle, class: "size-9") %>
+      </div>
+
+      <%= render DS::Skeleton.new(variant: :block, class: "h-10 rounded-lg") %>
+
+      <%= render DS::Skeleton.new(variant: :card) do %>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <% 3.times do %>
+            <div class="space-y-2">
+              <%= render DS::Skeleton.new(class: "h-3 w-20") %>
+              <%= render DS::Skeleton.new(class: "h-6 w-28") %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+
+      <%= render DS::Skeleton.new(variant: :card, flush: true, class: "divide-y divide-subdued px-4") do %>
+        <% 5.times do %>
+          <%= render DS::Skeleton.new(variant: :row) %>
+        <% end %>
+      <% end %>
+    </div>
+  </template>
+
+  <template data-screen-skeleton-target="template" data-screen="budgets">
+    <div class="pb-6 lg:pb-12 space-y-4">
+      <div class="flex items-center justify-between py-2">
+        <%= render DS::Skeleton.new(class: "h-7 w-36") %>
+        <%= render DS::Skeleton.new(variant: :pill, class: "h-9 w-24 rounded-lg") %>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <%= render DS::Skeleton.new(variant: :card, class: "min-h-[300px] items-center justify-center p-8") do %>
+          <%= render DS::Skeleton.new(variant: :ring) %>
+        <% end %>
+
+        <%= render DS::Skeleton.new(variant: :card, flush: true, class: "divide-y divide-subdued px-4") do %>
+          <% 3.times do %>
+            <%= render DS::Skeleton.new(variant: :row) %>
+          <% end %>
+        <% end %>
+      </div>
+
+      <%= render DS::Skeleton.new(variant: :card, class: "space-y-4") do %>
+        <%= render DS::Skeleton.new(class: "h-6 w-28") %>
+        <% 4.times do %>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-3">
+              <%= render DS::Skeleton.new(class: "h-4 w-32") %>
+              <%= render DS::Skeleton.new(class: "h-4 w-20") %>
+            </div>
+            <%= render DS::Skeleton.new(variant: :pill, class: "h-2.5 w-full") %>
+          </div>
+        <% end %>
+      <% end %>
+    </div>
+  </template>
+
+  <template id="ds-popover-skeleton">
+    <div class="p-6 flex items-center justify-center">
+      <%= render DS::Skeleton.new(class: "h-4 w-24") %>
+    </div>
+  </template>
+</div>

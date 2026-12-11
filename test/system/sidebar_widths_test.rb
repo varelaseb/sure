@@ -15,6 +15,7 @@ class SidebarWidthsTest < ApplicationSystemTestCase
     page.execute_script(%(localStorage.setItem("sure.sidebarWidth.left", "480"); localStorage.setItem("sure.sidebarWidth.right", "560")))
 
     visit root_path
+    assert_selector "[data-app-layout-target='leftSidebar']"
 
     assert_nil page.evaluate_script(%(document.querySelector("[data-app-layout-target='rightSidebar']"))), "the layout leaves the right sidebar out"
     assert_equal kept_widths.first, before_paint_widths.first
@@ -30,6 +31,8 @@ class SidebarWidthsTest < ApplicationSystemTestCase
     page.execute_script(%(localStorage.setItem("sure.sidebarWidth.left", "480"); localStorage.setItem("sure.sidebarWidth.right", "560")))
 
     visit root_path
+    assert_selector "[data-app-layout-target='leftSidebar']"
+    assert_selector "[data-app-layout-target='rightSidebar']"
 
     assert page.evaluate_script(%(["leftSidebar", "rightSidebar"].every((target) => document.querySelector("[data-app-layout-target='" + target + "']").offsetWidth > 0))), "both sidebars open"
     before_paint = before_paint_widths

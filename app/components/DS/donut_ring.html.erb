@@ -1,0 +1,15 @@
+<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" class="w-full h-full" data-ssr="true" aria-hidden="true">
+  <g transform="translate(50, 50)">
+    <g class="ring">
+      <% arcs.each do |arc| %>
+        <g class="arc pointer-events-auto" data-segment-id="<%= arc[:id] %>">
+          <path class="visible-path"
+                data-segment-id="<%= arc[:id] %>"
+                data-original-color="<%= arc[:color] %>"
+                fill="<%= arc[:color] %>"
+                d="<%= arc[:path] %>" />
+        </g>
+      <% end %>
+    </g>
+  </g>
+</svg>

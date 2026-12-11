@@ -108,12 +108,10 @@ export default class extends Controller {
     const frame = document.createElement("turbo-frame");
     frame.id = this.frameIdValue;
     frame.setAttribute("src", this.frameSrcValue);
-    const placeholder = document.createElement("div");
-    placeholder.className = "p-6 flex items-center justify-center";
-    const skeleton = document.createElement("div");
-    skeleton.className = "h-4 w-24 rounded-md bg-container-inset animate-pulse";
-    placeholder.append(skeleton);
-    frame.append(placeholder);
+    const placeholderTemplate = document.getElementById("ds-popover-skeleton");
+    if (placeholderTemplate) {
+      frame.append(placeholderTemplate.content.cloneNode(true));
+    }
     this.frameTarget.replaceChildren(frame);
   }
 

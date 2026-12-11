@@ -1,4 +1,4 @@
-import { Controller } from "@hotwired/stimulus"
+import { Controller } from "@hotwired/stimulus";
 
 // Connects to data-controller="turbo-frame-timeout"
 //
@@ -19,50 +19,52 @@ import { Controller } from "@hotwired/stimulus"
 // network error or a dropped connection) will never answer at all, so it shows
 // the badge at once instead of waiting out the countdown.
 export default class extends Controller {
-  static values = { timeout: { type: Number, default: 10000 } }
+  static values = { timeout: { type: Number, default: 10000 } };
 
   connect() {
     // Turbo keeps a frame busy for the length of its request. An eager frame
     // can start fetching before Stimulus connects, and the attribute is what
     // tells us the event has already been and gone.
     if (this.element.hasAttribute("busy")) {
-      this.startTimeout()
+      this.startTimeout();
     }
   }
 
   disconnect() {
-    this.clearTimeout()
+    this.clearTimeout();
   }
 
   startTimeout() {
-    this.clearTimeout()
+    this.clearTimeout();
 
     this.timeoutId = setTimeout(() => {
-      this.handleTimeout()
-    }, this.timeoutValue)
+      this.handleTimeout();
+    }, this.timeoutValue);
   }
 
   clearTimeout() {
     if (this.timeoutId) {
-      clearTimeout(this.timeoutId)
-      this.timeoutId = null
+      clearTimeout(this.timeoutId);
+      this.timeoutId = null;
     }
   }
 
   handleTimeout() {
-    this.timeoutId = null
-    this.showBadge()
+    this.timeoutId = null;
+    this.showBadge();
   }
 
   handleError() {
-    this.clearTimeout()
-    this.showBadge()
+    this.clearTimeout();
+    this.showBadge();
   }
 
   showBadge() {
     // A sidebar sparkline sits in a wrapper Turbo carries across visits; the
     // badge must not be carried with it, so the next page fetches it again.
-    this.element.closest("[data-turbo-permanent]")?.removeAttribute("data-turbo-permanent")
+    this.element
+      .closest("[data-controller~='kept-element']")
+      ?.removeAttribute("data-turbo-permanent");
 
     // Replace loading content with error state
     this.element.innerHTML = `
@@ -76,6 +78,6 @@ export default class extends Controller {
         </div>
         <p class="font-mono text-right text-xs text-warning">Timeout</p>
       </div>
-    `
+    `;
   }
 }

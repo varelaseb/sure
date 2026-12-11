@@ -310,7 +310,7 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#{match} [role=tooltip]", text: /#{Regexp.escape(accounts(:credit_card).name)}/
   end
 
-  test "index points an unmatched transaction with a counterpart to the transfer matcher" do
+  test "index points an unmatched transaction with a counterpart to the transfer matcher via deferred frame" do
     outflow = create_transaction(account: accounts(:depository), name: "Hint outflow", amount: 500, date: Date.current)
     inflow = create_transaction(account: accounts(:credit_card), name: "Hint inflow", amount: -500, date: Date.current)
     lone = create_transaction(account: accounts(:depository), name: "Hint lone", amount: 77, date: Date.current)
@@ -318,7 +318,14 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     get transactions_url
 
     assert_response :success
+    assert_select "##{dom_id(outflow.transaction, :transfer_hint)}", count: 0
+    frame = css_select("turbo-frame#transaction_transfer_hints[src]").first
+    assert frame, "expected deferred transaction_transfer_hints turbo-frame"
+
+    get frame["src"]
+    assert_response :success
     [ outflow, inflow ].each do |entry|
+      assert_select "turbo-stream[action=update][target=?]", dom_id(entry.transaction, :transfer_hint_slot)
       assert_select "a[href='#{new_transaction_transfer_match_path(entry)}'][data-turbo-frame=modal]",
                     text: I18n.t("transactions.transaction.transfer_hint")
     end
@@ -1048,7 +1055,7 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ tags(:one).id, tags(:two).id ].sort, @entry.reload.entryable.tag_ids.sort
     assert @entry.entryable.locked?(:tag_ids)
     assert_select "turbo-stream[action=replace][target=?]", dom_id(@entry.entryable, "tag_summary_desktop")
-    assert_select "turbo-stream[action=replace][target=?]", dom_id(@entry.entryable, "tag_summary_mobile")
+    assert_select "turbo-stream[action=replace][target=?]", dom_id(@entry.entryable, "tag_summary_mobile"), count: 0
     assert_select "turbo-stream[action=replace][target=?]", "#{dom_id(@entry, :tag_option)}_#{tags(:two).id}"
 
     patch tags_transaction_url(@entry), params: { toggle_tag_id: tags(:one).id }, as: :turbo_stream
@@ -1087,7 +1094,8 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # The category and tag dropdowns are fetched when their popover opens, so
-  # rows carry no <turbo-frame> markup for them.
+  # rows carry no <turbo-frame> markup for them, and each row mounts one
+  # responsive category popover and one responsive tag popover.
   test "transaction rows defer the category and tag dropdown frames until opened" do
     get transactions_url
 
@@ -1096,31 +1104,175 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#tag_dropdown", count: 0
 
     transaction = @entry.entryable
-    %w[desktop mobile].each do |variant|
-      assert_select "##{dom_id(transaction, "category_menu_#{variant}")} [data-ds--popover-frame-id-value='category_dropdown'][data-ds--popover-frame-src-value=?]",
-        category_dropdown_path(category_id: transaction.category_id, transaction_id: transaction.id, grouped: false)
-    end
+    assert_select "##{dom_id(transaction, "category_menu_desktop")} [data-ds--popover-frame-id-value='category_dropdown'][data-ds--popover-frame-src-value=?]",
+      category_dropdown_path(category_id: transaction.category_id, transaction_id: transaction.id, grouped: false),
+      count: 1
+    assert_select "##{dom_id(transaction, "category_menu_mobile")}", count: 0
     assert_select "[data-ds--popover-frame-id-value='tag_dropdown'][data-ds--popover-frame-src-value=?]",
-      tag_dropdown_path(entry_id: @entry.id), count: 2
+      tag_dropdown_path(entry_id: @entry.id), count: 1
   end
 
-  test "the mobile category cell renders only the icon badge, the desktop cell both" do
+  test "each transaction row renders one responsive category cell instead of duplicate mobile and desktop cells" do
     get transactions_url
 
     assert_response :success
     transaction = @entry.entryable
-    assert_select "##{dom_id(transaction, "category_menu_mobile")} [data-testid='category-name']", count: 0
+    assert_select "##{dom_id(transaction, "category_menu_mobile")}", count: 0
     assert_select "##{dom_id(transaction, "category_menu_desktop")} [data-testid='category-name']", count: 1
   end
 
-  test "transaction rows show tags" do
+  test "transaction rows show tags in one responsive slot" do
     @entry.entryable.update!(tag_ids: [ tags(:one).id ])
 
     get transactions_url
 
     assert_response :success
-    assert_select "##{dom_id(@entry.entryable, "tag_summary_desktop")}", text: /#{tags(:one).name}/
-    assert_select "##{dom_id(@entry.entryable, "tag_summary_mobile")}", text: /#{tags(:one).name}/
+    assert_select "##{dom_id(@entry.entryable, "tag_summary_desktop")}", text: /#{tags(:one).name}/, count: 1
+    assert_select "##{dom_id(@entry.entryable, "tag_summary_mobile")}", count: 0
+  end
+
+  test "index applies saved session filters directly with HTTP 200 and no redirect" do
+    matching = create_transaction(account: accounts(:depository), name: "Unique Latte Match", amount: 12, date: Date.current)
+    other = create_transaction(account: accounts(:depository), name: "Unrelated Hardware Store", amount: 45, date: Date.current)
+
+    get transactions_url(q: { search: "Unique Latte" })
+    assert_response :success
+
+    # Re-entering /transactions with no query params applies saved filters directly (no 302).
+    get transactions_url
+    assert_response :success
+    assert_includes response.body, matching.name
+    assert_not_includes response.body, other.name
+    assert_select "#transactions-search input[name='q[search]'][value='Unique Latte']"
+    assert_select "#transaction-search-filters li form[action*='q%5Bsearch%5D=Unique+Latte']", count: 1
+  end
+
+  test "index applies saved session pagination directly and explicit query params override saved filters" do
+    15.times { |i| create_transaction(account: accounts(:depository), name: "Paged Row #{i}", amount: 10 + i, date: Date.current - i.days) }
+
+    get transactions_url(page: 2, per_page: 10)
+    assert_response :success
+
+    get transactions_url
+    assert_response :success
+    assert_select "select[name='per_page'] option[value='10'][selected]"
+    assert_select "nav a.bg-container", text: "2"
+
+    # Explicit filter_cleared=1 clears stored filters and renders unfiltered.
+    get transactions_url(filter_cleared: "1")
+    assert_response :success
+    assert_select "#transaction-search-filters li", count: 0
+  end
+
+  test "changing per_page or page on restored /transactions preserves saved filters and badge" do
+    coffee = create_transaction(account: accounts(:depository), name: "Morning Coffee Shop", amount: 6, date: Date.current)
+    other = create_transaction(account: accounts(:depository), name: "Hardware Supply", amount: 88, date: Date.current)
+
+    get transactions_url(q: { search: "Coffee" })
+    assert_response :success
+
+    get transactions_url
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_not_includes response.body, other.name
+
+    # Changing per_page without q in the query string preserves the restored filter
+    get transactions_url(per_page: 20)
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_not_includes response.body, other.name
+    assert_select "select[name='per_page'] option[value='20'][selected]"
+    assert_select "#transactions-search input[name='q[search]'][value='Coffee']"
+    assert_select "#transaction-search-filters li form[action*='q%5Bsearch%5D=Coffee']", count: 1
+
+    # Explicit search submission with blank q[search] still clears the filter
+    get transactions_url(q: { search: "" }, per_page: 20)
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_includes response.body, other.name
+    assert_select "#transaction-search-filters li", count: 0
+  end
+
+  test "clear_filters=true clears stored filters while per_page preserves them" do
+    coffee = create_transaction(account: accounts(:depository), name: "Morning Coffee Shop", amount: 6, date: Date.current)
+    other = create_transaction(account: accounts(:depository), name: "Hardware Supply", amount: 88, date: Date.current)
+
+    get transactions_url(q: { search: "Coffee" })
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_not_includes response.body, other.name
+
+    # Pagination-only query keeps stored q active.
+    get transactions_url(per_page: 20)
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_not_includes response.body, other.name
+    assert_select "#transactions-search input[name='q[search]'][value='Coffee']"
+
+    # Filter popover's "Clear filters" link clears stored filters and returns unfiltered rows.
+    get transactions_url(clear_filters: true)
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_includes response.body, other.name
+    assert_select "#transaction-search-filters li", count: 0
+    assert_select "#transactions-search input[name='q[search]'][value='Coffee']", count: 0
+
+    # Re-entering /transactions with no query params stays unfiltered.
+    get transactions_url
+    assert_response :success
+    assert_includes response.body, coffee.name
+    assert_includes response.body, other.name
+    assert_select "#transaction-search-filters li", count: 0
+  end
+
+  test "index runs zero transfer match queries on initial render and defers hints to transfer_hints endpoint" do
+    outflow = create_transaction(account: accounts(:depository), name: "Cached Hint Outflow", amount: 555, date: Date.current)
+    inflow = create_transaction(account: accounts(:credit_card), name: "Cached Hint Inflow", amount: -555, date: Date.current)
+
+    memory_store = ActiveSupport::Cache::MemoryStore.new
+    Rails.stubs(:cache).returns(memory_store)
+
+    self_join_queries = ->(sqls) { sqls.select { |sql| sql.include?("SELECT transfer_match_candidates.*") } }
+    transfer_version_queries = ->(sqls) {
+      sqls.select { |sql| sql.include?('max("transfers"."updated_at")') || sql.include?("rejected_transfers") }
+    }
+
+    # Both cold and warm initial GET /transactions run 0 transfer match or version queries
+    frame_src = nil
+    2.times do |attempt|
+      queries = []
+      ActiveSupport::Notifications.subscribed(->(*, payload) { queries << payload[:sql] }, "sql.active_record") do
+        get transactions_url
+      end
+      assert_response :success
+      assert_equal 0, self_join_queries.call(queries).size, "initial GET /transactions (attempt #{attempt + 1}) must not run transfer_match_candidates"
+      assert_equal 0, transfer_version_queries.call(queries).size, "initial GET /transactions (attempt #{attempt + 1}) must not run transfer-version queries"
+      frame_src = css_select("turbo-frame#transaction_transfer_hints[src]").first["src"]
+    end
+
+    # Deferred transfer_hints endpoint runs the lookup on cold fetch and caches on warm fetch
+    first_queries = []
+    ActiveSupport::Notifications.subscribed(->(*, payload) { first_queries << payload[:sql] }, "sql.active_record") do
+      get frame_src
+    end
+    assert_response :success
+    assert_equal 1, self_join_queries.call(first_queries).size
+    assert_select "##{dom_id(outflow.transaction, :transfer_hint)}", count: 1
+
+    second_queries = []
+    ActiveSupport::Notifications.subscribed(->(*, payload) { second_queries << payload[:sql] }, "sql.active_record") do
+      get frame_src
+    end
+    assert_response :success
+    assert_equal 0, self_join_queries.call(second_queries).size, "warm transfer_hints fetch should skip transfer_match_candidates self-join"
+    assert_select "##{dom_id(outflow.transaction, :transfer_hint)}", count: 1
+
+    # Dismissing the hint creates a RejectedTransfer and invalidates the cache immediately.
+    RejectedTransfer.create!(inflow_transaction_id: inflow.entryable_id, outflow_transaction_id: outflow.entryable_id)
+
+    get frame_src
+    assert_response :success
+    assert_select "##{dom_id(outflow.transaction, :transfer_hint)}", count: 0
   end
 
   test "split parent rows mark amount as privacy-sensitive" do
