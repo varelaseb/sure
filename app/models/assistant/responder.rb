@@ -242,12 +242,8 @@ class Assistant::Responder
       Usage.capture("ai_assistant_served_daily")
       # Built before the gate is held: compaction may make its own request through it.
       history = openai_messages_payload
-      on_place = ->(waited) do
-        emit(:request, waited)
-        emit(:progress, I18n.t("chats.thinking"))
-      end
 
-      response = Ai::Sequencer.hold_for_chat(chat_endpoint, user: chat&.user, reply:, on_place: on_place) do
+      response = Ai::Sequencer.hold_for_chat(chat_endpoint, user: chat&.user, reply:, on_place: on_request_place) do
         llm.chat_response(
           message.content,
           model: model,
@@ -383,9 +379,16 @@ class Assistant::Responder
       end
     end
 
+    def on_request_place
+      ->(waited) do
+        emit(:request, waited)
+        emit(:progress, I18n.t("chats.thinking"))
+      end
+    end
+
     # The summary is made by the chat's own provider and model, with no tools.
     def summarize(prompt, summary_instructions)
-      response = Ai::Sequencer.hold_for_chat(chat_endpoint, user: chat&.user, reply:, on_place: ->(waited) { emit(:request, waited) }) do
+      response = Ai::Sequencer.hold_for_chat(chat_endpoint, user: chat&.user, reply:, on_place: on_request_place) do
         llm.chat_response(
           prompt,
           model: model,

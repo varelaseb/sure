@@ -308,7 +308,8 @@ class ChatsTest < ApplicationSystemTestCase
       reply_selector = "#assistant_message_#{pending.id}"
       within "#chat-container" do
         assert_selector "turbo-cable-stream-source[connected]", visible: :all
-        assert_no_selector "#chat-form p", text: /AI can make mistakes/i
+        assert_no_text(/Not financial advice|informational only/i)
+        assert_no_selector "#chat-form p"
         assert_selector "#{reply_selector} [data-testid='assistant-status'][role='status'][aria-live='polite']", text: I18n.t("chats.thinking")
       end
 

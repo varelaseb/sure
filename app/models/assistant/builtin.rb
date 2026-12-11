@@ -40,10 +40,7 @@ class Assistant::Builtin < Assistant::Base
     latest_response_id = chat.latest_assistant_response_id
 
     responder.on(:request) do |waited|
-      next unless assistant_message.pending?
-
-      assistant_message.waited!(waited)
-      assistant_message.report_progress!(I18n.t("chats.thinking"))
+      assistant_message.waited!(waited) if assistant_message.pending?
     end
 
     responder.on(:progress) do |label|

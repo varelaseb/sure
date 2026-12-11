@@ -301,6 +301,44 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     ], seen
   end
 
+  test "history compaction emits request and Thinking progress when taking its place" do
+    summary_response = Provider::LlmConcept::ChatResponse.new(
+      id: "s", model: "gpt-4.1", messages: [ Provider::LlmConcept::ChatMessage.new(id: "s", output_text: "Summary") ], function_requests: []
+    )
+    text_response = Provider::LlmConcept::ChatResponse.new(
+      id: "1", model: "gpt-4.1", messages: [ Provider::LlmConcept::ChatMessage.new(id: "1", output_text: "Done") ], function_requests: []
+    )
+
+    @message.destroy!
+    12.times { |i| @chat.messages.create!(type: "UserMessage", content: "Filler turn #{i} about groceries and budgets.", ai_model: "gpt-4.1", created_at: (100 - i).seconds.ago) }
+    message = @chat.messages.create!(type: "UserMessage", content: "Latest question", ai_model: "gpt-4.1")
+
+    llm = mock
+    llm.stubs(:supports_responses_endpoint?).returns(false)
+    llm.stubs(:max_history_tokens).returns(250)
+    llm.stubs(:chat_response).returns(
+      provider_success_response(summary_response),
+      provider_success_response(text_response)
+    )
+
+    responder = Assistant::Responder.new(
+      message: message, model: "gpt-4.1", instructions: "instructions",
+      function_tool_caller: Assistant::FunctionToolCaller.new([ EchoFunction.new(nil) ]), llm: llm
+    )
+
+    events = []
+    responder.on(:request) { |waited| events << [ :request, waited ] }
+    responder.on(:progress) { |label| events << [ :progress, label ] }
+    responder.respond
+
+    assert_equal [
+      [ :request, 0 ],
+      [ :progress, I18n.t("chats.thinking") ],
+      [ :request, 0 ],
+      [ :progress, I18n.t("chats.thinking") ]
+    ], events
+  end
+
   test "emits progress across thinking summaries, tool steps, multi-round thinking, and writing without leaking summaries into output_text" do
     labeled_fn = Class.new(Assistant::Function) do
       def self.name = "create_rule"

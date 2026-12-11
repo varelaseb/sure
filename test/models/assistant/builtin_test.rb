@@ -169,6 +169,24 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
     assert_not AssistantMessage.exists?(job_copy.id)
   end
 
+  test "reports Thinking once per request through :progress while recording gate wait through :request" do
+    reply = Provider::LlmConcept::ChatResponse.new(
+      id: "resp_1", model: "claude-sonnet-4-6",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "m1", output_text: "Done.") ],
+      function_requests: []
+    )
+    Ai::Sequencer.stubs(:hold_for_chat).with do |_endpoint, on_place:, **_kwargs|
+      on_place.call(4.5)
+      true
+    end.yields.returns(provider_success_response(reply))
+    @provider.stubs(:chat_response).returns(provider_success_response(reply))
+
+    @pending.expects(:waited!).with(4.5).once
+    @pending.expects(:report_progress!).with(I18n.t("chats.thinking")).once
+
+    @assistant.respond_to(@user_message, assistant_message: @pending)
+  end
+
   private
     def chunk(type, data)
       Provider::LlmConcept::ChatStreamChunk.new(type: type, data: data, usage: nil)

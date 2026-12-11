@@ -102,6 +102,19 @@ class ChatTest < ActiveSupport::TestCase
     assert_equal I18n.t("chats.thinking"), chat.pending_status(pending)
   end
 
+  test "a started pending reply waiting behind another interactive request says Waiting in line over persisted progress" do
+    use_ai_routes(chat: %w[gpu/qwen3-8b])
+    chat = chats(:one)
+    started = late_reply(chat, started: 1.minute.ago)
+    started.update_columns(progress: "Looking at uncategorized transactions")
+
+    publish_gate(holders: [ interactive("chat:other") ], waiters: [ interactive(started.gate_id) ])
+    assert_equal I18n.t("chats.waiting_in_line"), chat.pending_status(started)
+
+    publish_gate(holders: [ interactive(started.gate_id) ])
+    assert_equal "Looking at uncategorized transactions", chat.pending_status(started)
+  end
+
   test "creates with default model when model is nil" do
     prompt = "Test prompt"
 
