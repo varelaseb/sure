@@ -1,45 +1,29 @@
 <%# locals: (chat:) %>
 
 <nav class="flex items-center justify-between gap-2">
-  <% path = chat_threads_list_href(chat) %>
-
   <div class="flex items-center gap-2 grow min-w-0">
-    <% if @full_page_chat_navigation %>
-      <% back_data = {
-        controller: "history-back",
-        action: "click->history-back#back",
-        history_back_expected_path_value: path
-      } %>
-      <% if @chat_back_direction == "labeled-back" %>
-        <%= render DS::Link.new(
-          id: "chat-nav-back",
-          variant: "ghost",
-          icon: "chevron-left",
-          href: path,
-          frame: chat_navigation_frame,
-          text: t("chats.index.chats"),
-          class: "shrink-0 min-h-11 lg:min-h-0",
-          data: back_data
-        ) %>
-      <% else %>
-        <%= render DS::Link.new(
-          id: "chat-nav-back",
-          variant: "icon",
-          icon: "chevron-left",
-          href: path,
-          frame: chat_navigation_frame,
-          text: t(".all_chats"),
-          aria: { label: t(".all_chats") },
-          class: "shrink-0 min-w-11 min-h-11 lg:min-w-0 lg:min-h-0",
-          data: back_data
-        ) %>
-      <% end %>
+    <% if full_page_chat_navigation? %>
+      <%= render DS::Link.new(
+        id: "chat-nav-back",
+        variant: "icon",
+        icon: "chevron-left",
+        href: chats_path,
+        text: t(".all_chats"),
+        aria: { label: t(".all_chats") },
+        class: "shrink-0 min-w-11 min-h-11 lg:min-w-0 lg:min-h-0",
+        data: {
+          controller: "history-back",
+          action: "click->history-back#back",
+          history_back_expected_path_value: chats_path,
+          history_back_seed_parent_value: true
+        }
+      ) %>
     <% else %>
       <%= render DS::Link.new(
         id: "chat-nav-back",
         variant: "icon",
         icon: "menu",
-        href: path,
+        href: chats_path,
         frame: chat_frame,
         text: t(".all_chats")
       ) %>
@@ -51,7 +35,14 @@
   </div>
 
   <%= render DS::Menu.new(icon_vertical: true) do |menu| %>
-    <% menu.with_item(variant: "link", text: t(".start_new_chat"), href: new_chat_path, icon: "plus") %>
+    <% menu.with_item(
+      variant: "link",
+      text: t(".start_new_chat"),
+      href: new_chat_path,
+      icon: "plus",
+      frame: chat_navigation_frame,
+      data: (full_page_chat_navigation? ? { turbo_action: "replace" } : {})
+    ) %>
 
     <% unless chat.new_record? %>
       <% menu.with_item(

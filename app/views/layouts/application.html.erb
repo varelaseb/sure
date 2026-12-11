@@ -13,7 +13,7 @@ else
   mobile_nav_items = [
     home_nav_item,
     goals_nav_item,
-    ({ name: t(".nav.assistant"), path: chats_path, icon: "icon-assistant", icon_custom: true, active: page_active?(chats_path) || content_for?(:assistant_nav_active) } if assistant_enabled)
+    ({ name: t(".nav.assistant"), path: chats_path, icon: "icon-assistant", icon_custom: true, active: page_active?(chats_path) } if assistant_enabled)
   ].compact
 end %>
 <% expanded_sidebar_class = "w-full" %>

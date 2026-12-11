@@ -308,11 +308,6 @@ Rails.application.routes.draw do
 
   mount Lookbook::Engine, at: "/design-system" unless Rails.env.production?
 
-  if Rails.env.development? || Rails.env.test?
-    get "prototype/chat-back", to: "prototype/chat_back#index", as: :prototype_chat_back
-    get "prototype/chat-back/chats/:id", to: "prototype/chat_back#show", as: :prototype_chat_back_chat
-  end
-
   if Rails.env.development?
     mount Rswag::Api::Engine => "/api-docs"
     mount Rswag::Ui::Engine => "/api-docs"

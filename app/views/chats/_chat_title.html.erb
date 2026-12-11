@@ -4,9 +4,9 @@
   <% if chat.new_record? || ctx == "chat" %>
     <h3 class="truncate text-sm font-medium text-primary"><%= chat.title || "New chat" %></h3>
   <% else %>
-    <%= link_to chat_thread_href(chat),
+    <%= link_to chat_path(chat),
                 class: "block py-0.5",
-                data: { turbo_frame: chat_navigation_frame, testid: "chat-thread-link" } do %>
+                data: { turbo_frame: chat_navigation_frame || "_top", testid: "chat-thread-link" } do %>
       <h3 class="truncate text-sm font-medium text-primary"><%= chat.title %></h3>
     <% end %>
   <% end %>

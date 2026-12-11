@@ -11,7 +11,7 @@ class DesktopChromeTest < ApplicationSystemTestCase
     page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
-  test "phone viewport omits desktop sidebars and renders a single #sidebar_chat on /chats" do
+  test "phone viewport omits desktop sidebars and renders full-page /chats without #sidebar_chat" do
     page.driver.browser.manage.window.resize_to(390, 844)
     visit root_path
 
@@ -24,8 +24,8 @@ class DesktopChromeTest < ApplicationSystemTestCase
     assert_nil page.evaluate_script("window.__sidebarScrollPreserve?.groupStates")
 
     visit chats_path
-    assert_selector "#main turbo-frame#sidebar_chat", count: 1
-    assert_equal 1, page.evaluate_script("document.querySelectorAll('#sidebar_chat').length")
+    assert_no_selector "#sidebar_chat", visible: :all
+    assert_equal 0, page.evaluate_script("document.querySelectorAll('#sidebar_chat').length")
   end
 
   test "resizing from phone to desktop loads desktop chrome dynamically" do
@@ -74,8 +74,8 @@ class DesktopChromeTest < ApplicationSystemTestCase
 
     page.execute_script("Turbo.visit(#{chats_path.to_json})")
     assert_current_path chats_path
-    assert_selector "#main turbo-frame#sidebar_chat", count: 1
-    assert_equal 1, page.evaluate_script("document.querySelectorAll('#sidebar_chat').length")
+    assert_no_selector "#sidebar_chat", visible: :all
+    assert_equal 0, page.evaluate_script("document.querySelectorAll('#sidebar_chat').length")
 
     within(rail) { find("ul li a[href='#{root_path}']").click }
     assert_current_path root_path

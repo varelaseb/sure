@@ -1,6 +1,6 @@
-<%# locals: (chat:, show_worker_health_warning: true, subscribe_stream: true) %>
+<%# locals: (chat:) %>
 
-<%= turbo_stream_from chat if subscribe_stream %>
+<%= turbo_stream_from chat %>
 
 <h1 class="sr-only"><%= chat.title %></h1>
 
@@ -8,7 +8,7 @@
   <div class="md:p-4">
     <%= render "chats/chat_nav", chat: chat %>
 
-    <% if show_worker_health_warning && Current.user.ai_enabled? %>
+    <% if Current.user.ai_enabled? %>
       <%= render "shared/ai_worker_health_warning", message: t("chats.worker_unhealthy_warning") %>
     <% end %>
 

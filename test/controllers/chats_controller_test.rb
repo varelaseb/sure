@@ -278,6 +278,71 @@ class ChatsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "full-page chats routes omit sidebar_chat frame, hide desktop chat sidebar, and use full-page navigation" do
+    chat = chats(:one)
+
+    get chats_url
+    assert_response :success
+    assert_select "turbo-frame#sidebar_chat", count: 0
+    assert_select "#desktop-chrome-right", count: 0
+    assert_select "#new-chat[href='#{new_chat_path}']:not([data-turbo-frame])", count: 1
+    assert_select "[data-testid='chat-thread-link'][href='#{chat_path(chat)}'][data-turbo-frame='_top']", count: 1
+
+    get chat_url(chat)
+    assert_response :success
+    assert_select "turbo-frame#sidebar_chat", count: 0
+    assert_select "#desktop-chrome-right", count: 0
+    assert_select "#chat-nav-back[href='#{chats_path}']:not([data-turbo-frame])", count: 1
+    assert_select "#chat-nav-back[aria-label=?]", I18n.t("chats.chat_nav.all_chats"), count: 1
+    assert_select "#chat-nav-back[data-controller='history-back'][data-action='click->history-back#back']", count: 1
+    assert_select "#chat-nav-back[data-history-back-expected-path-value='#{chats_path}'][data-history-back-seed-parent-value='true']", count: 1
+    assert_select "#chat-nav-back svg path[d='m15 18-6-6 6-6']", count: 1
+    assert_select "#chat-nav-back svg path[d='M4 5h16']", count: 0
+    assert_select "a[href='#{new_chat_path}'][data-turbo-action='replace']:not([data-turbo-frame])", count: 1
+
+    get new_chat_url
+    assert_response :success
+    assert_select "turbo-frame#sidebar_chat", count: 0
+    assert_select "#desktop-chrome-right", count: 0
+    assert_select "#chat-nav-back[href='#{chats_path}'][data-history-back-seed-parent-value='true']", count: 1
+    assert_select "#chat-nav-back svg path[d='m15 18-6-6 6-6']", count: 1
+    assert_select "#chat-nav-back svg path[d='M4 5h16']", count: 0
+    assert_select "#chat-form form[action='#{chats_path}'][data-turbo-action='replace']", count: 1
+  end
+
+  test "empty full-page chats composer advances history rather than replacing /chats" do
+    @user.chats.destroy_all
+
+    get chats_url
+    assert_response :success
+    assert_select "#chat-form form[action='#{chats_path}']:not([data-turbo-action='replace'])", count: 1
+  end
+
+  test "sidebar_chat turbo-frame requests keep sidebar frame navigation and menu icon" do
+    chat = chats(:one)
+    headers = { "Turbo-Frame" => "sidebar_chat" }
+
+    get chats_url, headers: headers
+    assert_response :success
+    assert_select "turbo-frame#sidebar_chat", count: 1
+    assert_select "#new-chat[data-turbo-frame='sidebar_chat']", count: 1
+    assert_select "[data-testid='chat-thread-link'][data-turbo-frame='sidebar_chat']", minimum: 1
+
+    get chat_url(chat), headers: headers
+    assert_response :success
+    assert_select "turbo-frame#sidebar_chat", count: 1
+    assert_select "#chat-nav-back[href='#{chats_path}'][data-turbo-frame='sidebar_chat']:not([data-controller='history-back'])", count: 1
+    assert_select "#chat-nav-back svg path[d='M4 5h16']", count: 1
+    assert_select "#chat-nav-back svg path[d='m15 18-6-6 6-6']", count: 0
+    assert_select "a[href='#{new_chat_path}'][data-turbo-frame='sidebar_chat']:not([data-turbo-action='replace'])", count: 1
+
+    get new_chat_url, headers: headers
+    assert_response :success
+    assert_select "turbo-frame#sidebar_chat", count: 1
+    assert_select "#chat-nav-back[data-turbo-frame='sidebar_chat']:not([data-controller='history-back'])", count: 1
+    assert_select "#chat-form form[action='#{chats_path}']:not([data-turbo-action='replace'])", count: 1
+  end
+
   private
     # accounts(:connected) belongs to family_admin and is not shared.
     def create_private_account_insight
