@@ -99,6 +99,37 @@
 <p data-anchor="memory-own">A user's memory is theirs alone: no other member of the family, an admin included, sees or edits it, and no chat but theirs reads it.</p>
 </div>
 
+<div data-anchor="thread-search">
+<h2 data-anchor="thread-search-heading">Searching past chats</h2>
+<p data-anchor="thread-search-why">Past chats hold prior reasoning, trade-offs, and explanations that do not belong in <a href="#memory">Memory</a>.
+The assistant searches them only on demand when a request refers to earlier conversations, keeping unrelated chats lean.</p>
+<div class="table-scroll">
+<table data-anchor="thread-search-tiers">
+<thead><tr><th>Source</th><th>What it holds</th><th>When the assistant uses it</th></tr></thead>
+<tbody>
+<tr data-anchor="thread-search-tier-live"><td>App data (<a href="#plan">The plan is the app's data</a>)</td><td>Current balances, transactions, bills, budgets, goals, and exchange rates</td><td>Every current financial figure, never taken from memory or an old chat</td></tr>
+<tr data-anchor="thread-search-tier-memory"><td><a href="#memory">Memory</a></td><td>Standing principles (Strategy) and short explicit notes (Other)</td><td>Carried in every chat's prompt; holds no live amounts or dates</td></tr>
+<tr data-anchor="thread-search-tier-past"><td>Past chats</td><td>Prior discussions, decisions, and explanations from earlier threads</td><td>Fetched on demand for dated historical context, never current figures</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="thread-search-progressive">Recall works in two progressive steps so old transcripts never flood the context window.
+First, searching past chats ranks matching threads by relevance with gentle recency preference and returns each thread's title, dates, link (<a href="#links">Links to pages</a>), and short dated excerpts from matching turns; with no query, it lists recent past chats, optionally filtered by a date range.
+Second, reading a past chat fetches a bounded chronological window of turns around a matched message or from the end of a thread, with indicators of whether earlier or later turns remain, so the assistant reads deeper only when excerpts are not enough.</p>
+<p data-anchor="thread-search-budget">Both search results and turn windows scale their limits to the instance's <a href="#window">Context window</a>, staying compact on small local windows while allowing broader recall on cloud windows.</p>
+<p data-anchor="thread-search-builtin">Past-chat search runs directly on the instance's own database with no external search or embedding service required.
+It matches ordinary phrasing, word forms, partial terms, typos, and date bounds across the user's thread titles and conversation turns.</p>
+<p data-anchor="thread-search-scope">Only completed user and assistant conversation turns and thread titles are searched and read.
+Internal tool outputs, pending or failed turns, debug or reasoning notes, and compacted summaries never replace the conversation's original turns; even after a long chat is compacted (<a href="#compaction">A chat that outgrows the window</a>), its original turns remain searchable and readable.
+Inside a chat, the active chat is excluded from past-chat search so the assistant never echoes turns already in view.</p>
+<p data-anchor="thread-search-own">A user's past chats are theirs alone: no other member of the family, an admin included, can search or read them, and requesting a chat owned by someone else returns the same not-found answer as a missing chat.</p>
+<p data-anchor="thread-search-epistemic">Under <a href="#intent-records">Answering what was asked</a>, past chats supply dated historical context and prior reasoning, never current financial figures.
+When a question touches both an earlier conversation and current numbers, the assistant checks live app data for every current figure and attributes any historical figure from a past chat to its date.
+Sure's default chat prompt states this boundary and directs the assistant to search past chats on demand instead of guessing from memory.</p>
+<p data-anchor="thread-search-status">While searching or reading past chats, the reply's status line names the step in plain words (<a href="#status-step-words">While a reply is in progress</a>), naming the search topic or past chat title as the user knows it, never a tool name or id.
+When an answer draws on a past chat, it may link to that chat so pressing the link opens it in Sure (<a href="#links-open">Links to pages</a>).</p>
+</div>
+
 <div data-anchor="changes">
 <h2 data-anchor="changes-heading">Change log</h2>
 <p data-anchor="changes-what">Each change the assistant makes to the app's data writes one line to the instance's server log: the thing it changed, by its name; when; each value before and after; and the chat and message that asked for it.</p>
@@ -167,6 +198,8 @@
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-compose">As the box's owner, I press Enter in a message to the assistant and get a new line, never a half-written message sent, on my phone and my computer alike.</p>
 <p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-sees-work">As the box's owner, I ask my assistant for something that takes many steps, such as categorizing every uncategorized transaction, and see what it is thinking and doing as it works, so I never wonder whether it stopped.</p>
 <p data-user-story data-user-facing="false" data-anchor="story-local">As an operator running a small local model, the assistant still fits my model's small window without my setting one.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-thread-search">As the box's owner, I ask my assistant about a decision or explanation from an earlier chat and it recalls the relevant past thread on demand while still using live app data for any current figures.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-thread-search-private">As a member of a shared family, my past chats stay private to me so no other family member or admin can search or read them through the assistant.</p>
 </section>
 
 <section data-spec-section="acceptance" data-acceptance-scope="assistant" data-anchor="acceptance">
@@ -206,6 +239,13 @@
 <p data-acceptance-criterion data-anchor="acceptance-status-thinking" data-story="story-sees-work"><span data-acceptance-scenario>Given the box's owner on an instance whose chat model gives a summary of its thinking, When the owner asks the assistant a question that needs thought, such as what to pay next,</span> <span data-acceptance-observable>Then before the answer's first words, the status line shows a line of what the assistant is thinking, and it changes as the assistant thinks.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-status-ends" data-story="story-sees-work"><span data-acceptance-scenario>Given the box's owner with uncategorized transactions at several merchants (a fixture must be added to provide it), When the owner asks the assistant to categorize every uncategorized transaction, then waits for the reply to end,</span> <span data-acceptance-observable>Then the chat shows the answer and no status line.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-status-reopen" data-story="story-sees-work"><span data-acceptance-scenario>Given the box's owner with uncategorized transactions at several merchants (a fixture must be added to provide it), When the owner asks the assistant to categorize every uncategorized transaction, then opens Home, then opens that chat again before the reply ends,</span> <span data-acceptance-observable>Then the status line shows under the reply, naming the step it is on.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-thread-search-recall" data-story="story-thread-search"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with an earlier chat explaining why a purchase was postponed and nothing about it in Memory (a fixture must be added to provide it), When the owner starts a new chat, then asks the assistant why that purchase was postponed,</span> <span data-acceptance-observable>Then the answer explains the reason from that earlier chat and links to that chat.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-thread-search-recent" data-story="story-thread-search"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with past chats from the last week (a fixture must be added to provide it), When the owner starts a new chat, then asks the assistant what they discussed last week,</span> <span data-acceptance-observable>Then the answer summarizes those past chats from the last week and does not treat the active chat as a past thread.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-thread-search-live-figures" data-story="story-thread-search"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with an earlier chat citing an older balance on a loan whose current balance in Sure is lower (a fixture must be added to provide it), When the owner starts a new chat, then asks the assistant why they held off on paying that loan and what its balance is now,</span> <span data-acceptance-observable>Then the answer explains the reason from the earlier chat and reports the loan's current balance from the app's data rather than the outdated figure.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-thread-search-private" data-story="story-thread-search-private"><span data-acceptance-scenario>Given an admin of a family whose owner has a past chat about a private financial decision (a fixture must be added to provide it), When the admin starts a chat, then asks the assistant what was discussed about that decision,</span> <span data-acceptance-observable>Then the answer reports no matching past chat and discloses nothing from the owner's thread.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-thread-search-status" data-story="story-thread-search"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with an earlier chat about a car loan (a fixture must be added to provide it), When the owner starts a new chat, then asks the assistant what they decided about the car loan,</span> <span data-acceptance-observable>Then while the reply searches past chats, the status line under the reply names searching past chats in plain words with no tool name or id.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-thread-search-no-embeddings" data-story="story-thread-search"><span data-acceptance-scenario>Given the box's owner on an instance with no vector store or embedding provider configured and an earlier chat about a lease renewal (a fixture must be added to provide it), When the owner starts a new chat, then asks the assistant what they discussed about the lease renewal,</span> <span data-acceptance-observable>Then the answer recalls the discussion from that earlier chat.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-thread-search-compacted" data-story="story-thread-search"><span data-acceptance-scenario>Given the box's owner on Sure's default chat prompt, with a long earlier chat whose oldest turns have been compacted into a summary and hold a specific decision (a fixture must be added to provide it), When the owner starts a new chat, then asks the assistant about that decision,</span> <span data-acceptance-observable>Then the answer recalls the decision from that earlier chat's original turns.</span></p>
 </section>
 
 <section data-spec-section="modular-boundaries" data-anchor="modular-boundaries">
@@ -245,6 +285,12 @@
 <span data-boundary-seam>Its seam is the composer's form: a send submits it as the send button does.</span>
 <span data-boundary-dependency>Direction is self-contained: the composer reads no other module, and the assistant sees only the message sent.</span>
 <span data-boundary-scope>Observable scope: what the composer holds and which messages the chat shows.</span>
+</p>
+<p data-modular-boundary data-anchor="boundary-thread-search">
+<span data-boundary-responsibility>The assistant owns searching and reading a user's own past chats on demand: indexing completed turns and titles, ranking excerpts, bounding read windows to the context window, excluding the active chat, and enforcing per-user isolation.</span>
+<span data-boundary-seam>The model reaches past chats through the assistant's read-only search and turn-window tools, receiving dated excerpts, bounded turn windows, and chat links from the app's routes; external callers on the same user-scoped tool registry share the same user isolation with no active chat excluded.</span>
+<span data-boundary-dependency>Direction is self-contained: past-chat recall reads only the user's chats and messages and the app's route links, with no dependency on external embedding or search services.</span>
+<span data-boundary-scope>Observable scope: what the assistant recalls from earlier chats, its progress status while searching or reading, its links to matched chats, and per-user privacy across family members.</span>
 </p>
 </section>
 
