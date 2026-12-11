@@ -939,6 +939,65 @@ class McpControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "tools/call supports search_past_chats and read_past_chat with user isolation and generic not-found errors" do
+    @user.chats.destroy_all
+    own_chat = @user.chats.create!(title: "Car loan discussion", created_at: 2.days.ago, updated_at: 2.days.ago)
+    UserMessage.create!(chat: own_chat, content: "We postponed paying off the car loan.", ai_model: "gpt-4.1", status: :complete)
+
+    member = users(:family_member)
+    member_chat = member.chats.create!(title: "Member private chat", created_at: 2.days.ago, updated_at: 2.days.ago)
+    UserMessage.create!(chat: member_chat, content: "Secret anniversary gift budget.", ai_model: "gpt-4.1", status: :complete)
+
+    with_mcp_env do
+      # search_past_chats includes all of the caller's own chats (no active chat excluded) and excludes other users'
+      post "/mcp", params: jsonrpc_request("tools/call", {
+        name: "search_past_chats",
+        arguments: { query: "car loan" }
+      }).to_json, headers: mcp_headers(@token)
+
+      assert_response :ok
+      search_result = JSON.parse(response.body)["result"]
+      assert_not search_result["isError"]
+      search_payload = JSON.parse(search_result["content"][0]["text"])
+      assert_equal [ own_chat.id ], search_payload["results"].map { |r| r["chat_id"] }
+
+      # read_past_chat reads own chat
+      post "/mcp", params: jsonrpc_request("tools/call", {
+        name: "read_past_chat",
+        arguments: { chat_id: own_chat.id }
+      }).to_json, headers: mcp_headers(@token)
+
+      assert_response :ok
+      read_result = JSON.parse(response.body)["result"]
+      assert_not read_result["isError"]
+      read_payload = JSON.parse(read_result["content"][0]["text"])
+      assert_equal own_chat.id, read_payload["chat_id"]
+      assert_equal 1, read_payload["turns"].size
+
+      # read_past_chat returns the exact same generic not-found error for another user's chat_id and a random UUID
+      post "/mcp", params: jsonrpc_request("tools/call", {
+        name: "read_past_chat",
+        arguments: { chat_id: member_chat.id }
+      }).to_json, headers: mcp_headers(@token)
+      assert_response :ok
+      other_user_result = JSON.parse(response.body)["result"]
+
+      post "/mcp", params: jsonrpc_request("tools/call", {
+        name: "read_past_chat",
+        arguments: { chat_id: SecureRandom.uuid }
+      }).to_json, headers: mcp_headers(@token)
+      assert_response :ok
+      missing_result = JSON.parse(response.body)["result"]
+
+      assert other_user_result["isError"]
+      assert_equal missing_result, other_user_result
+      inner = JSON.parse(other_user_result["content"][0]["text"])
+      assert_equal "No such record, or it is not one you have access to", inner["error"]
+      assert_equal "read_past_chat", inner["tool"]
+      assert_no_match(/SELECT|user_id|Member private chat/i, other_user_result.to_json)
+    end
+  end
+
   # -- Daily usage --
 
   test "OAuth-authenticated tools/call records daily usage without tool metadata" do

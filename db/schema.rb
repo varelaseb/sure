@@ -10,9 +10,10 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_050000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+  enable_extension "pg_trgm"
   enable_extension "pgcrypto"
 
   # Custom types defined in this database.
@@ -480,6 +481,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
     t.string "title", null: false
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
+    t.index "((to_tsvector('simple'::regconfig, (COALESCE(title, ''::character varying))::text) || to_tsvector('english'::regconfig, (COALESCE(title, ''::character varying))::text)))", name: "index_chats_on_title_search_vector", using: :gin
+    t.index ["title"], name: "index_chats_on_title_trgm", opclass: :gin_trgm_ops, using: :gin
+    t.index ["user_id", "updated_at"], name: "index_chats_on_user_id_and_updated_at"
     t.index ["user_id"], name: "index_chats_on_user_id"
   end
 
@@ -1901,7 +1905,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
     t.string "status", default: "complete", null: false
     t.string "type", null: false
     t.datetime "updated_at", null: false
+    t.virtual "search_vector", type: :tsvector, as: "(to_tsvector('simple'::regconfig, \"left\"(COALESCE(content, ''::text), 200000)) || to_tsvector('english'::regconfig, \"left\"(COALESCE(content, ''::text), 200000)))", stored: true
+    t.index ["chat_id", "created_at"], name: "index_messages_on_chat_id_and_created_at"
     t.index ["chat_id"], name: "index_messages_on_chat_id"
+    t.index ["content"], name: "index_messages_on_content_trgm_searchable", opclass: :gin_trgm_ops, where: "(((type)::text = ANY ((ARRAY['UserMessage'::character varying, 'AssistantMessage'::character varying])::text[])) AND ((status)::text = 'complete'::text) AND (debug = false) AND (reasoning = false))", using: :gin
+    t.index ["search_vector"], name: "index_messages_on_search_vector_searchable", where: "(((type)::text = ANY ((ARRAY['UserMessage'::character varying, 'AssistantMessage'::character varying])::text[])) AND ((status)::text = 'complete'::text) AND (debug = false) AND (reasoning = false))", using: :gin
   end
 
   create_table "mobile_devices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

@@ -136,6 +136,9 @@ en:
       preview_rule:
         progress: "Previewing a rule"
         progress_named: "Previewing a rule for %{name}"
+      read_past_chat:
+        progress: "Reading a past chat"
+        progress_named: "Reading past chat %{name}"
       record_bill_payment:
         progress: "Recording a bill payment"
         progress_named: "Recording a payment for %{name}"
@@ -152,6 +155,10 @@ en:
       search_family_files:
         progress: "Searching your documents"
         progress_named: "Searching documents for %{name}"
+      search_past_chats:
+        progress: "Searching past chats"
+        progress_named: "Searching past chats for %{name}"
+        progress_recent: "Checking recent past chats"
       set_opening_balance:
         progress: "Setting an opening balance"
         progress_named: "Setting the opening balance for %{name}"
