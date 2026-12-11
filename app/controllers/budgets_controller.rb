@@ -1,18 +1,16 @@
 class BudgetsController < ApplicationController
   include BudgetOwnership
 
-  before_action :set_budget, only: %i[show edit update copy_previous]
+  before_action :set_budget, only: %i[index show edit update copy_previous]
   before_action :ensure_budget_editable!, only: %i[edit update copy_previous]
 
   def index
-    redirect_to_current_month_budget
+    prepare_show
+    render :show
   end
 
   def show
-    @source_budget = @budget.most_recent_initialized_budget unless @budget.initialized?
-    @editable = @budget.editable_by?(Current.user)
-    @switch_options = budget_switch_options(@budget)
-    @breadcrumbs = plan_breadcrumb_prefix + [ [ t("breadcrumbs.budgets"), nil ] ]
+    prepare_show
   end
 
   def edit
@@ -43,11 +41,18 @@ class BudgetsController < ApplicationController
   def picker
     render partial: "budgets/picker", locals: {
       family: Current.family,
-      year: params[:year].to_i || Date.current.year
+      year: params[:year].presence&.to_i || Date.current.year
     }
   end
 
   private
+
+    def prepare_show
+      @source_budget = @budget.most_recent_initialized_budget unless @budget.initialized?
+      @editable = @budget.editable_by?(Current.user)
+      @switch_options = budget_switch_options(@budget)
+      @breadcrumbs = plan_breadcrumb_prefix + [ [ t("breadcrumbs.budgets"), nil ] ]
+    end
 
     def budget_create_params
       params.require(:budget).permit(:start_date)
@@ -58,13 +63,8 @@ class BudgetsController < ApplicationController
     end
 
     def set_budget
-      start_date = Budget.param_to_date(params[:month_year], family: Current.family)
+      start_date = params[:month_year].present? ? Budget.param_to_date(params[:month_year], family: Current.family) : Date.current
       @budget = resolve_budget(start_date)
       raise ActiveRecord::RecordNotFound unless @budget
-    end
-
-    def redirect_to_current_month_budget
-      current_budget = resolve_budget(Date.current)
-      redirect_to budget_path(current_budget, **budget_owner_query)
     end
 end

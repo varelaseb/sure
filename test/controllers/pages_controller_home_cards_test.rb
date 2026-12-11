@@ -178,6 +178,45 @@ class PagesControllerHomeCardsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Home caches data freshness, goal backing math, and uncategorized count and invalidates on updates" do
+    sign_in @user
+    memory_store = ActiveSupport::Cache::MemoryStore.new
+    Rails.stubs(:cache).returns(memory_store)
+
+    first_sql = []
+    ActiveSupport::Notifications.subscribed(->(*, payload) { first_sql << payload[:sql] unless payload[:cached] }, "sql.active_record") do
+      get root_path
+    end
+    assert_response :success
+    assert_operator first_sql.count { |sql| sql.include?("_items") }, :>=, 10
+    assert_operator first_sql.count { |sql| sql.include?('SUM("entries"."amount")') }, :>=, 1
+
+    warm_sql = []
+    ActiveSupport::Notifications.subscribed(->(*, payload) { warm_sql << payload[:sql] unless payload[:cached] }, "sql.active_record") do
+      get root_path
+    end
+    assert_response :success
+    assert_equal 0, warm_sql.count { |sql| sql.include?("_items") }, "warm Home should skip provider *_items scans"
+    assert_equal 0, warm_sql.count { |sql| sql.include?('SUM("entries"."amount")') }, "warm Home should reuse cached goal backing math"
+    assert_equal 0, warm_sql.count { |sql| sql.include?("SUM(balances.net_market_flows)") }, "warm Home should reuse cached goal balance flows"
+    assert_equal 0, warm_sql.count { |sql| sql.include?('COUNT(DISTINCT "entries"."id")') }, "warm Home should reuse cached uncategorized count"
+
+    # Creating an uncategorized transaction invalidates Home's cached uncategorized count immediately.
+    before_count = uncategorized_count
+    Entry.create!(
+      account: accounts(:depository),
+      entryable: Transaction.new,
+      date: Date.current,
+      name: "New Uncategorized Coffee",
+      amount: 6.50,
+      currency: "USD"
+    )
+
+    get root_path
+    assert_response :success
+    assert_select "[data-testid=home-review]", text: /#{before_count + 1} to categorize/
+  end
+
   private
     def uncategorized_count
       @family.entries.joins(:account).merge(Account.annotatable_by(@user)).uncategorized_transactions.count

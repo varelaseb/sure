@@ -12,7 +12,7 @@ class CashForecastsControllerTest < ActionDispatch::IntegrationTest
   test "Forecast in the navigation opens twelve months of money in, money out, and cash at month end" do
     sign_in forecast_family(:forecast).user
 
-    get root_path
+    get desktop_chrome_path
     assert_select "a#cash-forecast-nav[href=?]", cash_forecast_path, text: /Forecast/
 
     get cash_forecast_path

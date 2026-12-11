@@ -814,12 +814,19 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     get portfolio_path
 
     assert_response :success
-    assert_select "ul li a[href=?]", portfolio_path, minimum: 1
     assert_select "nav[data-viewport-target=bottomNav] a[href=?]", portfolio_path, count: 0
+
+    get desktop_chrome_path(path: portfolio_path)
+    assert_response :success
+    assert_select "ul li a[href=?]", portfolio_path, minimum: 1
 
     disable_preview(@user)
     get root_path
 
+    assert_response :success
+    assert_select "a[href=?]", portfolio_path, count: 0
+
+    get desktop_chrome_path
     assert_response :success
     assert_select "a[href=?]", portfolio_path, count: 0
   end

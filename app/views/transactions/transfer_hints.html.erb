@@ -1,0 +1,7 @@
+<%= turbo_frame_tag "transaction_transfer_hints" do %>
+  <% @hint_entries.each do |entry| %>
+    <%= turbo_stream.update dom_id(entry.entryable, :transfer_hint_slot) do %>
+      <%= render "transactions/transfer_hint", entry: entry, transaction: entry.entryable %>
+    <% end %>
+  <% end %>
+<% end %>

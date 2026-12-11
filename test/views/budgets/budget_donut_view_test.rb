@@ -50,5 +50,23 @@ class BudgetDonutViewTest < ActionView::TestCase
 
     assert_includes html, "segment_#{uncategorized.id}"
     assert_includes html, uncategorized.category.display_name
+    assert_includes html, 'data-ssr="true"'
+    assert_includes html, "data-segment-id=\"#{uncategorized.id}\""
+  end
+
+  test "renders inline SSR fallback ring when budget is uninitialized" do
+    family = Family.create!(name: "Budget Donut Empty", currency: "USD")
+    budget = Budget.create!(
+      family: family,
+      start_date: Date.current.beginning_of_month,
+      end_date: Date.current.end_of_month,
+      currency: "USD"
+    )
+
+    html = render(partial: "budgets/budget_donut", locals: { budget: budget, editable: true })
+
+    assert_includes html, 'data-ssr="true"'
+    assert_includes html, 'data-segment-id="unused"'
+    assert_includes html, 'fill="var(--budget-unallocated-fill)"'
   end
 end
