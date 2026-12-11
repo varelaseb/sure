@@ -182,6 +182,30 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     end
   end
 
+  test "omits reasoning_effort when the model identifier already encodes an effort suffix" do
+    function_request = Provider::LlmConcept::ChatFunctionRequest.new(id: "1", call_id: "1", function_name: "echo", function_args: "{}")
+    tool_response = Provider::LlmConcept::ChatResponse.new(id: "1", model: "gemini-4-neon-medium", messages: [], function_requests: [ function_request ])
+    text_response = Provider::LlmConcept::ChatResponse.new(
+      id: "2", model: "gemini-4-neon-medium", messages: [ Provider::LlmConcept::ChatMessage.new(id: "2", output_text: "Done") ], function_requests: []
+    )
+
+    %w[gemini-4-neon-low gemini-4-carbon-medium claude-opus-5-5-high gemini-4-hydrogen-xhigh].each do |suffixed_model|
+      efforts = []
+      llm = mock
+      llm.stubs(:supports_responses_endpoint?).returns(true)
+      llm.stubs(:chat_response).with { |_prompt, **kwargs| efforts << kwargs.fetch(:reasoning_effort, :missing) }
+         .returns(provider_success_response(tool_response), provider_success_response(text_response))
+      responder = Assistant::Responder.new(
+        message: @message, model: suffixed_model, instructions: "instructions",
+        function_tool_caller: Assistant::FunctionToolCaller.new([ EchoFunction.new(nil) ]), llm: llm
+      )
+
+      with_env_overrides("LLM_REASONING_EFFORT" => "high") { responder.respond }
+
+      assert_equal [ nil ], efforts.uniq, "expected no conflicting effort for #{suffixed_model}"
+    end
+  end
+
   test "each in-flight tool result carries the turn that asked for it, for a provider that sends it back" do
     turn = [ { type: "thinking", thinking: "", signature: "sig" }, { type: "tool_use", id: "1", name: "echo", input: {} } ]
     function_request = Provider::LlmConcept::ChatFunctionRequest.new(id: "1", call_id: "1", function_name: "echo", function_args: "{}")

@@ -117,6 +117,43 @@ class ChatsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Hello", chat.messages.find_by!(type: "UserMessage").content
   end
 
+  test "creates chat persisting picked non-default ai_model" do
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "gw-secret",
+      OPENAI_URI_BASE: "https://gateway.example.test/v1",
+      OPENAI_MODEL: "gemini-4-neon-high",
+      ANTHROPIC_ACCESS_TOKEN: nil,
+      ANTHROPIC_API_KEY: nil
+    ) do
+      assert_difference("Chat.count") do
+        post chats_url, params: { chat: { content: "Check balances", ai_model: "gemini-4-carbon-medium" } }
+      end
+
+      chat = Chat.order(created_at: :desc).first
+      assert_equal "gemini-4-carbon-medium", chat.ai_model
+      assert_equal "gemini-4-carbon-medium", chat.effective_ai_model
+      assert_equal "gemini-4-carbon-medium", chat.messages.find_by!(type: "AssistantMessage").ai_model
+    end
+  end
+
+  test "updates chat ai_model via json without full page reload" do
+    chat = chats(:one)
+
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "gw-secret",
+      OPENAI_URI_BASE: "https://gateway.example.test/v1",
+      OPENAI_MODEL: "gemini-4-neon-high",
+      ANTHROPIC_ACCESS_TOKEN: nil,
+      ANTHROPIC_API_KEY: nil
+    ) do
+      patch chat_url(chat), params: { chat: { ai_model: "gemini-4-carbon-low" } }, as: :json
+
+      assert_response :success
+      assert_equal "gemini-4-carbon-low", chat.reload.ai_model
+      assert_equal({ "ai_model" => "gemini-4-carbon-low" }, response.parsed_body)
+    end
+  end
+
   test "redirects to chats index instead of creating a chat if AI is disabled" do
     @user.update!(ai_enabled: false)
 

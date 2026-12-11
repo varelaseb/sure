@@ -34,11 +34,12 @@ class ChatsController < ApplicationController
   end
 
   def update
-    @chat.update!(chat_params)
+    @chat.update!(update_chat_params)
 
     respond_to do |format|
       format.html { redirect_back_or_to chat_path(@chat), notice: t(".success") }
       format.turbo_stream { render turbo_stream: turbo_stream.replace(dom_id(@chat, :title), partial: "chats/chat_title", locals: { chat: @chat }) }
+      format.json { render json: { ai_model: @chat.effective_ai_model } }
     end
   end
 
@@ -69,6 +70,10 @@ class ChatsController < ApplicationController
 
     def chat_params
       params.require(:chat).permit(:title, :content, :ai_model)
+    end
+
+    def update_chat_params
+      params.require(:chat).permit(:title, :ai_model)
     end
 
     def guard_create_ai_enabled

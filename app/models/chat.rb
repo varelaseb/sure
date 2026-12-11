@@ -34,17 +34,25 @@ class Chat < ApplicationRecord
 
   validates :title, presence: true
 
+  normalizes :ai_model, with: ->(value) { value.to_s.strip.presence }
+
   scope :ordered, -> { order(created_at: :desc) }
 
   class << self
     def start!(prompt, model:)
-      # Ensure we have a valid model by using the default if none provided
-      effective_model = model.presence || default_model
+      picked_model = model.to_s.strip.presence
+      stored_model = picked_model if picked_model && picked_model != default_model
+      effective_model = picked_model || default_model
 
       create!(
         title: generate_title(prompt),
+        ai_model: stored_model,
         messages: [ UserMessage.new(content: prompt, ai_model: effective_model) ]
       )
+    end
+
+    def model_supported?(model)
+      Assistant::Provided.provider_for_model(model).present?
     end
 
     def generate_title(prompt)
@@ -70,6 +78,12 @@ class Chat < ApplicationRecord
         Provider::Openai.effective_model.presence || Setting.openai_model
       end
     end
+  end
+
+  def effective_ai_model
+    return ai_model if ai_model.present? && self.class.model_supported?(ai_model)
+
+    self.class.default_model
   end
 
   def needs_assistant_response?
@@ -124,7 +138,7 @@ class Chat < ApplicationRecord
 
   def ask_assistant_later(message)
     clear_error
-    pending = messages.create!(type: "AssistantMessage", content: "", ai_model: self.class.default_model, status: :pending)
+    pending = messages.create!(type: "AssistantMessage", content: "", ai_model: effective_ai_model, status: :pending)
     AssistantResponseJob.perform_later(message, pending)
     pending
   end

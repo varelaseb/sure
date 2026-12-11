@@ -135,6 +135,46 @@ class ChatTest < ActiveSupport::TestCase
     assert_equal "gpt-current", chat.messages.where(type: "AssistantMessage").ordered.last.ai_model
   end
 
+  test "start! pins non-default model on the chat and uses it across follow-ups and retries while new chats keep default" do
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "gw-secret",
+      OPENAI_URI_BASE: "https://gateway.example.test/v1",
+      OPENAI_MODEL: "gemini-4-neon-high",
+      ANTHROPIC_ACCESS_TOKEN: nil,
+      ANTHROPIC_API_KEY: nil
+    ) do
+      pinned = @user.chats.start!("Analyze my budget", model: "gemini-4-carbon-medium")
+      assert_equal "gemini-4-carbon-medium", pinned.ai_model
+      assert_equal "gemini-4-carbon-medium", pinned.effective_ai_model
+      assert_equal "gemini-4-carbon-medium", pinned.messages.find_by!(type: "AssistantMessage").ai_model
+
+      # Retry keeps the thread's pinned model
+      pinned.messages.where(type: "AssistantMessage").destroy_all
+      pinned.retry_last_message!
+      assert_equal "gemini-4-carbon-medium", pinned.messages.where(type: "AssistantMessage").ordered.last.ai_model
+
+      # Starting a new chat with no model override uses the instance default
+      fresh = @user.chats.start!("Fresh question", model: nil)
+      assert_nil fresh.ai_model
+      assert_equal "gemini-4-neon-high", fresh.effective_ai_model
+      assert_equal "gemini-4-neon-high", fresh.messages.find_by!(type: "AssistantMessage").ai_model
+    end
+  end
+
+  test "effective_ai_model falls back to default_model when no configured provider supports the pinned model" do
+    chat = @user.chats.create!(title: "Anthropic thread", ai_model: "claude-opus-5-5-high")
+
+    with_env_overrides(
+      OPENAI_ACCESS_TOKEN: "sk-openai",
+      OPENAI_URI_BASE: nil,
+      OPENAI_MODEL: "gpt-4.1",
+      ANTHROPIC_ACCESS_TOKEN: nil,
+      ANTHROPIC_API_KEY: nil
+    ) do
+      assert_equal "gpt-4.1", chat.effective_ai_model
+    end
+  end
+
   test "creates with default model when model is empty string" do
     prompt = "Test prompt"
 

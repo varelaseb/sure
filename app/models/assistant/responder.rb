@@ -294,7 +294,12 @@ class Assistant::Responder
     def reasoning_effort
       return @reasoning_effort if defined?(@reasoning_effort)
 
-      @reasoning_effort = Assistant::TokenBudget.reasoning_effort
+      @reasoning_effort =
+        if Assistant::ModelPickerCatalog.effort_encoded?(model)
+          nil
+        else
+          Assistant::TokenBudget.reasoning_effort
+        end
     end
 
     def chat_endpoint

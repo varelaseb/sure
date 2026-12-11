@@ -187,6 +187,54 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
     @assistant.respond_to(@user_message, assistant_message: @pending)
   end
 
+  test "responds using the chat's pinned ai_model when supported and updates assistant_message" do
+    @chat.update!(ai_model: "gemini-4-carbon-medium")
+    @assistant.stubs(:get_model_provider).with("gemini-4-carbon-medium").returns(@provider)
+
+    reply = Provider::LlmConcept::ChatResponse.new(
+      id: "resp_pinned", model: "gemini-4-carbon-medium",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "m1", output_text: "Answered with Carbon.") ],
+      function_requests: []
+    )
+
+    seen_model = nil
+    @provider.expects(:chat_response).with do |_prompt, **kwargs|
+      seen_model = kwargs[:model]
+      kwargs[:streamer].call(chunk("output_text", "Answered with Carbon."))
+      true
+    end.returns(provider_success_response(reply))
+
+    @assistant.respond_to(@user_message, assistant_message: @pending)
+
+    assert_equal "gemini-4-carbon-medium", seen_model
+    assert_equal "gemini-4-carbon-medium", @pending.reload.ai_model
+    assert @pending.complete?
+  end
+
+  test "falls back to Chat.default_model when the chat's pinned ai_model is no longer supported" do
+    @chat.update!(ai_model: "retired-model-high")
+    @assistant.stubs(:get_model_provider).with("retired-model-high").returns(nil)
+
+    reply = Provider::LlmConcept::ChatResponse.new(
+      id: "resp_fallback", model: "claude-sonnet-4-6",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "m1", output_text: "Answered with default.") ],
+      function_requests: []
+    )
+
+    seen_model = nil
+    @provider.expects(:chat_response).with do |_prompt, **kwargs|
+      seen_model = kwargs[:model]
+      kwargs[:streamer].call(chunk("output_text", "Answered with default."))
+      true
+    end.returns(provider_success_response(reply))
+
+    @assistant.respond_to(@user_message, assistant_message: @pending)
+
+    assert_equal "claude-sonnet-4-6", seen_model
+    assert_equal "claude-sonnet-4-6", @pending.reload.ai_model
+    assert @pending.complete?
+  end
+
   private
     def chunk(type, data)
       Provider::LlmConcept::ChatStreamChunk.new(type: type, data: data, usage: nil)
