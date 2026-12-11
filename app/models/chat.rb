@@ -163,20 +163,6 @@ class Chat < ApplicationRecord
     end
   end
 
-  def post_user_message!(content:, ai_model: nil)
-    effective_model = ai_model.presence || self.class.default_model
-
-    with_lock do
-      if in_progress_assistant_message.present?
-        UserMessage.create!(chat: self, content: content, ai_model: effective_model, status: :pending)
-      else
-        message = UserMessage.create!(chat: self, content: content, ai_model: effective_model, status: :complete, skip_auto_ask: true)
-        ask_assistant_later(message)
-        message
-      end
-    end
-  end
-
   # Atomically takes in waiting pending UserMessages at the next step of a running reply.
   # When finish_if_empty is true and no messages wait, finishes assistant_message inside
   # the same lock so a concurrent post_user_message cannot race past finish!.

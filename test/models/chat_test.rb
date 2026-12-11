@@ -456,14 +456,14 @@ class ChatTest < ActiveSupport::TestCase
     assert pending.reload.pending?
   end
 
-  test "post_user_message! queues pending steering messages when a reply is in progress and excludes them from thread_messages" do
+  test "post_user_message queues pending steering messages when a reply is in progress and excludes them from thread_messages" do
     chat = chats(:two)
     pending_reply = chat.messages.create!(type: "AssistantMessage", content: "Working on it.", ai_model: "gpt-4.1", status: :pending)
 
     assert_no_enqueued_jobs only: AssistantResponseJob do
       before = capture_turbo_stream_broadcasts(chat).size
-      first_steer = chat.post_user_message!(content: "Skip transfers", ai_model: "gpt-4.1")
-      second_steer = chat.post_user_message!(content: "Only March", ai_model: "gpt-4.1")
+      first_steer = chat.post_user_message(content: "Skip transfers", ai_model: "gpt-4.1")
+      second_steer = chat.post_user_message(content: "Only March", ai_model: "gpt-4.1")
       streams = capture_turbo_stream_broadcasts(chat)[before..]
 
       assert first_steer.pending?
@@ -481,12 +481,12 @@ class ChatTest < ActiveSupport::TestCase
     end
   end
 
-  test "post_user_message! starts a reply when idle and queues a follow-up right after" do
+  test "post_user_message starts a reply when idle and queues a follow-up right after" do
     chat = chats(:two)
 
     assert_enqueued_jobs 1, only: AssistantResponseJob do
-      first = chat.post_user_message!(content: "Categorize all", ai_model: "gpt-4.1")
-      second = chat.post_user_message!(content: "Actually only March", ai_model: "gpt-4.1")
+      first = chat.post_user_message(content: "Categorize all", ai_model: "gpt-4.1")
+      second = chat.post_user_message(content: "Actually only March", ai_model: "gpt-4.1")
 
       assert first.complete?
       assert second.pending?
@@ -504,7 +504,7 @@ class ChatTest < ActiveSupport::TestCase
       status: :pending,
       progress: "Creating a rule for Rappi"
     )
-    steer = chat.post_user_message!(content: "Skip transfers and only March", ai_model: "gpt-4.1")
+    steer = chat.post_user_message(content: "Skip transfers and only March", ai_model: "gpt-4.1")
 
     before = capture_turbo_stream_broadcasts(chat).size
     intake = chat.take_steering_messages!(pending_reply, model: "gpt-4.1")
@@ -550,7 +550,7 @@ class ChatTest < ActiveSupport::TestCase
       progress: "Thinking ..."
     )
     pending_reply.started!
-    steer = chat.post_user_message!(content: "Only March", ai_model: "gpt-4.1")
+    steer = chat.post_user_message(content: "Only March", ai_model: "gpt-4.1")
 
     before = capture_turbo_stream_broadcasts(chat).size
     intake = chat.take_steering_messages!(pending_reply, model: "gpt-4.1")

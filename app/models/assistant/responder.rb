@@ -40,8 +40,8 @@ class Assistant::Responder
   end
 
   def respond(previous_response_id: nil)
-    current_prompt = message.content
-    pending_steering_texts = []
+    current_prompt, pending_steering_texts = initial_prompt_and_steering
+    active_message = message
     current_previous_response_id = previous_response_id
     finished_under_lock = false
 
@@ -49,7 +49,8 @@ class Assistant::Responder
     if (initial_intake = consume_steering(finish_if_empty: false))
       initial_texts = steering_texts_from(initial_intake)
       if initial_texts.any?
-        pending_steering_texts = initial_texts
+        pending_steering_texts.concat(initial_texts)
+        active_message = latest_steering_message_from(initial_intake) || active_message
         reset_history_cache!
       end
     end
@@ -75,7 +76,7 @@ class Assistant::Responder
 
         function_tool_calls = function_tool_caller.fulfill_requests(
           response.function_requests,
-          message: message,
+          message: active_message,
           on_step: ->(label) { emit(:progress, label) }
         )
         function_results = with_rounds_left(function_tool_calls.map(&:to_result), max_tool_call_iterations - iteration)
@@ -90,6 +91,7 @@ class Assistant::Responder
         round_steering_texts = []
         if (round_intake = consume_steering(finish_if_empty: false))
           round_steering_texts = steering_texts_from(round_intake)
+          active_message = latest_steering_message_from(round_intake) || active_message
           current_bubble_has_text = false if round_intake.split
         end
 
@@ -132,6 +134,7 @@ class Assistant::Responder
       continuation_texts = steering_texts_from(final_intake)
       break if continuation_texts.empty?
 
+      active_message = latest_steering_message_from(final_intake) || active_message
       current_prompt = continuation_texts.first
       pending_steering_texts = continuation_texts.drop(1)
       current_previous_response_id = response.id
@@ -332,6 +335,28 @@ class Assistant::Responder
         @reply = intake.assistant_message.gate_id
       end
       intake
+    end
+
+    def initial_prompt_and_steering
+      return [ message.content, [] ] unless provider_preserves_response_context?
+
+      unanswered = trailing_unanswered_user_messages
+      if message.respond_to?(:id) && message.id.present? && unanswered.any? { |m| m.id == message.id }
+        texts = unanswered.filter_map { |m| m.content.presence }
+        return [ texts.first, texts.drop(1) ] if texts.any?
+      end
+
+      [ message.content, [] ]
+    end
+
+    def trailing_unanswered_user_messages
+      last_assistant_index = complete_chat_messages.rindex { |chat_message| chat_message.role == "assistant" }
+      candidates = last_assistant_index ? complete_chat_messages[(last_assistant_index + 1)..] : complete_chat_messages
+      candidates.select { |chat_message| chat_message.role == "user" }
+    end
+
+    def latest_steering_message_from(intake)
+      Array(intake&.taken_messages).reverse_each.find { |item| item.is_a?(UserMessage) }
     end
 
     def steering_texts_from(intake)

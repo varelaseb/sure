@@ -506,6 +506,89 @@ class Assistant::ResponderTest < ActiveSupport::TestCase
     assert_equal [ "Part one.", "Part two." ], streamed
   end
 
+  test "tool calls after a steer receive the steering UserMessage so ChangeLog records its ID" do
+    rename_fn = Class.new(Assistant::Function) do
+      def self.name = "rename_tag"
+      def self.description = "Renames a tag"
+      def call(params = {})
+        tag = family.tags.find(params["id"])
+        tag.update!(name: params["name"])
+        { ok: true }
+      end
+    end
+
+    tag = @chat.user.family.tags.create!(name: "Initial Tag")
+    steer_message = @chat.messages.create!(
+      type: "UserMessage",
+      content: "Actually rename it to Steered Tag",
+      ai_model: "gpt-4.1",
+      skip_auto_ask: true
+    )
+
+    first_answer = Provider::LlmConcept::ChatResponse.new(
+      id: "resp_1", model: "gpt-4.1",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "m1", output_text: "No changes made yet.") ],
+      function_requests: []
+    )
+    tool_request = Provider::LlmConcept::ChatFunctionRequest.new(
+      id: "call_1", call_id: "call_1",
+      function_name: "rename_tag",
+      function_args: { id: tag.id, name: "Steered Tag" }.to_json
+    )
+    tool_response = Provider::LlmConcept::ChatResponse.new(
+      id: "resp_2", model: "gpt-4.1",
+      messages: [],
+      function_requests: [ tool_request ]
+    )
+    final_answer = Provider::LlmConcept::ChatResponse.new(
+      id: "resp_3", model: "gpt-4.1",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "m3", output_text: "Renamed the tag.") ],
+      function_requests: []
+    )
+
+    @llm.stubs(:chat_response).returns(
+      provider_success_response(first_answer),
+      provider_success_response(tool_response),
+      provider_success_response(final_answer)
+    )
+
+    intake_call = 0
+    take_steering = ->(finish_if_empty: false) do
+      intake_call += 1
+      if intake_call == 2 && finish_if_empty
+        Chat::SteerIntake.new(taken_messages: [ steer_message ], assistant_message: nil, split: true, finished: false)
+      else
+        Chat::SteerIntake.new(taken_messages: [], assistant_message: nil, split: false, finished: finish_if_empty)
+      end
+    end
+
+    responder = Assistant::Responder.new(
+      message: @message,
+      model: "gpt-4.1",
+      instructions: "instructions",
+      function_tool_caller: Assistant::FunctionToolCaller.new([ rename_fn.new(@chat.user) ]),
+      llm: @llm,
+      take_steering_messages: take_steering
+    )
+
+    io = StringIO.new
+    original_logger = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(io)
+    begin
+      assert responder.respond
+    ensure
+      Rails.logger = original_logger
+    end
+
+    logged = io.string.lines.filter_map do |line|
+      JSON.parse(line.split(Assistant::ChangeLog::LOG_TAG, 2).last) if line.include?(Assistant::ChangeLog::LOG_TAG)
+    end
+    assert_equal 1, logged.size
+    assert_equal steer_message.id, logged.first["message_id"]
+    assert_equal @chat.id, logged.first["chat_id"]
+    assert_equal "Steered Tag", tag.reload.name
+  end
+
   private
     def with_iteration_cap(value)
       previous = ENV["ASSISTANT_MAX_TOOL_CALL_ITERATIONS"]

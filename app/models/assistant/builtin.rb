@@ -50,8 +50,6 @@ class Assistant::Builtin < Assistant::Base
       take_steering_messages: take_steering_messages
     )
 
-    latest_response_id = chat.latest_assistant_response_id
-
     responder.on(:request) do |waited|
       assistant_message.waited!(waited) if assistant_message.pending?
     end
@@ -61,19 +59,10 @@ class Assistant::Builtin < Assistant::Base
     end
 
     responder.on(:output_text) do |text|
-      if assistant_message.content.blank?
-        Chat.transaction do
-          if assistant_message.stream_text!(text)
-            chat.update_latest_response!(latest_response_id)
-          end
-        end
-      else
-        assistant_message.stream_text!(text)
-      end
+      assistant_message.stream_text!(text)
     end
 
     responder.on(:response) do |data|
-      latest_response_id = data[:id]
       if data[:function_tool_calls].present?
         assistant_message.tool_calls.concat(data[:function_tool_calls])
       else
@@ -81,7 +70,7 @@ class Assistant::Builtin < Assistant::Base
       end
     end
 
-    finished_under_lock = responder.respond(previous_response_id: latest_response_id)
+    finished_under_lock = responder.respond(previous_response_id: chat.latest_assistant_response_id)
     assistant_message.finish! unless finished_under_lock
   rescue => e
     if assistant_message&.persisted?

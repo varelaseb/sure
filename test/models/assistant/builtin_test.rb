@@ -13,10 +13,12 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
 
   setup do
     @chat = chats(:two)
+    @chat.messages.destroy_all
     @user_message = @chat.messages.create!(
       type: "UserMessage",
       content: "Make a rule for Rappi",
-      ai_model: "claude-sonnet-4-6"
+      ai_model: "claude-sonnet-4-6",
+      skip_auto_ask: true
     )
     @pending = AssistantMessage.create!(
       chat: @chat,
@@ -189,9 +191,8 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
   end
 
   test "steers before the first model request without leaving an empty assistant bubble above the steer" do
-    clear_extra_pending_assistants!
     @pending.started!
-    steer = @chat.post_user_message!(content: "Only March please", ai_model: "claude-sonnet-4-6")
+    steer = @chat.post_user_message(content: "Only March please", ai_model: "claude-sonnet-4-6")
 
     reply = Provider::LlmConcept::ChatResponse.new(
       id: "resp_1", model: "claude-sonnet-4-6",
@@ -218,7 +219,6 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
   end
 
   test "steers between tool rounds after words were streamed, preserving pre-steer words above and continuation below" do
-    clear_extra_pending_assistants!
     @pending.started!
     tool_req = Provider::LlmConcept::ChatFunctionRequest.new(
       id: "call_1", call_id: "call_1", function_name: "create_rule", function_args: { merchant: "Rappi" }.to_json
@@ -236,7 +236,7 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
 
     steer = nil
     MerchantRuleTool.any_instance.stubs(:call).with do |_params|
-      steer = @chat.post_user_message!(content: "Skip transfers and only do March", ai_model: "claude-sonnet-4-6")
+      steer = @chat.post_user_message(content: "Skip transfers and only do March", ai_model: "claude-sonnet-4-6")
       true
     end.returns({ created: true })
 
@@ -281,7 +281,6 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
   end
 
   test "steers between tool rounds before any words were streamed without leaving an empty bubble" do
-    clear_extra_pending_assistants!
     @pending.started!
     tool_req = Provider::LlmConcept::ChatFunctionRequest.new(
       id: "call_1", call_id: "call_1", function_name: "create_rule", function_args: { merchant: "Rappi" }.to_json
@@ -299,7 +298,7 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
 
     steer = nil
     MerchantRuleTool.any_instance.stubs(:call).with do |_params|
-      steer = @chat.post_user_message!(content: "Only March", ai_model: "claude-sonnet-4-6")
+      steer = @chat.post_user_message(content: "Only March", ai_model: "claude-sonnet-4-6")
       true
     end.returns({ created: true })
 
@@ -320,7 +319,6 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
   end
 
   test "continues the same running reply when a steer arrives while writing the final non-tool answer" do
-    clear_extra_pending_assistants!
     @pending.started!
     round1 = Provider::LlmConcept::ChatResponse.new(
       id: "resp_1", model: "claude-sonnet-4-6",
@@ -341,7 +339,7 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
       seen_calls << { prompt: prompt, previous_response_id: kwargs[:previous_response_id] }
       if round == 1
         kwargs[:streamer].call(chunk("output_text", "Pay the car loan first."))
-        steer = @chat.post_user_message!(content: "Ignore the car loan, only cards", ai_model: "claude-sonnet-4-6")
+        steer = @chat.post_user_message(content: "Ignore the car loan, only cards", ai_model: "claude-sonnet-4-6")
       else
         kwargs[:streamer].call(chunk("output_text", "For credit cards only, pay Sapphire first."))
       end
@@ -369,7 +367,6 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
   end
 
   test "continues final-step steering with reloaded chronological history on non-Responses providers" do
-    clear_extra_pending_assistants!
     @pending.started!
     @provider.stubs(:supports_responses_endpoint?).returns(false)
     round1 = Provider::LlmConcept::ChatResponse.new(
@@ -390,7 +387,7 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
       seen_histories << kwargs[:messages]
       if round == 1
         kwargs[:streamer].call(chunk("output_text", "First answer."))
-        @chat.post_user_message!(content: "Narrow to March", ai_model: "claude-sonnet-4-6")
+        @chat.post_user_message(content: "Narrow to March", ai_model: "claude-sonnet-4-6")
       else
         kwargs[:streamer].call(chunk("output_text", "Steered answer."))
       end
@@ -408,12 +405,11 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
   end
 
   test "error before taking waiting steering messages in promotes them to the thread so Retry answers from them" do
-    clear_extra_pending_assistants!
     @pending.started!
     boom = StandardError.new("provider error")
     steer = nil
     @provider.stubs(:chat_response).with do |_prompt, **_kwargs|
-      steer = @chat.post_user_message!(content: "Skip transfers", ai_model: "claude-sonnet-4-6")
+      steer = @chat.post_user_message(content: "Skip transfers", ai_model: "claude-sonnet-4-6")
       true
     end.returns(provider_error_response(boom))
 
@@ -431,11 +427,141 @@ class Assistant::BuiltinTest < ActiveSupport::TestCase
     end
   end
 
-  private
-    def clear_extra_pending_assistants!
-      @chat.messages.where(type: "AssistantMessage").where.not(id: @pending.id).destroy_all
-    end
+  test "OpenAI Responses retry after pre-take failure sends original prompt and promoted steers in chronological order" do
+    @chat.messages.destroy_all
+    @chat.messages.create!(
+      type: "UserMessage",
+      content: "Earlier question",
+      ai_model: "gpt-4.1",
+      skip_auto_ask: true,
+      created_at: 2.minutes.ago
+    )
+    @chat.messages.create!(
+      type: "AssistantMessage",
+      content: "Earlier answer",
+      ai_model: "gpt-4.1",
+      status: :complete,
+      created_at: 1.minute.ago
+    )
+    @chat.update!(latest_assistant_response_id: "resp_prev")
 
+    original = @chat.messages.create!(
+      type: "UserMessage",
+      content: "Categorize all March transactions",
+      ai_model: "gpt-4.1",
+      skip_auto_ask: true
+    )
+    first_pending = AssistantMessage.create!(
+      chat: @chat,
+      content: "",
+      ai_model: "gpt-4.1",
+      status: :pending
+    )
+    first_pending.started!
+
+    boom = StandardError.new("provider error")
+    steer1 = nil
+    steer2 = nil
+    @provider.stubs(:chat_response).with do |_prompt, **_kwargs|
+      steer1 = @chat.post_user_message(content: "Skip transfers", ai_model: "gpt-4.1")
+      steer2 = @chat.post_user_message(content: "Only card accounts", ai_model: "gpt-4.1")
+      true
+    end.returns(provider_error_response(boom))
+
+    @assistant.respond_to(original, assistant_message: first_pending)
+
+    assert steer1.reload.complete?
+    assert steer2.reload.complete?
+    assert_equal "resp_prev", @chat.reload.latest_assistant_response_id
+
+    @chat.retry_last_message!
+    retry_pending = @chat.in_progress_assistant_message
+    retry_pending.started!
+    late_steer = @chat.post_user_message(content: "Exclude pending charges", ai_model: "gpt-4.1")
+
+    seen_calls = []
+    retry_reply = Provider::LlmConcept::ChatResponse.new(
+      id: "resp_retry", model: "claude-sonnet-4-6",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "m1", output_text: "Categorized March card charges.") ],
+      function_requests: []
+    )
+    @provider.unstub(:chat_response)
+    @provider.stubs(:chat_response).with do |prompt, **kwargs|
+      seen_calls << {
+        prompt: prompt,
+        steering_messages: kwargs[:steering_messages],
+        previous_response_id: kwargs[:previous_response_id]
+      }
+      kwargs[:streamer].call(chunk("output_text", "Categorized March card charges."))
+      true
+    end.returns(provider_success_response(retry_reply))
+
+    @assistant.respond_to(steer2, assistant_message: retry_pending)
+
+    assert_equal 1, seen_calls.size
+    assert_equal "resp_prev", seen_calls.first[:previous_response_id]
+    assert_equal "Categorize all March transactions", seen_calls.first[:prompt]
+    assert_equal [ "Skip transfers", "Only card accounts", "Exclude pending charges" ], seen_calls.first[:steering_messages]
+
+    serialized = Provider::Openai::ChatConfig.new(
+      steering_messages: seen_calls.first[:steering_messages]
+    ).build_input(prompt: seen_calls.first[:prompt])
+    assert_equal [
+      { role: "user", content: "Categorize all March transactions" },
+      { role: "user", content: "Skip transfers" },
+      { role: "user", content: "Only card accounts" },
+      { role: "user", content: "Exclude pending charges" }
+    ], serialized
+
+    assert late_steer.reload.complete?
+    assert retry_pending.reload.complete?
+    assert_equal "resp_retry", @chat.reload.latest_assistant_response_id
+  end
+
+  test "split-steer continuation failure after a tool call keeps the pre-turn latest_assistant_response_id" do
+    @chat.update!(latest_assistant_response_id: "resp_prev")
+    @pending.started!
+
+    tool_req = Provider::LlmConcept::ChatFunctionRequest.new(
+      id: "call_1", call_id: "call_1", function_name: "create_rule", function_args: { merchant: "Rappi" }.to_json
+    )
+    round1 = Provider::LlmConcept::ChatResponse.new(
+      id: "resp_tool_1", model: "claude-sonnet-4-6",
+      messages: [ Provider::LlmConcept::ChatMessage.new(id: "m1", output_text: "Found 411 uncategorized transactions.") ],
+      function_requests: [ tool_req ]
+    )
+
+    MerchantRuleTool.any_instance.stubs(:call).with do |_params|
+      @chat.post_user_message(content: "Skip transfers", ai_model: "claude-sonnet-4-6")
+      true
+    end.returns({ created: true })
+
+    round = 0
+    @provider.stubs(:chat_response).with do |_prompt, **kwargs|
+      round += 1
+      if round == 1
+        kwargs[:streamer].call(chunk("output_text", "Found 411 uncategorized transactions."))
+      else
+        kwargs[:streamer].call(chunk("output_text", "Skipping transfers..."))
+      end
+      true
+    end.returns(
+      provider_success_response(round1),
+      provider_error_response(StandardError.new("stream interrupted"))
+    )
+
+    @assistant.respond_to(@user_message, assistant_message: @pending)
+
+    continuation = @chat.thread_messages.last
+    assert @pending.reload.complete?
+    assert_not_equal @pending.id, continuation.id
+    assert continuation.failed?
+    assert_equal "Skipping transfers...", continuation.content
+    assert_equal "resp_prev", @chat.reload.latest_assistant_response_id
+    assert @chat.error.present?
+  end
+
+  private
     def chunk(type, data)
       Provider::LlmConcept::ChatStreamChunk.new(type: type, data: data, usage: nil)
     end
