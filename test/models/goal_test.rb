@@ -1833,6 +1833,7 @@ class GoalTest < ActiveSupport::TestCase
   test "balance pace reads each value's balances and excluded flows" do
     account = @family.accounts.create!(name: "Savings", balance: 0, currency: "USD", accountable: Depository.new)
     cutoff = Date.current - Goal::BALANCE_PACE_DAYS
+    account.balances.create!(date: cutoff - 10, balance: 500, currency: "USD", start_cash_balance: 500, market_end_balance: 550)
     account.balances.create!(date: cutoff - 1, balance: 1000, currency: "USD", start_cash_balance: 1000, market_end_balance: 1100)
     account.balances.create!(date: Date.current, balance: 1000, currency: "USD", start_cash_balance: 1000,
       net_market_flows: 10, market_net_market_flows: 12)
