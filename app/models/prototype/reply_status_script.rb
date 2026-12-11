@@ -27,20 +27,20 @@ module Prototype
     Step = Data.define(:delay_ms, :progress, :text, :finish, :phase)
 
     STEPS = [
-      Step.new(delay_ms: 2000, progress: "Planning how to group uncategorized transactions by merchant", text: nil, finish: false, phase: "thinking"),
+      Step.new(delay_ms: 1800, progress: "Grouping transactions by merchant", text: nil, finish: false, phase: "thinking"),
       Step.new(delay_ms: 2400, progress: "Looking at uncategorized transactions", text: nil, finish: false, phase: "steps"),
-      Step.new(delay_ms: 2600, progress: "Checking which merchants already have rules", text: nil, finish: false, phase: "steps"),
+      Step.new(delay_ms: 2400, progress: "Checking which merchants already have rules", text: nil, finish: false, phase: "steps"),
       Step.new(delay_ms: 2400, progress: "Previewing rules for 7 frequent merchants", text: nil, finish: false, phase: "steps"),
-      Step.new(delay_ms: 2200, progress: "Writing", text: nil, finish: false, phase: "writing"),
+      Step.new(delay_ms: 2000, progress: "Writing", text: nil, finish: false, phase: "writing"),
       Step.new(delay_ms: 1800, progress: "Creating a rule for Rappi", text: MID_REPLY_TEXT, finish: false, phase: "after-words"),
-      Step.new(delay_ms: 2800, progress: "Applying the rule to 23 transactions", text: nil, finish: false, phase: "after-words"),
-      Step.new(delay_ms: 2600, progress: "Creating a rule for Uber", text: nil, finish: false, phase: "after-words"),
+      Step.new(delay_ms: 2600, progress: "Applying the rule to 23 transactions", text: nil, finish: false, phase: "after-words"),
+      Step.new(delay_ms: 2400, progress: "Creating a rule for Uber", text: nil, finish: false, phase: "after-words"),
       Step.new(delay_ms: 2400, progress: "Applying the rule to 19 transactions", text: nil, finish: false, phase: "after-words"),
-      Step.new(delay_ms: 2600, progress: "Checking remaining merchants with fewer transactions", text: nil, finish: false, phase: "after-words"),
-      Step.new(delay_ms: 2600, progress: "Creating a rule for Exito", text: nil, finish: false, phase: "after-words"),
-      Step.new(delay_ms: 2600, progress: "Applying the rule to 31 transactions", text: nil, finish: false, phase: "after-words"),
-      Step.new(delay_ms: 2200, progress: "Writing", text: nil, finish: false, phase: "writing-end"),
-      Step.new(delay_ms: 2200, progress: nil, text: FINAL_REPLY_TEXT, finish: true, phase: "complete")
+      Step.new(delay_ms: 2400, progress: "Checking smaller one-off merchants", text: nil, finish: false, phase: "after-words"),
+      Step.new(delay_ms: 2400, progress: "Creating a rule for Exito", text: nil, finish: false, phase: "after-words"),
+      Step.new(delay_ms: 2400, progress: "Applying the rule to 31 transactions", text: nil, finish: false, phase: "after-words-late"),
+      Step.new(delay_ms: 2000, progress: "Writing", text: nil, finish: false, phase: "writing-end"),
+      Step.new(delay_ms: 2000, progress: nil, text: FINAL_REPLY_TEXT, finish: true, phase: "complete")
     ].freeze
 
     Result = Data.define(:step, :ended_steps, :replace_message)

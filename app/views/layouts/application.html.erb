@@ -162,7 +162,7 @@ end %>
       <%# DESKTOP - Right sidebar (and full phone chat page when a prototype route provides :prototype_chat_panel) %>
       <%= tag.div class: class_names(
             "relative shrink-0 transition-[width] duration-300 border-divider",
-            content_for?(:prototype_chat_panel) ? "flex-1 min-h-0 flex flex-col lg:block lg:flex-none lg:h-full pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:max-w-[var(--right-sidebar-width,400px)]" : "hidden lg:block h-full",
+            content_for?(:prototype_chat_panel) ? "flex-1 min-h-0 flex flex-col lg:block lg:flex-none lg:h-full pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-0 lg:max-w-[var(--right-sidebar-width,400px)]" : "hidden lg:block h-full",
             Current.user.show_ai_sidebar? ? [expanded_sidebar_class, "lg:border-l"] : [collapsed_sidebar_class, "border-l-0"],
           ),
           style: (content_for?(:prototype_chat_panel) ? nil : "max-width: var(--right-sidebar-width, 400px)"),

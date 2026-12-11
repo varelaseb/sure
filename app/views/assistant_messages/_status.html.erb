@@ -9,7 +9,9 @@
     <ul class="space-y-1">
       <% status_steps.each do |ended_step| %>
         <li class="flex items-center gap-2 text-xs text-subdued">
-          <%= icon("check", size: "xs", class: "text-subdued") %>
+          <span class="flex w-4 h-4 shrink-0 items-center justify-center">
+            <%= icon("check", size: "xs", class: "text-subdued") %>
+          </span>
           <span class="min-w-0 truncate"><%= ended_step %></span>
         </li>
       <% end %>
