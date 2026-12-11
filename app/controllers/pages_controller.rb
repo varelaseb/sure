@@ -11,7 +11,7 @@ class PagesController < ApplicationController
     @freshness = Family::DataFreshness.new(Current.family)
     @pace_budget = Budget.find_existing(Current.family, start_date: Date.current, user: Current.user)
     @cash_short_on = Insight::Generators::CashFlowWarningGenerator.new(Current.family).short_on
-    @uncategorized_count = Current.annotatable_entries.uncategorized_transactions.count
+    @uncategorized_count = Current.uncategorized_transactions_count
     # Goals is a preview feature: without it there is no page for the card to open.
     @show_goal = preview_features_enabled?
     @top_goal = Goal.first_active_for(Current.family) if @show_goal

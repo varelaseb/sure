@@ -35,6 +35,7 @@
           <%= f.label :security_id, t(".security_label"), class: "font-medium text-sm text-primary block" %>
           <% if Security.providers.any? %>
             <%# Always use searchable combobox when provider available - prevents picking wrong similar tickers %>
+            <%= combobox_styles_once %>
             <div class="form-field combobox" style="--hw-handle-width: 0; --hw-handle-image: none;">
               <%= f.combobox :ticker,
                           securities_path(country_code: Current.family.country),

@@ -38,7 +38,7 @@
                                 loading: "lazy",
                                 data: sparkline_frame_data do %>
               <div class="flex items-center w-8 h-4 ml-auto">
-                <div class="w-6 h-px bg-loader"></div>
+                <%= render DS::Skeleton.new(class: "w-6 h-px rounded-none") %>
               </div>
             <% end %>
           <% end %>
@@ -110,7 +110,7 @@
                                   loading: "lazy",
                                   data: sparkline_frame_data do %>
                 <div class="flex items-center w-8 h-4 ml-auto">
-                  <div class="w-6 h-px bg-loader"></div>
+                  <%= render DS::Skeleton.new(class: "w-6 h-px rounded-none") %>
                 </div>
               <% end %>
             <% end %>

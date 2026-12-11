@@ -12,6 +12,7 @@ class ChartSidebarResizeTest < ApplicationSystemTestCase
     sign_in users(:family_admin)
     page.driver.browser.manage.window.resize_to(1100, 900)
     visit account_path(accounts(:depository))
+    assert_selector "[data-app-layout-target='leftSidebar']"
     assert_selector "#{NET_WORTH} svg"
     wait_until_settled
   end

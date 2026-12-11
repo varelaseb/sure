@@ -70,13 +70,13 @@ class NavigationTest < ActionDispatch::IntegrationTest
   end
 
   test "the desktop sidebar keeps every page" do
-    get root_path
+    get desktop_chrome_path
 
     desktop = css_select("ul li a").map { |link| link["href"] }
     assert_equal [ root_path, transactions_path, bills_path, financial_tasks_path, cash_forecast_path, reports_path, plan_path, portfolio_path ], desktop
 
     @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
-    get root_path
+    get desktop_chrome_path
 
     desktop = css_select("ul li a").map { |link| link["href"] }
     assert_equal [ root_path, transactions_path, financial_tasks_path, cash_forecast_path, reports_path, budgets_path ], desktop

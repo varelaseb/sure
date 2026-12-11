@@ -2,5 +2,5 @@
     every page render for users who haven't opted in. The bulb itself lives
     in the badge partial, so streams that change the count show or hide it. %>
 <% if Current.family && preview_features_enabled? %>
-    <%= render "layouts/shared/insights_badge", count: Current.family.insights.visible.active.count %>
+    <%= render "layouts/shared/insights_badge", count: unread_insights_count %>
 <% end %>

@@ -78,29 +78,29 @@ class Transactions::TagSummaryViewTest < ActionView::TestCase
     assert_equal 5, summary.css("[data-tag-summary-tooltip] li").size
   end
 
-  test "mobile shows tappable tag pills after the title" do
+  test "responsive row shows tappable tag pills in one unified slot" do
     tags = create_tags(2)
     @transaction.update!(tag_ids: tags.map(&:id))
 
     html = Nokogiri::HTML.fragment(render_row)
-    line = html.at_css("[data-tag-fit-bounds='0.5']")
-    mobile = line.at_css("##{dom_id(@transaction, "tag_summary_mobile")}")
+    summaries = html.css("[id^='tag_summary_']")
+    summary = html.at_css("##{dom_id(@transaction, "tag_summary_desktop")}")
 
-    assert mobile, "mobile tags sit on the title line"
-    assert mobile.ancestors("button").any?, "mobile tags open the tag picker"
-    assert_equal tags.map(&:name), mobile.css("[data-tag-fit-target=full] > span > span").map { |node| node.text.strip }
+    assert_equal 1, summaries.size, "row should render one responsive tag slot"
+    assert summary.ancestors("button").any?, "tags open the tag picker"
+    assert_equal tags.map(&:name), summary.css("[data-tag-fit-target=full] > span > span").map { |node| node.text.strip }
   end
 
-  test "untagged rows keep a hidden, empty mobile target for the first tag" do
+  test "untagged rows hide the unified tag slot on mobile and keep hover add desktop-only" do
     @transaction.update!(tag_ids: [])
 
     html = Nokogiri::HTML.fragment(render_row)
-    mobile = html.at_css("##{dom_id(@transaction, "tag_summary_mobile")}")
+    summary = html.at_css("##{dom_id(@transaction, "tag_summary_desktop")}")
 
-    assert mobile, "the toggle stream needs a mobile target to replace"
-    assert mobile.key?("data-tag-empty")
-    assert_nil mobile.at_css("[role=tooltip]"), "no add affordance on touch"
-    assert_includes mobile.ancestors("div").map { |node| node["class"].to_s }.join(" "), "has-[[data-tag-empty]]:hidden"
+    assert summary, "the toggle stream needs the unified tag target to replace"
+    assert summary.key?("data-tag-empty")
+    assert_includes summary.ancestors("div").map { |node| node["class"].to_s }.join(" "), "max-md:has-[[data-tag-empty]]:hidden"
+    assert summary.at_css("span.hidden.md\\:inline-flex [role=tooltip]"), "add affordance stays desktop-only"
   end
 
   test "read-only shares get a focusable summary instead of the picker" do
@@ -128,7 +128,7 @@ class Transactions::TagSummaryViewTest < ActionView::TestCase
     assert_nil html.at_css("##{dom_id(@transaction, "tag_summary_desktop")} [tabindex='0']")
   end
 
-  test "transfer rows show read-only tag pills on mobile" do
+  test "transfer rows show read-only tag pills in the unified slot" do
     outflow_tx = Transaction.create!(kind: "funds_movement")
     outflow_entry = Entry.create!(
       account: accounts(:depository), entryable: outflow_tx,
@@ -138,10 +138,11 @@ class Transactions::TagSummaryViewTest < ActionView::TestCase
     outflow_tx.update!(tag_ids: tags.map(&:id))
 
     html = Nokogiri::HTML.fragment(render(partial: "transactions/transaction", locals: { entry: outflow_entry.reload, balance_trend: nil, view_ctx: "global" }))
-    mobile = html.at_css("##{dom_id(outflow_tx, "tag_summary_mobile")}")
+    summary = html.at_css("##{dom_id(outflow_tx, "tag_summary_desktop")}")
 
-    assert_equal tags.map(&:name), mobile.css("[data-tag-fit-target=full] > span > span").map { |node| node.text.strip }
-    assert_empty mobile.ancestors("button")
+    assert_equal 1, html.css("[id^='tag_summary_']").size
+    assert_equal tags.map(&:name), summary.css("[data-tag-fit-target=full] > span > span").map { |node| node.text.strip }
+    assert_empty summary.ancestors("button")
   end
 
   test "transfer rows render tags read-only" do

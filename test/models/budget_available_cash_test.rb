@@ -132,6 +132,17 @@ class BudgetAvailableCashTest < ActiveSupport::TestCase
     assert_equal [ "EUR" ], @budget.missing_cash_currencies.to_a
   end
 
+  test "earmarked_for_goals skips pace and market_flows queries when only totals are needed" do
+    account = depository(6_000)
+    goal_on(account, earmark: 2_000)
+
+    Goal.expects(:pace_for).never
+    Goal.expects(:balance_pace_for).never
+    Goal.expects(:market_flows_for).never
+
+    assert_equal 2_000, Budget.find(@budget.id).earmarked_for_goals
+  end
+
   private
     def depository(balance)
       Account.create!(

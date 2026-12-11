@@ -1,8 +1,9 @@
 import { Controller } from "@hotwired/stimulus";
-import * as d3 from "d3";
 import { buildCategoryTransactionsUrl } from "utils/transactions_filter_url";
 
 // Connects to data-controller="donut-chart"
+// Wires hover/click/highlight interactivity and inner amount text fitting onto
+// the server-rendered DS::DonutRing SVG.
 export default class extends Controller {
   static targets = [
     "chartContainer",
@@ -12,15 +13,8 @@ export default class extends Controller {
   ];
   static values = {
     segments: { type: Array, default: [] },
-    // Concentric rings, outermost first. When present, `segments` is ignored.
-    rings: { type: Array, default: [] },
-    ringGap: { type: Number, default: 1.5 },
     unusedSegmentId: { type: String, default: "unused" },
-    overageSegmentId: { type: String, default: "overage" },
     segmentHeight: { type: Number, default: 3 },
-    segmentOpacity: { type: Number, default: 1 },
-    extendedHover: { type: Boolean, default: false },
-    hoverExtension: { type: Number, default: 3 },
     enableClick: { type: Boolean, default: false },
     startDate: String,
     endDate: String,
@@ -31,9 +25,8 @@ export default class extends Controller {
   };
 
   #viewBoxSize = 100;
-  #minSegmentAngle = 0.02; // Minimum angle in radians (~1.15 degrees)
-  #padAngle = 0.005; // Spacing between segments (~0.29 degrees)
   #visiblePaths = null;
+  #segmentAbortController = null;
   #resizeObserver = null;
   #measureCanvas = null;
   // Largest square inscribed in a circle has side D/√2 ≈ 0.707·D. A single
@@ -45,9 +38,10 @@ export default class extends Controller {
   #minAmountFontSizePx = 14;
 
   connect() {
-    this.#draw();
+    this.#bindSsrSvg();
     this.#fitAmountTargets();
-    document.addEventListener("turbo:load", this.#redraw);
+    document.addEventListener("turbo:load", this.#sync);
+    document.addEventListener("turbo:morph", this.#sync);
     this.element.addEventListener("mouseleave", this.#clearSegmentHover);
     this.contentContainerTarget.addEventListener(
       "mouseleave",
@@ -62,7 +56,8 @@ export default class extends Controller {
 
   disconnect() {
     this.#teardown();
-    document.removeEventListener("turbo:load", this.#redraw);
+    document.removeEventListener("turbo:load", this.#sync);
+    document.removeEventListener("turbo:morph", this.#sync);
     this.element.removeEventListener("mouseleave", this.#clearSegmentHover);
     this.contentContainerTarget.removeEventListener(
       "mouseleave",
@@ -75,238 +70,115 @@ export default class extends Controller {
     }
   }
 
-  get #rings() {
-    const rings = this.ringsValue.length
-      ? this.ringsValue
-      : [this.segmentsValue];
-    return rings.map((segments) => this.#ringData(segments));
-  }
-
-  get #ringCount() {
-    return this.ringsValue.length || 1;
-  }
-
-  // Radial depth taken up by every ring plus the gaps between them.
-  get #ringDepth() {
-    return (
-      this.#ringCount * this.segmentHeightValue +
-      (this.#ringCount - 1) * this.ringGapValue
-    );
-  }
-
-  #ringData(segments) {
-    const totalPieValue = segments.reduce(
-      (acc, s) => acc + Number(s.amount),
-      0,
-    );
-    const minAmount = totalPieValue * (this.#minSegmentAngle / (2 * Math.PI));
-    const visible = segments.filter((s) => s.amount > 0);
-
-    // Tiny segments are widened so they stay visible. With several rings on
-    // one scale the other segments shrink to absorb that widening, so every
-    // ring still closes at its real total and the rings stay comparable.
-    const widenedCount = visible.filter(
-      (s) => Number(s.amount) < minAmount,
-    ).length;
-    const keptTotal = visible.reduce(
-      (acc, s) => acc + (Number(s.amount) < minAmount ? 0 : Number(s.amount)),
-      0,
-    );
-    const absorbedTotal = totalPieValue - widenedCount * minAmount;
-    const shrink =
-      this.ringsValue.length && keptTotal > 0 && absorbedTotal > 0
-        ? absorbedTotal / keptTotal
-        : 1;
-
-    // Overage is always first segment, unused is always last segment
-    return visible
-      .map((s) => ({
-        ...s,
-        amount:
-          Number(s.amount) < minAmount ? minAmount : Number(s.amount) * shrink,
-      }))
-      .sort((a, b) => {
-        if (a.id === this.overageSegmentIdValue) return -1;
-        if (b.id === this.overageSegmentIdValue) return 1;
-        if (a.id === this.unusedSegmentIdValue) return 1;
-        if (b.id === this.unusedSegmentIdValue) return -1;
-        return b.amount - a.amount;
-      });
-  }
-
-  #redraw = () => {
-    this.#teardown();
-    this.#draw();
+  #sync = () => {
+    this.#bindSsrSvg();
+    this.#fitAmountTargets();
   };
 
   #teardown() {
-    if (this.hasChartContainerTarget) {
-      d3.select(this.chartContainerTarget).selectAll("*").remove();
+    if (this.#segmentAbortController) {
+      this.#segmentAbortController.abort();
+      this.#segmentAbortController = null;
     }
     this.#visiblePaths = null;
   }
 
-  #draw() {
+  #bindSsrSvg() {
     if (!this.hasChartContainerTarget) return;
 
-    const svg = d3
-      .select(this.chartContainerTarget)
-      .append("svg")
-      .attr("viewBox", `0 0 ${this.#viewBoxSize} ${this.#viewBoxSize}`) // Square aspect ratio
-      .attr("preserveAspectRatio", "xMidYMid meet")
-      .attr("class", "w-full h-full");
+    if (this.#segmentAbortController) {
+      this.#segmentAbortController.abort();
+    }
+    this.#segmentAbortController = new AbortController();
+    const { signal } = this.#segmentAbortController;
 
-    const pie = d3
-      .pie()
-      .sortValues(null) // Preserve order of segments
-      .value((d) => d.amount);
+    const segmentsById = new Map();
+    for (const segment of this.segmentsValue) {
+      segmentsById.set(String(segment.id), segment);
+    }
 
-    const g = svg
-      .append("g")
-      .attr(
-        "transform",
-        `translate(${this.#viewBoxSize / 2}, ${this.#viewBoxSize / 2})`,
-      );
+    const groups = this.chartContainerTarget.querySelectorAll("g.arc");
+    for (const group of groups) {
+      const id =
+        group.dataset.segmentId ||
+        group.querySelector("[data-segment-id]")?.dataset.segmentId;
+      const segment = segmentsById.get(String(id)) || { id };
+      this.#bindSegmentGroupEvents(group, segment, signal);
+    }
 
-    const rings = this.#rings;
-    const ringStep = this.segmentHeightValue + this.ringGapValue;
-    // Hover areas between rings share the gap so neither ring claims the other's pointer events.
-    const betweenRingsExtension = Math.min(
-      this.hoverExtensionValue,
-      this.ringGapValue / 2,
+    this.#visiblePaths = Array.from(
+      this.chartContainerTarget.querySelectorAll("path.visible-path"),
     );
-
-    rings.forEach((data, ringIndex) => {
-      const outerRadius = this.#viewBoxSize / 2 - ringIndex * ringStep;
-      const innerRadius = outerRadius - this.segmentHeightValue;
-
-      const mainArc = d3
-        .arc()
-        .innerRadius(innerRadius)
-        .outerRadius(outerRadius)
-        .cornerRadius(this.segmentHeightValue)
-        .padAngle(this.#padAngle);
-
-      const segmentGroups = g
-        .append("g")
-        .attr("class", "ring")
-        .selectAll("arc")
-        .data(pie(data))
-        .enter()
-        .append("g")
-        .attr("class", "arc pointer-events-auto");
-
-      // Add invisible hover paths with extended area if enabled
-      if (this.extendedHoverValue) {
-        const outerExtension =
-          ringIndex === 0 ? this.hoverExtensionValue : betweenRingsExtension;
-        const innerExtension =
-          ringIndex === rings.length - 1
-            ? this.hoverExtensionValue
-            : betweenRingsExtension;
-        const hoverArc = d3
-          .arc()
-          .innerRadius(innerRadius - innerExtension)
-          .outerRadius(outerRadius + outerExtension)
-          .padAngle(this.#padAngle);
-
-        segmentGroups
-          .append("path")
-          .attr("class", "hover-path")
-          .attr("d", hoverArc)
-          .attr("fill", "transparent")
-          .attr("data-segment-id", (d) => d.data.id)
-          .style("pointer-events", "all");
-      }
-
-      // Add visible paths
-      const segmentArcs = segmentGroups
-        .append("path")
-        .attr("class", "visible-path")
-        .attr("data-segment-id", (d) => d.data.id)
-        .attr("data-original-color", this.#transformRingColor)
-        .attr("fill", this.#transformRingColor)
-        .attr("d", mainArc);
-
-      // Disable pointer events on visible paths if extended hover is enabled
-      if (this.extendedHoverValue) {
-        segmentArcs.style("pointer-events", "none");
-      }
-
-      this.#bindSegmentEvents(segmentGroups);
-    });
-
-    // Cache the visible paths selection for performance
-    this.#visiblePaths = d3
-      .select(this.chartContainerTarget)
-      .selectAll("path.visible-path");
   }
 
-  #bindSegmentEvents(segmentGroups) {
+  #bindSegmentGroupEvents(group, segment, signal) {
     // Ensures that user can click on default content without triggering hover on a segment if that is their intent
     let hoverTimeout = null;
 
-    segmentGroups
-      .on("mouseover", (event) => {
+    group.addEventListener(
+      "mouseover",
+      () => {
         hoverTimeout = setTimeout(() => {
           this.#clearSegmentHover();
-          this.#handleSegmentHover(event);
+          this.#handleSegmentHover(String(segment.id));
         }, 10);
-      })
-      .on("mouseleave", (event, d) => {
+      },
+      { signal },
+    );
+
+    group.addEventListener(
+      "mouseleave",
+      (event) => {
         clearTimeout(hoverTimeout);
-        const leavingUnused = d.data.id === this.unusedSegmentIdValue;
+        const leavingUnused = String(segment.id) === this.unusedSegmentIdValue;
         if (
           leavingUnused ||
           !this.contentContainerTarget.contains(event.relatedTarget)
         ) {
           this.#clearSegmentHover();
         }
-      })
-      .on("click", (event, d) => {
+      },
+      { signal },
+    );
+
+    group.addEventListener(
+      "click",
+      () => {
         if (this.enableClickValue) {
-          this.#handleClick(d.data);
+          this.#handleClick(segment);
         }
-      });
+      },
+      { signal },
+    );
   }
 
-  #transformRingColor = ({ data: { id, color } }) => {
-    if (id === this.unusedSegmentIdValue || id === this.overageSegmentIdValue) {
-      return color;
-    }
-
-    const reducedOpacityColor = d3.color(color);
-    // CSS variables can't be parsed, so they reach the fill as written.
-    if (!reducedOpacityColor) return color;
-
-    reducedOpacityColor.opacity = this.segmentOpacityValue;
-    return reducedOpacityColor;
-  };
+  #getVisiblePaths() {
+    if (this.#visiblePaths) return this.#visiblePaths;
+    if (!this.hasChartContainerTarget) return [];
+    return Array.from(
+      this.chartContainerTarget.querySelectorAll("path.visible-path"),
+    );
+  }
 
   // Highlights segment and shows segment specific content (all other segments are grayed out)
-  #handleSegmentHover(event) {
-    const segmentId = event.target.dataset.segmentId;
+  #handleSegmentHover(segmentId) {
     const template = this.element.querySelector(`#segment_${segmentId}`);
     const unusedSegmentId = this.unusedSegmentIdValue;
 
     if (!template) return;
 
-    // Use cached selection if available for better performance
-    const paths =
-      this.#visiblePaths ||
-      d3.select(this.chartContainerTarget).selectAll("path.visible-path");
-
-    paths.attr("fill", function () {
-      if (this.dataset.segmentId === segmentId) {
-        if (this.dataset.segmentId === unusedSegmentId) {
-          return "var(--budget-unused-fill)";
-        }
-
-        return this.dataset.originalColor;
+    for (const path of this.#getVisiblePaths()) {
+      if (path.dataset.segmentId === segmentId) {
+        path.setAttribute(
+          "fill",
+          path.dataset.segmentId === unusedSegmentId
+            ? "var(--budget-unused-fill)"
+            : path.dataset.originalColor,
+        );
+      } else {
+        path.setAttribute("fill", "var(--budget-unallocated-fill)");
       }
-
-      return "var(--budget-unallocated-fill)";
-    });
+    }
 
     this.defaultContentTarget.classList.add("hidden");
     template.classList.remove("hidden");
@@ -320,16 +192,10 @@ export default class extends Controller {
   #clearSegmentHover = () => {
     this.defaultContentTarget.classList.remove("hidden");
 
-    // Use cached selection if available for better performance
-    const paths =
-      this.#visiblePaths ||
-      d3.select(this.chartContainerTarget).selectAll("path.visible-path");
-
-    paths
-      .attr("fill", function () {
-        return this.dataset.originalColor;
-      })
-      .style("opacity", null); // Clear inline opacity style
+    for (const path of this.#getVisiblePaths()) {
+      path.setAttribute("fill", path.dataset.originalColor);
+      path.style.opacity = "";
+    }
 
     for (const child of this.contentContainerTarget.children) {
       if (child !== this.defaultContentTarget) {
@@ -357,27 +223,19 @@ export default class extends Controller {
   highlightSegment(event) {
     const segmentId = event.currentTarget.dataset.categoryId;
 
-    // Use cached selection if available for better performance
-    const paths =
-      this.#visiblePaths ||
-      d3.select(this.chartContainerTarget).selectAll("path.visible-path");
-
-    paths.style("opacity", function () {
-      return this.dataset.segmentId === segmentId ? 1 : 0.3;
-    });
+    for (const path of this.#getVisiblePaths()) {
+      path.style.opacity = path.dataset.segmentId === segmentId ? "1" : "0.3";
+    }
   }
 
   unhighlightSegment() {
-    // Use cached selection if available for better performance
-    const paths =
-      this.#visiblePaths ||
-      d3.select(this.chartContainerTarget).selectAll("path.visible-path");
-
-    paths.style("opacity", null); // Clear inline opacity style
+    for (const path of this.#getVisiblePaths()) {
+      path.style.opacity = "";
+    }
   }
 
   // Shrinks amount text down so it never overflows the inner ring of the
-  // donut. Re-runs on draw, on resize, and when a segment template becomes
+  // donut. Re-runs on connect, on resize, and when a segment template becomes
   // visible. Optional `scope` limits the work to a subtree (e.g. the segment
   // that just appeared).
   #fitAmountTargets(scope = null) {
@@ -393,7 +251,7 @@ export default class extends Controller {
     if (containerSize <= 0) return;
 
     const innerDiameterRatio =
-      (this.#viewBoxSize - 2 * this.#ringDepth) / this.#viewBoxSize;
+      (this.#viewBoxSize - 2 * this.segmentHeightValue) / this.#viewBoxSize;
     const availableWidth =
       containerSize * innerDiameterRatio * this.#innerRingTextWidthRatio;
     if (availableWidth <= 0) return;

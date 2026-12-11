@@ -20,6 +20,16 @@ export default class extends Controller {
     const { renderMethod, newBody } = event.detail;
     if (renderMethod !== "morph" || !newBody) return;
 
+    // Desktop chrome loads asynchronously into #desktop-chrome-left, so a
+    // page morph's newBody carries an empty placeholder there; desktop-chrome
+    // reconciles kept elements against the freshly fetched chrome instead.
+    if (
+      this.element.closest("#desktop-chrome-left") &&
+      newBody.querySelector("#desktop-chrome-left")?.childElementCount === 0
+    ) {
+      return;
+    }
+
     const failed = !this.element.hasAttribute("data-turbo-permanent");
     if (failed || !newBody.querySelector(`#${CSS.escape(this.element.id)}`)) {
       this.element.remove();

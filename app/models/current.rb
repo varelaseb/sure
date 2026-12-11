@@ -46,6 +46,19 @@ class Current < ActiveSupport::CurrentAttributes
     family.entries.joins(:account).merge(Account.annotatable_by(user))
   end
 
+  # Cached count of transactions this user may annotate that still lack a
+  # category. Shared by Home ("To review") and Transactions ("Categorize (N)").
+  def uncategorized_transactions_count
+    return 0 unless family && user
+
+    cache_key = "transactions_uncategorized_count/v5/#{family.id}/#{user.id}/" \
+                "#{family.entries_version}/#{family.accounts_status_version}/#{account_share_version}"
+
+    Rails.cache.fetch(cache_key) do
+      annotatable_entries.uncategorized_transactions.count
+    end
+  end
+
   # Used for invalidating caches whose results depend on the current user's
   # account-share access (e.g. the transactions index's uncategorized count
   # and projected recurring list, which are scoped to accessible accounts).

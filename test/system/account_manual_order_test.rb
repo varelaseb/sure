@@ -12,6 +12,7 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     plaid = accounts(:connected)
 
     visit account_path(checking)
+    assert_selector "[data-testid='account-sidebar-tabs'] details[open]"
     open_groups_before = open_group_count
 
     within_testid("account-sidebar-tabs") do
@@ -210,6 +211,7 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     plaid = accounts(:connected)
 
     visit account_path(checking)
+    assert_selector "[data-sortable-list-target='item'][data-sortable-list-id='#{plaid.id}']"
 
     # Like dragging an account logo or selected text: the drag starts inside
     # a row that is not draggable and is dropped at the top of the list.
