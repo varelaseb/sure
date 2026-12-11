@@ -1048,7 +1048,7 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ tags(:one).id, tags(:two).id ].sort, @entry.reload.entryable.tag_ids.sort
     assert @entry.entryable.locked?(:tag_ids)
     assert_select "turbo-stream[action=replace][target=?]", dom_id(@entry.entryable, "tag_summary_desktop")
-    assert_select "turbo-stream[action=replace][target=?]", dom_id(@entry.entryable, "tag_summary_mobile")
+    assert_select "turbo-stream[action=replace][target=?]", dom_id(@entry.entryable, "tag_summary_mobile"), count: 0
     assert_select "turbo-stream[action=replace][target=?]", "#{dom_id(@entry, :tag_option)}_#{tags(:two).id}"
 
     patch tags_transaction_url(@entry), params: { toggle_tag_id: tags(:one).id }, as: :turbo_stream
@@ -1087,7 +1087,8 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # The category and tag dropdowns are fetched when their popover opens, so
-  # rows carry no <turbo-frame> markup for them.
+  # rows carry no <turbo-frame> markup for them, and each row mounts one
+  # responsive category popover and one responsive tag popover.
   test "transaction rows defer the category and tag dropdown frames until opened" do
     get transactions_url
 
@@ -1096,31 +1097,97 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#tag_dropdown", count: 0
 
     transaction = @entry.entryable
-    %w[desktop mobile].each do |variant|
-      assert_select "##{dom_id(transaction, "category_menu_#{variant}")} [data-ds--popover-frame-id-value='category_dropdown'][data-ds--popover-frame-src-value=?]",
-        category_dropdown_path(category_id: transaction.category_id, transaction_id: transaction.id, grouped: false)
-    end
+    assert_select "##{dom_id(transaction, "category_menu_desktop")} [data-ds--popover-frame-id-value='category_dropdown'][data-ds--popover-frame-src-value=?]",
+      category_dropdown_path(category_id: transaction.category_id, transaction_id: transaction.id, grouped: false),
+      count: 1
+    assert_select "##{dom_id(transaction, "category_menu_mobile")}", count: 0
     assert_select "[data-ds--popover-frame-id-value='tag_dropdown'][data-ds--popover-frame-src-value=?]",
-      tag_dropdown_path(entry_id: @entry.id), count: 2
+      tag_dropdown_path(entry_id: @entry.id), count: 1
   end
 
-  test "the mobile category cell renders only the icon badge, the desktop cell both" do
+  test "each transaction row renders one responsive category cell instead of duplicate mobile and desktop cells" do
     get transactions_url
 
     assert_response :success
     transaction = @entry.entryable
-    assert_select "##{dom_id(transaction, "category_menu_mobile")} [data-testid='category-name']", count: 0
+    assert_select "##{dom_id(transaction, "category_menu_mobile")}", count: 0
     assert_select "##{dom_id(transaction, "category_menu_desktop")} [data-testid='category-name']", count: 1
   end
 
-  test "transaction rows show tags" do
+  test "transaction rows show tags in one responsive slot" do
     @entry.entryable.update!(tag_ids: [ tags(:one).id ])
 
     get transactions_url
 
     assert_response :success
-    assert_select "##{dom_id(@entry.entryable, "tag_summary_desktop")}", text: /#{tags(:one).name}/
-    assert_select "##{dom_id(@entry.entryable, "tag_summary_mobile")}", text: /#{tags(:one).name}/
+    assert_select "##{dom_id(@entry.entryable, "tag_summary_desktop")}", text: /#{tags(:one).name}/, count: 1
+    assert_select "##{dom_id(@entry.entryable, "tag_summary_mobile")}", count: 0
+  end
+
+  test "index applies saved session filters directly with HTTP 200 and no redirect" do
+    matching = create_transaction(account: accounts(:depository), name: "Unique Latte Match", amount: 12, date: Date.current)
+    other = create_transaction(account: accounts(:depository), name: "Unrelated Hardware Store", amount: 45, date: Date.current)
+
+    get transactions_url(q: { search: "Unique Latte" })
+    assert_response :success
+
+    # Re-entering /transactions with no query params applies saved filters directly (no 302).
+    get transactions_url
+    assert_response :success
+    assert_includes response.body, matching.name
+    assert_not_includes response.body, other.name
+    assert_select "#transactions-search input[name='q[search]'][value='Unique Latte']"
+    assert_select "#transaction-search-filters li form[action*='q%5Bsearch%5D=Unique+Latte']", count: 1
+  end
+
+  test "index applies saved session pagination directly and explicit query params override saved filters" do
+    15.times { |i| create_transaction(account: accounts(:depository), name: "Paged Row #{i}", amount: 10 + i, date: Date.current - i.days) }
+
+    get transactions_url(page: 2, per_page: 10)
+    assert_response :success
+
+    get transactions_url
+    assert_response :success
+    assert_select "select[name='per_page'] option[value='10'][selected]"
+    assert_select "nav a.bg-container", text: "2"
+
+    # Explicit filter_cleared=1 clears stored filters and renders unfiltered.
+    get transactions_url(filter_cleared: "1")
+    assert_response :success
+    assert_select "#transaction-search-filters li", count: 0
+  end
+
+  test "index caches transfer_match_candidates across warm renders and invalidates on transfer or entry changes" do
+    outflow = create_transaction(account: accounts(:depository), name: "Cached Hint Outflow", amount: 555, date: Date.current)
+    inflow = create_transaction(account: accounts(:credit_card), name: "Cached Hint Inflow", amount: -555, date: Date.current)
+
+    memory_store = ActiveSupport::Cache::MemoryStore.new
+    Rails.stubs(:cache).returns(memory_store)
+
+    self_join_queries = ->(sqls) { sqls.select { |sql| sql.include?("SELECT transfer_match_candidates.*") } }
+
+    first_queries = []
+    ActiveSupport::Notifications.subscribed(->(*, payload) { first_queries << payload[:sql] }, "sql.active_record") do
+      get transactions_url
+    end
+    assert_response :success
+    assert_equal 1, self_join_queries.call(first_queries).size
+    assert_select "##{dom_id(outflow.transaction, :transfer_hint)}", count: 1
+
+    second_queries = []
+    ActiveSupport::Notifications.subscribed(->(*, payload) { second_queries << payload[:sql] }, "sql.active_record") do
+      get transactions_url
+    end
+    assert_response :success
+    assert_equal 0, self_join_queries.call(second_queries).size, "warm list render should skip transfer_match_candidates self-join"
+    assert_select "##{dom_id(outflow.transaction, :transfer_hint)}", count: 1
+
+    # Dismissing the hint creates a RejectedTransfer and invalidates the cache immediately.
+    RejectedTransfer.create!(inflow_transaction_id: inflow.entryable_id, outflow_transaction_id: outflow.entryable_id)
+
+    get transactions_url
+    assert_response :success
+    assert_select "##{dom_id(outflow.transaction, :transfer_hint)}", count: 0
   end
 
   test "split parent rows mark amount as privacy-sensitive" do

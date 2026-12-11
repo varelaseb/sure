@@ -84,7 +84,8 @@
     </div>
   <% end %>
 
-  <%= button_to clear_filter_path || clear_filter_transactions_path(param_key: param_key, param_value: param_value, **request.query_parameters),
+  <% clear_query_params = (@restored_query_params || {}).merge(request.query_parameters) %>
+  <%= button_to clear_filter_path || clear_filter_transactions_path(clear_query_params.merge("param_key" => param_key, "param_value" => param_value)),
         method: :delete,
         data: { turbo: false },
         class: "flex items-center cursor-pointer" do %>

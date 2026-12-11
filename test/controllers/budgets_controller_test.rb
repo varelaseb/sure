@@ -9,10 +9,45 @@ class BudgetsControllerTest < ActionDispatch::IntegrationTest
     ensure_tailwind_build
   end
 
-  test "index redirects to the current month budget" do
+  test "index renders the current month budget directly with no redirect" do
+    Budget.expects(:find_or_bootstrap).once.returns(budgets(:one))
+
     get budgets_url
 
-    assert_redirected_to budget_path(Budget.date_to_param(Date.current))
+    assert_response :success
+    assert_includes response.body, budgets(:one).name
+    assert_select "turbo-frame#budget_picker[loading=lazy][src=?]", picker_budgets_path(year: budgets(:one).start_date.year)
+  end
+
+  test "index queries oldest_entry_date at most once and picker queries it once" do
+    oldest_entry_queries = []
+    callback = lambda do |*, payload|
+      next if payload[:cached]
+      oldest_entry_queries << payload[:sql] if payload[:sql].include?('ORDER BY "entries"."date" ASC LIMIT')
+    end
+
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+      get budgets_url
+    end
+    assert_response :success
+    assert_operator oldest_entry_queries.size, :<=, 1, "expected at most 1 oldest_entry_date query on GET /budgets, got #{oldest_entry_queries.size}"
+
+    oldest_entry_queries.clear
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+      get picker_budgets_url(year: Date.current.year)
+    end
+    assert_response :success
+    assert_operator oldest_entry_queries.size, :<=, 1, "expected at most 1 oldest_entry_date query on GET /budgets/picker, got #{oldest_entry_queries.size}"
+    assert_select "turbo-frame#budget_picker"
+  end
+
+  test "show renders a specific month budget directly" do
+    previous_month = Date.current.beginning_of_month - 1.month
+
+    get budget_url(Budget.date_to_param(previous_month))
+
+    assert_response :success
+    assert_includes response.body, I18n.l(previous_month, format: :month_year)
   end
 
   test "show renders the budget page" do
