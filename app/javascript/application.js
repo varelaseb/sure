@@ -69,6 +69,35 @@ document.addEventListener("turbo:load", ({ detail: { url } }) => {
 // Turbo's default half second, so a press shows at once (navigation spec #bar-press).
 Turbo.config.drive.progressBarDelay = 0;
 
+// Turbo's ProgressBar#show() is a no-op while hide()'s 450ms fade-out timer is
+// still running, so a new visit started within 450ms of the previous visit
+// completing loses its progress bar when that stale timer fires. Cancel any
+// pending fade-out before re-showing the bar.
+const turboProgressBar = Turbo.session?.adapter?.progressBar;
+if (turboProgressBar) {
+  let fadeTimeout = null;
+  turboProgressBar.fadeProgressElement = function (callback) {
+    this.progressElement.style.opacity = "0";
+    window.clearTimeout(fadeTimeout);
+    fadeTimeout = window.setTimeout(() => {
+      fadeTimeout = null;
+      callback();
+    }, this.constructor.animationDuration * 1.5);
+  };
+  const showProgressBar = turboProgressBar.show.bind(turboProgressBar);
+  turboProgressBar.show = function () {
+    if (this.hiding) {
+      window.clearTimeout(fadeTimeout);
+      fadeTimeout = null;
+      this.hiding = false;
+      this.visible = false;
+      this.uninstallProgressElement();
+      this.stopTrickling();
+    }
+    showProgressBar();
+  };
+}
+
 Turbo.StreamActions.redirect = function () {
   // Use "replace" to avoid adding form submission to browser history
   Turbo.visit(this.target, { action: "replace" });

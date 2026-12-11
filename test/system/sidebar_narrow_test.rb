@@ -273,6 +273,7 @@ class SidebarNarrowTest < ApplicationSystemTestCase
     # The stored width is applied once the sidebar-resize controller connects,
     # and the sidebar then animates to it, so wait until it has settled there.
     def assert_left_sidebar_width(expected)
+      assert_selector "[data-sidebar-resize-target='leftSidebar']"
       page.document.synchronize do
         width = page.evaluate_script(%(Math.round(document.querySelector('[data-sidebar-resize-target="leftSidebar"]').getBoundingClientRect().width)))
         raise Capybara::ExpectationNotMet, "the left sidebar is #{width}px wide, not #{expected}px" unless width == expected

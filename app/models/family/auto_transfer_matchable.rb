@@ -90,13 +90,24 @@ module Family::AutoTransferMatchable
   # Which of `transactions` have a likely transfer counterpart, so the
   # transaction list can point the user to the "match as transfer" dialog.
   #
+  # Cached per family/user/page-ids/data version so warm list renders skip the
+  # self-join query; any entry, account, share, transfer, rejection, or FX
+  # change invalidates immediately.
+  #
   # @return [Set<String>] ids of the given transactions that have a candidate
   def transaction_ids_with_transfer_candidates(transactions, user:)
-    page_ids = transactions.map(&:id).to_set
+    unmatched_ids = transactions.reject { |transaction| transaction.transfer? || transaction.transfer.present? }.map(&:id)
+    return Set.new if unmatched_ids.empty?
 
-    transfer_hint_candidates(transactions, user:).each_with_object(Set.new) do |candidate, ids|
-      [ candidate.inflow_transaction_id, candidate.outflow_transaction_id ].each { |id| ids << id if page_ids.include?(id) }
+    matched_ids = Rails.cache.fetch(transfer_hint_cache_key(unmatched_ids, user:), expires_in: 12.hours) do
+      page_ids = unmatched_ids.to_set
+
+      transfer_hint_candidates(transactions, user:).each_with_object([]) do |candidate, ids|
+        [ candidate.inflow_transaction_id, candidate.outflow_transaction_id ].each { |tid| ids << tid if page_ids.include?(tid) }
+      end.uniq
     end
+
+    matched_ids.to_set
   end
 
   # Both sides of every pair the "Transfer?" hint offers for any of
@@ -235,6 +246,43 @@ module Family::AutoTransferMatchable
       [ transfer.from_account, transfer.to_account ].compact.any? do |account|
         account.loan? && account.loan.amortizable? && account.loan.principal_only_transfers?
       end
+    end
+
+    def transfer_hint_cache_key(unmatched_ids, user:)
+      share_count, share_max = AccountShare.where(user: user)
+        .pick(Arel.sql("count(*)"), Arel.sql("extract(epoch from max(updated_at))"))
+
+      [
+        "transfer_hint_candidates/v1",
+        id,
+        primary_currency_code,
+        user.id,
+        Digest::SHA256.hexdigest(unmatched_ids.sort.join(",")),
+        entries_version,
+        accounts_status_version,
+        "#{share_count}-#{share_max&.to_f}",
+        transfers_version,
+        rejected_transfers_version,
+        ExchangeRate.conversion_cache_key(:conservative)
+      ].join("/")
+    end
+
+    def transfers_version
+      count, max_at = Transfer
+        .joins("INNER JOIN entries ON entries.entryable_type = 'Transaction' AND entries.entryable_id = transfers.inflow_transaction_id")
+        .joins("INNER JOIN accounts ON accounts.id = entries.account_id")
+        .where(accounts: { family_id: id })
+        .pick(Arel.sql("count(*)"), Arel.sql('max("transfers"."updated_at")'))
+      "#{count}-#{max_at&.to_f}"
+    end
+
+    def rejected_transfers_version
+      count, max_at = RejectedTransfer
+        .joins("INNER JOIN entries ON entries.entryable_type = 'Transaction' AND entries.entryable_id = rejected_transfers.inflow_transaction_id")
+        .joins("INNER JOIN accounts ON accounts.id = entries.account_id")
+        .where(accounts: { family_id: id })
+        .pick(Arel.sql("count(*)"), Arel.sql('max("rejected_transfers"."updated_at")'))
+      "#{count}-#{max_at&.to_f}"
     end
 
     # The hint's candidate pairs for `transactions`: the narrower hint window and

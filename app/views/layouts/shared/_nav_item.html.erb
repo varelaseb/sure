@@ -1,7 +1,7 @@
-<%# locals: (name:, path:, icon:, icon_custom:, active:, preview: false, id: nil) %>
+<%# locals: (name:, path:, icon:, icon_custom:, active:, active_paths: nil, preview: false, id: nil) %>
 <%# Styled off aria-current, which nav-press moves to a pressed item at once. %>
 
-<%= link_to path, id: id, class: "space-y-1 group block relative pb-1 focus-ring rounded-lg", aria: { current: ("page" if active) }, data: { nav_press_target: "item", action: "nav-press#press" } do %>
+<%= link_to path, id: id, class: "space-y-1 group block relative pb-1 focus-ring rounded-lg", aria: { current: ("page" if active) }, data: { nav_press_target: "item", action: "nav-press#press", nav_active_paths: (active_paths&.join(" ")) }.compact do %>
   <div class="grow flex flex-col lg:flex-row gap-1 items-center">
     <div class="w-4 h-1 lg:w-1 lg:h-4 rounded-bl-sm rounded-br-sm lg:rounded-tr-sm lg:rounded-br-sm lg:rounded-bl-none group-aria-[current=page]:bg-nav-indicator"></div>
 

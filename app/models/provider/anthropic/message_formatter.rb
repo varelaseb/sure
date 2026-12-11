@@ -12,15 +12,20 @@ class Provider::Anthropic::MessageFormatter
   #   (the responder feeds these back after executing the tool_use blocks
   #   returned by the previous requests, tagging each with its :round and the
   #   :assistant_content of the reply that asked for it)
-  def initialize(prompt:, messages: [], function_results: [])
+  def initialize(prompt:, messages: [], function_results: [], steering_messages: [])
     @prompt = prompt
     @messages = Array(messages)
     @function_results = function_results
+    @steering_messages = Array(steering_messages).select(&:present?)
   end
 
   def build
     built = history_turns
-    built = [ { role: "user", content: @prompt.to_s } ] if built.empty?
+    if built.empty?
+      built = []
+      built << { role: "user", content: @prompt.to_s } if @prompt.present? || @steering_messages.empty?
+      @steering_messages.each { |text| built << { role: "user", content: text } }
+    end
 
     # One assistant tool_use turn plus its user tool_result turn per round, in
     # order, so each follow-up request extends the previous one and prompt
@@ -29,7 +34,11 @@ class Provider::Anthropic::MessageFormatter
     Assistant::Responder.group_by_round(@function_results).each do |round_results|
       turn = round_results.first[:assistant_content].presence || round_results.map { |fr| tool_use_block_from_result(fr) }
       built << { role: "assistant", content: turn }
-      built << { role: "user", content: round_results.map { |fr| tool_result_block(fr) } }
+      user_blocks = round_results.map { |fr| tool_result_block(fr) }
+      Array(round_results.first[:steering_messages]).each do |steer_text|
+        user_blocks << { type: "text", text: steer_text } if steer_text.present?
+      end
+      built << { role: "user", content: user_blocks }
     end
 
     built

@@ -12,6 +12,78 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to chat_path(@chat, thinking: true)
   end
 
+  test "creates a message via turbo stream when idle without reloading the frame" do
+    assert_enqueued_jobs 1, only: AssistantResponseJob do
+      post chat_messages_url(@chat),
+           params: { message: { content: "Hello via stream", ai_model: "gpt-4.1" } },
+           as: :turbo_stream
+    end
+
+    assert_response :success
+    assert_equal Mime[:turbo_stream].to_s, response.media_type
+
+    user_message = @chat.messages.where(type: "UserMessage").ordered.last
+    pending_reply = @chat.in_progress_assistant_message
+    assert_equal "Hello via stream", user_message.content
+    assert pending_reply.present?
+
+    assert_select "turbo-stream[action='remove'][target='#{@chat.error_target}']"
+    assert_select "turbo-stream[action='append'][target='#{@chat.messages_target}']", count: 2
+    assert_includes response.body, "id=\"user_message_#{user_message.id}\""
+    assert_includes response.body, "id=\"assistant_message_#{pending_reply.id}\""
+  end
+
+  test "queues a pending steering message when a reply is already in progress without starting a second job" do
+    @chat.messages.create!(type: "AssistantMessage", content: "", ai_model: "gpt-4.1", status: :pending)
+
+    assert_no_enqueued_jobs only: AssistantResponseJob do
+      post chat_messages_url(@chat), params: { message: { content: "Skip transfers", ai_model: "gpt-4.1" } }
+    end
+
+    assert_redirected_to chat_path(@chat, thinking: true)
+    assert_equal [ "Skip transfers" ], @chat.queued_steering_messages.pluck(:content)
+  end
+
+  test "queues a pending steering message via turbo stream and updates the Next step strip" do
+    @chat.messages.create!(type: "AssistantMessage", content: "", ai_model: "gpt-4.1", status: :pending)
+
+    assert_no_enqueued_jobs only: AssistantResponseJob do
+      post chat_messages_url(@chat),
+           params: { message: { content: "Skip transfers and only do March", ai_model: "gpt-4.1" } },
+           as: :turbo_stream
+    end
+
+    assert_response :success
+    assert_equal Mime[:turbo_stream].to_s, response.media_type
+    assert_equal [ "Skip transfers and only do March" ], @chat.queued_steering_messages.pluck(:content)
+
+    assert_select "turbo-stream[action='replace'][target='#{@chat.steer_queue_target}']", count: 1
+    assert_select "turbo-stream[action='append'][target='#{@chat.messages_target}']", count: 0
+    assert_includes response.body, I18n.t("chats.steer.next_step")
+    assert_includes response.body, "Skip transfers and only do March"
+  end
+
+  test "returns unprocessable entity notification stream for invalid turbo stream message" do
+    assert_no_difference("Message.count") do
+      post chat_messages_url(@chat),
+           params: { message: { content: "", ai_model: "gpt-4.1" } },
+           as: :turbo_stream
+    end
+
+    assert_response :unprocessable_entity
+    assert_equal Mime[:turbo_stream].to_s, response.media_type
+    assert_select "turbo-stream[action='append'][target='notification-tray']"
+  end
+
+  test "redirects with alert for invalid html message" do
+    assert_no_difference("Message.count") do
+      post chat_messages_url(@chat), params: { message: { content: "", ai_model: "gpt-4.1" } }
+    end
+
+    assert_redirected_to chat_path(@chat)
+    assert flash[:alert].present?
+  end
+
   test "redirects to chats when message save races with chat deletion" do
     UserMessage.any_instance.stubs(:save).raises(ActiveRecord::InvalidForeignKey)
 

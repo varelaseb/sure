@@ -49,6 +49,8 @@ class ConvertedValuePairTest < ActionDispatch::IntegrationTest
 
     pair = "#{cad(COP_RATE * 1_000_000 / BigDecimal("1.1"))} #{market_word(COP_RATE * 1_000_000)}"
     assert_select "[data-section-key=net_worth] td", text: pair
+
+    get desktop_chrome_path
     assert_select "#asset_depository summary p", text: pair
   end
 

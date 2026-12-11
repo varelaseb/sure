@@ -261,6 +261,26 @@ class Provider::Anthropic::MessageFormatterTest < ActiveSupport::TestCase
     assert_equal({}, messages[1][:content].first[:input])
   end
 
+  test "appends steering text blocks after tool_result blocks inside the round user turn, preserving alternation" do
+    round_1 = [
+      { call_id: "toolu_a", name: "get_accounts", arguments: "{}", output: { "accounts" => [] }, round: 1, steering_messages: [ "Skip transfers", "Only March" ] }
+    ]
+    round_2 = [
+      { call_id: "toolu_b", name: "get_categories", arguments: "{}", output: { "categories" => [] }, round: 2 }
+    ]
+
+    second_request = Provider::Anthropic::MessageFormatter.new(prompt: "Categorize all", function_results: round_1).build
+    third_request = Provider::Anthropic::MessageFormatter.new(prompt: "Categorize all", function_results: round_1 + round_2).build
+
+    assert_equal second_request, third_request.first(second_request.size)
+    assert_equal %w[user assistant user assistant user], third_request.map { |m| m[:role] }
+    assert_equal [
+      { type: "tool_result", tool_use_id: "toolu_a", content: { "accounts" => [] }.to_json },
+      { type: "text", text: "Skip transfers" },
+      { type: "text", text: "Only March" }
+    ], third_request[2][:content]
+  end
+
   private
     # An OpenAI-shaped assistant message with tool calls, as Assistant::Responder sends history.
     def tool_call_message(content, calls)

@@ -113,7 +113,61 @@ module ApplicationHelper
   end
 
   def page_active?(path)
-    current_page?(path) || (request.path.start_with?(path) && path != "/")
+    if defined?(@desktop_chrome_path) && @desktop_chrome_path.present?
+      @desktop_chrome_path == path || (@desktop_chrome_path.start_with?(path) && path != "/")
+    else
+      current_page?(path) || (request.path.start_with?(path) && path != "/")
+    end
+  end
+
+  def unread_insights_count
+    return @unread_insights_count if defined?(@unread_insights_count)
+
+    @unread_insights_count = Current.family.insights.visible.active.count
+  end
+
+  def desktop_navigation_items(intro_mode:)
+    if intro_mode
+      [
+        { name: t("layouts.application.nav.home"), path: chats_path, icon: "home", icon_custom: false, active: page_active?(chats_path) },
+        { name: "Intro", path: intro_path, icon: "sparkles", icon_custom: false, active: page_active?(intro_path) }
+      ]
+    else
+      [
+        { name: t("layouts.application.nav.home"), path: root_path, icon: "pie-chart", icon_custom: false, active: page_active?(root_path) },
+        { name: t("layouts.application.nav.transactions"), path: transactions_path, icon: "credit-card", icon_custom: false, active: page_active?(transactions_path) },
+        bills_nav_item,
+        financial_tasks_nav_item,
+        cash_forecast_nav_item,
+        { name: t("layouts.application.nav.reports"), path: reports_path, icon: "chart-bar", icon_custom: false, active: page_active?(reports_path) },
+        plan_nav_item,
+        portfolio_nav_item
+      ].compact
+    end
+  end
+
+  def desktop_chrome_key(intro_mode:, assistant_enabled:)
+    [
+      Current.user.id,
+      Current.user.role,
+      Current.user.ai_enabled?,
+      Current.user.default_account_order,
+      Digest::SHA256.hexdigest(Current.user.manual_account_order.to_json),
+      Digest::SHA256.hexdigest(Array(Current.user.always_expanded_account_groups).sort.to_json),
+      preview_features_enabled?,
+      Current.family.id,
+      Current.family.currency,
+      Current.family.accounts_status_version,
+      Current.account_share_version,
+      ExchangeRate.conversion_cache_key(Current.primary_value),
+      Digest::SHA256.hexdigest(Setting.brand_fetch_client_id.to_s),
+      Setting.brand_fetch_logo_size,
+      Current.family.latest_sync_completed_at&.to_fs(:usec),
+      Current.family.recurring_transactions_disabled?,
+      intro_mode,
+      assistant_enabled,
+      I18n.locale
+    ].join(":")
   end
 
   # Wraps a nav-item hash so a single call performs both halves of a
@@ -174,6 +228,7 @@ module ApplicationHelper
         icon: "compass",
         icon_custom: false,
         active: page_active?(plan_path) || page_active?(budgets_path) || page_active?(goals_path),
+        active_paths: [ plan_path, budgets_path, goals_path ],
         preview: true
       }
     else

@@ -201,6 +201,7 @@ class Provider::Openai < Provider
     instructions: nil,
     functions: [],
     function_results: [],
+    steering_messages: [],
     tool_choice: nil,
     messages: nil,
     streamer: nil,
@@ -221,6 +222,7 @@ class Provider::Openai < Provider
         instructions: instructions,
         functions: functions,
         function_results: function_results,
+        steering_messages: steering_messages,
         tool_choice: tool_choice,
         streamer: streamer,
         previous_response_id: previous_response_id,
@@ -237,6 +239,7 @@ class Provider::Openai < Provider
         instructions: instructions,
         functions: functions,
         function_results: function_results,
+        steering_messages: steering_messages,
         tool_choice: tool_choice,
         messages: messages,
         streamer: streamer,
@@ -301,6 +304,7 @@ class Provider::Openai < Provider
       instructions: nil,
       functions: [],
       function_results: [],
+      steering_messages: [],
       tool_choice: nil,
       streamer: nil,
       previous_response_id: nil,
@@ -315,7 +319,8 @@ class Provider::Openai < Provider
 
         chat_config = ChatConfig.new(
           functions: functions,
-          function_results: function_results
+          function_results: function_results,
+          steering_messages: steering_messages
         )
 
         collected_chunks = []
@@ -426,6 +431,7 @@ class Provider::Openai < Provider
       instructions: nil,
       functions: [],
       function_results: [],
+      steering_messages: [],
       tool_choice: nil,
       messages: nil,
       streamer: nil,
@@ -442,6 +448,7 @@ class Provider::Openai < Provider
           prompt: prompt,
           instructions: instructions,
           function_results: function_results,
+          steering_messages: steering_messages,
           messages: messages
         )
 
@@ -508,7 +515,7 @@ class Provider::Openai < Provider
       end
     end
 
-    def build_generic_messages(prompt:, instructions: nil, function_results: [], messages: nil)
+    def build_generic_messages(prompt:, instructions: nil, function_results: [], steering_messages: [], messages: nil)
       payload = []
 
       # History arrives already fit to max_history_tokens by the assistant
@@ -523,8 +530,11 @@ class Provider::Openai < Provider
 
       if history.any?
         payload.concat(history)
-      elsif prompt.present?
-        payload << { role: "user", content: prompt }
+      else
+        payload << { role: "user", content: prompt } if prompt.present?
+        Array(steering_messages).each do |steer_text|
+          payload << { role: "user", content: steer_text } if steer_text.present?
+        end
       end
 
       # For each tool round, add the assistant message that made the tool calls
@@ -574,6 +584,10 @@ class Provider::Openai < Provider
             tool_call_id: fn_result[:call_id],
             content: content
           }
+        end
+
+        Array(round_results.first[:steering_messages]).each do |steer_text|
+          payload << { role: "user", content: steer_text } if steer_text.present?
         end
       end
 

@@ -8,6 +8,7 @@ module Prototype
       assert_response :success
       assert_select "[data-testid='chat-threads-list']", count: 1
       assert_select "[data-testid='chat-thread-link']", count: 3
+      assert_select "#desktop-chrome-right", count: 0
       assert_select "turbo-frame#sidebar_chat", count: 0
       assert_select "#chat-container", count: 0
 
@@ -40,6 +41,7 @@ module Prototype
 
       assert_response :success
       assert_select "[data-testid='chat-conversation']", count: 1
+      assert_select "#desktop-chrome-right", count: 0
       assert_select "turbo-frame#sidebar_chat", count: 0
       assert_select "#chat-container", count: 0
 
@@ -85,6 +87,11 @@ module Prototype
     test "non-chat pages keep the desktop right sidebar untouched" do
       sign_in users(:family_admin)
       get root_path
+
+      assert_response :success
+      assert_select "#desktop-chrome-right", count: 1
+
+      get desktop_chrome_path
 
       assert_response :success
       assert_select "#chat-container", count: 1

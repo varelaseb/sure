@@ -1,4 +1,15 @@
 <%# The filter menu's size while it loads into its popover. %>
-<div class="flex items-center justify-center h-[50vh] md:h-80 w-full md:w-135 p-6">
-  <p class="text-sm text-secondary animate-pulse"><%= t("transactions.searches.menu.loading") %></p>
+<div class="flex flex-col gap-4 h-[50vh] md:h-80 w-full md:w-135 p-6" role="status">
+  <span class="sr-only"><%= t("transactions.searches.menu.loading") %></span>
+  <%= render DS::Skeleton.new(class: "h-5 w-32") %>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <%= render DS::Skeleton.new(variant: :block, class: "h-10 rounded-lg") %>
+    <%= render DS::Skeleton.new(variant: :block, class: "h-10 rounded-lg") %>
+    <%= render DS::Skeleton.new(variant: :block, class: "h-10 rounded-lg") %>
+    <%= render DS::Skeleton.new(variant: :block, class: "h-10 rounded-lg") %>
+  </div>
+  <div class="mt-auto flex justify-end gap-2">
+    <%= render DS::Skeleton.new(variant: :pill, class: "h-9 w-20 rounded-lg") %>
+    <%= render DS::Skeleton.new(variant: :pill, class: "h-9 w-24 rounded-lg") %>
+  </div>
 </div>
