@@ -1,10 +1,12 @@
 <%# locals: (chat:, ctx: "list") %>
 
-<%= turbo_frame_tag dom_id(chat, :title), class: "block" do %>
+<%= turbo_frame_tag dom_id(chat, :title), class: "block", title: chat.title do %>
   <% if chat.new_record? || ctx == "chat" %>
-    <h3 class="text-sm font-medium text-primary"><%= chat.title || "New chat" %></h3>
+    <h3 class="truncate text-sm font-medium text-primary"><%= chat.title || "New chat" %></h3>
   <% else %>
-    <%= link_to chat_path(chat), data: { turbo_frame: chat_frame } do %>
+    <%= link_to chat_thread_href(chat),
+                class: "block py-0.5",
+                data: { turbo_frame: chat_navigation_frame, testid: "chat-thread-link" } do %>
       <h3 class="truncate text-sm font-medium text-primary"><%= chat.title %></h3>
     <% end %>
   <% end %>

@@ -1,5 +1,12 @@
 <div data-controller="chat hotkey" data-chat-response-timeout-value="<%= Chat.response_timeout_ms %>">
-  <%= turbo_frame_tag chat_frame do %>
-    <%= render "chats/panel", chat: @chat %>
+  <% if @full_page_chat_navigation %>
+    <%= render "chats/panel",
+               chat: @chat,
+               show_worker_health_warning: @show_worker_health_warning != false,
+               subscribe_stream: @subscribe_chat_stream != false %>
+  <% else %>
+    <%= turbo_frame_tag chat_frame do %>
+      <%= render "chats/panel", chat: @chat %>
+    <% end %>
   <% end %>
 </div>

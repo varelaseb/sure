@@ -23,7 +23,7 @@ else
   mobile_nav_items = [
     home_nav_item,
     goals_nav_item,
-    ({ name: t(".nav.assistant"), path: chats_path, icon: "icon-assistant", icon_custom: true, active: page_active?(chats_path) } if assistant_enabled)
+    ({ name: t(".nav.assistant"), path: chats_path, icon: "icon-assistant", icon_custom: true, active: page_active?(chats_path) || content_for?(:assistant_nav_active) } if assistant_enabled)
   ].compact
 end %>
 <% expanded_sidebar_class = "w-full" %>
@@ -142,7 +142,7 @@ end %>
 
             <%= render "layouts/shared/privacy_toggle" %>
 
-            <% if assistant_enabled %>
+            <% if assistant_enabled && !content_for?(:hide_desktop_chat_sidebar) %>
               <%= icon("panel-right", as_button: true, data: { action: "app-layout#toggleRightSidebar" }) %>
             <% end %>
           </div>
@@ -158,7 +158,7 @@ end %>
       <%= yield %>
     <% end %>
 
-    <% if assistant_enabled %>
+    <% if assistant_enabled && !content_for?(:hide_desktop_chat_sidebar) %>
       <%# DESKTOP - Right sidebar %>
       <%= tag.div class: class_names(
             "hidden lg:block relative h-full shrink-0 transition-[width] duration-300 border-divider",
