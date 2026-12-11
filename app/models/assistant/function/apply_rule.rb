@@ -59,6 +59,11 @@ class Assistant::Function::ApplyRule < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = rule_progress_target(params)
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     rule = find_rule(params["rule_id"])
     return error("not_found", "No rule with id '#{params["rule_id"]}'.") unless rule

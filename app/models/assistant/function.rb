@@ -34,6 +34,10 @@ class Assistant::Function
   # Ai::ToolJob rechecks it before a second caller joins a running job.
   def validation_error(params) = nil
 
+  # Plain-words label shown while this tool step runs, naming what it acts on
+  # as the user knows it. nil falls back to I18n.t("chats.working").
+  def progress_label(_params = {}) = nil
+
   def name
     self.class.name
   end
@@ -135,6 +139,132 @@ class Assistant::Function
 
     def valid_uuid?(str)
       UuidFormat.valid?(str)
+    end
+
+    def progress_t(key = :progress, **interpolations)
+      I18n.t("assistant.functions.#{name}.#{key}", **interpolations)
+    end
+
+    def progress_param(params, key)
+      return nil unless params.is_a?(Hash)
+
+      params.key?(key) ? params[key] : params[key.to_sym]
+    end
+
+    def progress_text(value)
+      return nil unless value.is_a?(String)
+
+      text = value.squish
+      return nil if text.blank? || contains_uuid?(text) || text.include?("{") || text.include?("}")
+
+      text
+    end
+
+    def progress_currency(value)
+      text = progress_text(value)
+      return nil unless text&.match?(/\A[A-Za-z]{3}\z/)
+
+      text.upcase
+    end
+
+    def progress_string_list(value)
+      return [] unless value.is_a?(Array)
+
+      value.filter_map { |item| progress_text(item) }.uniq
+    end
+
+    def progress_month_label(value)
+      text = progress_text(value)
+      return nil unless text
+
+      date = case text
+      when /\A\d{4}-\d{2}\z/       then Date.strptime(text, "%Y-%m")
+      when /\A[A-Za-z]{3}-\d{4}\z/ then Date.strptime(text, "%b-%Y")
+      end
+      return nil unless date
+
+      I18n.l(date, format: "%B %Y")
+    rescue ArgumentError
+      nil
+    end
+
+    def contains_uuid?(str)
+      str.match?(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)
+    end
+
+    def lookup_account_name(id)
+      return nil unless user&.family && valid_uuid?(id)
+
+      user.accessible_accounts.where(id: id).pick(:name).presence
+    end
+
+    def lookup_single_account_name(ids)
+      return nil unless ids.is_a?(Array) && ids.size == 1
+
+      lookup_account_name(ids.first)
+    end
+
+    def lookup_category_name(id)
+      return nil unless user&.family && valid_uuid?(id)
+
+      family.categories.where(id: id).pick(:name).presence
+    end
+
+    def lookup_merchant_name(id)
+      return nil unless user&.family && valid_uuid?(id)
+
+      family.available_merchants_for(user).where(id: id).pick(:name).presence
+    end
+
+    def lookup_bill_name(id)
+      return nil unless user&.family && valid_uuid?(id)
+
+      family.recurring_transactions.accessible_by(user).find_by(id: id)&.display_name.presence
+    end
+
+    def lookup_goal_name(id)
+      return nil unless user&.family && valid_uuid?(id)
+
+      family.goals.where(id: id).pick(:name).presence
+    end
+
+    def lookup_transaction_name(id)
+      return nil unless user&.family && valid_uuid?(id)
+
+      family.transactions.joins(entry: :account)
+        .merge(Account.accessible_by(user))
+        .where(id: id)
+        .pick("entries.name")
+        .presence
+    end
+
+    def lookup_transfer_name(transfer_id: nil, transaction_id: nil)
+      name = lookup_transaction_name(transaction_id)
+      return name if name
+
+      return nil unless user&.family && valid_uuid?(transfer_id)
+
+      accessible_ids = family.transactions.joins(entry: :account).merge(Account.accessible_by(user)).select(:id)
+      transfer = Transfer.where(inflow_transaction_id: accessible_ids, outflow_transaction_id: accessible_ids)
+        .includes(outflow_transaction: :entry, inflow_transaction: :entry)
+        .find_by(id: transfer_id)
+      return nil unless transfer
+
+      (transfer.outflow_transaction&.entry&.name || transfer.inflow_transaction&.entry&.name).presence
+    end
+
+    def lookup_statement_name(id)
+      return nil unless user&.family && valid_uuid?(id) && AccountStatement.statement_manager?(user)
+
+      statement = family.account_statements.find_by(id: id)
+      statement.filename.presence if statement&.viewable_by?(user)
+    end
+
+    def lookup_pdf_import_name(id)
+      return nil unless user&.family && valid_uuid?(id)
+
+      pdf_import = family.imports.find_by(id: id, type: "PdfImport")
+      pdf_import.pdf_filename.presence if pdf_import&.viewable_by?(user)
     end
 
     # To save tokens, we provide the AI metadata about the series and a flat

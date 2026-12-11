@@ -65,6 +65,11 @@ class Assistant::Function::GetBills < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    search = progress_text(progress_param(params, "search"))
+    search ? progress_t(:progress_named, name: search) : progress_t
+  end
+
   def call(params = {})
     return recurring_disabled_result if recurring_disabled?
 

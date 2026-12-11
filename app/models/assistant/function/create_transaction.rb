@@ -130,6 +130,14 @@ class Assistant::Function::CreateTransaction < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = progress_text(progress_param(params, "name"))
+    return progress_t(:progress_named, name:) if name
+
+    account = lookup_account_name(progress_param(params, "account_id"))
+    account ? progress_t(:progress_account, name: account) : progress_t
+  end
+
   # Tool entry point. Validates the params, builds and persists the Entry
   # through the same path as the native create endpoint, enqueues the
   # post-commit account sync (best-effort), and returns a result hash. Returns

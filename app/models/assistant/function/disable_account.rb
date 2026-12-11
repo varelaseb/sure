@@ -30,6 +30,11 @@ class Assistant::Function::DisableAccount < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_account_name(progress_param(params, "account_id"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     account = find_manageable_account(params["account_id"])
     return account_not_found(params["account_id"]) unless account

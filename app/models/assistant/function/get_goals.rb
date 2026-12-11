@@ -27,6 +27,10 @@ class Assistant::Function::GetGoals < Assistant::Function
     end
   end
 
+  def progress_label(_params = {})
+    progress_t
+  end
+
   def call(_params = {})
     order = Goal::Order.new(family)
     plan = Goal::PayoffPlan.new(family)

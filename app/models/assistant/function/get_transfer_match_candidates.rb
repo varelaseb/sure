@@ -49,6 +49,11 @@ class Assistant::Function::GetTransferMatchCandidates < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = lookup_transaction_name(progress_param(params, "transaction_id"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     transaction = find_transaction(params["transaction_id"], writable: false)
     return error("not_found", "No transaction with id '#{params["transaction_id"]}' in an account you can access.") unless transaction

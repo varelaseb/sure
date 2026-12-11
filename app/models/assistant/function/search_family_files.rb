@@ -58,6 +58,11 @@ class Assistant::Function::SearchFamilyFiles < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    query = progress_text(progress_param(params, "query"))
+    query ? progress_t(:progress_named, name: query) : progress_t
+  end
+
   def call(params = {})
     query = params["query"]
     max_results = (params["max_results"] || 10).to_i.clamp(1, 20)

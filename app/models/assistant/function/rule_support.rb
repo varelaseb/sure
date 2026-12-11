@@ -98,9 +98,104 @@ module Assistant::Function::RuleSupport
   private
     # Finds a rule in the user's family. Returns nil for unknown or foreign ids.
     def find_rule(id)
-      return nil unless valid_uuid?(id)
+      return nil unless user&.family && valid_uuid?(id)
 
       family.rules.includes(conditions: :sub_conditions).find_by(id: id)
+    end
+
+    # Best user-facing subject for a rule step: explicit name, else the
+    # merchant/payee/category targeted by its definition or saved rule record.
+    def rule_progress_target(params)
+      progress_text(progress_param(params, "name")) ||
+        rule_definition_target(
+          conditions: progress_param(params, "conditions"),
+          actions: progress_param(params, "actions")
+        ) ||
+        saved_rule_progress_target(progress_param(params, "rule_id"))
+    end
+
+    def saved_rule_progress_target(rule_id)
+      rule = find_rule(rule_id)
+      return nil unless rule
+
+      progress_text(rule.name) || rule_definition_target(
+        conditions: rule.conditions.select { |c| c.parent_id.nil? }.map do |c|
+          if c.compound?
+            {
+              "condition_type" => "compound",
+              "sub_conditions" => c.sub_conditions.map { |s| { "condition_type" => s.condition_type, "operator" => s.operator, "value" => s.value } }
+            }
+          else
+            { "condition_type" => c.condition_type, "operator" => c.operator, "value" => c.value }
+          end
+        end,
+        actions: rule.actions.map { |a| { "action_type" => a.action_type, "value" => a.value } }
+      )
+    end
+
+    def rule_definition_target(conditions:, actions:)
+      flat_conditions = flatten_progress_conditions(conditions)
+
+      target_from_conditions(flat_conditions) || target_from_actions(actions)
+    end
+
+    def flatten_progress_conditions(conditions)
+      return [] unless conditions.is_a?(Array)
+
+      conditions.flat_map do |condition|
+        next [] unless condition.is_a?(Hash)
+
+        type = progress_param(condition, "condition_type").to_s
+        if type == "compound"
+          subs = progress_param(condition, "sub_conditions")
+          subs.is_a?(Array) ? subs.grep(Hash) : []
+        else
+          [ condition ]
+        end
+      end
+    end
+
+    def target_from_conditions(conditions)
+      %w[transaction_merchant transaction_name transaction_account transaction_category].each do |type|
+        conditions.each do |condition|
+          next unless progress_param(condition, "condition_type").to_s == type
+
+          value = progress_param(condition, "value")
+          label = case type
+          when "transaction_merchant"
+            lookup_merchant_name(value)
+          when "transaction_name"
+            op = progress_param(condition, "operator").to_s
+            progress_text(value) unless Rule::ConditionFilter::REGEX_OPERATORS.include?(op)
+          when "transaction_account"
+            lookup_account_name(value)
+          when "transaction_category"
+            lookup_category_name(value)
+          end
+          return label if label
+        end
+      end
+      nil
+    end
+
+    def target_from_actions(actions)
+      return nil unless actions.is_a?(Array)
+
+      hashes = actions.grep(Hash)
+      %w[set_transaction_merchant set_transaction_name set_transaction_category].each do |type|
+        hashes.each do |action|
+          next unless progress_param(action, "action_type").to_s == type
+
+          value = progress_param(action, "value")
+          label = case type
+          when "set_transaction_merchant" then lookup_merchant_name(value)
+          when "set_transaction_name"     then progress_text(value)
+          when "set_transaction_category" then lookup_category_name(value)
+          end
+          return label if label
+        end
+      end
+      nil
     end
 
     # Replaces the rule's conditions and actions with the given definition and

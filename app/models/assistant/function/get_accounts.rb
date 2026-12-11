@@ -60,6 +60,10 @@ class Assistant::Function::GetAccounts < Assistant::Function
     )
   end
 
+  def progress_label(_params = {})
+    progress_t
+  end
+
   def call(params = {})
     include_series = params["include_balance_series"] == true
     period = series_period(params)

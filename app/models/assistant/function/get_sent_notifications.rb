@@ -46,6 +46,10 @@ class Assistant::Function::GetSentNotifications < Assistant::Function
     )
   end
 
+  def progress_label(_params = {})
+    progress_t
+  end
+
   def call(params = {})
     weeks = (params["weeks"] || DEFAULT_WEEKS).to_i.clamp(1, MAX_WEEKS)
     since = Date.current.beginning_of_week(:monday) - (weeks - 1).weeks

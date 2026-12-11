@@ -175,6 +175,19 @@ class Assistant::Function::GetTransactions < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    search = progress_text(progress_param(params, "search"))
+    return progress_t(:progress_search, name: search) if search
+
+    %w[merchants categories accounts tags].each do |key|
+      items = progress_string_list(progress_param(params, key))
+      return progress_t(:progress_named, name: items.first) if items.size == 1
+    end
+
+    account = lookup_single_account_name(progress_param(params, "account_ids"))
+    account ? progress_t(:progress_named, name: account) : progress_t
+  end
+
   def call(params = {})
     # A provider outside strict mode may send keys the schema does not
     # declare; Transaction::Search must only see the declared filters.

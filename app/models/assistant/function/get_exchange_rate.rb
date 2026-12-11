@@ -33,6 +33,12 @@ class Assistant::Function::GetExchangeRate < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    from = progress_currency(progress_param(params, "from"))
+    to = progress_currency(progress_param(params, "to"))
+    from && to ? progress_t(:progress_named, from:, to:) : progress_t
+  end
+
   def call(params = {})
     from = params["from"].to_s.strip.upcase
     to = params["to"].to_s.strip.upcase

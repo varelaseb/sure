@@ -35,6 +35,12 @@ class Assistant::Function::GetPageLink < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    page = progress_param(params, "page").to_s
+    name = I18n.t("layouts.application.nav.#{page}", default: nil) if Assistant::PageLink::PAGES.key?(page)
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     page = params["page"].to_s
     unless Assistant::PageLink.page_names(user).include?(page)

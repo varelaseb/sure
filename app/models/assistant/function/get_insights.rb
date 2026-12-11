@@ -50,6 +50,10 @@ class Assistant::Function::GetInsights < Assistant::Function
     )
   end
 
+  def progress_label(_params = {})
+    progress_t
+  end
+
   # Insights are family-scoped by design (the nightly generator runs per
   # family, not per user), so there is no per-viewer filter here. That matches
   # the web feed exactly: InsightsController serves Current.family.insights to

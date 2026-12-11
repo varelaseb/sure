@@ -66,6 +66,15 @@ class Assistant::Function::CreateBill < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = progress_text(progress_param(params, "name"))
+    if ActiveModel::Type::Boolean.new.cast(progress_param(params, "is_income"))
+      name ? progress_t(:progress_income_named, name:) : progress_t(:progress_income)
+    else
+      name ? progress_t(:progress_named, name:) : progress_t
+    end
+  end
+
   def call(params = {})
     return recurring_disabled_result if recurring_disabled?
 

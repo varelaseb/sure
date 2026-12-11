@@ -70,6 +70,11 @@ class Assistant::Function::GetRules < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    name = rule_progress_target(params) || progress_text(progress_param(params, "search"))
+    name ? progress_t(:progress_named, name:) : progress_t
+  end
+
   def call(params = {})
     if params["rule_id"].present?
       rule = find_rule(params["rule_id"])

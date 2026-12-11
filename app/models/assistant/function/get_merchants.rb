@@ -49,6 +49,11 @@ class Assistant::Function::GetMerchants < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    search = progress_text(progress_param(params, "search"))
+    search ? progress_t(:progress_named, name: search) : progress_t
+  end
+
   def call(params = {})
     # available_merchants_for scopes to merchants on transactions in accounts
     # this user can access (plus the family's own merchants), so merchants

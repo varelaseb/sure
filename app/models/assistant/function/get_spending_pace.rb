@@ -62,6 +62,11 @@ class Assistant::Function::GetSpendingPace < Assistant::Function
     )
   end
 
+  def progress_label(params = {})
+    month = progress_month_label(progress_param(params, "month"))
+    month ? progress_t(:progress_named, month:) : progress_t
+  end
+
   def call(params = {})
     target_start = resolve_month_start(params["month"])
     prior = params["prior_months"].to_i.clamp(0, MAX_PRIOR_MONTHS)
