@@ -1,19 +1,31 @@
-<%# locals: (chat: nil, message_hint: nil) %>
+<%# locals: (chat: nil, message_hint: nil, enable_reservation: true, form_data: {}) %>
 
-<div id="chat-form" class="space-y-2"
-     data-controller="chat-reservation"
-     data-chat-reservation-url-value="<%= chat_reservation_path %>">
-  <div class="chat-reservation" role="status" aria-live="polite"></div>
+<% wrapper_data = { testid: "chat-composer" } %>
+<% if enable_reservation %>
+  <% wrapper_data[:controller] = "chat-reservation" %>
+  <% wrapper_data[:chat_reservation_url_value] = chat_reservation_path %>
+<% end %>
+
+<%= tag.div id: "chat-form", class: "space-y-2", data: wrapper_data do %>
+  <% if enable_reservation %>
+    <div class="chat-reservation" role="status" aria-live="polite"></div>
+  <% end %>
 
   <% model = chat && chat.persisted? ? [chat, Message.new] : Chat.new %>
+  <% submit_actions = [ ("submit->chat-reservation#hide" if enable_reservation), form_data[:action] ].compact.join(" ") %>
+  <% input_actions = [
+       "input->chat#autoResize",
+       ("focus->chat-reservation#hold input->chat-reservation#hold" if enable_reservation),
+       "keydown->chat#handleInputKeyDown"
+     ].compact.join(" ") %>
 
   <%= form_with model: model,
                 class: "flex items-center lg:flex-col lg:items-stretch gap-2 bg-container px-2 py-1.5 rounded-full lg:rounded-lg shadow-border-xs",
-                data: { chat_target: "form", action: "submit->chat-reservation#hide" } do |f| %>
+                data: form_data.merge(chat_target: "form", action: submit_actions.presence).compact do |f| %>
 
     <%= f.text_area :content, placeholder: t(".placeholder"), value: message_hint, autofocus: message_hint.present?,
                   class: "w-full border-0 focus:ring-0 text-sm resize-none px-1 bg-transparent",
-                  data: { chat_target: "input", action: "input->chat#autoResize focus->chat-reservation#hold input->chat-reservation#hold keydown->chat#handleInputKeyDown" },
+                  data: { chat_target: "input", testid: "chat-composer-input", action: input_actions },
                   rows: 1 %>
 
     <div class="flex items-center justify-between gap-1">
@@ -25,7 +37,7 @@
       </div>
 
       <%= icon("arrow-up", as_button: true, type: "submit",
-              data: { chat_target: "submit" }) %>
+              data: { chat_target: "submit", testid: "chat-composer-submit" }) %>
     </div>
   <% end %>
-</div>
+<% end %>

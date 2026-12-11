@@ -1,4 +1,4 @@
-<%# locals: (assistant_message:) %>
+<%# locals: (assistant_message:, steer_phase: nil, enable_watchdog: true) %>
 
 <div id="<%= dom_id(assistant_message) %>">
   <% if assistant_message.reasoning? %>
@@ -15,7 +15,7 @@
       <%= render "assistant_messages/tool_calls", message: assistant_message %>
     <% end %>
 
-    <% row_data = if assistant_message.pending?
+    <% row_data = if assistant_message.pending? && enable_watchdog
       {
         chat_target: "pendingResponse",
         pending_response_created_at: assistant_message.created_at&.iso8601,
@@ -30,7 +30,11 @@
 
       <div class="min-w-0 flex-1 space-y-2.5">
         <% if assistant_message.content.present? %>
-          <%= tag.div class: "prose prose--ai-chat", data: { testid: "assistant-reply-words" } do %>
+          <%= tag.div class: "prose prose--ai-chat",
+                      data: {
+                        testid: "assistant-reply-words",
+                        steer_phase: (steer_phase if steer_phase == "complete")
+                      }.compact do %>
             <%= markdown(assistant_message.content) %>
           <% end %>
         <% end %>
@@ -38,7 +42,8 @@
         <% if assistant_message.pending? %>
           <%= render "assistant_messages/status",
                      assistant_message: assistant_message,
-                     compact: assistant_message.content.present? %>
+                     compact: assistant_message.content.present?,
+                     steer_phase: steer_phase %>
         <% end %>
       </div>
     <% end %>
