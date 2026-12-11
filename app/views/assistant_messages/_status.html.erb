@@ -1,0 +1,23 @@
+<%# locals: (assistant_message:, status_steps: nil, status_phase: nil, compact: false) %>
+
+<%= tag.div id: dom_id(assistant_message, :status_region),
+            class: "space-y-1.5",
+            role: "status",
+            aria: { live: "polite" },
+            data: { testid: "assistant-status", status_phase: status_phase.presence }.compact do %>
+  <% if status_steps.present? %>
+    <ul class="space-y-1">
+      <% status_steps.each do |ended_step| %>
+        <li class="flex items-center gap-2 text-xs text-subdued">
+          <%= icon("check", size: "xs", class: "text-subdued") %>
+          <span class="min-w-0 truncate"><%= ended_step %></span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <div class="<%= class_names("flex items-center gap-2", "min-h-8": !compact && status_steps.blank?) %>">
+    <%= icon("loader-circle", size: "sm", class: "animate-spin text-subdued") %>
+    <p id="<%= dom_id(assistant_message, :status) %>" class="min-w-0 truncate text-sm text-secondary animate-pulse"><%= assistant_message.chat.pending_status(assistant_message) %></p>
+  </div>
+<% end %>

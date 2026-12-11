@@ -144,9 +144,11 @@ class Chat < ApplicationRecord
     assistant.respond_to(message, assistant_message: assistant_message)
   end
 
-  # What a pending bubble says: whether other interactive requests are ahead of the reply at its
-  # local model host. Broadcast when its job starts, and as each of its requests does.
+  # What a pending bubble says: the reply's persisted progress step if any, else whether other
+  # interactive requests are ahead of the reply at its local model host.
   def pending_status(assistant_message)
+    return assistant_message.progress if assistant_message.progress.present?
+
     gate = model_gate
     in_line = gate && (assistant_message.started? ? gate.behind_interactive?(assistant_message.gate_id) : gate.interactive?)
     I18n.t(in_line ? "chats.waiting_in_line" : "chats.thinking")

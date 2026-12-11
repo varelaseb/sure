@@ -68,4 +68,21 @@ class AssistantMessageTest < ActiveSupport::TestCase
     assert_equal "remove", streams.last["action"]
     assert_equal "assistant_message_#{message.id}", streams.last["target"]
   end
+
+  test "report_progress!, stream_text!, and finish! keep status live until complete" do
+    message = AssistantMessage.create!(chat: @chat, content: "", ai_model: "gpt-4.1", status: :pending)
+
+    assert message.report_progress!("Creating a rule for Rappi")
+    assert_equal "Creating a rule for Rappi", message.reload.progress
+    assert_equal "Creating a rule for Rappi", @chat.pending_status(message)
+
+    assert message.stream_text!("Previews look clean.", progress: "Applying the rule to 23 transactions")
+    assert message.reload.pending?
+    assert_equal "Previews look clean.", message.content
+    assert_equal "Applying the rule to 23 transactions", message.progress
+
+    assert message.finish!
+    assert message.reload.complete?
+    assert_nil message.progress
+  end
 end

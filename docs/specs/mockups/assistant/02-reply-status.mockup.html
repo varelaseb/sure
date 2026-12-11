@@ -12,7 +12,21 @@
   <li data-anchor="reply-words" data-select="[data-testid=assistant-reply-words]" data-illustrates="status-line acceptance-status-after-words">The reply's words so far</li>
 </ul>
 <ol data-mockup-steps>
-  <li data-step="running" data-illustrates="status-thinking status-summary status-step status-writing acceptance-status-steps acceptance-status-after-words acceptance-status-names">The owner asked to categorize every uncategorized transaction: the line says what the assistant thinks, then each step as it starts, under the words written so far</li>
+  <li data-step="running" data-illustrates="status-thinking status-summary status-step acceptance-status-steps acceptance-status-thinking">The owner asked to categorize every uncategorized transaction: the line opens on Thinking, then shows what the assistant thinks and each tool step as it starts
+    <ul>
+      <li data-hover="[data-testid=assistant-status][data-status-phase=steps]"></li>
+    </ul>
+  </li>
+  <li data-step="after-words" data-illustrates="status-writing status-step acceptance-status-after-words acceptance-status-names">After writing Previews look clean. Applying all seven., the assistant goes on to more steps with the status line below those words naming each merchant
+    <ul>
+      <li data-hover="[data-testid=assistant-status][data-status-phase=after-words]"></li>
+    </ul>
+  </li>
+  <li data-step="done" data-illustrates="status-moves acceptance-status-ends">Once the reply ends, the chat shows the complete answer and no status line
+    <ul>
+      <li data-hover="[data-testid=assistant-reply-words][data-status-phase=complete]"></li>
+    </ul>
+  </li>
 </ol>
 <ul data-mockup-directions data-anchor="directions">
   <li data-direction="line" data-gives-up="A step that has ended leaves no trace until the answer says what was done." data-pick="One line that replaces itself is what was asked for, stays one line on a phone, and never pushes the answer down.">One line</li>

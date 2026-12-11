@@ -1,0 +1,17 @@
+<% content_for :prototype_chat_panel do %>
+  <div class="h-full"
+       data-controller="prototype-reply-status"
+       data-prototype-reply-status-step-url-value="<%= prototype_reply_status_step_path %>"
+       data-prototype-reply-status-run-value="<%= @chat.id %>"
+       data-prototype-reply-status-direction-value="<%= @direction %>"
+       data-prototype-reply-status-delays-value="<%= Prototype::ReplyStatusScript.delays_ms.to_json %>"
+       data-prototype-reply-status-pace-value="<%= @pace %>">
+    <%= render "chats/panel",
+               chat: @chat,
+               show_worker_health_warning: false,
+               subscribe_stream: false,
+               status_phase: @status_phase %>
+  </div>
+<% end %>
+
+<%= render template: "pages/dashboard" %>

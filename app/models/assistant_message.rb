@@ -22,6 +22,31 @@ class AssistantMessage < Message
   # What its requests are known by at a local model host's gate: one chat can have two replies at once.
   def gate_id = "reply:#{id}"
 
+  # Persists the reply's current status line (for reopen on any device) and broadcasts it live.
+  def report_progress!(text)
+    return false if destroyed? || frozen? || !pending?
+
+    update_columns(progress: text, updated_at: Time.current)
+    chat.broadcast_pending_status(self, text)
+    true
+  end
+
+  # Appends words while keeping the reply in progress so the status line stays visible below them.
+  def stream_text!(text, progress: nil)
+    return false if destroyed? || frozen? || !pending?
+
+    self.content = "#{content}#{text}"
+    self.progress = progress unless progress.nil?
+    save!
+  end
+
+  # Marks an in-progress reply finished and clears its status line.
+  def finish!
+    return false if destroyed? || frozen? || !pending?
+
+    update!(status: :complete, progress: nil)
+  end
+
   # Appends streamed (or, for non-streaming providers, whole) response text.
   #
   # Returns false without saving if the bubble is no longer awaiting a response.
