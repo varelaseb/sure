@@ -1,4 +1,5 @@
-<%# locals: (chat: nil, message_hint: nil, model_picker: nil, model_picker_direction: "popover") %>
+<%# locals: (chat: nil, message_hint: nil) %>
+<% model_picker = Assistant::ModelPickerCatalog.for_chat(chat) if Current.family&.effective_assistant_type != "external" %>
 
 <div id="chat-form" class="space-y-2"
      data-controller="chat-reservation"
@@ -10,18 +11,17 @@
   <%= form_with model: model,
                 class: "flex flex-col items-stretch gap-2 bg-container px-3 py-2 rounded-xl shadow-border-xs",
                 data: { testid: "chat-composer", chat_target: "form", action: "submit->chat-reservation#hide" } do |f| %>
-    <% if model_picker.present? && model_picker_direction == "header-sheet" %>
-      <%= hidden_field_tag :ai_model, model_picker.selected_model_id, id: nil, data: { model_picker_target: "input" } %>
-    <% end %>
-
     <%= f.text_area :content, placeholder: t(".placeholder"), value: message_hint, autofocus: message_hint.present?,
                   class: "w-full border-0 focus:ring-0 text-sm resize-none px-1 py-1 bg-transparent text-primary placeholder:text-secondary",
                   data: { chat_target: "input", action: "input->chat#autoResize focus->chat-reservation#hold input->chat-reservation#hold keydown->chat#handleInputKeyDown" },
                   rows: 1 %>
 
     <div class="flex items-center justify-between gap-2">
-      <% if model_picker.present? && model_picker_direction != "header-sheet" %>
-        <%= render "messages/model_picker", catalog: model_picker %>
+      <% if model_picker.present? %>
+        <%= render "messages/model_picker",
+                   catalog: model_picker,
+                   form: f,
+                   update_url: (chat&.persisted? ? chat_path(chat) : nil) %>
       <% else %>
         <div></div>
       <% end %>

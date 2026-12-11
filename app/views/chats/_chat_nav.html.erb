@@ -1,9 +1,9 @@
-<%# locals: (chat:, model_picker: nil, model_picker_direction: "popover") %>
+<%# locals: (chat:) %>
 
-<nav class="flex items-center justify-between gap-2">
+<nav class="flex items-center justify-between">
   <% path = chat.new_record? ? chats_path : chats_path(previous_chat_id: chat.id) %>
 
-  <div class="flex items-center gap-2 min-w-0 grow">
+  <div class="flex items-center gap-2 grow">
     <%= render DS::Link.new(
       id: "chat-nav-back",
       variant: "icon",
@@ -13,14 +13,10 @@
       text: t(".all_chats")
     ) %>
 
-    <div class="min-w-0 grow">
+    <div class="grow">
       <%= render "chats/chat_title", chat: chat, ctx: "chat" %>
     </div>
   </div>
-
-  <% if model_picker.present? && model_picker_direction == "header-sheet" %>
-    <%= render "chats/model_picker_dialog", catalog: model_picker %>
-  <% end %>
 
   <%= render DS::Menu.new(icon_vertical: true) do |menu| %>
     <% menu.with_item(variant: "link", text: t(".start_new_chat"), href: new_chat_path, icon: "plus") %>

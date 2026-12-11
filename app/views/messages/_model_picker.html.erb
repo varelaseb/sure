@@ -1,9 +1,12 @@
-<%# locals: (catalog:) %>
+<%# locals: (catalog:, form:, update_url: nil) %>
 
-<div class="min-w-0"
-     data-controller="model-picker"
-     data-model-picker-catalog-value="<%= catalog.client_payload.to_json %>">
-  <%= hidden_field_tag :ai_model, catalog.selected_model_id, id: nil, data: { model_picker_target: "input" } %>
+<%= tag.div class: "min-w-0",
+            data: {
+              controller: "model-picker",
+              model_picker_catalog_value: catalog.client_payload.to_json,
+              model_picker_update_url_value: update_url
+            }.compact do %>
+  <%= form.hidden_field :ai_model, value: catalog.selected_model_id, id: nil, data: { model_picker_target: "input" } %>
 
   <%= render DS::Popover.new(
         variant: :button,
@@ -89,4 +92,4 @@
       </div>
     <% end %>
   <% end %>
-</div>
+<% end %>

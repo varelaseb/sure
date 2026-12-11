@@ -154,6 +154,27 @@ class ChatsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "composer renders model picker for builtin assistant and hides it for external assistant" do
+    chat = chats(:one)
+
+    get chat_url(chat)
+    assert_response :success
+    assert_select "[data-testid='model-picker-trigger']"
+    assert_select "input[type='hidden'][name='message[ai_model]']"
+    assert_select "[data-controller='model-picker'][data-model-picker-update-url-value='#{chat_path(chat)}']"
+
+    get new_chat_url
+    assert_response :success
+    assert_select "[data-testid='model-picker-trigger']"
+    assert_select "input[type='hidden'][name='chat[ai_model]']"
+    assert_select "[data-controller='model-picker'][data-model-picker-update-url-value]", count: 0
+
+    @family.update!(assistant_type: "external")
+    get chat_url(chat)
+    assert_response :success
+    assert_select "[data-testid='model-picker-trigger']", count: 0
+  end
+
   test "redirects to chats index instead of creating a chat if AI is disabled" do
     @user.update!(ai_enabled: false)
 

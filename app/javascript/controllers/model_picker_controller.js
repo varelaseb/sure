@@ -7,19 +7,16 @@ export default class extends Controller {
     "familyOption",
     "effortSection",
     "effortOption",
-    "dialog",
-    "providerFilter",
-    "familyCard",
   ];
 
   static values = {
     catalog: Object,
+    updateUrl: String,
   };
 
   connect() {
     this.selectedFamily = this.catalogValue?.selectedFamily || null;
     this.selectedTier = this.catalogValue?.selectedTier || null;
-    this.activeProvider = "all";
     this.#render();
   }
 
@@ -28,34 +25,32 @@ export default class extends Controller {
     const family = this.#family(slug);
     if (!family) return;
 
+    const previousModelId = this.#selectedModelId(
+      this.#family(this.selectedFamily),
+    );
     this.selectedFamily = slug;
     this.selectedTier = family.tiers.length > 0 ? family.defaultTier : null;
     this.#render();
+
+    const nextModelId = this.#selectedModelId(family);
+    if (nextModelId && nextModelId !== previousModelId) {
+      this.#persistSelection(nextModelId);
+    }
   }
 
   selectEffort(event) {
     const tier = event.currentTarget.dataset.tier;
-    const cardSlug = event.currentTarget.dataset.familySlug;
-    if (cardSlug && this.#family(cardSlug)) {
-      this.selectedFamily = cardSlug;
-    }
-
     const family = this.#family(this.selectedFamily);
     if (!family || !family.tiers.includes(tier)) return;
 
+    const previousModelId = this.#selectedModelId(family);
     this.selectedTier = tier;
     this.#render();
-  }
 
-  openDialog() {
-    if (this.hasDialogTarget && !this.dialogTarget.open) {
-      this.dialogTarget.showModal();
+    const nextModelId = this.#selectedModelId(family);
+    if (nextModelId && nextModelId !== previousModelId) {
+      this.#persistSelection(nextModelId);
     }
-  }
-
-  filterProvider(event) {
-    this.activeProvider = event.currentTarget.dataset.provider || "all";
-    this.#renderProviderFilter();
   }
 
   #family(slug) {
@@ -83,6 +78,26 @@ export default class extends Controller {
       return `${family.label} · ${this.#tierLabel(this.selectedTier)}`;
     }
     return family.label;
+  }
+
+  #persistSelection(modelId) {
+    if (!this.hasUpdateUrlValue || !this.updateUrlValue) return;
+
+    const csrfToken =
+      document.querySelector('meta[name="csrf-token"]')?.content || "";
+
+    fetch(this.updateUrlValue, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "X-CSRF-Token": csrfToken,
+      },
+      credentials: "same-origin",
+      body: JSON.stringify({ chat: { ai_model: modelId } }),
+    }).catch(() => {
+      // Keep the composer responsive; submitting the next message also sends ai_model.
+    });
   }
 
   #render() {
@@ -114,14 +129,6 @@ export default class extends Controller {
       }
     }
 
-    for (const card of this.familyCardTargets) {
-      const isSelected = card.dataset.familySlug === this.selectedFamily;
-      card.classList.toggle("border-primary", isSelected);
-      card.classList.toggle("bg-container-inset", isSelected);
-      card.classList.toggle("border-tertiary", !isSelected);
-      card.classList.toggle("bg-surface", !isSelected);
-    }
-
     if (this.hasEffortSectionTarget) {
       this.effortSectionTarget.classList.toggle(
         "hidden",
@@ -130,38 +137,12 @@ export default class extends Controller {
     }
 
     for (const option of this.effortOptionTargets) {
-      const cardSlug = option.dataset.familySlug;
       const tier = option.dataset.tier;
-
-      if (cardSlug) {
-        const isActive =
-          cardSlug === this.selectedFamily && tier === this.selectedTier;
-        option.classList.toggle("segmented-control__segment--active", isActive);
-        option.setAttribute("aria-pressed", isActive.toString());
-      } else {
-        const supported = family.tiers.includes(tier);
-        const isActive = supported && tier === this.selectedTier;
-        option.classList.toggle("hidden", !supported);
-        option.classList.toggle("segmented-control__segment--active", isActive);
-        option.setAttribute("aria-pressed", isActive.toString());
-      }
-    }
-
-    this.#renderProviderFilter();
-  }
-
-  #renderProviderFilter() {
-    for (const button of this.providerFilterTargets) {
-      const isActive = button.dataset.provider === this.activeProvider;
-      button.classList.toggle("segmented-control__segment--active", isActive);
-      button.setAttribute("aria-pressed", isActive.toString());
-    }
-
-    for (const card of this.familyCardTargets) {
-      const visible =
-        this.activeProvider === "all" ||
-        card.dataset.provider === this.activeProvider;
-      card.classList.toggle("hidden", !visible);
+      const supported = family.tiers.includes(tier);
+      const isActive = supported && tier === this.selectedTier;
+      option.classList.toggle("hidden", !supported);
+      option.classList.toggle("segmented-control__segment--active", isActive);
+      option.setAttribute("aria-pressed", isActive.toString());
     }
   }
 }
