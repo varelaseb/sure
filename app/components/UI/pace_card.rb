@@ -72,10 +72,14 @@ class UI::PaceCard < ApplicationComponent
   end
 
   def spent_percent
+    return pace.spent > pace.flexible_budget ? 100 : 0 unless pace.flexible_budget.positive?
+
     percent_of_budget(pace.spent)
   end
 
   def mark_percent
+    return 0 unless pace.flexible_budget.positive?
+
     percent_of_budget(pace.should_have_spent)
   end
 
@@ -117,8 +121,6 @@ class UI::PaceCard < ApplicationComponent
     end
 
     def percent_of_budget(amount)
-      return amount > pace.flexible_budget ? 100 : 0 unless pace.flexible_budget.positive?
-
       (amount / pace.flexible_budget * 100).clamp(0, 100).round(1)
     end
 end
