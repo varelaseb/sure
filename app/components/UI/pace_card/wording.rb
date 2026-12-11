@@ -23,12 +23,6 @@ module UI::PaceCard::Wording
     "destructive" => "bg-destructive"
   }.freeze
 
-  TEXT_CLASSES = {
-    "success" => "text-success",
-    "warning" => "text-warning",
-    "destructive" => "text-destructive"
-  }.freeze
-
   def verdict
     pace.verdict
   end
@@ -47,10 +41,6 @@ module UI::PaceCard::Wording
 
   def fill_class
     FILL_CLASSES.fetch(verdict_color)
-  end
-
-  def verdict_text_class
-    TEXT_CLASSES.fetch(verdict_color)
   end
 
   # The line under the verdict, its lead in bold: on pace, only the amount

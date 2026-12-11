@@ -1,16 +1,14 @@
 # Spent against the flexible budget, with a mark where should have spent by
 # this week's end falls (docs/specs/spending-pace.spec.html#verdict-bar).
-# The legend names the three amounts; a category row leaves it out.
 class UI::PaceCard::Bar < ApplicationComponent
   include UI::PaceCard::Wording
 
-  attr_reader :pace, :currency, :end_date, :legend
+  attr_reader :pace, :currency, :end_date
 
-  def initialize(pace:, currency:, end_date:, legend: true)
+  def initialize(pace:, currency:, end_date:)
     @pace = pace
     @currency = currency
     @end_date = end_date
-    @legend = legend
   end
 
   def spent_percent
@@ -39,16 +37,14 @@ class UI::PaceCard::Bar < ApplicationComponent
         <div class="h-full rounded-full <%= fill_class %>" style="width: <%= spent_percent %>%" data-testid="pace-fill"></div>
       </div>
       <div class="absolute -top-1 -ml-px w-0.5 h-3.5 rounded-full bg-inverse" style="left: <%= mark_percent %>%" data-testid="pace-mark"></div>
-      <% if legend %>
-        <div class="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-secondary privacy-sensitive" aria-hidden="true">
-          <span><%= t("UI.pace_card.legend.spent_html", amount: strong(spent_money)) %></span>
-          <span class="inline-flex items-center gap-1.5">
-            <span class="w-0.5 h-2.5 rounded-full bg-inverse"></span>
-            <%= t("UI.pace_card.legend.pace_html", amount: strong(should_have_spent_money)) %>
-          </span>
-          <span><%= t("UI.pace_card.legend.budget_html", amount: strong(flexible_budget_money)) %></span>
-        </div>
-      <% end %>
+      <div class="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-secondary privacy-sensitive" aria-hidden="true">
+        <span><%= t("UI.pace_card.legend.spent_html", amount: strong(spent_money)) %></span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-0.5 h-2.5 rounded-full bg-inverse"></span>
+          <%= t("UI.pace_card.legend.pace_html", amount: strong(should_have_spent_money)) %>
+        </span>
+        <span><%= t("UI.pace_card.legend.budget_html", amount: strong(flexible_budget_money)) %></span>
+      </div>
     </div>
   ERB
 

@@ -106,6 +106,35 @@ class PacesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a category created after the budget with spending and no prior budget line shows with no bar and opens in the month's budget" do
+    with_lines("Groceries" => 310) do
+      spend("Groceries", 16 => 50)
+      hobbies = @family.categories.create!(name: "Hobbies", color: "#303030", lucide_icon: "palette")
+      create_transaction(category: hobbies, amount: 85, date: TODAY.change(day: 4))
+      assert_nil @budget.budget_categories.find_by(category: hobbies)
+
+      get pace_path
+
+      assert_response :ok
+      assert_equal [ "Hobbies", "Groceries" ], row_names
+      assert_select "[data-testid=pace-row-no-budget]", count: 1 do |rows|
+        row = rows.first
+        assert_equal "Hobbies", css_select(row, "[data-testid=pace-row-name]").text.strip
+        assert_equal "$85", css_select(row, "[data-testid=pace-row-spent]").text.strip
+        assert_select row, "[data-testid=pace-row-bar]", count: 0
+        assert_equal "", css_select(row, "[data-testid=pace-row-budget]").text.strip
+      end
+
+      line = @budget.budget_categories.find_by!(category: hobbies)
+      href = css_select("[data-testid=pace-row-no-budget] > a").first["href"]
+      assert_equal budget_path(@budget, anchor: ActionView::RecordIdentifier.dom_id(line)), href
+
+      get href
+      assert_response :ok
+      assert_select "##{ActionView::RecordIdentifier.dom_id(line)}"
+    end
+  end
+
   test "a category's spending counts its bills, as the month's budget shows it" do
     with_lines("Rent" => 1_500, "Shopping" => 310) do
       pay_bill(create_bill(category: category("Rent"), amount: 1_500, name: "Rent"), date: TODAY.change(day: 1))

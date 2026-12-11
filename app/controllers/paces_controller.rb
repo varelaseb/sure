@@ -1,11 +1,10 @@
 # The pace screen the pace card opens (docs/specs/spending-pace.spec.html#behind):
 # the month's verdict, then every category by its own pace.
 class PacesController < ApplicationController
-  include BudgetOwnership
-
   before_action :set_budget
 
   def show
+    @budget.sync_budget_categories
     @breakdown = Budget::PaceBreakdown.new(@budget)
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t(".title"), nil ] ]
   end
