@@ -1,11 +1,13 @@
-// Import and register all your controllers from the importmap under controllers/*
+// Register critical instant-boot controllers eagerly so first-tap nav feedback
+// and on-screen keyboard handling never wait on a lazy fetch, then lazy load
+// every other controller as it appears in the DOM.
 
+import { lazyLoadControllersFrom } from "@hotwired/stimulus-loading";
 import { application } from "controllers/application";
+import NavPressController from "controllers/nav_press_controller";
+import ViewportController from "controllers/viewport_controller";
 
-// Eager load all controllers defined in the import map under controllers/**/*_controller
-import { eagerLoadControllersFrom } from "@hotwired/stimulus-loading";
-eagerLoadControllersFrom("controllers", application);
+application.register("nav-press", NavPressController);
+application.register("viewport", ViewportController);
 
-// Lazy load controllers as they appear in the DOM (remember not to preload controllers in import map!)
-// import { lazyLoadControllersFrom } from "@hotwired/stimulus-loading"
-// lazyLoadControllersFrom("controllers", application)
+lazyLoadControllersFrom("controllers", application);
