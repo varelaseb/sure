@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="mockup-prototype" content="/pace">
+<title>Pace screen - mockup</title>
+<script defer src="../../.viz/runtime.js"></script>
+</head>
+<body>
+<ul data-mockup-regions>
+  <li data-anchor="pace-screen-verdict" data-select="[data-testid=pace-screen-verdict]" data-illustrates="behind-lead acceptance-opens-budget">Month's verdict and bar</li>
+  <li data-anchor="pace-category-list" data-select="[data-testid=pace-category-list]" data-illustrates="behind-list behind-row behind-mark acceptance-behind-list acceptance-behind-over acceptance-pace-screen-phone">Every category, by pace</li>
+  <li data-anchor="pace-shared-row" data-select="[data-testid=pace-category-list] [data-testid=pace-subcategories]" data-illustrates="behind-no-pace acceptance-behind-shared">A parent and its subcategories</li>
+  <li data-anchor="pace-no-budget-row" data-select="[data-testid=pace-category-list] [data-testid=pace-row-no-budget]" data-illustrates="behind-no-pace acceptance-no-budget-row">A category with no budget</li>
+  <li data-anchor="pace-budget-link" data-select="[data-testid=pace-budget-link]" data-illustrates="behind-budget-link">Link to the month's budget</li>
+</ul>
+<ol data-mockup-steps>
+  <li data-step="categories" data-illustrates="behind-list behind-mark acceptance-behind-list">Every category, the most spent first, red where behind its pace</li>
+  <li data-step="row-open" data-illustrates="behind-row-opens acceptance-behind-opens">Pressing a category opens the month's budget at it<ul><li data-press="[data-testid=pace-category-list] [data-testid=pace-row] a"></li></ul></li>
+</ol>
+</body>
+</html>

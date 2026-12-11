@@ -33,6 +33,12 @@ en:
       cash_short: "Cash runs short %{date}"
       no_budget: "No budget for %{month}"
       set_budget: Set a budget
+    pace_screen:
+      spent: Spent
+      budget: Budget
+      category_row:
+        bar_label: "%{verdict}: %{spent} of %{budget}"
+      budget_link: "%{month} budget"
     account:
       activity_feed:
         toggle_selection_checkboxes: Toggle selection
