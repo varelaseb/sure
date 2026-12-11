@@ -1,6 +1,10 @@
-<%# locals: (chat: nil, message_hint: nil) %>
+<%# locals: (chat: nil, message_hint: nil, model_picker: nil, model_picker_direction: "popover") %>
 <% if Current.user.ai_enabled? %>
-  <%= render "messages/chat_form", chat: chat, message_hint: message_hint %>
+  <%= render "messages/chat_form",
+             chat: chat,
+             message_hint: message_hint,
+             model_picker: model_picker,
+             model_picker_direction: model_picker_direction %>
 <% else %>
   <%# Mirrors the sidebar's AI consent gate (layouts/application.html.erb) for
       entry points that render the full chat page instead — the mobile nav's

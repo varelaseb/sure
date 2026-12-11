@@ -27,6 +27,11 @@ en:
       start_new_chat: "Start new chat"
       edit_chat_title: "Edit chat title"
       delete_chat: "Delete chat"
+    model_picker_dialog:
+      aria_label: "Choose chat model"
+      title: "Choose model"
+      all_providers: "All"
+      done: "Done"
     error:
       retry: "Retry"
     destroy:

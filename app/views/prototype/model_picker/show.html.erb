@@ -1,0 +1,12 @@
+<% content_for :prototype_chat_panel do %>
+  <div class="h-full">
+    <%= render "chats/panel",
+               chat: @chat,
+               show_worker_health_warning: false,
+               subscribe_stream: false,
+               model_picker: @model_picker,
+               model_picker_direction: @direction %>
+  </div>
+<% end %>
+
+<%= render template: "pages/dashboard" %>

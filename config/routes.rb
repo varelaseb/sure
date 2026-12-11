@@ -308,6 +308,10 @@ Rails.application.routes.draw do
 
   mount Lookbook::Engine, at: "/design-system" unless Rails.env.production?
 
+  if Rails.env.development? || Rails.env.test?
+    get "prototype/model-picker", to: "prototype/model_picker#show", as: :prototype_model_picker
+  end
+
   if Rails.env.development?
     mount Rswag::Api::Engine => "/api-docs"
     mount Rswag::Ui::Engine => "/api-docs"
