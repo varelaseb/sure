@@ -1,7 +1,11 @@
 require "application_system_test_case"
 
-# A pressed tab, or sidebar page, is marked the moment it is pressed, and the
-# line along the top runs until its page shows (docs/specs/navigation.spec.html#bar-press).
+# A pressed tab, or sidebar page, is marked the moment it is pressed, the line
+# along the top runs until its page shows, uncached main-screen navigations swap
+# <main> to the target screen's DS::Skeleton, revisits keep their cached preview,
+# and phone-bar tabs warm ahead of taps
+# (docs/specs/navigation.spec.html#bar-press, #bar-press-skeleton, #bar-fast,
+# #loading-skeleton-rule, #loading-speed-prefetch).
 class NavPressTest < ApplicationSystemTestCase
   setup do
     @user = users(:family_admin)
@@ -9,7 +13,8 @@ class NavPressTest < ApplicationSystemTestCase
     sign_in @user
   end
 
-  test "on a phone, pressing Goals marks it at once with Home still showing and the line running" do
+  # acceptance-press
+  test "on a phone, pressing an uncached Goals tab swaps main to Goals' skeleton with Goals marked and the line running" do
     page.driver.browser.manage.window.resize_to(390, 844)
     visit root_path
     hold_back_and_time(goals_path)
@@ -20,11 +25,65 @@ class NavPressTest < ApplicationSystemTestCase
     assert_selector "#{bar} a[href='#{goals_path}'][aria-current=page]"
     assert_no_selector "#{bar} a[href='#{root_path}'][aria-current]"
     assert_current_path root_path
-    assert_selector "h1", text: @user.first_name
+    assert_selector "nav[data-mobile-top-nav]", visible: true
+    assert_selector bar, visible: true
+    assert_selector "main#main [data-screen-skeleton-active='goals'] .bg-loader", minimum: 3
+    assert_no_selector "main#main h1", text: @user.first_name
     assert_marked_and_line_at_once
+    timing = page.evaluate_script("window.navPress")
+    assert timing["skeletonAt"] && timing["skeletonAt"] - timing["pressAt"] < 100,
+           "skeleton shown #{timing["skeletonAt"] ? timing["skeletonAt"] - timing["pressAt"] : "never"} ms after the press"
   end
 
-  test "on a desktop, pressing a sidebar page marks it at once" do
+  # acceptance-skeleton-revisit
+  test "on a phone, revisiting cached Goals shows cached Goals at once with no skeleton replacing it" do
+    page.driver.browser.manage.window.resize_to(390, 844)
+    visit root_path
+
+    bar = "nav[data-viewport-target=bottomNav]"
+    within(bar) { click_link "Goals" }
+    assert_current_path goals_path
+    assert_selector "main#main h1", text: "Goals"
+
+    within(bar) { click_link "Home" }
+    assert_current_path root_path
+    assert_selector "main#main h1", text: @user.first_name
+
+    hold_back_and_time(goals_path)
+    within(bar) { click_link "Goals" }
+
+    assert_selector "main#main h1", text: "Goals"
+    assert_no_selector "main#main [data-screen-skeleton-active]"
+    assert_selector "#{bar} a[href='#{goals_path}'][aria-current=page]"
+    assert page.evaluate_script("window.navPressHeld"), "the page was not held back"
+    assert_selector ".turbo-progress-bar", visible: true
+    assert_equal nav_indicator_color, page.evaluate_script("getComputedStyle(document.querySelector('.turbo-progress-bar')).backgroundColor")
+  end
+
+  # acceptance-skeleton-transactions
+  test "on a phone, opening uncached Transactions from a link swaps main to Transactions' skeleton while the line runs" do
+    page.driver.browser.manage.window.resize_to(390, 844)
+    visit root_path
+    hold_back_and_time(transactions_path)
+
+    page.execute_script(<<~JS, transactions_path)
+      const link = document.createElement("a");
+      link.href = arguments[0];
+      link.textContent = "Open Transactions";
+      link.id = "test-transactions-link";
+      document.getElementById("main").prepend(link);
+    JS
+
+    find("#test-transactions-link").click
+
+    assert_selector "main#main [data-screen-skeleton-active='transactions'] .bg-loader", minimum: 5
+    assert_selector "nav[data-mobile-top-nav]", visible: true
+    assert_selector "nav[data-viewport-target=bottomNav]", visible: true
+    assert page.evaluate_script("window.navPressHeld"), "the page was not held back"
+    assert_selector ".turbo-progress-bar", visible: true
+  end
+
+  test "on a desktop, pressing a sidebar page marks it at once and shows its skeleton" do
     visit root_path
     hold_back_and_time(transactions_path)
 
@@ -34,19 +93,155 @@ class NavPressTest < ApplicationSystemTestCase
     assert_selector "#{sidebar} a[href='#{transactions_path}'][aria-current=page]"
     assert_no_selector "#{sidebar} a[href='#{root_path}'][aria-current]"
     assert_current_path root_path
+    assert_selector "main#main [data-screen-skeleton-active='transactions']"
     assert_marked_and_line_at_once
   end
 
-  test "Back to Home shows Home marked, not the tab pressed from it" do
+  test "Back to Home shows Home's real page marked, never a cached skeleton" do
     page.driver.browser.manage.window.resize_to(390, 844)
     visit root_path
 
     bar = "nav[data-viewport-target=bottomNav]"
     within(bar) { click_link "Goals" }
     assert_current_path goals_path
+    assert_selector "main#main h1", text: "Goals"
 
     go_back
     assert_current_path root_path
+    assert_selector "main#main h1", text: @user.first_name
+    assert_no_selector "main#main [data-screen-skeleton-active]"
+    assert_selector "#{bar} a[href='#{root_path}'][aria-current=page]"
+    assert_no_selector "#{bar} a[href='#{goals_path}'][aria-current]"
+  end
+
+  test "on a phone, pointerdown prefetches a phone-bar tab and click reuses it without double-fetching" do
+    page.driver.browser.manage.window.resize_to(390, 844)
+    visit root_path
+
+    # Wait for initial idle warming to settle, then clear cache via submit-start
+    # and spy on fetch to isolate pointerdown prefetch + click reuse.
+    page.execute_script(<<~JS)
+      document.dispatchEvent(new CustomEvent("turbo:submit-start"));
+      window.prefetchLog = [];
+      const originalFetch = window.fetch;
+      window.fetch = function(input, init) {
+        const url = typeof input === "string" ? input : input.url;
+        const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
+        window.prefetchLog.push({
+          pathname: new URL(url, document.baseURI).pathname,
+          purpose: headers.get("X-Sec-Purpose")
+        });
+        return originalFetch.apply(this, arguments);
+      };
+
+      const goalsLink = document.querySelector("nav[data-viewport-target=bottomNav] a[href='/goals']");
+      goalsLink.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    JS
+
+    wait_until { page.evaluate_script("window.prefetchLog.some((r) => r.pathname === '/goals')") }
+
+    bar = "nav[data-viewport-target=bottomNav]"
+    within(bar) { click_link "Goals" }
+    assert_current_path goals_path
+    assert_selector "main#main h1", text: "Goals"
+
+    goals_fetches = page.evaluate_script("window.prefetchLog.filter((r) => r.pathname === '/goals')")
+    assert_equal 1, goals_fetches.length, "expected pointerdown prefetch to be reused without a second fetch, got: #{goals_fetches.inspect}"
+    assert_equal "prefetch", goals_fetches.first["purpose"]
+  end
+
+  test "on a phone, idle warming respects saveData and skips background tab warming" do
+    page.driver.browser.manage.window.resize_to(390, 844)
+    visit root_path
+
+    # Reconnect the phone bar controller under saveData = true and verify no idle fetches fire.
+    page.execute_script(<<~JS)
+      document.dispatchEvent(new CustomEvent("turbo:submit-start"));
+      window.idleWarmLog = [];
+      const originalFetch = window.fetch;
+      window.fetch = function(input) {
+        const url = typeof input === "string" ? input : input.url;
+        window.idleWarmLog.push(new URL(url, document.baseURI).pathname);
+        return originalFetch.apply(this, arguments);
+      };
+
+      Object.defineProperty(navigator, "connection", {
+        configurable: true,
+        value: { saveData: true, effectiveType: "4g" }
+      });
+
+      const nav = document.querySelector("nav[data-viewport-target=bottomNav]");
+      const ctrl = window.Stimulus.getControllerForElementAndIdentifier(nav, "nav-press");
+      ctrl.cancelIdleWarm();
+      ctrl.scheduleIdleWarm();
+    JS
+
+    sleep 0.4
+    assert_empty page.evaluate_script("window.idleWarmLog")
+  end
+
+  test "on a phone, idle warming warms sibling phone-bar tabs on normal connections and skips 2g" do
+    page.driver.browser.manage.window.resize_to(390, 844)
+    visit root_path
+
+    # Verify idle warming skips 2g
+    page.execute_script(<<~JS)
+      document.dispatchEvent(new CustomEvent("turbo:submit-start"));
+      window.idleWarmLog = [];
+      const originalFetch = window.fetch;
+      window.fetch = function(input) {
+        const url = typeof input === "string" ? input : input.url;
+        window.idleWarmLog.push(new URL(url, document.baseURI).pathname);
+        return originalFetch.apply(this, arguments);
+      };
+
+      Object.defineProperty(navigator, "connection", {
+        configurable: true,
+        value: { saveData: false, effectiveType: "2g" }
+      });
+
+      const nav = document.querySelector("nav[data-viewport-target=bottomNav]");
+      const ctrl = window.Stimulus.getControllerForElementAndIdentifier(nav, "nav-press");
+      ctrl.cancelIdleWarm();
+      ctrl.scheduleIdleWarm();
+    JS
+
+    sleep 0.4
+    assert_empty page.evaluate_script("window.idleWarmLog")
+
+    # Now switch to 4g and trigger idle warming; sibling tabs (/goals) should warm.
+    page.execute_script(<<~JS)
+      Object.defineProperty(navigator, "connection", {
+        configurable: true,
+        value: { saveData: false, effectiveType: "4g" }
+      });
+
+      const nav = document.querySelector("nav[data-viewport-target=bottomNav]");
+      const ctrl = window.Stimulus.getControllerForElementAndIdentifier(nav, "nav-press");
+      ctrl.cancelIdleWarm();
+      ctrl.scheduleIdleWarm();
+    JS
+
+    wait_until { page.evaluate_script("window.idleWarmLog.includes('/goals')") }
+    warmed = page.evaluate_script("window.idleWarmLog")
+    assert_includes warmed, goals_path
+    refute_includes warmed, root_path
+  end
+
+  test "a fetch error restores main content and the previous tab mark" do
+    page.driver.browser.manage.window.resize_to(390, 844)
+    visit root_path
+    hold_back_and_time(goals_path)
+
+    bar = "nav[data-viewport-target=bottomNav]"
+    within(bar) { click_link "Goals" }
+    assert_selector "main#main [data-screen-skeleton-active='goals']"
+    assert_selector "#{bar} a[href='#{goals_path}'][aria-current=page]"
+
+    page.execute_script('document.dispatchEvent(new CustomEvent("turbo:fetch-request-error"))')
+
+    assert_no_selector "main#main [data-screen-skeleton-active]"
+    assert_selector "main#main h1", text: @user.first_name
     assert_selector "#{bar} a[href='#{root_path}'][aria-current=page]"
     assert_no_selector "#{bar} a[href='#{goals_path}'][aria-current]"
   end
@@ -72,6 +267,7 @@ class NavPressTest < ApplicationSystemTestCase
           if (!window.navPress) return;
           if (!window.navPress.markAt && document.querySelector(`a[href='${path}'][aria-current=page]`)) window.navPress.markAt = performance.now();
           if (!window.navPress.lineAt && document.querySelector(".turbo-progress-bar")) window.navPress.lineAt = performance.now();
+          if (!window.navPress.skeletonAt && document.querySelector("main#main [data-screen-skeleton-active]")) window.navPress.skeletonAt = performance.now();
         }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-current"] });
       JS
     end

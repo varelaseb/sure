@@ -75,6 +75,37 @@ when the two agree.
   fails on a view, component or helper reading a figure at a picked value
   (`*_at(:market)`, `*_money_at`, `[:market]`) or the pair's words.
 
+## Loading skeletons
+
+Render loading placeholders with [`DS::Skeleton`](../../app/components/DS/skeleton.rb),
+not hand-rolled `bg-loader` or pulsing surface blocks
+([navigation loading](../specs/navigation.spec.html#loading-skeleton-rule)).
+`DS::Skeleton` builds on `bg-loader` with `motion-reduce:animate-none` and sets
+`aria-hidden="true"` by default so decorative placeholders stay quiet for
+assistive technology and honor reduced motion everywhere at once.
+
+```erb
+<%= render DS::Skeleton.new(variant: :card) do %>
+  <%= render DS::Skeleton.new(class: "h-4 w-32") %>
+  <%= render DS::Skeleton.new(variant: :row) %>
+<% end %>
+```
+
+- Variants: `:line` (default, text line), `:pill` (rounded-full chip or figure),
+  `:circle` (avatar or icon), `:ring` (hollow circular ring with `bg-container`
+  center), `:block` (rectangular surface), `:card` (`DS::Card` shell with
+  default lines or a block; supports `flush: true`), and `:row` (leading lines
+  plus trailing figure, or a block).
+- Pass `class:` to size a variant (`h-*`, `w-*`, `size-*`, `rounded-*`);
+  `DS::Skeleton` omits its default dimension or radius when overridden so
+  Tailwind utilities never collide.
+- For client-mounted lazy placeholders (such as `DS::Popover`), clone a
+  server-rendered `<template>` built with `DS::Skeleton` rather than building
+  skeleton markup in JavaScript.
+- [`test/architecture/skeleton_test.rb`](../../test/architecture/skeleton_test.rb)
+  fails on hand-rolled `bg-loader` blocks or pulsing placeholder surfaces
+  outside `DS::Skeleton`.
+
 ## Form actions
 
 A form with one action ends in [`f.submit`](../../app/helpers/styled_form_builder.rb),
