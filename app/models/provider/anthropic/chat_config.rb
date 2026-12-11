@@ -7,7 +7,8 @@ class Provider::Anthropic::ChatConfig
     tool_choice: nil,
     messages: [],
     default_max_tokens: 4096,
-    reasoning_effort: nil
+    reasoning_effort: nil,
+    thinking_summary: false
   )
     @prompt = prompt
     @instructions = instructions
@@ -17,6 +18,7 @@ class Provider::Anthropic::ChatConfig
     @messages = messages
     @default_max_tokens = default_max_tokens
     @reasoning_effort = reasoning_effort
+    @thinking_summary = thinking_summary
   end
 
   def build_request(model:)
@@ -31,7 +33,7 @@ class Provider::Anthropic::ChatConfig
     # model takes no effort and is asked for none. Unset sends neither.
     case @reasoning_effort && effort_form(model)
     when :adaptive
-      params[:thinking] = { type: "adaptive" }
+      params[:thinking] = @thinking_summary ? { type: "adaptive", display_: "summarized" } : { type: "adaptive" }
       params[:output_config] = { effort: @reasoning_effort }
     when :effort_only
       params[:output_config] = { effort: @reasoning_effort }

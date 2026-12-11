@@ -85,7 +85,8 @@ class Provider::Anthropic < Provider
     session_id: nil,
     user_identifier: nil,
     family: nil,
-    reasoning_effort: nil
+    reasoning_effort: nil,
+    thinking_summary: false
   )
     with_provider_response do
       chat_config = ChatConfig.new(
@@ -96,7 +97,8 @@ class Provider::Anthropic < Provider
         tool_choice: tool_choice,
         messages: messages,
         default_max_tokens: max_tokens(reasoning_effort),
-        reasoning_effort: reasoning_effort
+        reasoning_effort: reasoning_effort,
+        thinking_summary: thinking_summary
       )
 
       request_params = chat_config.build_request(model: model)
@@ -190,6 +192,18 @@ class Provider::Anthropic < Provider
       begin
         stream.each do |event|
           case event
+          when ::Anthropic::Models::RawContentBlockStartEvent
+            if thinking_block?(event.content_block)
+              streamer.call(
+                Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary_part", data: nil, usage: nil)
+              )
+            end
+          when ::Anthropic::Streaming::ThinkingEvent
+            if event.thinking.is_a?(String) && !event.thinking.empty?
+              streamer.call(
+                Provider::LlmConcept::ChatStreamChunk.new(type: "thinking_summary", data: event.thinking, usage: nil)
+              )
+            end
           when ::Anthropic::Streaming::TextEvent
             streamer.call(
               Provider::LlmConcept::ChatStreamChunk.new(type: "output_text", data: event.text, usage: nil)
@@ -219,6 +233,15 @@ class Provider::Anthropic < Provider
       stream.accumulated_message
     rescue StandardError
       nil
+    end
+
+    def thinking_block?(content_block)
+      type = if content_block.respond_to?(:type)
+        content_block.type
+      elsif content_block.is_a?(Hash)
+        content_block[:type] || content_block["type"]
+      end
+      type.to_s == "thinking"
     end
 
     def build_usage_hash(raw_usage)

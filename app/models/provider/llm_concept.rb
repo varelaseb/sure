@@ -28,7 +28,8 @@ module Provider::LlmConcept
     previous_response_id: nil,
     session_id: nil,
     user_identifier: nil,
-    reasoning_effort: nil
+    reasoning_effort: nil,
+    thinking_summary: false
   )
     raise NotImplementedError, "Subclasses must implement #chat_response"
   end

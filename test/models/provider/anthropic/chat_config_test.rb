@@ -50,6 +50,48 @@ class Provider::Anthropic::ChatConfigTest < ActiveSupport::TestCase
     end
   end
 
+  test "asks for summarized thinking when thinking_summary is true on adaptive models with effort set" do
+    req = Provider::Anthropic::ChatConfig.new(
+      prompt: "hi",
+      reasoning_effort: "medium",
+      thinking_summary: true
+    ).build_request(model: "claude-sonnet-4-6")
+
+    assert_equal({ type: "adaptive", display_: "summarized" }, req[:thinking])
+    assert_equal({ effort: "medium" }, req[:output_config])
+
+    dumped, = ::Anthropic::Models::MessageCreateParams.dump_request(req)
+    assert_equal({ type: "adaptive", display: "summarized" }, dumped[:thinking])
+  end
+
+  test "does not force thinking on when thinking_summary is true and reasoning_effort is unset" do
+    req = Provider::Anthropic::ChatConfig.new(
+      prompt: "hi",
+      thinking_summary: true
+    ).build_request(model: "claude-sonnet-4-6")
+
+    assert_not req.key?(:thinking)
+    assert_not req.key?(:output_config)
+  end
+
+  test "does not add thinking when thinking_summary is true on non-adaptive models" do
+    opus_45 = Provider::Anthropic::ChatConfig.new(
+      prompt: "hi",
+      reasoning_effort: "medium",
+      thinking_summary: true
+    ).build_request(model: "claude-opus-4-5")
+    sonnet_45 = Provider::Anthropic::ChatConfig.new(
+      prompt: "hi",
+      reasoning_effort: "medium",
+      thinking_summary: true
+    ).build_request(model: "claude-sonnet-4-5")
+
+    assert_not opus_45.key?(:thinking)
+    assert_equal({ effort: "medium" }, opus_45[:output_config])
+    assert_not sonnet_45.key?(:thinking)
+    assert_not sonnet_45.key?(:output_config)
+  end
+
   test "wraps instructions as cacheable system block" do
     config = Provider::Anthropic::ChatConfig.new(prompt: "hi", instructions: "Be terse.")
 
